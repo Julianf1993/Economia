@@ -1,0 +1,2327 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Finanzas Personales: Sueldo y Presupuestos</title>
+  <style>
+    :root {
+      --bg-page: #f4f6f9;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-input: #f8fafc;
+      --border-color: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --border-focus: #4f46e5;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --emerald: #059669;
+      --emerald-bg: #ecfdf5;
+      --emerald-border: #a7f3d0;
+      --rose: #e11d48;
+      --rose-bg: #fff1f2;
+      --violet: #7c3aed;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: 3.5rem;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* =========================================
+       CABECERA Y NAVEGACIÓN PRINCIPAL
+       ========================================= */
+    .topbar {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-color);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .topbar-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0.85rem 1.25rem 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .topbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #4f46e5, #059669);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1.15rem;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 0.48rem 0.85rem;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: var(--bg-subtle);
+      border-color: var(--border-strong);
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .btn-emerald {
+      background: var(--emerald);
+      border-color: var(--emerald);
+      color: #ffffff;
+    }
+
+    .btn-emerald:hover {
+      background: #047857;
+      border-color: #047857;
+    }
+
+    .btn-subtle {
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+    }
+
+    /* Pestañas principales */
+    .main-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      background: var(--bg-page);
+      padding: 0.3rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 0.52rem 1rem;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      flex: 1 1 auto;
+      text-align: center;
+    }
+
+    @media (min-width: 680px) {
+      .tab-btn {
+        flex: 0 0 auto;
+      }
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+    }
+
+    .tab-btn.active {
+      background: var(--bg-card);
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Contenedor General */
+    .container {
+      max-width: 1200px;
+      margin: 1.5rem auto 0;
+      padding: 0 1.25rem;
+    }
+
+    /* =========================================
+       PESTAÑA 1: CALCULADORA DE SUELDO
+       ========================================= */
+    .salary-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    @media (min-width: 960px) {
+      .salary-grid {
+        grid-template-columns: 1.35fr 0.95fr;
+      }
+      .sticky-col {
+        position: sticky;
+        top: 8.2rem;
+      }
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1.4rem;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 0.95rem 1.25rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      background: var(--bg-subtle);
+    }
+
+    .card-title-group {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .badge-edit {
+      background: #eef2ff;
+      color: #4338ca;
+    }
+
+    .badge-novia {
+      background: #f3e8ff;
+      color: #6d28d9;
+    }
+
+    .card-body {
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.1rem;
+    }
+
+    .row-item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      padding-bottom: 1.1rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .row-item:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    @media (min-width: 640px) {
+      .row-item-inline {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .item-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .item-label {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--text-main);
+      display: block;
+    }
+
+    .item-desc {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 0.12rem;
+    }
+
+    /* Caja Adicional tributable */
+    .adicional-box {
+      background: var(--emerald-bg);
+      border: 1px solid var(--emerald-border);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    @media (min-width: 640px) {
+      .adicional-box {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .adicional-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+      margin-bottom: 0.45rem;
+    }
+
+    .tag-tributa {
+      font-size: 0.69rem;
+      font-weight: 700;
+      color: var(--emerald);
+      background: #d1fae5;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      text-transform: uppercase;
+    }
+
+    .btn-mini {
+      appearance: none;
+      border: 1px solid #6ee7b7;
+      background: #ffffff;
+      color: var(--emerald);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.22rem 0.55rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-mini:hover {
+      background: #d1fae5;
+    }
+
+    /* Inputs de Texto y Dinero */
+    .input-text {
+      width: 100%;
+      max-width: 260px;
+      padding: 0.45rem 0.7rem;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-main);
+      background: #ffffff;
+      border: 1px solid #6ee7b7;
+      border-radius: var(--radius-sm);
+      outline: none;
+    }
+
+    .input-text:focus {
+      border-color: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.15);
+    }
+
+    .input-text-clean {
+      width: 100%;
+      max-width: 240px;
+      padding: 0.42rem 0.65rem;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--text-main);
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      outline: none;
+    }
+
+    .input-text-clean:focus {
+      background: #ffffff;
+      border-color: var(--violet);
+      box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+    }
+
+    .money-wrap {
+      position: relative;
+      width: 100%;
+    }
+
+    @media (min-width: 640px) {
+      .money-wrap {
+        width: 160px;
+        flex-shrink: 0;
+      }
+    }
+
+    .input-money {
+      width: 100%;
+      height: 40px;
+      padding: 0.5rem 1.9rem 0.5rem 0.75rem;
+      font-family: inherit;
+      font-size: 0.96rem;
+      font-weight: 700;
+      text-align: right;
+      color: var(--text-main);
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      outline: none;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+
+    .input-money:focus {
+      background: #ffffff;
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+    }
+
+    .adicional-box .input-money {
+      background: #ffffff;
+      border-color: #6ee7b7;
+    }
+
+    .adicional-box .input-money:focus {
+      border-color: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.15);
+    }
+
+    .novia-money:focus {
+      border-color: var(--violet);
+      box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+    }
+
+    .currency-symbol {
+      position: absolute;
+      right: 0.7rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 0.88rem;
+      pointer-events: none;
+    }
+
+    /* Steppers Nocturnidad y Festivos */
+    .calc-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 0.65rem;
+      align-items: end;
+    }
+
+    @media (min-width: 640px) {
+      .calc-grid {
+        grid-template-columns: auto 138px 122px;
+      }
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .field-mini-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .stepper {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      overflow: hidden;
+      height: 40px;
+    }
+
+    .stepper-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      width: 34px;
+      height: 100%;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.12s;
+    }
+
+    .stepper-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .stepper-input {
+      width: 52px;
+      height: 100%;
+      border: none;
+      border-left: 1px solid var(--border-strong);
+      border-right: 1px solid var(--border-strong);
+      background: #ffffff;
+      text-align: center;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-main);
+      outline: none;
+      padding: 0 0.2rem;
+    }
+
+    .subtotal-box {
+      grid-column: 1 / -1;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 0.45rem 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 40px;
+    }
+
+    @media (min-width: 640px) {
+      .subtotal-box {
+        grid-column: auto;
+        flex-direction: column;
+        align-items: flex-end;
+        justify-content: center;
+        padding: 0.3rem 0.7rem;
+      }
+    }
+
+    .subtotal-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .subtotal-val {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* Deducciones */
+    .deduction-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.65rem 0.85rem;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+    }
+
+    .deduction-row-irpf {
+      background: #eef2ff;
+      border-color: #c7d2fe;
+    }
+
+    .deduction-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .deduction-name {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .deduction-rate {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: #e2e8f0;
+      padding: 0.14rem 0.5rem;
+      border-radius: 5px;
+    }
+
+    .irpf-input-wrap {
+      position: relative;
+      width: 94px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .input-pct {
+      width: 100%;
+      height: 34px;
+      padding: 0.25rem 1.6rem 0.25rem 0.55rem;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+      text-align: right;
+      color: var(--primary);
+      background: #ffffff;
+      border: 1px solid #818cf8;
+      border-radius: 6px;
+      outline: none;
+    }
+
+    .input-pct:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.16);
+    }
+
+    .pct-symbol {
+      position: absolute;
+      right: 0.5rem;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--primary);
+      pointer-events: none;
+    }
+
+    .deduction-val {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--rose);
+      white-space: nowrap;
+    }
+
+    /* Barras totales Sueldo */
+    .total-bar-bruto {
+      background: var(--emerald);
+      color: #ffffff;
+      padding: 1rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .total-bar-desc {
+      background: #1e293b;
+      color: #ffffff;
+      padding: 1rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .total-bar-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .total-bar-sub {
+      font-size: 0.75rem;
+      opacity: 0.88;
+      display: block;
+    }
+
+    .total-bar-amount {
+      font-size: 1.35rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    /* Resumen Liquidación */
+    .summary-card {
+      background: #0f172a;
+      color: #ffffff;
+      border-radius: var(--radius-lg);
+      padding: 1.35rem;
+      box-shadow: var(--shadow-md);
+    }
+
+    .summary-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding-bottom: 0.9rem;
+      margin-bottom: 1rem;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    .summary-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .summary-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-size: 0.88rem;
+      padding: 0.45rem 0;
+    }
+
+    .summary-line-label {
+      color: #cbd5e1;
+    }
+
+    .summary-subtotal-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-size: 0.92rem;
+      font-weight: 700;
+      padding: 0.6rem 0.75rem;
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: var(--radius-sm);
+      margin: 0.45rem 0;
+    }
+
+    .summary-net-box {
+      margin-top: 1rem;
+      background: linear-gradient(135deg, #4f46e5 0%, #059669 100%);
+      border-radius: var(--radius-md);
+      padding: 1.1rem 1.2rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .net-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #e0e7ff;
+      display: block;
+    }
+
+    .net-sub {
+      font-size: 0.75rem;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .net-amount {
+      font-size: 1.75rem;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: -0.02em;
+    }
+
+    .dist-bar {
+      height: 14px;
+      width: 100%;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      margin: 0.6rem 0 1rem;
+    }
+
+    .dist-seg {
+      height: 100%;
+      transition: width 0.25s ease;
+    }
+
+    .legend-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.84rem;
+    }
+
+    .legend-left {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--text-main);
+      font-weight: 500;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .legend-right {
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    /* =========================================
+       PESTAÑA 2: PRESUPUESTO MENSUAL
+       ========================================= */
+    .budget-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1.35rem;
+    }
+
+    .top-summary-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+
+    @media (min-width: 900px) {
+      .top-summary-grid {
+        grid-template-columns: 1.55fr 1fr 1fr;
+      }
+    }
+
+    .sync-card {
+      background: var(--bg-card);
+      border: 1px solid #c7d2fe;
+      border-radius: var(--radius-md);
+      padding: 1rem 1.2rem;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .sync-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .sync-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .sync-label {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .badge-sync {
+      font-size: 0.66rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 0.14rem 0.5rem;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: var(--primary);
+      border: 1px solid #c7d2fe;
+    }
+
+    .sync-amount {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--primary);
+      line-height: 1.15;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      background: var(--bg-page);
+      padding: 0.2rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      gap: 0.2rem;
+      width: fit-content;
+      max-width: 100%;
+    }
+
+    .mode-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 0.36rem 0.68rem;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mode-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.15rem;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.2rem;
+    }
+
+    .kpi-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+    }
+
+    .kpi-val {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--text-main);
+      line-height: 1.2;
+    }
+
+    .kpi-sub {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    /* Tabla Presupuesto Mensual con columna Concepto ANGOSTA */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: 0.52rem 0.5rem;
+      border-bottom: 1px solid var(--border-color);
+      vertical-align: middle;
+    }
+
+    thead th {
+      background: var(--bg-subtle);
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    /* Columna fija angosta (105px móvil / 124px escritorio) */
+    thead th:first-child,
+    tbody td:first-child,
+    tfoot tr.total-row td:first-child,
+    tfoot tr.net-diff-row td:first-child {
+      width: 105px;
+      min-width: 105px;
+      max-width: 105px;
+      padding-left: 0.5rem;
+      padding-right: 0.35rem;
+    }
+
+    @media (min-width: 640px) {
+      thead th:first-child,
+      tbody td:first-child,
+      tfoot tr.total-row td:first-child,
+      tfoot tr.net-diff-row td:first-child {
+        width: 124px;
+        min-width: 124px;
+        max-width: 124px;
+        padding-left: 0.65rem;
+        padding-right: 0.45rem;
+      }
+    }
+
+    thead th:first-child {
+      text-align: left;
+      position: sticky;
+      left: 0;
+      z-index: 5;
+      background: var(--bg-subtle);
+      border-right: 1px solid var(--border-color);
+    }
+
+    tbody td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 4;
+      background: var(--bg-card);
+      border-right: 1px solid var(--border-color);
+    }
+
+    tbody tr:hover td {
+      background-color: #f8fafc;
+    }
+
+    tbody tr:hover td:first-child {
+      background-color: #f8fafc;
+    }
+
+    .cell-head-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.2rem;
+      width: 100%;
+    }
+
+    .input-col-name {
+      width: 82px;
+      padding: 0.25rem 0.35rem;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      text-align: right;
+      color: var(--text-main);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      outline: none;
+    }
+
+    .input-col-name:hover, .input-col-name:focus {
+      background: #ffffff;
+      border-color: var(--border-focus);
+    }
+
+    .row-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.15rem;
+      width: 100%;
+    }
+
+    .input-row-name {
+      flex: 1;
+      width: 100%;
+      min-width: 0;
+      padding: 0.3rem 0.32rem;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-main);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      outline: none;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .input-row-name:hover, .input-row-name:focus {
+      background: var(--bg-input);
+      border-color: var(--border-strong);
+    }
+
+    .input-row-name:focus {
+      background: #ffffff;
+      border-color: var(--border-focus);
+      text-overflow: clip;
+    }
+
+    .input-cell-num {
+      width: 82px;
+      min-width: 82px;
+      padding: 0.36rem 0.42rem;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-align: right;
+      color: var(--text-main);
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      outline: none;
+      transition: border-color 0.12s, background-color 0.12s;
+    }
+
+    .input-cell-num:hover {
+      border-color: var(--border-strong);
+    }
+
+    .input-cell-num:focus {
+      background: #ffffff;
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.14);
+    }
+
+    .input-cell-num.is-zero {
+      color: #94a3b8;
+      font-weight: 500;
+    }
+
+    .btn-del-tiny {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 0.9rem;
+      font-weight: 700;
+      width: 18px;
+      height: 20px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.12s;
+    }
+
+    .btn-del-tiny:hover {
+      background: var(--rose-bg);
+      color: var(--rose);
+    }
+
+    /* Pie de tabla */
+    tfoot tr.total-row td {
+      background: #0f172a;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 0.86rem;
+      border-bottom: 1px solid #1e293b;
+      padding: 0.78rem 0.5rem;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    tfoot tr.total-row td:first-child {
+      text-align: left;
+      position: sticky;
+      left: 0;
+      z-index: 5;
+      background: #0f172a;
+      border-right: 1px solid #1e293b;
+      font-size: 0.78rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    tfoot tr.net-diff-row td {
+      background: #f8fafc;
+      font-weight: 700;
+      font-size: 0.83rem;
+      padding: 0.65rem 0.5rem;
+      text-align: right;
+      border-bottom: none;
+      white-space: nowrap;
+    }
+
+    tfoot tr.net-diff-row td:first-child {
+      text-align: left;
+      position: sticky;
+      left: 0;
+      z-index: 5;
+      background: #f8fafc;
+      color: var(--text-main);
+      border-right: 1px solid var(--border-color);
+      font-size: 0.78rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .diff-pos {
+      color: var(--emerald);
+    }
+
+    .diff-neg {
+      color: var(--rose);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 0.7rem 1rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.84rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <!-- CABECERA GLOBAL -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-row">
+        <div class="brand">
+          <div class="brand-icon">€</div>
+          <div>
+            <h1 class="brand-title">Finanzas Personales</h1>
+            <p class="brand-sub">Calculadora de sueldo sincronizada con tu presupuesto mensual</p>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <button type="button" id="btn-save-base" class="btn btn-primary">Guardar como mi base</button>
+          <button type="button" id="btn-load-base" class="btn">Cargar mi base</button>
+          <button type="button" id="btn-reset-orig" class="btn btn-subtle">Restaurar valores originales</button>
+        </div>
+      </div>
+
+      <nav class="main-tabs" role="tablist" aria-label="Secciones principales">
+        <button type="button" class="tab-btn active" data-tab="sueldo" role="tab" aria-selected="true">1. Calculadora de Sueldo</button>
+        <button type="button" class="tab-btn" data-tab="presupuesto" role="tab" aria-selected="false">2. Presupuesto Mensual</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- =========================================================
+         PESTAÑA 1: CALCULADORA DE SUELDO
+         ========================================================= -->
+    <section id="tab-sueldo" class="salary-grid" aria-label="Calculadora de Sueldo">
+      <!-- Columna Izquierda -->
+      <div class="stack">
+        <!-- BLOQUE A: Devengos -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Devengos (Ingresos Brutos)</h2>
+            <span class="badge badge-edit">Todo editable</span>
+          </div>
+
+          <div class="card-body">
+            <!-- Concepto Adicional -->
+            <div class="adicional-box">
+              <div class="item-info">
+                <div class="adicional-meta">
+                  <span class="tag-tributa">Tributa en Bruto</span>
+                  <button type="button" id="btn-toggle-adicional" class="btn-mini">Poner a 0,00 €</button>
+                </div>
+                <input type="text" id="etiquetaAdicional" class="input-text" value="Adicional" aria-label="Nombre del concepto adicional" />
+                <p class="item-desc">Se suma al Total Bruto y aplica IRPF y Seguridad Social</p>
+              </div>
+              <div class="money-wrap">
+                <input type="number" id="conceptoAdicional" step="0.01" min="0" value="573.00" class="input-money tabular" aria-label="Importe adicional en euros" />
+                <span class="currency-symbol">€</span>
+              </div>
+            </div>
+
+            <!-- Monto fijo -->
+            <div class="row-item row-item-inline">
+              <div class="item-info">
+                <label for="montoFijo" class="item-label">Monto fijo</label>
+                <p class="item-desc">Salario base mensual garantizado</p>
+              </div>
+              <div class="money-wrap">
+                <input type="number" id="montoFijo" step="0.01" min="0" value="1876.53" class="input-money tabular" />
+                <span class="currency-symbol">€</span>
+              </div>
+            </div>
+
+            <!-- Nocturnidad -->
+            <div class="row-item row-item-inline">
+              <div class="item-info">
+                <span class="item-label">Nocturnidad</span>
+                <p class="item-desc">Días trabajados × tarifa por día</p>
+              </div>
+              <div class="calc-grid">
+                <div class="field-group">
+                  <span class="field-mini-label">Días</span>
+                  <div class="stepper">
+                    <button type="button" class="stepper-btn" data-target="diasNocturnidad" data-delta="-1" aria-label="Restar día nocturnidad">−</button>
+                    <input type="number" id="diasNocturnidad" step="1" min="0" value="21" class="stepper-input tabular" aria-label="Días de nocturnidad" />
+                    <button type="button" class="stepper-btn" data-target="diasNocturnidad" data-delta="1" aria-label="Sumar día nocturnidad">+</button>
+                  </div>
+                </div>
+                <div class="field-group">
+                  <label for="valorNocturnidad" class="field-mini-label">Tarifa / día</label>
+                  <div class="money-wrap" style="width: 100%;">
+                    <input type="number" id="valorNocturnidad" step="0.01" min="0" value="21.15" class="input-money tabular" />
+                    <span class="currency-symbol">€</span>
+                  </div>
+                </div>
+                <div class="subtotal-box">
+                  <span class="subtotal-label">Subtotal</span>
+                  <span id="subtotalNocturnidad" class="subtotal-val tabular">444,15 €</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Festivos -->
+            <div class="row-item row-item-inline">
+              <div class="item-info">
+                <span class="item-label">Festivos</span>
+                <p class="item-desc">Días festivos × tarifa por festivo</p>
+              </div>
+              <div class="calc-grid">
+                <div class="field-group">
+                  <span class="field-mini-label">Días</span>
+                  <div class="stepper">
+                    <button type="button" class="stepper-btn" data-target="diasFestivos" data-delta="-1" aria-label="Restar día festivo">−</button>
+                    <input type="number" id="diasFestivos" step="1" min="0" value="5" class="stepper-input tabular" aria-label="Días festivos" />
+                    <button type="button" class="stepper-btn" data-target="diasFestivos" data-delta="1" aria-label="Sumar día festivo">+</button>
+                  </div>
+                </div>
+                <div class="field-group">
+                  <label for="valorFestivos" class="field-mini-label">Tarifa / día</label>
+                  <div class="money-wrap" style="width: 100%;">
+                    <input type="number" id="valorFestivos" step="0.01" min="0" value="21.82" class="input-money tabular" />
+                    <span class="currency-symbol">€</span>
+                  </div>
+                </div>
+                <div class="subtotal-box">
+                  <span class="subtotal-label">Subtotal</span>
+                  <span id="subtotalFestivos" class="subtotal-val tabular">109,10 €</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Incentivos -->
+            <div class="row-item row-item-inline">
+              <div class="item-info">
+                <label for="incentivos" class="item-label">Incentivos</label>
+                <p class="item-desc">Plus variable o productividad mensual</p>
+              </div>
+              <div class="money-wrap">
+                <input type="number" id="incentivos" step="0.01" min="0" value="367.00" class="input-money tabular" />
+                <span class="currency-symbol">€</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="total-bar-bruto">
+            <div>
+              <span class="total-bar-sub">Suma total de devengos</span>
+              <span class="total-bar-title">Total Bruto</span>
+            </div>
+            <span id="totalBrutoDisplay" class="total-bar-amount tabular">3.369,78 €</span>
+          </div>
+        </div>
+
+        <!-- BLOQUE B: Deducciones -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Deducciones</h2>
+            <span class="badge badge-edit">IRPF % editable</span>
+          </div>
+
+          <div class="card-body">
+            <!-- IRPF Editable -->
+            <div class="deduction-row deduction-row-irpf">
+              <div class="deduction-left">
+                <label for="pctIrpf" class="deduction-name">IRPF</label>
+                <div class="irpf-input-wrap">
+                  <input type="number" id="pctIrpf" step="0.1" min="0" max="100" value="18.0" class="input-pct tabular" aria-label="Porcentaje IRPF" />
+                  <span class="pct-symbol">%</span>
+                </div>
+              </div>
+              <span id="montoIrpf" class="deduction-val tabular">− 606,56 €</span>
+            </div>
+
+            <!-- Resto fijas -->
+            <div class="deduction-row">
+              <div class="deduction-left">
+                <span class="deduction-name">Contingencias comunes</span>
+                <span class="deduction-rate">4,85 %</span>
+              </div>
+              <span id="montoContingencias" class="deduction-val tabular">− 163,43 €</span>
+            </div>
+
+            <div class="deduction-row">
+              <div class="deduction-left">
+                <span class="deduction-name">Desempleo</span>
+                <span class="deduction-rate">1,55 %</span>
+              </div>
+              <span id="montoDesempleo" class="deduction-val tabular">− 52,23 €</span>
+            </div>
+
+            <div class="deduction-row">
+              <div class="deduction-left">
+                <span class="deduction-name">Formación profesional</span>
+                <span class="deduction-rate">0,10 %</span>
+              </div>
+              <span id="montoFormacion" class="deduction-val tabular">− 3,37 €</span>
+            </div>
+
+            <div class="deduction-row">
+              <div class="deduction-left">
+                <span class="deduction-name">Cuota socios</span>
+                <span class="deduction-rate">Cuota fija</span>
+              </div>
+              <span id="montoCuotaSocios" class="deduction-val tabular">− 135,28 €</span>
+            </div>
+          </div>
+
+          <div class="total-bar-desc">
+            <div>
+              <span class="total-bar-sub">Retenciones + Seg. Social + Cuota</span>
+              <span class="total-bar-title">Total Descuentos</span>
+            </div>
+            <span id="totalDescuentosDisplay" class="total-bar-amount tabular">960,87 €</span>
+          </div>
+        </div>
+
+        <!-- BLOQUE C: Sueldo de Lis -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Sueldo de Lis</h2>
+            <span class="badge badge-novia">Editable · Suma al neto</span>
+          </div>
+
+          <div class="card-body">
+            <div class="row-item row-item-inline">
+              <div class="item-info">
+                <input type="text" id="etiquetaNovia" class="input-text-clean" value="Sueldo de Lis" aria-label="Nombre del segundo ingreso" />
+                <p class="item-desc">Importe neto mensual que se suma directamente a tu sueldo neto</p>
+              </div>
+              <div class="money-wrap">
+                <input type="number" id="sueldoNovia" step="0.01" min="0" value="0.00" class="input-money novia-money tabular" aria-label="Importe neto de Lis en euros" />
+                <span class="currency-symbol">€</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Columna Derecha: Resumen Liquidación y Distribución -->
+      <div class="stack sticky-col">
+        <div class="summary-card">
+          <div class="summary-header">
+            <h2 class="summary-title">Resumen de Liquidación</h2>
+            <button type="button" id="btn-copy-summary" class="btn" style="padding: 0.35rem 0.7rem; font-size: 0.75rem;">Copiar desglose</button>
+          </div>
+
+          <div class="summary-line">
+            <span class="summary-line-label">Total Bruto (incl. <span id="summaryEtiquetaAdicional">Adicional</span>)</span>
+            <span id="summaryBruto" class="tabular" style="font-weight: 700; color: #34d399;">3.369,78 €</span>
+          </div>
+
+          <div class="summary-line">
+            <span class="summary-line-label">Total Descuentos (IRPF <span id="summaryPctIrpf">18,0</span>%)</span>
+            <span id="summaryDescuentos" class="tabular" style="font-weight: 700; color: #fb7185;">− 960,87 €</span>
+          </div>
+
+          <div class="summary-subtotal-row">
+            <span style="color: #e2e8f0;">Tu Sueldo Neto</span>
+            <span id="summaryTuNeto" class="tabular" style="color: #34d399;">2.408,91 €</span>
+          </div>
+
+          <div class="summary-line">
+            <span class="summary-line-label">(+) <span id="summaryEtiquetaNovia">Sueldo de Lis</span></span>
+            <span id="summaryNovia" class="tabular" style="font-weight: 700; color: #c084fc;">+ 0,00 €</span>
+          </div>
+
+          <div class="summary-net-box">
+            <div>
+              <span class="net-label">Total Neto Conjunto</span>
+              <span class="net-sub">Tu Sueldo Neto + <span id="summarySubEtiquetaNovia">Sueldo de Lis</span></span>
+            </div>
+            <span id="summaryIngresoTotal" class="net-amount tabular">2.408,91 €</span>
+          </div>
+        </div>
+
+        <!-- Distribución Visual -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Distribución del Total</h2>
+          </div>
+
+          <div class="card-body">
+            <div class="dist-bar" role="img" aria-label="Barra proporcional de distribución">
+              <div id="seg-neto" class="dist-seg" style="background: #059669; width: 71.5%;"></div>
+              <div id="seg-novia" class="dist-seg" style="background: #7c3aed; width: 0%;"></div>
+              <div id="seg-desc" class="dist-seg" style="background: #e11d48; width: 28.5%;"></div>
+            </div>
+
+            <div class="legend-list">
+              <div class="legend-item">
+                <div class="legend-left">
+                  <span class="dot" style="background: #059669;"></span>
+                  <span>Tu sueldo neto</span>
+                </div>
+                <div class="legend-right tabular">
+                  <span id="leg-neto-val">2.408,91 €</span>
+                </div>
+              </div>
+
+              <div class="legend-item" id="leg-novia-row" style="display: none;">
+                <div class="legend-left">
+                  <span class="dot" style="background: #7c3aed;"></span>
+                  <span id="leg-novia-label">Sueldo de Lis</span>
+                </div>
+                <div class="legend-right tabular">
+                  <span id="leg-novia-val">0,00 €</span>
+                </div>
+              </div>
+
+              <div class="legend-item">
+                <div class="legend-left">
+                  <span class="dot" style="background: #e11d48;"></span>
+                  <span>Tus descuentos (IRPF + SS + Cuota)</span>
+                </div>
+                <div class="legend-right tabular">
+                  <span id="leg-desc-val">960,87 €</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         PESTAÑA 2: PRESUPUESTO MENSUAL
+         ========================================================= -->
+    <section id="tab-presupuesto" class="budget-stack hidden" aria-label="Presupuesto Mensual">
+      <!-- Panel superior compacto -->
+      <div class="top-summary-grid">
+        <div class="sync-card">
+          <div class="sync-top">
+            <div class="sync-title-wrap">
+              <span class="sync-label">Ingreso neto mensual sincronizado</span>
+              <span class="badge-sync">En vivo desde Sueldo</span>
+            </div>
+            <span id="budget-synced-income" class="sync-amount tabular">2.408,91 €</span>
+          </div>
+
+          <div class="mode-switch" role="group" aria-label="Fuente de ingreso neto">
+            <button type="button" class="mode-btn active" data-income-mode="conjunto">Total Neto Conjunto</button>
+            <button type="button" class="mode-btn" data-income-mode="solo">Solo Tu Sueldo Neto</button>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <span class="kpi-label">Mes de Mayor Gasto</span>
+          <span id="kpi-max" class="kpi-val tabular" style="color: var(--rose);">2.630,00 €</span>
+          <span id="kpi-max-mes" class="kpi-sub">Enero</span>
+        </div>
+
+        <div class="kpi-card">
+          <span class="kpi-label">Mes de Menor Gasto</span>
+          <span id="kpi-min" class="kpi-val tabular" style="color: var(--emerald);">2.460,00 €</span>
+          <span id="kpi-min-mes" class="kpi-sub">Marzo</span>
+        </div>
+      </div>
+
+      <!-- Tabla Presupuesto Mensual -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2 class="card-title">Desglose Mensual por Categoría</h2>
+            <span class="badge badge-edit">Celdas y nombres editables</span>
+          </div>
+          <div class="card-actions">
+            <button type="button" id="btn-add-concept" class="btn btn-primary">+ Añadir concepto</button>
+            <button type="button" id="btn-add-month" class="btn btn-emerald">+ Añadir mes</button>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table id="monthly-table">
+            <thead id="monthly-thead"></thead>
+            <tbody id="monthly-tbody"></tbody>
+            <tfoot id="monthly-tfoot"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // =========================================================
+    // ESTADO INICIAL LIMPIO Y EXPLÍCITO
+    // =========================================================
+    const ORIGINAL_STATE = {
+      activeTab: 'sueldo',
+      incomeMode: 'conjunto',
+      salary: {
+        etiquetaAdicional: 'Adicional',
+        conceptoAdicional: 573.00,
+        montoFijo: 1876.53,
+        diasNocturnidad: 21,
+        valorNocturnidad: 21.15,
+        diasFestivos: 5,
+        valorFestivos: 21.82,
+        incentivos: 367.00,
+        pctIrpf: 18.0,
+        etiquetaNovia: 'Sueldo de Lis',
+        sueldoNovia: 0.00
+      },
+      budget: {
+        months: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo'],
+        categories: [
+          { name: 'Servicios', values: [420, 360, 420, 360, 420] },
+          { name: 'Alquiler',  values: [1090, 1090, 1090, 1090, 1090] },
+          { name: 'Comida',    values: [350, 400, 350, 400, 350] },
+          { name: 'Ahorro',    values: [150, 200, 200, 200, 200] },
+          { name: 'Juli',      values: [260, 200, 200, 200, 200] },
+          { name: 'Lis',       values: [260, 200, 200, 200, 200] },
+          { name: 'Orange',    values: [0, 50, 0, 56, 65] },
+          { name: 'Tarjeta',   values: [100, 0, 0, 0, 0] }
+        ]
+      }
+    };
+
+    const FIXED_RATES = {
+      pctContingencias: 4.85,
+      pctDesempleo: 1.55,
+      pctFormacion: 0.10,
+      cuotaSocios: 135.28
+    };
+
+    const MONTH_SUGGESTIONS = [
+      'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+    ];
+
+    const STORAGE_CURRENT_KEY = 'finanzas_personales_clean_v1';
+    const STORAGE_BASE_KEY = 'finanzas_personales_base_clean_v1';
+
+    let state = cloneData(ORIGINAL_STATE);
+
+    function cloneData(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function round2(num) {
+      const n = Number(num);
+      if (!Number.isFinite(n)) return 0;
+      return Math.round((n + Number.EPSILON) * 100) / 100;
+    }
+
+    function safeFloat(val, fallback = 0) {
+      const n = parseFloat(val);
+      return Number.isFinite(n) && n >= 0 ? n : fallback;
+    }
+
+    function safeInt(val, fallback = 0) {
+      const n = parseInt(val, 10);
+      return Number.isFinite(n) && n >= 0 ? n : fallback;
+    }
+
+    function formatEuro(amount) {
+      const val = Number.isFinite(amount) ? amount : 0;
+      const parts = val.toFixed(2).split('.');
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      return parts.join(',') + ' €';
+    }
+
+    function formatSignedEuro(amount) {
+      const val = round2(amount);
+      if (val > 0) return '+' + formatEuro(val);
+      if (val < 0) return '−' + formatEuro(Math.abs(val));
+      return formatEuro(0);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_CURRENT_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function normalizeState(raw) {
+      const base = cloneData(ORIGINAL_STATE);
+      if (!raw || typeof raw !== 'object') return base;
+
+      const s = raw.salary && typeof raw.salary === 'object' ? raw.salary : base.salary;
+      const b = raw.budget && typeof raw.budget === 'object' ? raw.budget : base.budget;
+
+      const months = Array.isArray(b.months) && b.months.length > 0
+        ? b.months.map((m, i) => String(m || `Mes ${i + 1}`))
+        : base.budget.months;
+
+      const categories = Array.isArray(b.categories) && b.categories.length > 0
+        ? b.categories.map((cat, idx) => {
+            const vals = Array.isArray(cat.values) ? cat.values : [];
+            return {
+              name: String(cat.name || `Concepto ${idx + 1}`),
+              values: months.map((_, mIdx) => safeFloat(vals[mIdx], 0))
+            };
+          })
+        : base.budget.categories;
+
+      return {
+        activeTab: raw.activeTab === 'presupuesto' ? 'presupuesto' : 'sueldo',
+        incomeMode: raw.incomeMode === 'solo' ? 'solo' : 'conjunto',
+        salary: {
+          etiquetaAdicional: String(s.etiquetaAdicional || 'Adicional'),
+          conceptoAdicional: safeFloat(s.conceptoAdicional, base.salary.conceptoAdicional),
+          montoFijo: safeFloat(s.montoFijo, base.salary.montoFijo),
+          diasNocturnidad: safeInt(s.diasNocturnidad, base.salary.diasNocturnidad),
+          valorNocturnidad: safeFloat(s.valorNocturnidad, base.salary.valorNocturnidad),
+          diasFestivos: safeInt(s.diasFestivos, base.salary.diasFestivos),
+          valorFestivos: safeFloat(s.valorFestivos, base.salary.valorFestivos),
+          incentivos: safeFloat(s.incentivos, base.salary.incentivos),
+          pctIrpf: Math.min(100, safeFloat(s.pctIrpf, base.salary.pctIrpf)),
+          etiquetaNovia: String(s.etiquetaNovia || 'Sueldo de Lis'),
+          sueldoNovia: safeFloat(s.sueldoNovia, 0)
+        },
+        budget: { months, categories }
+      };
+    }
+
+    // =========================================================
+    // CÁLCULOS DE SUELDO Y SINCRONIZACIÓN
+    // =========================================================
+    const salaryInputs = {
+      etiquetaAdicional: document.getElementById('etiquetaAdicional'),
+      conceptoAdicional: document.getElementById('conceptoAdicional'),
+      montoFijo: document.getElementById('montoFijo'),
+      diasNocturnidad: document.getElementById('diasNocturnidad'),
+      valorNocturnidad: document.getElementById('valorNocturnidad'),
+      diasFestivos: document.getElementById('diasFestivos'),
+      valorFestivos: document.getElementById('valorFestivos'),
+      incentivos: document.getElementById('incentivos'),
+      pctIrpf: document.getElementById('pctIrpf'),
+      etiquetaNovia: document.getElementById('etiquetaNovia'),
+      sueldoNovia: document.getElementById('sueldoNovia')
+    };
+
+    function populateSalaryInputs() {
+      const s = state.salary;
+      salaryInputs.etiquetaAdicional.value = s.etiquetaAdicional;
+      salaryInputs.conceptoAdicional.value = safeFloat(s.conceptoAdicional).toFixed(2);
+      salaryInputs.montoFijo.value = safeFloat(s.montoFijo).toFixed(2);
+      salaryInputs.diasNocturnidad.value = safeInt(s.diasNocturnidad);
+      salaryInputs.valorNocturnidad.value = safeFloat(s.valorNocturnidad).toFixed(2);
+      salaryInputs.diasFestivos.value = safeInt(s.diasFestivos);
+      salaryInputs.valorFestivos.value = safeFloat(s.valorFestivos).toFixed(2);
+      salaryInputs.incentivos.value = safeFloat(s.incentivos).toFixed(2);
+      salaryInputs.pctIrpf.value = safeFloat(s.pctIrpf, 18).toFixed(1);
+      salaryInputs.etiquetaNovia.value = s.etiquetaNovia;
+      salaryInputs.sueldoNovia.value = safeFloat(s.sueldoNovia).toFixed(2);
+    }
+
+    function computeSalaryMetrics() {
+      const s = state.salary;
+      const subNocturnidad = round2(s.diasNocturnidad * s.valorNocturnidad);
+      const subFestivos = round2(s.diasFestivos * s.valorFestivos);
+      const adicional = round2(s.conceptoAdicional);
+      const totalBruto = round2(adicional + s.montoFijo + subNocturnidad + subFestivos + s.incentivos);
+
+      const irpf = round2(totalBruto * (s.pctIrpf / 100));
+      const contingencias = round2(totalBruto * (FIXED_RATES.pctContingencias / 100));
+      const desempleo = round2(totalBruto * (FIXED_RATES.pctDesempleo / 100));
+      const formacion = round2(totalBruto * (FIXED_RATES.pctFormacion / 100));
+      const cuotaSocios = round2(FIXED_RATES.cuotaSocios);
+
+      const totalDescuentos = round2(irpf + contingencias + desempleo + formacion + cuotaSocios);
+      const tuNeto = round2(totalBruto - totalDescuentos);
+      const sueldoNovia = round2(s.sueldoNovia);
+      const totalNetoConjunto = round2(tuNeto + sueldoNovia);
+      const activeSyncedIncome = state.incomeMode === 'solo' ? tuNeto : totalNetoConjunto;
+
+      return {
+        subNocturnidad,
+        subFestivos,
+        adicional,
+        totalBruto,
+        irpf,
+        contingencias,
+        desempleo,
+        formacion,
+        cuotaSocios,
+        totalDescuentos,
+        tuNeto,
+        sueldoNovia,
+        totalNetoConjunto,
+        activeSyncedIncome
+      };
+    }
+
+    function updateAllCalculations() {
+      const s = state.salary;
+      const m = computeSalaryMetrics();
+
+      // 1. Subtotales y Total Bruto
+      document.getElementById('subtotalNocturnidad').textContent = formatEuro(m.subNocturnidad);
+      document.getElementById('subtotalFestivos').textContent = formatEuro(m.subFestivos);
+      document.getElementById('totalBrutoDisplay').textContent = formatEuro(m.totalBruto);
+
+      const btnToggleAdic = document.getElementById('btn-toggle-adicional');
+      btnToggleAdic.textContent = m.adicional > 0 ? 'Poner a 0,00 €' : 'Restaurar 573,00 €';
+
+      // 2. Deducciones
+      document.getElementById('montoIrpf').textContent = '− ' + formatEuro(m.irpf);
+      document.getElementById('montoContingencias').textContent = '− ' + formatEuro(m.contingencias);
+      document.getElementById('montoDesempleo').textContent = '− ' + formatEuro(m.desempleo);
+      document.getElementById('montoFormacion').textContent = '− ' + formatEuro(m.formacion);
+      document.getElementById('montoCuotaSocios').textContent = '− ' + formatEuro(m.cuotaSocios);
+      document.getElementById('totalDescuentosDisplay').textContent = formatEuro(m.totalDescuentos);
+
+      // 3. Resumen Liquidación
+      const labelAdic = s.etiquetaAdicional.trim() || 'Adicional';
+      const labelNovia = s.etiquetaNovia.trim() || 'Sueldo de Lis';
+
+      document.getElementById('summaryEtiquetaAdicional').textContent = labelAdic;
+      document.getElementById('summaryBruto').textContent = formatEuro(m.totalBruto);
+      document.getElementById('summaryPctIrpf').textContent = s.pctIrpf.toFixed(1).replace('.', ',');
+      document.getElementById('summaryDescuentos').textContent = '− ' + formatEuro(m.totalDescuentos);
+      document.getElementById('summaryTuNeto').textContent = formatEuro(m.tuNeto);
+      document.getElementById('summaryEtiquetaNovia').textContent = labelNovia;
+      document.getElementById('summarySubEtiquetaNovia').textContent = labelNovia;
+      document.getElementById('summaryNovia').textContent = '+ ' + formatEuro(m.sueldoNovia);
+      document.getElementById('summaryIngresoTotal').textContent = formatEuro(m.totalNetoConjunto);
+
+      // 4. Barra de Distribución
+      const netoPositivo = Math.max(0, m.tuNeto);
+      const totalBarra = round2(netoPositivo + m.sueldoNovia + m.totalDescuentos);
+      const legNoviaRow = document.getElementById('leg-novia-row');
+      document.getElementById('leg-novia-label').textContent = labelNovia;
+      legNoviaRow.style.display = m.sueldoNovia > 0 ? 'flex' : 'none';
+
+      if (totalBarra > 0) {
+        document.getElementById('seg-neto').style.width = ((netoPositivo / totalBarra) * 100).toFixed(2) + '%';
+        document.getElementById('seg-novia').style.width = ((m.sueldoNovia / totalBarra) * 100).toFixed(2) + '%';
+        document.getElementById('seg-desc').style.width = ((m.totalDescuentos / totalBarra) * 100).toFixed(2) + '%';
+      } else {
+        document.getElementById('seg-neto').style.width = '0%';
+        document.getElementById('seg-novia').style.width = '0%';
+        document.getElementById('seg-desc').style.width = '0%';
+      }
+
+      document.getElementById('leg-neto-val').textContent = formatEuro(m.tuNeto);
+      document.getElementById('leg-novia-val').textContent = formatEuro(m.sueldoNovia);
+      document.getElementById('leg-desc-val').textContent = formatEuro(m.totalDescuentos);
+
+      // 5. Sincronización con Presupuesto Mensual
+      document.querySelectorAll('[data-income-mode]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.incomeMode === state.incomeMode);
+      });
+      document.getElementById('budget-synced-income').textContent = formatEuro(m.activeSyncedIncome);
+
+      recalculateMonthly(m.activeSyncedIncome);
+    }
+
+    // Listeners inputs de Sueldo
+    Object.entries(salaryInputs).forEach(([key, el]) => {
+      el.addEventListener('input', () => {
+        if (key === 'etiquetaAdicional' || key === 'etiquetaNovia') {
+          state.salary[key] = el.value;
+        } else if (key === 'diasNocturnidad' || key === 'diasFestivos') {
+          state.salary[key] = safeInt(el.value, 0);
+        } else if (key === 'pctIrpf') {
+          state.salary.pctIrpf = Math.min(100, safeFloat(el.value, 0));
+        } else {
+          state.salary[key] = safeFloat(el.value, 0);
+        }
+        saveState();
+        updateAllCalculations();
+      });
+
+      if (el.type === 'number') {
+        el.addEventListener('blur', () => {
+          if (key === 'diasNocturnidad' || key === 'diasFestivos') {
+            el.value = safeInt(state.salary[key], 0);
+          } else if (key === 'pctIrpf') {
+            el.value = safeFloat(state.salary.pctIrpf, 0).toFixed(1);
+          } else {
+            el.value = safeFloat(state.salary[key], 0).toFixed(2);
+          }
+          saveState();
+          updateAllCalculations();
+        });
+      }
+    });
+
+    // Botones Stepper (− / +)
+    document.querySelectorAll('.stepper-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.dataset.target;
+        const delta = parseInt(btn.dataset.delta, 10);
+        const nextVal = Math.max(0, safeInt(state.salary[targetId], 0) + delta);
+        state.salary[targetId] = nextVal;
+        document.getElementById(targetId).value = nextVal;
+        saveState();
+        updateAllCalculations();
+      });
+    });
+
+    // Alternar Adicional 0,00 € / 573,00 €
+    document.getElementById('btn-toggle-adicional').addEventListener('click', () => {
+      const next = state.salary.conceptoAdicional > 0 ? 0.00 : 573.00;
+      state.salary.conceptoAdicional = next;
+      salaryInputs.conceptoAdicional.value = next.toFixed(2);
+      saveState();
+      updateAllCalculations();
+    });
+
+    // Copiar desglose
+    document.getElementById('btn-copy-summary').addEventListener('click', () => {
+      const s = state.salary;
+      const m = computeSalaryMetrics();
+      const labelAdic = s.etiquetaAdicional.trim() || 'Adicional';
+      const labelNovia = s.etiquetaNovia.trim() || 'Sueldo de Lis';
+
+      const text = [
+        'RESUMEN DE NÓMINA Y TOTAL CONJUNTO',
+        '------------------------------',
+        `• ${labelAdic}: ${formatEuro(s.conceptoAdicional)}`,
+        `• Monto fijo: ${formatEuro(s.montoFijo)}`,
+        `• Nocturnidad (${s.diasNocturnidad}d × ${formatEuro(s.valorNocturnidad)}): ${formatEuro(m.subNocturnidad)}`,
+        `• Festivos (${s.diasFestivos}d × ${formatEuro(s.valorFestivos)}): ${formatEuro(m.subFestivos)}`,
+        `• Incentivos: ${formatEuro(s.incentivos)}`,
+        `TOTAL BRUTO: ${formatEuro(m.totalBruto)}`,
+        '------------------------------',
+        `• IRPF (${s.pctIrpf.toFixed(1)}%): -${formatEuro(m.irpf)}`,
+        `• Contingencias comunes (4,85%): -${formatEuro(m.contingencias)}`,
+        `• Desempleo (1,55%): -${formatEuro(m.desempleo)}`,
+        `• Formación profesional (0,10%): -${formatEuro(m.formacion)}`,
+        `• Cuota socios: -${formatEuro(m.cuotaSocios)}`,
+        `TOTAL DESCUENTOS: -${formatEuro(m.totalDescuentos)}`,
+        `TU SUELDO NETO: ${formatEuro(m.tuNeto)}`,
+        '------------------------------',
+        `(+) ${labelNovia}: ${formatEuro(m.sueldoNovia)}`,
+        `TOTAL NETO CONJUNTO: ${formatEuro(m.totalNetoConjunto)}`
+      ].join('\n');
+
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Desglose copiado al portapapeles');
+      } catch (e) {
+        showToast('No se pudo copiar el texto');
+      }
+      document.body.removeChild(ta);
+    });
+
+    // =========================================================
+    // TABLA PRESUPUESTO MENSUAL
+    // =========================================================
+    function renderMonthlyStructure() {
+      const thead = document.getElementById('monthly-thead');
+      const tbody = document.getElementById('monthly-tbody');
+      const tfoot = document.getElementById('monthly-tfoot');
+
+      let headHtml = '<tr><th>Concepto</th>';
+      state.budget.months.forEach((monthName, mIdx) => {
+        const canDeleteMonth = state.budget.months.length > 1;
+        headHtml += `
+          <th>
+            <div class="cell-head-wrap">
+              <input type="text" class="input-col-name" data-month-idx="${mIdx}" value="${escapeHtml(monthName)}" aria-label="Nombre del mes ${mIdx + 1}" />
+              ${canDeleteMonth ? `<button type="button" class="btn-del-tiny" data-del-month="${mIdx}" title="Eliminar mes" aria-label="Eliminar mes ${escapeHtml(monthName)}">×</button>` : ''}
+            </div>
+          </th>`;
+      });
+      headHtml += '</tr>';
+      thead.innerHTML = headHtml;
+
+      let bodyHtml = '';
+      state.budget.categories.forEach((cat, cIdx) => {
+        const canDeleteCat = state.budget.categories.length > 1;
+        bodyHtml += `<tr>
+          <td>
+            <div class="row-name-wrap">
+              <input type="text" class="input-row-name" data-cat-idx="${cIdx}" value="${escapeHtml(cat.name)}" title="${escapeHtml(cat.name)}" aria-label="Nombre de concepto" />
+              ${canDeleteCat ? `<button type="button" class="btn-del-tiny" data-del-cat="${cIdx}" title="Eliminar concepto" aria-label="Eliminar ${escapeHtml(cat.name)}">×</button>` : ''}
+            </div>
+          </td>`;
+
+        state.budget.months.forEach((mName, mIdx) => {
+          const val = safeFloat(cat.values[mIdx], 0);
+          const zeroClass = val === 0 ? ' is-zero' : '';
+          bodyHtml += `
+            <td style="text-align: right;">
+              <input type="number" step="0.01" min="0" class="input-cell-num tabular${zeroClass}"
+                data-cell-cat="${cIdx}" data-cell-month="${mIdx}"
+                value="${val}" aria-label="${escapeHtml(cat.name)} en ${escapeHtml(mName)}" />
+            </td>`;
+        });
+
+        bodyHtml += '</tr>';
+      });
+      tbody.innerHTML = bodyHtml;
+
+      let footHtml = '<tr class="total-row"><td>TOTAL MES</td>';
+      state.budget.months.forEach((_, mIdx) => {
+        footHtml += `<td class="tabular" id="col-total-${mIdx}">0,00 €</td>`;
+      });
+      footHtml += '</tr>';
+
+      footHtml += '<tr class="net-diff-row"><td>Saldo neto</td>';
+      state.budget.months.forEach((_, mIdx) => {
+        footHtml += `<td class="tabular" id="col-diff-${mIdx}">0,00 €</td>`;
+      });
+      footHtml += '</tr>';
+
+      tfoot.innerHTML = footHtml;
+
+      attachMonthlyListeners();
+      recalculateMonthly(computeSalaryMetrics().activeSyncedIncome);
+    }
+
+    function attachMonthlyListeners() {
+      document.querySelectorAll('[data-month-idx]').forEach(inp => {
+        inp.addEventListener('input', e => {
+          const idx = parseInt(e.target.dataset.monthIdx, 10);
+          state.budget.months[idx] = e.target.value;
+          saveState();
+          recalculateMonthly(computeSalaryMetrics().activeSyncedIncome);
+        });
+      });
+
+      document.querySelectorAll('[data-del-month]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          const idx = parseInt(e.currentTarget.dataset.delMonth, 10);
+          if (state.budget.months.length <= 1) return;
+          const removed = state.budget.months[idx];
+          state.budget.months.splice(idx, 1);
+          state.budget.categories.forEach(cat => cat.values.splice(idx, 1));
+          saveState();
+          renderMonthlyStructure();
+          showToast(`Mes "${removed}" eliminado`);
+        });
+      });
+
+      document.querySelectorAll('[data-cat-idx]').forEach(inp => {
+        inp.addEventListener('input', e => {
+          const idx = parseInt(e.target.dataset.catIdx, 10);
+          state.budget.categories[idx].name = e.target.value;
+          e.target.title = e.target.value;
+          saveState();
+        });
+      });
+
+      document.querySelectorAll('[data-del-cat]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          const idx = parseInt(e.currentTarget.dataset.delCat, 10);
+          if (state.budget.categories.length <= 1) return;
+          const removed = state.budget.categories[idx].name;
+          state.budget.categories.splice(idx, 1);
+          saveState();
+          renderMonthlyStructure();
+          showToast(`Concepto "${removed}" eliminado`);
+        });
+      });
+
+      document.querySelectorAll('[data-cell-cat]').forEach(inp => {
+        inp.addEventListener('input', e => {
+          const cIdx = parseInt(e.target.dataset.cellCat, 10);
+          const mIdx = parseInt(e.target.dataset.cellMonth, 10);
+          const val = safeFloat(e.target.value, 0);
+          state.budget.categories[cIdx].values[mIdx] = val;
+          e.target.classList.toggle('is-zero', val === 0);
+          saveState();
+          recalculateMonthly(computeSalaryMetrics().activeSyncedIncome);
+        });
+
+        inp.addEventListener('blur', e => {
+          const cIdx = parseInt(e.target.dataset.cellCat, 10);
+          const mIdx = parseInt(e.target.dataset.cellMonth, 10);
+          const val = safeFloat(e.target.value, 0);
+          state.budget.categories[cIdx].values[mIdx] = val;
+          e.target.value = Number.isInteger(val) ? val : val.toFixed(2);
+          e.target.classList.toggle('is-zero', val === 0);
+          saveState();
+          recalculateMonthly(computeSalaryMetrics().activeSyncedIncome);
+        });
+      });
+    }
+
+    function recalculateMonthly(syncedIncome) {
+      const numMonths = state.budget.months.length;
+      const monthTotals = new Array(numMonths).fill(0);
+
+      state.budget.categories.forEach(cat => {
+        for (let m = 0; m < numMonths; m++) {
+          monthTotals[m] = round2(monthTotals[m] + round2(safeFloat(cat.values[m], 0)));
+        }
+      });
+
+      let maxVal = -Infinity;
+      let minVal = Infinity;
+      let maxMonth = '';
+      let minMonth = '';
+
+      monthTotals.forEach((tot, mIdx) => {
+        const colEl = document.getElementById(`col-total-${mIdx}`);
+        if (colEl) colEl.textContent = formatEuro(tot);
+
+        const diff = round2(syncedIncome - tot);
+        const diffEl = document.getElementById(`col-diff-${mIdx}`);
+        if (diffEl) {
+          diffEl.textContent = formatSignedEuro(diff);
+          diffEl.className = 'tabular ' + (diff >= 0 ? 'diff-pos' : 'diff-neg');
+        }
+
+        if (tot > maxVal) {
+          maxVal = tot;
+          maxMonth = state.budget.months[mIdx] || `Mes ${mIdx + 1}`;
+        }
+        if (tot < minVal) {
+          minVal = tot;
+          minMonth = state.budget.months[mIdx] || `Mes ${mIdx + 1}`;
+        }
+      });
+
+      document.getElementById('kpi-max').textContent = formatEuro(maxVal === -Infinity ? 0 : maxVal);
+      document.getElementById('kpi-max-mes').textContent = maxMonth || '—';
+      document.getElementById('kpi-min').textContent = formatEuro(minVal === Infinity ? 0 : minVal);
+      document.getElementById('kpi-min-mes').textContent = minMonth || '—';
+    }
+
+    // Añadir mes
+    document.getElementById('btn-add-month').addEventListener('click', () => {
+      const nextIdx = state.budget.months.length;
+      const suggested = MONTH_SUGGESTIONS[nextIdx] || `Mes ${nextIdx + 1}`;
+      state.budget.months.push(suggested);
+      state.budget.categories.forEach(cat => cat.values.push(0));
+      saveState();
+      renderMonthlyStructure();
+      showToast(`Mes "${suggested}" añadido`);
+    });
+
+    // Añadir concepto
+    document.getElementById('btn-add-concept').addEventListener('click', () => {
+      state.budget.categories.push({
+        name: `Concepto ${state.budget.categories.length + 1}`,
+        values: new Array(state.budget.months.length).fill(0)
+      });
+      saveState();
+      renderMonthlyStructure();
+      showToast('Nuevo concepto añadido');
+    });
+
+    // =========================================================
+    // NAVEGACIÓN, SELECTOR DE INGRESO Y PERSISTENCIA GLOBAL
+    // =========================================================
+    function switchTab(tabName) {
+      state.activeTab = tabName === 'presupuesto' ? 'presupuesto' : 'sueldo';
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === state.activeTab;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+
+      document.getElementById('tab-sueldo').classList.toggle('hidden', state.activeTab !== 'sueldo');
+      document.getElementById('tab-presupuesto').classList.toggle('hidden', state.activeTab !== 'presupuesto');
+      saveState();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.querySelectorAll('[data-income-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.incomeMode = btn.dataset.incomeMode === 'solo' ? 'solo' : 'conjunto';
+        saveState();
+        updateAllCalculations();
+      });
+    });
+
+    document.getElementById('btn-save-base').addEventListener('click', () => {
+      try {
+        localStorage.setItem(STORAGE_BASE_KEY, JSON.stringify(state));
+        showToast('Configuración completa guardada como tu base');
+      } catch (e) {
+        showToast('No se pudo guardar en el navegador');
+      }
+    });
+
+    document.getElementById('btn-load-base').addEventListener('click', () => {
+      try {
+        const savedBase = localStorage.getItem(STORAGE_BASE_KEY);
+        if (!savedBase) {
+          showToast('Aún no has guardado ninguna base personalizada');
+          return;
+        }
+        state = normalizeState(JSON.parse(savedBase));
+        saveState();
+        hydrateFullUI();
+        showToast('Base personalizada cargada');
+      } catch (e) {
+        showToast('Error al cargar la base guardada');
+      }
+    });
+
+    document.getElementById('btn-reset-orig').addEventListener('click', () => {
+      state = cloneData(ORIGINAL_STATE);
+      saveState();
+      hydrateFullUI();
+      showToast('Valores originales restaurados');
+    });
+
+    function hydrateFullUI() {
+      populateSalaryInputs();
+      renderMonthlyStructure();
+      updateAllCalculations();
+      switchTab(state.activeTab);
+    }
+
+    // Inicialización al cargar la página
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const saved = localStorage.getItem(STORAGE_CURRENT_KEY);
+        if (saved) {
+          state = normalizeState(JSON.parse(saved));
+        } else {
+          state = cloneData(ORIGINAL_STATE);
+        }
+      } catch (e) {
+        state = cloneData(ORIGINAL_STATE);
+      }
+      hydrateFullUI();
+    });
+  </script>
+</body>
+</html>

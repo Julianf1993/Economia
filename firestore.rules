@@ -1,0 +1,432 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHouseholdCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 32 && code.matches('^[A-Za-z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isHouseholdMember(householdId) {
+      return isSignedIn() &&
+             isValidHouseholdCode(householdId) &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)/profile/settings) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)/profile/settings).data.householdCode == householdId;
+    }
+
+    function isValidProfileSettings(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             data.householdCode is string &&
+             (data.householdCode == '' || isValidHouseholdCode(data.householdCode));
+    }
+
+    function isValidSalary(s) {
+      return s is map &&
+             s.keys().hasAll([
+               'etiquetaAdicional', 'conceptoAdicional', 'montoFijo',
+               'diasNocturnidad', 'valorNocturnidad', 'diasFestivos',
+               'valorFestivos', 'incentivos', 'pctIrpf',
+               'etiquetaNovia', 'sueldoNovia'
+             ]) &&
+             s.keys().hasOnly([
+               'etiquetaAdicional', 'conceptoAdicional', 'montoFijo',
+               'diasNocturnidad', 'valorNocturnidad', 'diasFestivos',
+               'valorFestivos', 'incentivos', 'pctIrpf',
+               'etiquetaNovia', 'sueldoNovia'
+             ]) &&
+             s.etiquetaAdicional is string && s.etiquetaAdicional.size() <= 60 &&
+             s.conceptoAdicional is number && s.conceptoAdicional >= 0 && s.conceptoAdicional <= 1000000 &&
+             s.montoFijo is number && s.montoFijo >= 0 && s.montoFijo <= 1000000 &&
+             s.diasNocturnidad is int && s.diasNocturnidad >= 0 && s.diasNocturnidad <= 365 &&
+             s.valorNocturnidad is number && s.valorNocturnidad >= 0 && s.valorNocturnidad <= 100000 &&
+             s.diasFestivos is int && s.diasFestivos >= 0 && s.diasFestivos <= 365 &&
+             s.valorFestivos is number && s.valorFestivos >= 0 && s.valorFestivos <= 100000 &&
+             s.incentivos is number && s.incentivos >= 0 && s.incentivos <= 1000000 &&
+             s.pctIrpf is number && s.pctIrpf >= 0 && s.pctIrpf <= 100 &&
+             s.etiquetaNovia is string && s.etiquetaNovia.size() <= 60 &&
+             s.sueldoNovia is number && s.sueldoNovia >= 0 && s.sueldoNovia <= 1000000;
+    }
+
+    function isValidEarningsList(list) {
+      return list is list &&
+             list.size() <= 30 &&
+             (list.size() == 0 || (
+               list[0] is map &&
+               list[0].keys().hasAll(['name', 'type', 'amount', 'quantity', 'rate']) &&
+               list[0].keys().hasOnly(['name', 'type', 'amount', 'quantity', 'rate']) &&
+               list[0].name is string && list[0].name.size() <= 60 &&
+               list[0].type is string && list[0].type in ['fixed', 'quantity_rate'] &&
+               list[0].amount is number && list[0].amount >= 0 && list[0].amount <= 1000000 &&
+               list[0].quantity is int && list[0].quantity >= 0 && list[0].quantity <= 1000 &&
+               list[0].rate is number && list[0].rate >= 0 && list[0].rate <= 100000
+             ));
+    }
+
+    function isValidDeductionsList(list) {
+      return list is list &&
+             list.size() <= 30 &&
+             (list.size() == 0 || (
+               list[0] is map &&
+               list[0].keys().hasAll(['name', 'type', 'value']) &&
+               list[0].keys().hasOnly(['name', 'type', 'value']) &&
+               list[0].name is string && list[0].name.size() <= 60 &&
+               list[0].type is string && list[0].type in ['percentage', 'fixed'] &&
+               list[0].value is number && list[0].value >= 0 &&
+               (list[0].type == 'fixed' ? list[0].value <= 1000000 : list[0].value <= 100)
+             ));
+    }
+
+    function isValidPartnerSalariesList(list) {
+      return list is list &&
+             list.size() <= 20 &&
+             (list.size() == 0 || (
+               list[0] is map &&
+               list[0].keys().hasAll(['name', 'amount']) &&
+               list[0].keys().hasOnly(['name', 'amount']) &&
+               list[0].name is string && list[0].name.size() <= 60 &&
+               list[0].amount is number && list[0].amount >= 0 && list[0].amount <= 1000000
+             ));
+    }
+
+    function isValidCategorySubItemsList(list) {
+      return list is list &&
+             list.size() <= 40 &&
+             (list.size() == 0 || (
+               list[0] is map &&
+               list[0].keys().hasAll(['name', 'values']) &&
+               list[0].keys().hasOnly(['name', 'values']) &&
+               list[0].name is string && list[0].name.size() <= 60 &&
+               list[0].values is list && list[0].values.size() <= 24
+             ));
+    }
+
+    function isValidFinanceConfigBody(data) {
+      return data.incomeMode is string && data.incomeMode in ['conjunto', 'solo'] &&
+             isValidSalary(data.salary) &&
+             (!('earnings' in data) || isValidEarningsList(data.earnings)) &&
+             (!('deductions' in data) || isValidDeductionsList(data.deductions)) &&
+             (!('partnerSalaries' in data) || isValidPartnerSalariesList(data.partnerSalaries)) &&
+             data.months is list && data.months.size() >= 1 && data.months.size() <= 24 &&
+             data.months[0] is string && data.months[0].size() <= 40 &&
+             data.categories is list && data.categories.size() >= 1 && data.categories.size() <= 50 &&
+             data.categories[0] is map &&
+             data.categories[0].keys().hasAll(['name', 'values']) &&
+             data.categories[0].keys().hasOnly(['name', 'values', 'subItems']) &&
+             data.categories[0].name is string && data.categories[0].name.size() <= 60 &&
+             data.categories[0].values is list && data.categories[0].values.size() <= 24 &&
+             (!('subItems' in data.categories[0]) || isValidCategorySubItemsList(data.categories[0].subItems));
+    }
+
+    function isValidFinanceConfig(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             isValidFinanceConfigBody(data);
+    }
+
+    function isValidHouseholdFinanceConfig(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidFinanceConfigBody(data);
+    }
+
+    function isValidPayslipBody(data) {
+      return data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160 &&
+             data.periodLabel is string && data.periodLabel.size() >= 1 && data.periodLabel.size() <= 80 &&
+             data.grossSalary is number && data.grossSalary >= 0 && data.grossSalary <= 1000000 &&
+             data.irpfRateApplied is number && data.irpfRateApplied >= 0 && data.irpfRateApplied <= 100 &&
+             data.irpfWithheldAmount is number && data.irpfWithheldAmount >= 0 && data.irpfWithheldAmount <= 1000000 &&
+             data.socialSecurityAmount is number && data.socialSecurityAmount >= 0 && data.socialSecurityAmount <= 1000000 &&
+             data.netSalary is number && data.netSalary >= 0 && data.netSalary <= 1000000 &&
+             data.payPeriodsPerYear is int && data.payPeriodsPerYear >= 1 && data.payPeriodsPerYear <= 24 &&
+             data.notes is string && data.notes.size() <= 500;
+    }
+
+    function isValidPayslip(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             isValidPayslipBody(data);
+    }
+
+    function isValidHouseholdPayslip(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidPayslipBody(data);
+    }
+
+    function isValidSubDebtsList(list) {
+      return list is list &&
+             list.size() <= 40 &&
+             (list.size() == 0 || (
+               list[0] is map &&
+               list[0].keys().hasAll([
+                 'id', 'name', 'remainingAmount', 'originalAmount',
+                 'reductionAmount', 'frequency', 'payDay', 'lastAppliedMonth', 'notes'
+               ]) &&
+               list[0].keys().hasOnly([
+                 'id', 'name', 'remainingAmount', 'originalAmount',
+                 'reductionAmount', 'frequency', 'payDay', 'lastAppliedMonth', 'notes'
+               ]) &&
+               list[0].id is string && list[0].id.size() >= 1 && list[0].id.size() <= 80 &&
+               list[0].name is string && list[0].name.size() >= 1 && list[0].name.size() <= 80 &&
+               list[0].remainingAmount is number && list[0].remainingAmount >= 0 && list[0].remainingAmount <= 10000000 &&
+               list[0].originalAmount is number && list[0].originalAmount >= 0 && list[0].originalAmount <= 10000000 &&
+               list[0].reductionAmount is number && list[0].reductionAmount >= 0 && list[0].reductionAmount <= 10000000 &&
+               list[0].frequency is string && list[0].frequency in ['monthly', 'manual'] &&
+               list[0].payDay is int && list[0].payDay >= 1 && list[0].payDay <= 28 &&
+               list[0].lastAppliedMonth is string && list[0].lastAppliedMonth.matches('^(\\d{4}-\\d{2})?$') &&
+               list[0].notes is string && list[0].notes.size() <= 300
+             ));
+    }
+
+    function isValidDebtBody(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.remainingAmount is number && data.remainingAmount >= 0 && data.remainingAmount <= 10000000 &&
+             data.originalAmount is number && data.originalAmount >= 0 && data.originalAmount <= 10000000 &&
+             data.reductionAmount is number && data.reductionAmount >= 0 && data.reductionAmount <= 10000000 &&
+             data.frequency is string && data.frequency in ['monthly', 'manual'] &&
+             data.payDay is int && data.payDay >= 1 && data.payDay <= 28 &&
+             data.lastAppliedMonth is string && data.lastAppliedMonth.matches('^(\\d{4}-\\d{2})?$') &&
+             data.notes is string && data.notes.size() <= 500 &&
+             (!('subDebts' in data) || isValidSubDebtsList(data.subDebts));
+    }
+
+    function isValidDebt(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             isValidDebtBody(data);
+    }
+
+    function isValidHouseholdDebt(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidDebtBody(data);
+    }
+
+    match /users/{userId}/profile/{docId} {
+      allow get: if isOwner(userId) && docId == 'settings';
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       docId == 'settings' &&
+                       incoming().keys().hasAll(['userId', 'householdCode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'householdCode', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidProfileSettings(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       docId == 'settings' &&
+                       isValidProfileSettings(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['householdCode', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && docId == 'settings';
+    }
+
+    match /users/{userId}/financeConfigs/{configId} {
+      allow get: if isOwner(userId) && isValidId(configId) && configId in ['current', 'base'];
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(configId) &&
+                       configId in ['current', 'base'] &&
+                       incoming().keys().hasAll(['userId', 'incomeMode', 'salary', 'months', 'categories', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'incomeMode', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidFinanceConfig(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(configId) &&
+                       configId in ['current', 'base'] &&
+                       isValidFinanceConfig(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['incomeMode', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(configId) && configId in ['current', 'base'];
+    }
+
+    match /users/{userId}/payslips/{payslipId} {
+      allow get: if isOwner(userId) && isValidId(payslipId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(payslipId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'fileName', 'periodLabel', 'grossSalary',
+                         'irpfRateApplied', 'irpfWithheldAmount', 'socialSecurityAmount',
+                         'netSalary', 'payPeriodsPerYear', 'notes', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'fileName', 'periodLabel', 'grossSalary',
+                         'irpfRateApplied', 'irpfWithheldAmount', 'socialSecurityAmount',
+                         'netSalary', 'payPeriodsPerYear', 'notes', 'createdAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       isValidPayslip(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(payslipId) &&
+                       isValidPayslip(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'fileName', 'periodLabel', 'grossSalary',
+                         'irpfRateApplied', 'irpfWithheldAmount', 'socialSecurityAmount',
+                         'netSalary', 'payPeriodsPerYear', 'notes'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(payslipId);
+    }
+
+    match /users/{userId}/debts/{debtId} {
+      allow get: if isOwner(userId) && isValidId(debtId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(debtId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'remainingAmount', 'originalAmount',
+                         'reductionAmount', 'frequency', 'payDay', 'lastAppliedMonth',
+                         'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'remainingAmount', 'originalAmount',
+                         'reductionAmount', 'frequency', 'payDay', 'lastAppliedMonth',
+                         'notes', 'subDebts', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidDebt(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(debtId) &&
+                       isValidDebt(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'remainingAmount', 'originalAmount', 'reductionAmount',
+                         'frequency', 'payDay', 'lastAppliedMonth', 'notes', 'subDebts', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(debtId);
+    }
+
+    match /households/{householdId}/financeConfigs/{configId} {
+      allow get: if isHouseholdMember(householdId) && isValidId(configId) && configId in ['current', 'base'];
+      allow list: if isHouseholdMember(householdId);
+
+      allow create: if isHouseholdMember(householdId) &&
+                       isValidId(configId) &&
+                       configId in ['current', 'base'] &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'incomeMode', 'salary', 'months', 'categories', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'incomeMode', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidHouseholdFinanceConfig(incoming());
+
+      allow update: if isHouseholdMember(householdId) &&
+                       isValidId(configId) &&
+                       configId in ['current', 'base'] &&
+                       isValidHouseholdFinanceConfig(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['incomeMode', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'updatedAt']);
+
+      allow delete: if isHouseholdMember(householdId) && isValidId(configId) && configId in ['current', 'base'];
+    }
+
+    match /households/{householdId}/payslips/{payslipId} {
+      allow get: if isHouseholdMember(householdId) && isValidId(payslipId);
+      allow list: if isHouseholdMember(householdId);
+
+      allow create: if isHouseholdMember(householdId) &&
+                       isValidId(payslipId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'fileName', 'periodLabel', 'grossSalary',
+                         'irpfRateApplied', 'irpfWithheldAmount', 'socialSecurityAmount',
+                         'netSalary', 'payPeriodsPerYear', 'notes', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'fileName', 'periodLabel', 'grossSalary',
+                         'irpfRateApplied', 'irpfWithheldAmount', 'socialSecurityAmount',
+                         'netSalary', 'payPeriodsPerYear', 'notes', 'createdAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       isValidHouseholdPayslip(incoming());
+
+      allow update: if isHouseholdMember(householdId) &&
+                       isValidId(payslipId) &&
+                       isValidHouseholdPayslip(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'fileName', 'periodLabel', 'grossSalary',
+                         'irpfRateApplied', 'irpfWithheldAmount', 'socialSecurityAmount',
+                         'netSalary', 'payPeriodsPerYear', 'notes'
+                       ]);
+
+      allow delete: if isHouseholdMember(householdId) && isValidId(payslipId);
+    }
+
+    match /households/{householdId}/debts/{debtId} {
+      allow get: if isHouseholdMember(householdId) && isValidId(debtId);
+      allow list: if isHouseholdMember(householdId);
+
+      allow create: if isHouseholdMember(householdId) &&
+                       isValidId(debtId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'remainingAmount', 'originalAmount',
+                         'reductionAmount', 'frequency', 'payDay', 'lastAppliedMonth',
+                         'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'remainingAmount', 'originalAmount',
+                         'reductionAmount', 'frequency', 'payDay', 'lastAppliedMonth',
+                         'notes', 'subDebts', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidHouseholdDebt(incoming());
+
+      allow update: if isHouseholdMember(householdId) &&
+                       isValidId(debtId) &&
+                       isValidHouseholdDebt(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'remainingAmount', 'originalAmount', 'reductionAmount',
+                         'frequency', 'payDay', 'lastAppliedMonth', 'notes', 'subDebts', 'updatedAt'
+                       ]);
+
+      allow delete: if isHouseholdMember(householdId) && isValidId(debtId);
+    }
+  }
+}

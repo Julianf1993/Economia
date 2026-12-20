@@ -1,0 +1,6 @@
+{
+  "name": "Finanzas",
+  "description": "Calculadora de sueldo sincronizada con tu presupuesto mensual",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

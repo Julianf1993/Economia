@@ -1,0 +1,198 @@
+{
+  "entities": {
+    "SalaryConfig": {
+      "title": "SalaryConfig",
+      "description": "Configuración de devengos, IRPF e ingreso adicional de pareja",
+      "type": "object",
+      "properties": {
+        "etiquetaAdicional": { "type": "string", "description": "Nombre del concepto adicional tributable" },
+        "conceptoAdicional": { "type": "number", "description": "Importe bruto adicional" },
+        "montoFijo": { "type": "number", "description": "Salario base mensual garantizado" },
+        "diasNocturnidad": { "type": "integer", "description": "Días de nocturnidad trabajados" },
+        "valorNocturnidad": { "type": "number", "description": "Tarifa por día de nocturnidad" },
+        "diasFestivos": { "type": "integer", "description": "Días festivos trabajados" },
+        "valorFestivos": { "type": "number", "description": "Tarifa por día festivo" },
+        "incentivos": { "type": "number", "description": "Plus variable o productividad mensual" },
+        "pctIrpf": { "type": "number", "description": "Porcentaje de retención IRPF (compatibilidad)" },
+        "etiquetaNovia": { "type": "string", "description": "Nombre del segundo ingreso neto" },
+        "sueldoNovia": { "type": "number", "description": "Importe neto mensual del segundo ingreso" }
+      },
+      "required": [
+        "etiquetaAdicional", "conceptoAdicional", "montoFijo",
+        "diasNocturnidad", "valorNocturnidad", "diasFestivos",
+        "valorFestivos", "incentivos", "pctIrpf",
+        "etiquetaNovia", "sueldoNovia"
+      ]
+    },
+    "EarningItem": {
+      "title": "EarningItem",
+      "description": "Devengo configurable en importe fijo o cantidad por tarifa",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Nombre del devengo" },
+        "type": { "type": "string", "enum": ["fixed", "quantity_rate"], "description": "Tipo de cálculo: importe fijo o cantidad por tarifa" },
+        "amount": { "type": "number", "description": "Importe bruto fijo en euros" },
+        "quantity": { "type": "integer", "description": "Cantidad (días, horas o unidades)" },
+        "rate": { "type": "number", "description": "Tarifa por unidad en euros" }
+      },
+      "required": ["name", "type", "amount", "quantity", "rate"]
+    },
+    "DeductionItem": {
+      "title": "DeductionItem",
+      "description": "Deducción configurable porcentual sobre bruto o cuota fija en euros",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Nombre de la deducción" },
+        "type": { "type": "string", "enum": ["percentage", "fixed"], "description": "Tipo de cálculo: porcentaje o cuota fija" },
+        "value": { "type": "number", "description": "Porcentaje (0-100) o importe fijo en euros" }
+      },
+      "required": ["name", "type", "value"]
+    },
+    "PartnerSalaryItem": {
+      "title": "PartnerSalaryItem",
+      "description": "Nómina adicional neta mensual que suma al ingreso conjunto",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Nombre de la persona o nómina adicional" },
+        "amount": { "type": "number", "description": "Importe neto mensual en euros" }
+      },
+      "required": ["name", "amount"]
+    },
+    "BudgetCategory": {
+      "title": "BudgetCategory",
+      "description": "Categoría de gasto mensual con importes por mes",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Nombre del concepto de presupuesto" },
+        "values": { "type": "array", "description": "Importes mensuales alineados con la lista de meses" }
+      },
+      "required": ["name", "values"]
+    },
+    "FinanceConfig": {
+      "title": "FinanceConfig",
+      "description": "Estado completo de calculadora de sueldo y presupuesto mensual (actual o base guardada)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID del usuario autenticado propietario" },
+        "incomeMode": { "type": "string", "enum": ["conjunto", "solo"], "description": "Modo de ingreso sincronizado al presupuesto" },
+        "salary": { "$ref": "#/entities/SalaryConfig", "description": "Datos de compatibilidad e ingreso conjunto" },
+        "earnings": { "type": "array", "description": "Lista editable de devengos brutos (fijos o cantidad × tarifa)" },
+        "deductions": { "type": "array", "description": "Lista editable de deducciones porcentuales o fijas" },
+        "partnerSalaries": { "type": "array", "description": "Lista editable de nóminas adicionales netas" },
+        "months": { "type": "array", "description": "Lista ordenada de nombres de meses" },
+        "categories": { "type": "array", "description": "Lista de categorías de presupuesto" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Fecha de creación (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Fecha de última actualización (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "incomeMode", "salary", "months", "categories", "createdAt", "updatedAt"]
+    },
+    "PayslipRecord": {
+      "title": "PayslipRecord",
+      "description": "Nómina subida y analizada con sus importes brutos, retención de IRPF y cotización a la Seguridad Social",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID del usuario autenticado propietario" },
+        "fileName": { "type": "string", "description": "Nombre del archivo PDF o imagen subido" },
+        "periodLabel": { "type": "string", "description": "Mes y año detectados en la nómina" },
+        "grossSalary": { "type": "number", "description": "Total devengado / salario bruto en euros" },
+        "irpfRateApplied": { "type": "number", "description": "Porcentaje de IRPF aplicado en la nómina (0-100)" },
+        "irpfWithheldAmount": { "type": "number", "description": "Importe retenido de IRPF en euros" },
+        "socialSecurityAmount": { "type": "number", "description": "Cotizaciones a la Seguridad Social a cargo del trabajador en euros" },
+        "netSalary": { "type": "number", "description": "Líquido total a percibir en euros" },
+        "payPeriodsPerYear": { "type": "integer", "description": "Pagas anuales estimadas (12 o 14)" },
+        "notes": { "type": "string", "description": "Observaciones extraídas de la nómina" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Fecha de creación (FieldValue.serverTimestamp())" }
+      },
+      "required": [
+        "userId", "fileName", "periodLabel", "grossSalary",
+        "irpfRateApplied", "irpfWithheldAmount", "socialSecurityAmount",
+        "netSalary", "payPeriodsPerYear", "notes", "createdAt"
+      ]
+    },
+    "UserProfileSettings": {
+      "title": "UserProfileSettings",
+      "description": "Preferencias de perfil del usuario autenticado incluyendo el código de espacio compartido activo",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID del usuario autenticado propietario" },
+        "householdCode": { "type": "string", "description": "Código de hogar activo (vacío en modo individual)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Fecha de creación (serverTimestamp)" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Fecha de actualización (serverTimestamp)" }
+      },
+      "required": ["userId", "householdCode", "createdAt", "updatedAt"]
+    },
+    "SubDebtItem": {
+      "title": "SubDebtItem",
+      "description": "Concepto o sub-deuda dentro de una deuda general que se cancela en un momento distinto y reduce el total general",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Identificador único de la sub-deuda" },
+        "name": { "type": "string", "description": "Nombre del concepto o sub-deuda" },
+        "remainingAmount": { "type": "number", "description": "Saldo pendiente actual en euros" },
+        "originalAmount": { "type": "number", "description": "Importe inicial o de referencia en euros" },
+        "reductionAmount": { "type": "number", "description": "Cantidad que se descuenta en cada cuota o reducción" },
+        "frequency": { "type": "string", "enum": ["monthly", "manual"], "description": "Reducción automática mensual o manual de un toque" },
+        "payDay": { "type": "integer", "description": "Día del mes (1-28) en el que se aplica la reducción mensual automática" },
+        "lastAppliedMonth": { "type": "string", "description": "Último mes aplicado en formato YYYY-MM o vacío" },
+        "notes": { "type": "string", "description": "Notas u observaciones opcionales" }
+      },
+      "required": [
+        "id", "name", "remainingAmount", "originalAmount", "reductionAmount",
+        "frequency", "payDay", "lastAppliedMonth", "notes"
+      ]
+    },
+    "DebtItem": {
+      "title": "DebtItem",
+      "description": "Deuda registrada con saldo pendiente, importe de reducción periódica o manual, configuración editable y desglose opcional en sub-deudas",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID del usuario autenticado propietario o creador" },
+        "name": { "type": "string", "description": "Nombre de la deuda o préstamo" },
+        "remainingAmount": { "type": "number", "description": "Saldo pendiente actual en euros (o suma automática si tiene sub-deudas)" },
+        "originalAmount": { "type": "number", "description": "Importe inicial o total de referencia para la barra de progreso" },
+        "reductionAmount": { "type": "number", "description": "Cantidad que se descuenta en cada cuota o reducción" },
+        "frequency": { "type": "string", "enum": ["monthly", "manual"], "description": "Reducción automática mensual o manual de un toque" },
+        "payDay": { "type": "integer", "description": "Día del mes (1-28) en el que se aplica la reducción mensual automática" },
+        "lastAppliedMonth": { "type": "string", "description": "Último mes aplicado en formato YYYY-MM o vacío" },
+        "notes": { "type": "string", "description": "Notas u observaciones opcionales" },
+        "subDebts": { "type": "array", "description": "Lista opcional de sub-deudas desglosadas dentro de esta deuda general" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Fecha de creación (serverTimestamp)" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Fecha de última actualización (serverTimestamp)" }
+      },
+      "required": [
+        "userId", "name", "remainingAmount", "originalAmount", "reductionAmount",
+        "frequency", "payDay", "lastAppliedMonth", "notes", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfileSettings" },
+      "description": "Configuración de perfil del usuario ('settings' con el código de hogar activo)"
+    },
+    "/users/{userId}/financeConfigs/{configId}": {
+      "schema": { "$ref": "#/entities/FinanceConfig" },
+      "description": "Configuración financiera del usuario ('current' para estado vivo y 'base' para plantilla base guardada)"
+    },
+    "/users/{userId}/payslips/{payslipId}": {
+      "schema": { "$ref": "#/entities/PayslipRecord" },
+      "description": "Historial de nóminas analizadas del usuario para calcular el IRPF recomendado de la Renta"
+    },
+    "/users/{userId}/debts/{debtId}": {
+      "schema": { "$ref": "#/entities/DebtItem" },
+      "description": "Registro individual de deudas con reducción automática mensual o manual"
+    },
+    "/households/{householdId}/financeConfigs/{configId}": {
+      "schema": { "$ref": "#/entities/FinanceConfig" },
+      "description": "Configuración financiera compartida del hogar ('current' y 'base')"
+    },
+    "/households/{householdId}/payslips/{payslipId}": {
+      "schema": { "$ref": "#/entities/PayslipRecord" },
+      "description": "Historial compartido de nóminas del hogar"
+    },
+    "/households/{householdId}/debts/{debtId}": {
+      "schema": { "$ref": "#/entities/DebtItem" },
+      "description": "Registro compartido de deudas del hogar con reducción automática mensual o manual"
+    }
+  }
+}

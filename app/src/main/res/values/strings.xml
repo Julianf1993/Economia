@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">Finanzas</string>
+    <string name="brand_title">Finanzas Personales</string>
+    <string name="brand_subtitle">Calculadora de sueldo y presupuesto sincronizados</string>
+
+    <string name="tab_salary">1. Sueldo</string>
+    <string name="tab_budget">2. Presupuesto</string>
+    <string name="tab_payslips">3. Nóminas</string>
+
+    <string name="action_undo">Deshacer</string>
+    <string name="action_settings">Ajustes y personalización</string>
+    <string name="action_save_base">Guardar como mi base</string>
+    <string name="action_load_base">Cargar mi base</string>
+    <string name="action_restore_original">Restaurar valores originales</string>
+    <string name="action_sign_out">Cerrar sesión</string>
+
+    <string name="auth_title">Finanzas Personales</string>
+    <string name="auth_subtitle">Calcula tu nómina neta y sincroniza tu presupuesto mensual de forma segura en la nube.</string>
+    <string name="auth_button_google">Iniciar sesión con Google</string>
+    <string name="auth_error_generic">No se pudo iniciar sesión. Inténtalo de nuevo.</string>
+
+    <string name="salary_earnings_title">Devengos (Ingresos Brutos)</string>
+    <string name="salary_deductions_title">Deducciones</string>
+    <string name="salary_partner_title">Nóminas adicionales</string>
+    <string name="salary_summary_title">Resumen de Liquidación</string>
+
+    <string name="budget_synced_income_title">Ingreso neto mensual sincronizado</string>
+    <string name="budget_live_badge">En vivo desde Sueldo</string>
+    <string name="budget_mode_combined">Total Neto Conjunto</string>
+    <string name="budget_mode_solo">Solo Tu Sueldo Neto</string>
+    <string name="budget_kpi_max">Mes de Mayor Gasto</string>
+    <string name="budget_kpi_min">Mes de Menor Gasto</string>
+    <string name="budget_table_title">Desglose Mensual por Categoría</string>
+    <string name="budget_add_concept">+ Concepto</string>
+    <string name="budget_add_month">+ Mes</string>
+</resources>

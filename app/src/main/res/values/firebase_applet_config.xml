@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-finanzas-7fd30b20-7420-4b77-b3fe-c6d780ff8d7e</string>
+    <string name="recaptcha_site_key" translatable="false">6LcWWUYuAAAAAHzMY5bE0QgHXJa8Hd9slzfp0kwo</string>
+</resources>

@@ -1,0 +1,176 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Core Brand & Semantic Fintech Palette (Indigo & Emerald)
+val IndigoPrimary = Color(0xFF4F46E5)
+val IndigoPrimaryHover = Color(0xFF4338CA)
+val IndigoTintLight = Color(0xFFEEF2FF)
+val IndigoBorderLight = Color(0xFFC7D2FE)
+val IndigoLightDark = Color(0xFF818CF8)
+val IndigoTintDark = Color(0xFF1E1B4B)
+
+val EmeraldAccent = Color(0xFF059669)
+val EmeraldVibrant = Color(0xFF34D399)
+val EmeraldBgLight = Color(0xFFECFDF5)
+val EmeraldBorderLight = Color(0xFFA7F3D0)
+val EmeraldTagBgLight = Color(0xFFD1FAE5)
+val EmeraldBgDark = Color(0xFF064E3B)
+val EmeraldBorderDark = Color(0xFF047857)
+
+val RoseAccent = Color(0xFFE11D48)
+val RoseVibrant = Color(0xFFFB7185)
+val RoseBgLight = Color(0xFFFFF1F2)
+val RoseBgDark = Color(0xFF4C0519)
+
+val VioletAccent = Color(0xFF7C3AED)
+val VioletVibrant = Color(0xFFC084FC)
+val VioletBgLight = Color(0xFFF3E8FF)
+val VioletTextLight = Color(0xFF6D28D9)
+val VioletBgDark = Color(0xFF2E1065)
+
+// Ocean Blue & Cyan Preset
+val OceanPrimaryLight = Color(0xFF0284C7)
+val OceanPrimaryDark = Color(0xFF38BDF8)
+val OceanPrimaryHover = Color(0xFF0369A1)
+val OceanTintLight = Color(0xFFE0F2FE)
+val OceanBorderLight = Color(0xFFBAE6FD)
+val OceanTintDark = Color(0xFF0C4A6E)
+val OceanSecondaryLight = Color(0xFF0D9488)
+val OceanSecondaryDark = Color(0xFF2DD4BF)
+val OceanBgLight = Color(0xFFF0F9FF)
+
+// Forest & Mint Preset
+val ForestPrimaryLight = Color(0xFF15803D)
+val ForestPrimaryDark = Color(0xFF4ADE80)
+val ForestPrimaryHover = Color(0xFF166534)
+val ForestTintLight = Color(0xFFDCFCE7)
+val ForestBorderLight = Color(0xFFBBF7D0)
+val ForestTintDark = Color(0xFF14532D)
+val ForestSecondaryLight = Color(0xFF0F766E)
+val ForestSecondaryDark = Color(0xFF2DD4BF)
+val ForestBgLight = Color(0xFFF2FBF5)
+
+// Violet & Berry Preset
+val BerryPrimaryLight = Color(0xFF7E22CE)
+val BerryPrimaryDark = Color(0xFFC084FC)
+val BerryPrimaryHover = Color(0xFF6B21A8)
+val BerryTintLight = Color(0xFFF3E8FF)
+val BerryBorderLight = Color(0xFFE9D5FF)
+val BerryTintDark = Color(0xFF3B0764)
+val BerrySecondaryLight = Color(0xFFDB2777)
+val BerrySecondaryDark = Color(0xFFF472B6)
+val BerryBgLight = Color(0xFFFAF5FF)
+
+// Amber & Terracotta Preset
+val AmberPrimaryLight = Color(0xFFD97706)
+val AmberPrimaryDark = Color(0xFFFBBF24)
+val AmberPrimaryHover = Color(0xFFB45309)
+val AmberTintLight = Color(0xFFFEF3C7)
+val AmberBorderLight = Color(0xFFFDE68A)
+val AmberTintDark = Color(0xFF451A03)
+val AmberSecondaryLight = Color(0xFF0F766E)
+val AmberSecondaryDark = Color(0xFF2DD4BF)
+val AmberBgLight = Color(0xFFFFFBEB)
+
+// Slate Mono Preset
+val SlatePrimaryLight = Color(0xFF334155)
+val SlatePrimaryDark = Color(0xFFCBD5E1)
+val SlatePrimaryHover = Color(0xFF1E293B)
+val SlateTintLight = Color(0xFFE2E8F0)
+val SlateBorderLight = Color(0xFFCBD5E1)
+val SlateTintDark = Color(0xFF1E293B)
+val SlateSecondaryLight = Color(0xFF0F766E)
+val SlateSecondaryDark = Color(0xFF5EEAD4)
+
+// Crimson & Gold Preset
+val CrimsonPrimaryLight = Color(0xFFBE123C)
+val CrimsonPrimaryDark = Color(0xFFFB7185)
+val CrimsonPrimaryHover = Color(0xFF9F1239)
+val CrimsonTintLight = Color(0xFFFFE4E6)
+val CrimsonBorderLight = Color(0xFFFECDD3)
+val CrimsonTintDark = Color(0xFF4C0519)
+val CrimsonSecondaryLight = Color(0xFFD97706)
+val CrimsonSecondaryDark = Color(0xFFFBBF24)
+val CrimsonBgLight = Color(0xFFFFF1F2)
+
+// Teal & Coral Preset
+val TealPrimaryLight = Color(0xFF0F766E)
+val TealPrimaryDark = Color(0xFF2DD4BF)
+val TealPrimaryHover = Color(0xFF115E59)
+val TealTintLight = Color(0xFFCCFBF1)
+val TealBorderLight = Color(0xFF99F6E4)
+val TealTintDark = Color(0xFF134E4A)
+val TealSecondaryLight = Color(0xFFF43F5E)
+val TealSecondaryDark = Color(0xFFFB7185)
+val TealBgLight = Color(0xFFF0FDFA)
+
+// Rose & Copper Preset
+val RoseCopperPrimaryLight = Color(0xFFBE185D)
+val RoseCopperPrimaryDark = Color(0xFFF472B6)
+val RoseCopperPrimaryHover = Color(0xFF9D174D)
+val RoseCopperTintLight = Color(0xFFFCE7F3)
+val RoseCopperBorderLight = Color(0xFFFBCFE8)
+val RoseCopperTintDark = Color(0xFF500724)
+val RoseCopperSecondaryLight = Color(0xFFC2410C)
+val RoseCopperSecondaryDark = Color(0xFFFB923C)
+val RoseCopperBgLight = Color(0xFFFFF1F2)
+
+// Sunset & Purple Preset
+val SunsetPrimaryLight = Color(0xFF7E22CE)
+val SunsetPrimaryDark = Color(0xFFC084FC)
+val SunsetPrimaryHover = Color(0xFF6B21A8)
+val SunsetTintLight = Color(0xFFF3E8FF)
+val SunsetBorderLight = Color(0xFFE9D5FF)
+val SunsetTintDark = Color(0xFF3B0764)
+val SunsetSecondaryLight = Color(0xFFEA580C)
+val SunsetSecondaryDark = Color(0xFFFB923C)
+val SunsetBgLight = Color(0xFFFAF5FF)
+
+// Cyan & Lime Preset
+val CyanLimePrimaryLight = Color(0xFF0284C7)
+val CyanLimePrimaryDark = Color(0xFF38BDF8)
+val CyanLimePrimaryHover = Color(0xFF0369A1)
+val CyanLimeTintLight = Color(0xFFE0F2FE)
+val CyanLimeBorderLight = Color(0xFFBAE6FD)
+val CyanLimeTintDark = Color(0xFF0C4A6E)
+val CyanLimeSecondaryLight = Color(0xFF65A30D)
+val CyanLimeSecondaryDark = Color(0xFFA3E635)
+val CyanLimeBgLight = Color(0xFFF0F9FF)
+
+// Midnight Electric Preset
+val MidnightPrimaryLight = Color(0xFF1D4ED8)
+val MidnightPrimaryDark = Color(0xFF60A5FA)
+val MidnightPrimaryHover = Color(0xFF1E40AF)
+val MidnightTintLight = Color(0xFFDBEAFE)
+val MidnightBorderLight = Color(0xFFBFDBFE)
+val MidnightTintDark = Color(0xFF1E3A8A)
+val MidnightSecondaryLight = Color(0xFF06B6D4)
+val MidnightSecondaryDark = Color(0xFF22D3EE)
+val MidnightBgLight = Color(0xFFEFF6FF)
+
+// Surfaces & Neutrals
+val PageBgLight = Color(0xFFF4F6F9)
+val CardBgLight = Color(0xFFFFFFFF)
+val SubtleBgLight = Color(0xFFF8FAFC)
+val BorderLight = Color(0xFFE2E8F0)
+val BorderStrongLight = Color(0xFFCBD5E1)
+val TextMainLight = Color(0xFF0F172A)
+val TextMutedLight = Color(0xFF64748B)
+val TextSubtleLight = Color(0xFF94A3B8)
+
+val PageBgDark = Color(0xFF0B1120)
+val CardBgDark = Color(0xFF111827)
+val SubtleBgDark = Color(0xFF1E293B)
+val BorderDark = Color(0xFF1E293B)
+val BorderStrongDark = Color(0xFF334155)
+val TextMainDark = Color(0xFFF8FAFC)
+val TextMutedDark = Color(0xFF94A3B8)
+val TextSubtleDark = Color(0xFF64748B)
+
+// High-Contrast Summary Ledger Card
+val LedgerSlate = Color(0xFF0F172A)
+val LedgerSlateSecondary = Color(0xFF1E293B)
+val LedgerText = Color(0xFFF8FAFC)
+val LedgerTextMuted = Color(0xFFCBD5E1)
+val LedgerIndigoSub = Color(0xFFE0E7FF)

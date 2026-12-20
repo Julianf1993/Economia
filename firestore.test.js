@@ -1,0 +1,657 @@
+const {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds,
+} = require("@firebase/rules-unit-testing");
+const { test, before, after, beforeEach } = require("node:test");
+const fs = require("node:fs");
+
+let testEnv;
+const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
+const ALICE_UID = "alice_123";
+const BOB_UID = "bob_456";
+
+const [emulatorHost, emulatorPortStr] = (
+  process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085"
+).split(":");
+const emulatorPort = parseInt(emulatorPortStr, 10);
+
+function validSalary() {
+  return {
+    etiquetaAdicional: "Adicional",
+    conceptoAdicional: 573.0,
+    montoFijo: 1876.53,
+    diasNocturnidad: 21,
+    valorNocturnidad: 21.15,
+    diasFestivos: 5,
+    valorFestivos: 21.82,
+    incentivos: 367.0,
+    pctIrpf: 18.0,
+    etiquetaNovia: "Sueldo de Lis",
+    sueldoNovia: 0.0,
+  };
+}
+
+function validEarnings() {
+  return [
+    { name: "Adicional", type: "fixed", amount: 573.0, quantity: 0, rate: 0.0 },
+    { name: "Monto fijo", type: "fixed", amount: 1876.53, quantity: 0, rate: 0.0 },
+    { name: "Nocturnidad", type: "quantity_rate", amount: 0.0, quantity: 21, rate: 21.15 },
+    { name: "Festivos", type: "quantity_rate", amount: 0.0, quantity: 5, rate: 21.82 },
+    { name: "Incentivos", type: "fixed", amount: 367.0, quantity: 0, rate: 0.0 },
+  ];
+}
+
+function validDeductions() {
+  return [
+    { name: "IRPF", type: "percentage", value: 18.0 },
+    { name: "Contingencias comunes", type: "percentage", value: 4.85 },
+    { name: "Desempleo", type: "percentage", value: 1.55 },
+    { name: "Formación profesional", type: "percentage", value: 0.1 },
+    { name: "Cuota socios", type: "fixed", value: 135.28 },
+  ];
+}
+
+function validConfigPayload(uid, timestamp = new Date(Date.now() - 5000)) {
+  return {
+    userId: uid,
+    incomeMode: "conjunto",
+    salary: validSalary(),
+    earnings: validEarnings(),
+    deductions: validDeductions(),
+    months: ["Enero", "Febrero", "Marzo", "Abril", "Mayo"],
+    categories: [
+      { name: "Servicios", values: [420, 360, 420, 360, 420] },
+      { name: "Alquiler", values: [1090, 1090, 1090, 1090, 1090] },
+    ],
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
+}
+
+before(async () => {
+  const rules = fs.readFileSync("./firestore.rules", "utf8");
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules,
+      host: emulatorHost,
+      port: emulatorPort,
+    },
+  });
+});
+
+after(async () => {
+  if (testEnv) {
+    await testEnv.cleanup();
+  }
+});
+
+beforeEach(async () => {
+  if (testEnv) {
+    await testEnv.clearFirestore();
+  }
+});
+
+test("Unauthenticated user: cannot read, list, or write financeConfigs", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  await assertFails(
+    unauthDb.collection("users").doc(ALICE_UID).collection("financeConfigs").get()
+  );
+  await assertFails(
+    unauthDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("financeConfigs")
+      .doc("current")
+      .set(validConfigPayload(ALICE_UID))
+  );
+});
+
+test("Authenticated owner: create, list, get, and partial update with custom earnings and deductions succeed", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const created = new Date(Date.now() - 10000);
+  const currentRef = aliceDb
+    .collection("users")
+    .doc(ALICE_UID)
+    .collection("financeConfigs")
+    .doc("current");
+
+  await assertSucceeds(currentRef.set(validConfigPayload(ALICE_UID, created)));
+  await assertSucceeds(currentRef.get());
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("financeConfigs").get()
+  );
+
+  // Partial update adding/removing/editing earnings and deductions
+  await assertSucceeds(
+    currentRef.update({
+      incomeMode: "solo",
+      salary: { ...validSalary(), pctIrpf: 19.5 },
+      earnings: [
+        { name: "Salario base", type: "fixed", amount: 2100.0, quantity: 0, rate: 0.0 },
+        { name: "Horas extra", type: "quantity_rate", amount: 0.0, quantity: 8, rate: 25.0 },
+      ],
+      deductions: [
+        { name: "IRPF", type: "percentage", value: 19.5 },
+        { name: "Seguro médico", type: "fixed", value: 45.0 },
+      ],
+      months: ["Enero", "Febrero", "Marzo"],
+      categories: [{ name: "Alquiler", values: [1100, 1100, 1100] }],
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Empty earnings and deductions lists also permitted
+  await assertSucceeds(
+    currentRef.update({
+      earnings: [],
+      deductions: [],
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+});
+
+test("Security bounds: reject invalid earning/deduction fields, ghost fields, immutable mutation, and invalid bounds", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const created = new Date(Date.now() - 10000);
+  const colRef = aliceDb
+    .collection("users")
+    .doc(ALICE_UID)
+    .collection("financeConfigs");
+
+  // Invalid earning type
+  const badEarnType = validConfigPayload(ALICE_UID, created);
+  badEarnType.earnings = [{ name: "Bonus", type: "hourly", amount: 100, quantity: 0, rate: 0 }];
+  await assertFails(colRef.doc("current").set(badEarnType));
+
+  // Negative earning quantity rejected
+  const badEarnQty = validConfigPayload(ALICE_UID, created);
+  badEarnQty.earnings = [{ name: "Guardias", type: "quantity_rate", amount: 0, quantity: -2, rate: 30 }];
+  await assertFails(colRef.doc("current").set(badEarnQty));
+
+  // Ghost field in earning rejected
+  const ghostEarn = validConfigPayload(ALICE_UID, created);
+  ghostEarn.earnings = [{ name: "Plus", type: "fixed", amount: 50, quantity: 0, rate: 0, extra: 1 }];
+  await assertFails(colRef.doc("current").set(ghostEarn));
+
+  // Invalid deduction type
+  const badDedType = validConfigPayload(ALICE_UID, created);
+  badDedType.deductions = [{ name: "Bad", type: "unknown", value: 10 }];
+  await assertFails(colRef.doc("current").set(badDedType));
+
+  // Percentage deduction > 100 rejected
+  const badDedPct = validConfigPayload(ALICE_UID, created);
+  badDedPct.deductions = [{ name: "IRPF", type: "percentage", value: 120 }];
+  await assertFails(colRef.doc("current").set(badDedPct));
+
+  // Ghost field in deduction rejected
+  const ghostDed = validConfigPayload(ALICE_UID, created);
+  ghostDed.deductions = [{ name: "IRPF", type: "percentage", value: 18, extra: true }];
+  await assertFails(colRef.doc("current").set(ghostDed));
+
+  // Valid create, then try immutable createdAt mutation
+  await assertSucceeds(colRef.doc("current").set(validConfigPayload(ALICE_UID, created)));
+  await assertFails(
+    colRef.doc("current").update({
+      createdAt: new Date(Date.now() - 500),
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+});
+
+test("Cross-user isolation: Bob cannot read, list, update, or delete Alice's financeConfigs", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await context
+      .firestore()
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("financeConfigs")
+      .doc("current")
+      .set(validConfigPayload(ALICE_UID));
+  });
+
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const aliceCol = bobDb
+    .collection("users")
+    .doc(ALICE_UID)
+    .collection("financeConfigs");
+
+  await assertFails(aliceCol.get());
+  await assertFails(aliceCol.doc("current").get());
+  await assertFails(
+    aliceCol.doc("current").update({
+      incomeMode: "solo",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertFails(aliceCol.doc("current").delete());
+});
+
+test("Payslips subcollection: owner create/list/delete allowed, bounds and cross-user isolation enforced", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const now = new Date(Date.now() - 5000);
+
+  const validPayslip = {
+    userId: ALICE_UID,
+    fileName: "nomina_marzo.pdf",
+    periodLabel: "Marzo 2026",
+    grossSalary: 3369.78,
+    irpfRateApplied: 18.0,
+    irpfWithheldAmount: 606.56,
+    socialSecurityAmount: 219.03,
+    netSalary: 2408.91,
+    payPeriodsPerYear: 12,
+    notes: "Pagas prorrateadas",
+    createdAt: now,
+  };
+
+  const alicePayslips = aliceDb
+    .collection("users")
+    .doc(ALICE_UID)
+    .collection("payslips");
+
+  await assertSucceeds(alicePayslips.doc("p_1").set(validPayslip));
+  await assertSucceeds(alicePayslips.get());
+
+  // Reject ghost field
+  await assertFails(
+    alicePayslips.doc("p_ghost").set({ ...validPayslip, extra: "nope" })
+  );
+
+  // Reject IRPF rate > 100
+  await assertFails(
+    alicePayslips.doc("p_bad_rate").set({ ...validPayslip, irpfRateApplied: 110.0 })
+  );
+
+  // Cross-user isolation
+  const bobPayslips = bobDb
+    .collection("users")
+    .doc(ALICE_UID)
+    .collection("payslips");
+  await assertFails(bobPayslips.get());
+  await assertFails(bobPayslips.doc("p_1").delete());
+
+  // Owner delete succeeds
+  await assertSucceeds(alicePayslips.doc("p_1").delete());
+});
+
+test("Household shared space: two members with active householdCode share financeConfigs and payslips; outsiders and exited members are denied", async () => {
+  const CHARLIE_UID = "charlie_789";
+  const HOUSEHOLD_CODE = "HOGAR-9K2M";
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const charlieDb = testEnv.authenticatedContext(CHARLIE_UID).firestore();
+  const now = new Date(Date.now() - 5000);
+
+  // Alice sets her householdCode in users/{uid}/profile/settings
+  const aliceSettingsRef = aliceDb.collection("users").doc(ALICE_UID).collection("profile").doc("settings");
+  await assertSucceeds(
+    aliceSettingsRef.set({
+      userId: ALICE_UID,
+      householdCode: HOUSEHOLD_CODE,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Bob cannot read or write Alice's profile settings
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("profile").doc("settings").get());
+
+  // Invalid short householdCode rejected
+  await assertFails(
+    bobDb.collection("users").doc(BOB_UID).collection("profile").doc("settings").set({
+      userId: BOB_UID,
+      householdCode: "AB",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Alice creates shared household financeConfigs/current and a shared payslip
+  const aliceSharedCfg = aliceDb.collection("households").doc(HOUSEHOLD_CODE).collection("financeConfigs").doc("current");
+  await assertSucceeds(aliceSharedCfg.set(validConfigPayload(ALICE_UID, now)));
+
+  const validPayslip = {
+    userId: ALICE_UID,
+    fileName: "nomina_compartida.pdf",
+    periodLabel: "Abril 2026",
+    grossSalary: 3200.0,
+    irpfRateApplied: 18.0,
+    irpfWithheldAmount: 576.0,
+    socialSecurityAmount: 210.0,
+    netSalary: 2414.0,
+    payPeriodsPerYear: 12,
+    notes: "Compartida",
+    createdAt: now,
+  };
+  await assertSucceeds(
+    aliceDb.collection("households").doc(HOUSEHOLD_CODE).collection("payslips").doc("hp_1").set(validPayslip)
+  );
+
+  // Charlie (without householdCode) is blocked from reading, listing, or writing household data
+  await assertFails(charlieDb.collection("households").doc(HOUSEHOLD_CODE).collection("financeConfigs").doc("current").get());
+  await assertFails(charlieDb.collection("households").doc(HOUSEHOLD_CODE).collection("payslips").get());
+
+  // Bob activates the same householdCode
+  const bobSettingsRef = bobDb.collection("users").doc(BOB_UID).collection("profile").doc("settings");
+  await assertSucceeds(
+    bobSettingsRef.set({
+      userId: BOB_UID,
+      householdCode: HOUSEHOLD_CODE,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Bob can read and update the shared financeConfigs/current and list/add payslips
+  const bobSharedCfg = bobDb.collection("households").doc(HOUSEHOLD_CODE).collection("financeConfigs").doc("current");
+  await assertSucceeds(bobSharedCfg.get());
+  await assertSucceeds(
+    bobSharedCfg.update({
+      incomeMode: "solo",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertSucceeds(bobDb.collection("households").doc(HOUSEHOLD_CODE).collection("payslips").get());
+  await assertSucceeds(
+    bobDb.collection("households").doc(HOUSEHOLD_CODE).collection("payslips").doc("hp_2").set({
+      ...validPayslip,
+      userId: BOB_UID,
+      fileName: "nomina_bob.pdf",
+    })
+  );
+
+  // Bob exits shared space back to individual mode (householdCode: "")
+  await assertSucceeds(
+    bobSettingsRef.update({
+      householdCode: "",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Once exited, Bob immediately loses access to the household
+  await assertFails(bobSharedCfg.get());
+  await assertFails(bobDb.collection("households").doc(HOUSEHOLD_CODE).collection("payslips").get());
+});
+
+test("Debts subcollection: owner CRUD, validation bounds, and cross-user isolation enforced", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const created = new Date(Date.now() - 10000);
+
+  const validDebt = {
+    userId: ALICE_UID,
+    name: "Préstamo coche",
+    remainingAmount: 4500.0,
+    originalAmount: 6000.0,
+    reductionAmount: 250.0,
+    frequency: "monthly",
+    payDay: 5,
+    lastAppliedMonth: "2026-12",
+    notes: "Banco principal",
+    createdAt: created,
+    updatedAt: created,
+  };
+
+  const aliceDebts = aliceDb.collection("users").doc(ALICE_UID).collection("debts");
+
+  await assertSucceeds(aliceDebts.doc("d_1").set(validDebt));
+  await assertSucceeds(aliceDebts.get());
+  await assertSucceeds(
+    aliceDebts.doc("d_1").update({
+      remainingAmount: 4250.0,
+      lastAppliedMonth: "2027-01",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject ghost field
+  await assertFails(aliceDebts.doc("d_ghost").set({ ...validDebt, extra: true }));
+
+  // Reject negative balance
+  await assertFails(aliceDebts.doc("d_neg").set({ ...validDebt, remainingAmount: -10 }));
+
+  // Reject invalid frequency
+  await assertFails(aliceDebts.doc("d_freq").set({ ...validDebt, frequency: "weekly" }));
+
+  // Reject invalid payDay > 28
+  await assertFails(aliceDebts.doc("d_day").set({ ...validDebt, payDay: 31 }));
+
+  // Reject invalid lastAppliedMonth format
+  await assertFails(aliceDebts.doc("d_month").set({ ...validDebt, lastAppliedMonth: "2026/12" }));
+
+  // Reject immutable createdAt mutation
+  await assertFails(
+    aliceDebts.doc("d_1").update({
+      createdAt: new Date(Date.now() - 500),
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Cross-user isolation
+  const bobDebts = bobDb.collection("users").doc(ALICE_UID).collection("debts");
+  await assertFails(bobDebts.get());
+  await assertFails(bobDebts.doc("d_1").delete());
+
+  // Owner delete succeeds
+  await assertSucceeds(aliceDebts.doc("d_1").delete());
+});
+
+test("Household debts: members share CRUD while outsiders and exited members are denied", async () => {
+  const CHARLIE_UID = "charlie_789";
+  const HOUSEHOLD_CODE = "DEUDAS-42A";
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const charlieDb = testEnv.authenticatedContext(CHARLIE_UID).firestore();
+  const now = new Date(Date.now() - 5000);
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("profile").doc("settings").set({
+      userId: ALICE_UID,
+      householdCode: HOUSEHOLD_CODE,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  const bobSettingsRef = bobDb.collection("users").doc(BOB_UID).collection("profile").doc("settings");
+  await assertSucceeds(
+    bobSettingsRef.set({
+      userId: BOB_UID,
+      householdCode: HOUSEHOLD_CODE,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  const sharedDebt = {
+    userId: ALICE_UID,
+    name: "Tarjeta conjunta",
+    remainingAmount: 800.0,
+    originalAmount: 1200.0,
+    reductionAmount: 100.0,
+    frequency: "manual",
+    payDay: 1,
+    lastAppliedMonth: "",
+    notes: "Sin intereses",
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const aliceSharedDebts = aliceDb.collection("households").doc(HOUSEHOLD_CODE).collection("debts");
+  await assertSucceeds(aliceSharedDebts.doc("hd_1").set(sharedDebt));
+
+  // Bob can read and reduce the shared debt created by Alice
+  const bobSharedDebts = bobDb.collection("households").doc(HOUSEHOLD_CODE).collection("debts");
+  await assertSucceeds(bobSharedDebts.get());
+  await assertSucceeds(
+    bobSharedDebts.doc("hd_1").update({
+      remainingAmount: 700.0,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Bob cannot spoof Alice's userId when creating a new household debt
+  await assertFails(
+    bobSharedDebts.doc("hd_spoof").set({ ...sharedDebt, userId: ALICE_UID })
+  );
+
+  // Charlie (outsider) cannot read or write household debts
+  const charlieSharedDebts = charlieDb.collection("households").doc(HOUSEHOLD_CODE).collection("debts");
+  await assertFails(charlieSharedDebts.get());
+  await assertFails(charlieSharedDebts.doc("hd_1").delete());
+
+  // Bob exits household and loses access
+  await assertSucceeds(
+    bobSettingsRef.update({
+      householdCode: "",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  await assertFails(bobSharedDebts.get());
+});
+
+test("Debts subDebts: nested concepts allowed with strict validation", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const created = new Date(Date.now() - 10000);
+  const aliceDebts = aliceDb.collection("users").doc(ALICE_UID).collection("debts");
+
+  const validSub = {
+    id: "sub_1",
+    name: "Móvil financiado",
+    remainingAmount: 300.0,
+    originalAmount: 600.0,
+    reductionAmount: 50.0,
+    frequency: "monthly",
+    payDay: 5,
+    lastAppliedMonth: "2026-12",
+    notes: "Sin intereses",
+  };
+
+  const parentWithSubs = {
+    userId: ALICE_UID,
+    name: "Tarjeta principal",
+    remainingAmount: 500.0,
+    originalAmount: 1000.0,
+    reductionAmount: 100.0,
+    frequency: "monthly",
+    payDay: 5,
+    lastAppliedMonth: "",
+    notes: "Agrupada",
+    subDebts: [validSub],
+    createdAt: created,
+    updatedAt: created,
+  };
+
+  await assertSucceeds(aliceDebts.doc("d_parent").set(parentWithSubs));
+
+  // Update subDebts with empty list allowed
+  await assertSucceeds(
+    aliceDebts.doc("d_parent").update({
+      subDebts: [],
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject ghost field inside subDebt
+  await assertFails(
+    aliceDebts.doc("d_bad_sub").set({
+      ...parentWithSubs,
+      subDebts: [{ ...validSub, extra: true }],
+    })
+  );
+
+  // Reject negative amount inside subDebt
+  await assertFails(
+    aliceDebts.doc("d_neg_sub").set({
+      ...parentWithSubs,
+      subDebts: [{ ...validSub, remainingAmount: -5 }],
+    })
+  );
+
+  // Reject invalid payDay inside subDebt
+  await assertFails(
+    aliceDebts.doc("d_day_sub").set({
+      ...parentWithSubs,
+      subDebts: [{ ...validSub, payDay: 30 }],
+    })
+  );
+});
+
+test("Budget categories subItems: nested concepts allowed with strict validation", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const created = new Date(Date.now() - 10000);
+  const currentRef = aliceDb
+    .collection("users")
+    .doc(ALICE_UID)
+    .collection("financeConfigs")
+    .doc("current");
+
+  const payload = validConfigPayload(ALICE_UID, created);
+  payload.categories = [
+    {
+      name: "Servicios",
+      values: [145, 145, 145, 145, 145],
+      subItems: [
+        { name: "Netflix", values: [15, 15, 15, 15, 15] },
+        { name: "Gimnasio", values: [40, 40, 40, 40, 40] },
+        { name: "Luz", values: [55, 55, 55, 55, 55] },
+        { name: "Gas", values: [35, 35, 35, 35, 35] },
+      ],
+    },
+    { name: "Alquiler", values: [1090, 1090, 1090, 1090, 1090] },
+  ];
+  await assertSucceeds(currentRef.set(payload));
+
+  // Empty subItems list allowed
+  await assertSucceeds(
+    currentRef.update({
+      categories: [{ name: "Servicios", values: [100, 100, 100, 100, 100], subItems: [] }],
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject ghost field inside subItems
+  await assertFails(
+    currentRef.update({
+      categories: [
+        {
+          name: "Servicios",
+          values: [10, 10, 10, 10, 10],
+          subItems: [{ name: "Netflix", values: [10, 10, 10, 10, 10], extra: true }],
+        },
+      ],
+      updatedAt: new Date(Date.now() - 900),
+    })
+  );
+
+  // Reject oversized name inside subItems
+  await assertFails(
+    currentRef.update({
+      categories: [
+        {
+          name: "Servicios",
+          values: [10, 10, 10, 10, 10],
+          subItems: [{ name: "x".repeat(61), values: [10, 10, 10, 10, 10] }],
+        },
+      ],
+      updatedAt: new Date(Date.now() - 800),
+    })
+  );
+
+  // Reject oversized subItems list (> 40)
+  const tooMany = Array.from({ length: 41 }, (_, i) => ({
+    name: `Item ${i}`,
+    values: [1, 1, 1, 1, 1],
+  }));
+  await assertFails(
+    currentRef.update({
+      categories: [
+        { name: "Servicios", values: [41, 41, 41, 41, 41], subItems: tooMany },
+      ],
+      updatedAt: new Date(Date.now() - 700),
+    })
+  );
+});
+
