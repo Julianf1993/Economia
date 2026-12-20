@@ -4113,6 +4113,13 @@
       gap: 0.5rem;
       min-height: 40px;
       width: 100%;
+      white-space: nowrap;
+    }
+
+    .overflow-menu-item svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
     }
 
     .overflow-menu-item:hover {
@@ -4985,11 +4992,6 @@
         <span class="tab-label-full">Deudas</span>
         <span class="tab-label-short">Deudas</span>
       </button>
-      <button class="tab-btn" data-tab="PRESTAMOS" role="tab">
-        <svg class="tab-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.5 1L2 6v2h19V6m-17 4v7h3v-7m4 0v7h3v-7m4 0v7h3v-7M2 22h19v-3H2v3z"/></svg>
-        <span class="tab-label-full">Préstamos</span>
-        <span class="tab-label-short">Prést.</span>
-      </button>
     </div>
   </nav>
 
@@ -5012,9 +5014,6 @@
 
     <!-- TAB 5: DEUDAS -->
     <section id="tab-deudas" class="hidden"></section>
-
-    <!-- TAB 6: PRESTAMOS -->
-    <section id="tab-prestamos" class="hidden"></section>
   </main>
 
   <!-- Hidden file inputs -->
@@ -5169,8 +5168,7 @@
         { key: 'PRESUPUESTO', label: 'Presupuesto', desc: 'Gastos mensuales por categoría' },
         { key: 'NOMINAS', label: 'Nóminas', desc: 'Historial de recibos y análisis IA' },
         { key: 'SIMULADOR', label: 'Simulador', desc: 'Comparar subidas u ofertas' },
-        { key: 'DEUDAS', label: 'Deudas', desc: 'Seguimiento de préstamos y cuotas' },
-        { key: 'PRESTAMOS', label: 'Préstamos', desc: 'Simulador y comparador de préstamos' }
+        { key: 'DEUDAS', label: 'Deudas', desc: 'Seguimiento de préstamos y cuotas' }
       ];
 
       const COMPACT_COLOR_SWATCHES = [
@@ -7415,9 +7413,6 @@
             loanSimulations = applyPendingCollectionOverlay('loans', cloudList, loanSimulations, userId, householdCode)
               .sort((a, b) => (b.updatedAtMillis || b.createdAtMillis || 0) - (a.updatedAtMillis || a.createdAtMillis || 0));
             saveLoanSimulations();
-            if (uiPrefs.activeTab === 'PRESTAMOS') {
-              renderSavedLoanSimulations();
-            }
             if (hasPendingLoans && !collectionsFlushInFlight) {
               flushPendingCollectionOps('loans', householdCode);
             }
@@ -7519,7 +7514,6 @@
           if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
           else if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
           else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
-          else if (uiPrefs.activeTab === 'PRESTAMOS') renderLoansTab();
         }
       }
 
@@ -7685,7 +7679,6 @@
               if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
               else if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
               else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
-              else if (uiPrefs.activeTab === 'PRESTAMOS') renderLoansTab();
               showEntryGate('choose');
               showToast('Sesión cerrada.');
             } catch (err) {
@@ -12187,7 +12180,6 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
             else if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
             else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
-            else if (uiPrefs.activeTab === 'PRESTAMOS') renderLoansTab();
             showToast('Copia JSON importada correctamente');
           } catch (_) {
             showToast('El archivo JSON no tiene un formato válido');
@@ -15306,7 +15298,6 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         document.getElementById('tab-nominas').classList.toggle('hidden', targetTab !== 'NOMINAS');
         document.getElementById('tab-simulador').classList.toggle('hidden', targetTab !== 'SIMULADOR');
         document.getElementById('tab-deudas').classList.toggle('hidden', targetTab !== 'DEUDAS');
-        document.getElementById('tab-prestamos').classList.toggle('hidden', targetTab !== 'PRESTAMOS');
         renderActiveTab();
       }
 
@@ -15361,7 +15352,6 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         else if (uiPrefs.activeTab === 'PRESUPUESTO') renderBudgetTab();
         else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
         else if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
-        else if (uiPrefs.activeTab === 'PRESTAMOS') renderLoansTab();
         else renderPayslipsTab();
       }
 
@@ -15588,7 +15578,6 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                 if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
                 else if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
                 else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
-                else if (uiPrefs.activeTab === 'PRESTAMOS') renderLoansTab();
                 showToast('Datos de invitado restablecidos a 0');
               }
             });
