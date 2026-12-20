@@ -1666,6 +1666,87 @@
       background: var(--bg-subtle);
     }
 
+    .bcat-filter-row {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .bcat-filter-row .input {
+      flex: 1 1 160px;
+      min-height: 36px;
+      padding: 0.3rem 0.6rem;
+      font-size: 0.82rem;
+    }
+
+    .bcat-filter-row select {
+      flex: 0 1 170px;
+      min-height: 36px;
+      padding: 0.3rem 0.5rem;
+      font-size: 0.8rem;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    .bcat-copy-bar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+      padding-top: 0.15rem;
+      border-top: 1px dashed color-mix(in srgb, var(--border) 75%, transparent);
+    }
+
+    .bcat-copy-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .bcat-copy-select {
+      min-height: 30px;
+      padding: 0.15rem 0.4rem;
+      font-size: 0.74rem;
+      font-weight: 600;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      max-width: 118px;
+    }
+
+    .bcat-copy-chip {
+      appearance: none;
+      border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border));
+      background: color-mix(in srgb, var(--primary-tint) 65%, transparent);
+      color: var(--primary);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.24rem 0.55rem;
+      min-height: 30px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .bcat-copy-chip:hover {
+      background: var(--primary-tint);
+    }
+
+    .bcat-empty-search {
+      text-align: center;
+      padding: 0.9rem 0.6rem;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-sm);
+    }
+
     .bcat-del-confirm {
       display: inline-flex;
       align-items: center;
@@ -4589,6 +4670,7 @@
       const KEYS = {
         CURRENT: 'finanzas_app_state_v2',
         CURRENT_PENDING: 'finanzas_app_state_pending_v1',
+        COLLECTION_PENDING: 'finanzas_collection_pending_v1',
         BASE: 'finanzas_app_base_v2',
         PAYSLIPS: 'finanzas_payslips_v2',
         PAYSLIP_BREAKDOWNS: 'finanzas_payslip_breakdowns_v2',
@@ -4944,6 +5026,7 @@
       let syncedFinanceSaveRev = 0;
       let currentCloudWriteInFlight = false;
       let currentCloudWriteQueued = false;
+      let collectionsFlushInFlight = false;
       let lastCloudErrorToastAt = 0;
 
       // =========================================================
@@ -5412,48 +5495,194 @@
         return savedLocal;
       }
 
-      function savePayslips() {
+      function getPendingCollectionsKey(userId) {
+        return getUserStorageKey(KEYS.COLLECTION_PENDING, userId);
+      }
+
+      function readAllPendingCollections(userId) {
+        if (!userId) return { payslips: {}, debts: {}, loans: {} };
         try {
-          if (cloudState.user && cloudState.user.uid) {
-            localStorage.setItem(getUserStorageKey(KEYS.PAYSLIPS, cloudState.user.uid), JSON.stringify(payslips));
-            localStorage.setItem(KEYS.PAYSLIPS, JSON.stringify(payslips));
+          const raw = localStorage.getItem(getPendingCollectionsKey(userId));
+          if (!raw) return { payslips: {}, debts: {}, loans: {} };
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return { payslips: {}, debts: {}, loans: {} };
+          return {
+            payslips: parsed.payslips && typeof parsed.payslips === 'object' ? parsed.payslips : {},
+            debts: parsed.debts && typeof parsed.debts === 'object' ? parsed.debts : {},
+            loans: parsed.loans && typeof parsed.loans === 'object' ? parsed.loans : {}
+          };
+        } catch (_) {
+          return { payslips: {}, debts: {}, loans: {} };
+        }
+      }
+
+      function writeAllPendingCollections(userId, map) {
+        if (!userId) return;
+        try {
+          const hasAny = ['payslips', 'debts', 'loans'].some(col => {
+            const scopes = map[col] || {};
+            return Object.values(scopes).some(b => (b?.upserts?.length || 0) > 0 || (b?.deletes?.length || 0) > 0);
+          });
+          if (hasAny) {
+            localStorage.setItem(getPendingCollectionsKey(userId), JSON.stringify(map));
           } else {
-            localStorage.setItem(KEYS.GUEST_PAYSLIPS, JSON.stringify(payslips));
+            localStorage.removeItem(getPendingCollectionsKey(userId));
           }
         } catch (_) {}
+      }
+
+      function getPendingCollectionBucket(col, userId, householdCode) {
+        const all = readAllPendingCollections(userId);
+        const scopeKey = getFinanceScopeKey(userId, householdCode);
+        const b = all[col]?.[scopeKey];
+        return {
+          upserts: Array.isArray(b?.upserts) ? b.upserts.slice() : [],
+          deletes: Array.isArray(b?.deletes) ? b.deletes.slice() : []
+        };
+      }
+
+      function hasPendingCollectionOps(col, userId, householdCode) {
+        const b = getPendingCollectionBucket(col, userId, householdCode);
+        return b.upserts.length > 0 || b.deletes.length > 0;
+      }
+
+      function hasAnyPendingCollectionOps(userId, householdCode) {
+        if (!userId) return false;
+        return hasPendingCollectionOps('payslips', userId, householdCode)
+          || hasPendingCollectionOps('debts', userId, householdCode)
+          || hasPendingCollectionOps('loans', userId, householdCode);
+      }
+
+      function queueCollectionOp(col, docId, op, userId, householdCode) {
+        if (!userId || !docId || !['payslips', 'debts', 'loans'].includes(col)) return;
+        const safeId = String(docId);
+        const scopeKey = getFinanceScopeKey(userId, householdCode);
+        const all = readAllPendingCollections(userId);
+        if (!all[col][scopeKey]) all[col][scopeKey] = { upserts: [], deletes: [] };
+        const bucket = all[col][scopeKey];
+        bucket.upserts = Array.isArray(bucket.upserts) ? bucket.upserts.filter(x => x !== safeId) : [];
+        bucket.deletes = Array.isArray(bucket.deletes) ? bucket.deletes.filter(x => x !== safeId) : [];
+        if (op === 'upsert') bucket.upserts.push(safeId);
+        else if (op === 'delete') bucket.deletes.push(safeId);
+        writeAllPendingCollections(userId, all);
+      }
+
+      function clearCollectionOp(col, docId, op, userId, householdCode) {
+        if (!userId || !docId || !['payslips', 'debts', 'loans'].includes(col)) return;
+        const safeId = String(docId);
+        const scopeKey = getFinanceScopeKey(userId, householdCode);
+        const all = readAllPendingCollections(userId);
+        const bucket = all[col]?.[scopeKey];
+        if (!bucket) return;
+        if (op === 'upsert' || !op) {
+          bucket.upserts = Array.isArray(bucket.upserts) ? bucket.upserts.filter(x => x !== safeId) : [];
+        }
+        if (op === 'delete' || !op) {
+          bucket.deletes = Array.isArray(bucket.deletes) ? bucket.deletes.filter(x => x !== safeId) : [];
+        }
+        if ((!bucket.upserts || bucket.upserts.length === 0) && (!bucket.deletes || bucket.deletes.length === 0)) {
+          delete all[col][scopeKey];
+        }
+        writeAllPendingCollections(userId, all);
+      }
+
+      function applyPendingCollectionOverlay(col, cloudList, localList, userId, householdCode) {
+        const bucket = getPendingCollectionBucket(col, userId, householdCode);
+        if (bucket.upserts.length === 0 && bucket.deletes.length === 0) return cloudList;
+        const upsertSet = new Set(bucket.upserts);
+        const deleteSet = new Set(bucket.deletes);
+        const localById = new Map();
+        (Array.isArray(localList) ? localList : []).forEach(item => {
+          if (item && item.id) localById.set(String(item.id), item);
+        });
+        const merged = [];
+        const seen = new Set();
+        (Array.isArray(cloudList) ? cloudList : []).forEach(item => {
+          if (!item || !item.id) return;
+          const id = String(item.id);
+          if (deleteSet.has(id)) return;
+          if (upsertSet.has(id) && localById.has(id)) {
+            merged.push(localById.get(id));
+          } else {
+            merged.push(item);
+          }
+          seen.add(id);
+        });
+        bucket.upserts.forEach(id => {
+          if (seen.has(id) || deleteSet.has(id)) return;
+          if (localById.has(id)) {
+            merged.push(localById.get(id));
+            seen.add(id);
+          }
+        });
+        return merged;
+      }
+
+      function savePayslips() {
+        try {
+          const serialized = JSON.stringify(payslips);
+          if (cloudState.user && cloudState.user.uid) {
+            localStorage.setItem(getUserStorageKey(KEYS.PAYSLIPS, cloudState.user.uid), serialized);
+            localStorage.setItem(KEYS.PAYSLIPS, serialized);
+          } else {
+            localStorage.setItem(KEYS.GUEST_PAYSLIPS, serialized);
+          }
+          return true;
+        } catch (err) {
+          console.error('Error guardando nóminas localmente:', err);
+          showToast('No se pudieron guardar las nóminas en este dispositivo');
+          return false;
+        }
       }
 
       function saveDebts() {
         try {
+          const serialized = JSON.stringify(debts);
           if (cloudState.user && cloudState.user.uid) {
-            localStorage.setItem(getUserStorageKey(KEYS.DEBTS, cloudState.user.uid), JSON.stringify(debts));
-            localStorage.setItem(KEYS.DEBTS, JSON.stringify(debts));
+            localStorage.setItem(getUserStorageKey(KEYS.DEBTS, cloudState.user.uid), serialized);
+            localStorage.setItem(KEYS.DEBTS, serialized);
           } else {
-            localStorage.setItem(KEYS.GUEST_DEBTS, JSON.stringify(debts));
+            localStorage.setItem(KEYS.GUEST_DEBTS, serialized);
           }
-        } catch (_) {}
+          return true;
+        } catch (err) {
+          console.error('Error guardando deudas localmente:', err);
+          showToast('No se pudieron guardar las deudas en este dispositivo');
+          return false;
+        }
       }
 
       function saveLoanSimulations() {
         try {
+          const serialized = JSON.stringify(loanSimulations);
           if (cloudState.user && cloudState.user.uid) {
-            localStorage.setItem(getUserStorageKey(KEYS.LOANS, cloudState.user.uid), JSON.stringify(loanSimulations));
-            localStorage.setItem(KEYS.LOANS, JSON.stringify(loanSimulations));
+            localStorage.setItem(getUserStorageKey(KEYS.LOANS, cloudState.user.uid), serialized);
+            localStorage.setItem(KEYS.LOANS, serialized);
           } else {
-            localStorage.setItem(KEYS.GUEST_LOANS, JSON.stringify(loanSimulations));
+            localStorage.setItem(KEYS.GUEST_LOANS, serialized);
           }
-        } catch (_) {}
+          return true;
+        } catch (err) {
+          console.error('Error guardando simulaciones de préstamo localmente:', err);
+          showToast('No se pudieron guardar los préstamos en este dispositivo');
+          return false;
+        }
       }
 
       function savePayslipBreakdowns() {
         try {
+          const serialized = JSON.stringify(payslipBreakdowns);
           if (cloudState.user && cloudState.user.uid) {
-            localStorage.setItem(getUserStorageKey(KEYS.PAYSLIP_BREAKDOWNS, cloudState.user.uid), JSON.stringify(payslipBreakdowns));
-            localStorage.setItem(KEYS.PAYSLIP_BREAKDOWNS, JSON.stringify(payslipBreakdowns));
+            localStorage.setItem(getUserStorageKey(KEYS.PAYSLIP_BREAKDOWNS, cloudState.user.uid), serialized);
+            localStorage.setItem(KEYS.PAYSLIP_BREAKDOWNS, serialized);
           } else {
-            localStorage.setItem(KEYS.GUEST_PAYSLIP_BREAKDOWNS, JSON.stringify(payslipBreakdowns));
+            localStorage.setItem(KEYS.GUEST_PAYSLIP_BREAKDOWNS, serialized);
           }
-        } catch (_) {}
+          return true;
+        } catch (err) {
+          console.error('Error guardando desgloses de nómina localmente:', err);
+          return false;
+        }
       }
 
       function saveAiAuditReport(report) {
@@ -6152,12 +6381,14 @@
       }
 
       async function savePayslipToCloud(record, scopeOverride = null) {
-        if (!fb.ready || !cloudState.user || !fb.db) return;
+        if (!cloudState.user || !record) return false;
         const userId = cloudState.user.uid;
-        const fns = fb.fns;
         const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
-        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
         const safeId = String(record.id || uid('pay')).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120) || `pay_${Date.now()}`;
+        if (scopeOverride === null) queueCollectionOp('payslips', safeId, 'upsert', userId, activeHousehold);
+        if (!fb.ready || !fb.db) return false;
+        const fns = fb.fns;
+        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
         try {
           const docRef = fns.doc(fb.db, ...scopeSegs, 'payslips', safeId);
           await fns.setDoc(docRef, {
@@ -6173,22 +6404,35 @@
             notes: String(record.notes || '').slice(0, 500),
             createdAt: fns.serverTimestamp()
           });
+          if (scopeOverride === null) clearCollectionOp('payslips', safeId, 'upsert', userId, activeHousehold);
+          return true;
         } catch (err) {
           console.error('Error subiendo nómina a Firestore:', err);
-          showToast('Guardada localmente (error al subir a la nube)');
+          const now = Date.now();
+          if (now - lastCloudErrorToastAt > 4000) {
+            lastCloudErrorToastAt = now;
+            showToast('Guardada localmente (error al subir nómina a la nube)');
+          }
+          return false;
         }
       }
 
-      async function deletePayslipFromCloud(payslipId) {
-        if (!fb.ready || !cloudState.user || !fb.db || !payslipId) return;
+      async function deletePayslipFromCloud(payslipId, scopeOverride = null) {
+        if (!cloudState.user || !payslipId) return false;
         const userId = cloudState.user.uid;
+        const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
+        if (!/^[a-zA-Z0-9_-]+$/.test(payslipId)) return false;
+        if (scopeOverride === null) queueCollectionOp('payslips', payslipId, 'delete', userId, activeHousehold);
+        if (!fb.ready || !fb.db) return false;
         const fns = fb.fns;
-        const scopeSegs = getCloudScopeSegments(userId, cloudState.householdCode);
+        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
         try {
-          if (!/^[a-zA-Z0-9_-]+$/.test(payslipId)) return;
           await fns.deleteDoc(fns.doc(fb.db, ...scopeSegs, 'payslips', payslipId));
+          if (scopeOverride === null) clearCollectionOp('payslips', payslipId, 'delete', userId, activeHousehold);
+          return true;
         } catch (err) {
           console.error('Error borrando nómina en Firestore:', err);
+          return false;
         }
       }
 
@@ -6222,70 +6466,115 @@
       }
 
       async function saveDebtToCloud(debt, scopeOverride = null) {
-        if (!fb.ready || !cloudState.user || !fb.db || !debt) return;
+        if (!cloudState.user || !debt) return false;
         const userId = cloudState.user.uid;
-        const fns = fb.fns;
         const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
-        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
         const safeId = String(debt.id || uid('debt')).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120) || `debt_${Date.now()}`;
+        if (scopeOverride === null) queueCollectionOp('debts', safeId, 'upsert', userId, activeHousehold);
+        if (!fb.ready || !fb.db) return false;
+        const fns = fb.fns;
+        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
         const mutable = buildDebtMutablePayload(debt);
         try {
           const docRef = fns.doc(fb.db, ...scopeSegs, 'debts', safeId);
           const known = scopeOverride === null ? debtCloudMeta[safeId] : null;
           let exists = !!known?.exists;
-          if (!known) {
+          suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 1800);
+          if (exists) {
+            try {
+              await fns.updateDoc(docRef, {
+                ...mutable,
+                updatedAt: fns.serverTimestamp()
+              });
+            } catch (updateErr) {
+              const code = String(updateErr?.code || '');
+              const msg = String(updateErr?.message || '').toLowerCase();
+              if (code === 'not-found' || msg.includes('no document to update')) {
+                await fns.setDoc(docRef, {
+                  userId,
+                  ...mutable,
+                  createdAt: fns.serverTimestamp(),
+                  updatedAt: fns.serverTimestamp()
+                });
+              } else {
+                throw updateErr;
+              }
+            }
+          } else {
             const snap = await fns.getDoc(docRef);
             exists = snap.exists();
-            if (scopeOverride === null && exists) {
-              debtCloudMeta[safeId] = { exists: true, userId: snap.data()?.userId || userId };
+            if (exists) {
+              await fns.updateDoc(docRef, {
+                ...mutable,
+                updatedAt: fns.serverTimestamp()
+              });
+              if (scopeOverride === null) {
+                debtCloudMeta[safeId] = { exists: true, userId: snap.data()?.userId || userId };
+              }
+            } else {
+              await fns.setDoc(docRef, {
+                userId,
+                ...mutable,
+                createdAt: fns.serverTimestamp(),
+                updatedAt: fns.serverTimestamp()
+              });
+              if (scopeOverride === null) {
+                debtCloudMeta[safeId] = { exists: true, userId };
+              }
             }
           }
-          suppressCloudPushUntil = Date.now() + 900;
-          if (exists) {
-            await fns.updateDoc(docRef, {
-              ...mutable,
-              updatedAt: fns.serverTimestamp()
-            });
-          } else {
-            await fns.setDoc(docRef, {
-              userId,
-              ...mutable,
-              createdAt: fns.serverTimestamp(),
-              updatedAt: fns.serverTimestamp()
-            });
-            if (scopeOverride === null) {
-              debtCloudMeta[safeId] = { exists: true, userId };
-            }
-          }
+          suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 900);
+          if (scopeOverride === null) clearCollectionOp('debts', safeId, 'upsert', userId, activeHousehold);
+          return true;
         } catch (err) {
           console.error('Error guardando deuda en Firestore:', err);
-          showToast('Guardada localmente (error al sincronizar deuda)');
+          const now = Date.now();
+          if (now - lastCloudErrorToastAt > 4000) {
+            lastCloudErrorToastAt = now;
+            showToast('Guardada localmente (error al sincronizar deuda)');
+          }
+          return false;
         }
       }
 
       function scheduleDebtCloudSave(debt, immediate = false) {
         if (!debt || !debt.id) return;
         clearTimeout(debtCloudTimers[debt.id]);
-        if (!cloudState.user || !fb.ready) return;
-        debtCloudTimers[debt.id] = setTimeout(() => {
-          const latest = debts.find(item => item.id === debt.id);
-          if (latest) saveDebtToCloud(latest);
-        }, immediate ? 40 : 650);
+        delete debtCloudTimers[debt.id];
+        if (!cloudState.user) return;
+        queueCollectionOp('debts', debt.id, 'upsert', cloudState.user.uid, cloudState.householdCode);
+        if (!fb.ready || !fb.db) return;
+        if (immediate) {
+          const latest = debts.find(item => item.id === debt.id) || debt;
+          saveDebtToCloud(latest);
+        } else {
+          debtCloudTimers[debt.id] = setTimeout(() => {
+            delete debtCloudTimers[debt.id];
+            const latest = debts.find(item => item.id === debt.id);
+            if (latest) saveDebtToCloud(latest);
+          }, 500);
+        }
       }
 
-      async function deleteDebtFromCloud(debtId) {
-        if (!fb.ready || !cloudState.user || !fb.db || !debtId) return;
+      async function deleteDebtFromCloud(debtId, scopeOverride = null) {
+        if (!cloudState.user || !debtId) return false;
         clearTimeout(debtCloudTimers[debtId]);
         delete debtCloudTimers[debtId];
         delete debtCloudMeta[debtId];
         const userId = cloudState.user.uid;
+        const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
+        if (!/^[a-zA-Z0-9_-]+$/.test(debtId)) return false;
+        if (scopeOverride === null) queueCollectionOp('debts', debtId, 'delete', userId, activeHousehold);
+        if (!fb.ready || !fb.db) return false;
         const fns = fb.fns;
-        const scopeSegs = getCloudScopeSegments(userId, cloudState.householdCode);
+        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
         try {
-          if (!/^[a-zA-Z0-9_-]+$/.test(debtId)) return;
           await fns.deleteDoc(fns.doc(fb.db, ...scopeSegs, 'debts', debtId));
+          if (scopeOverride === null) clearCollectionOp('debts', debtId, 'delete', userId, activeHousehold);
+          return true;
         } catch (err) {
           console.error('Error borrando deuda en Firestore:', err);
+          return false;
         }
       }
 
@@ -6338,58 +6627,146 @@
       }
 
       async function saveLoanSimulationToCloud(sim, scopeOverride = null) {
-        if (!fb.ready || !cloudState.user || !fb.db || !sim) return;
+        if (!cloudState.user || !sim) return false;
         const mutable = buildLoanSimulationMutablePayload(sim);
-        if (!mutable) return;
+        if (!mutable) return false;
         const userId = cloudState.user.uid;
-        const fns = fb.fns;
         const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
-        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
         const safeId = String(sim.id || uid('loan')).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120) || `loan_${Date.now()}`;
+        if (scopeOverride === null) queueCollectionOp('loans', safeId, 'upsert', userId, activeHousehold);
+        if (!fb.ready || !fb.db) return false;
+        const fns = fb.fns;
+        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
         try {
           const docRef = fns.doc(fb.db, ...scopeSegs, 'loanSimulations', safeId);
           const known = scopeOverride === null ? loanCloudMeta[safeId] : null;
           let exists = !!known?.exists;
-          if (!known) {
+          if (exists) {
+            try {
+              await fns.updateDoc(docRef, {
+                ...mutable,
+                updatedAt: fns.serverTimestamp()
+              });
+            } catch (updateErr) {
+              const code = String(updateErr?.code || '');
+              const msg = String(updateErr?.message || '').toLowerCase();
+              if (code === 'not-found' || msg.includes('no document to update')) {
+                await fns.setDoc(docRef, {
+                  userId,
+                  ...mutable,
+                  createdAt: fns.serverTimestamp(),
+                  updatedAt: fns.serverTimestamp()
+                });
+              } else {
+                throw updateErr;
+              }
+            }
+          } else {
             const snap = await fns.getDoc(docRef);
             exists = snap.exists();
-            if (scopeOverride === null && exists) {
-              loanCloudMeta[safeId] = { exists: true, userId: snap.data()?.userId || userId };
+            if (exists) {
+              await fns.updateDoc(docRef, {
+                ...mutable,
+                updatedAt: fns.serverTimestamp()
+              });
+              if (scopeOverride === null) {
+                loanCloudMeta[safeId] = { exists: true, userId: snap.data()?.userId || userId };
+              }
+            } else {
+              await fns.setDoc(docRef, {
+                userId,
+                ...mutable,
+                createdAt: fns.serverTimestamp(),
+                updatedAt: fns.serverTimestamp()
+              });
+              if (scopeOverride === null) {
+                loanCloudMeta[safeId] = { exists: true, userId };
+              }
             }
           }
-          if (exists) {
-            await fns.updateDoc(docRef, {
-              ...mutable,
-              updatedAt: fns.serverTimestamp()
-            });
-          } else {
-            await fns.setDoc(docRef, {
-              userId,
-              ...mutable,
-              createdAt: fns.serverTimestamp(),
-              updatedAt: fns.serverTimestamp()
-            });
-            if (scopeOverride === null) {
-              loanCloudMeta[safeId] = { exists: true, userId };
-            }
-          }
+          if (scopeOverride === null) clearCollectionOp('loans', safeId, 'upsert', userId, activeHousehold);
+          return true;
         } catch (err) {
           console.error('Error guardando simulación de préstamo en Firestore:', err);
-          showToast('Guardada localmente (error al sincronizar préstamo)');
+          const now = Date.now();
+          if (now - lastCloudErrorToastAt > 4000) {
+            lastCloudErrorToastAt = now;
+            showToast('Guardada localmente (error al sincronizar préstamo)');
+          }
+          return false;
         }
       }
 
-      async function deleteLoanSimulationFromCloud(loanId) {
-        if (!fb.ready || !cloudState.user || !fb.db || !loanId) return;
+      async function deleteLoanSimulationFromCloud(loanId, scopeOverride = null) {
+        if (!cloudState.user || !loanId) return false;
         delete loanCloudMeta[loanId];
         const userId = cloudState.user.uid;
+        const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
+        if (!/^[a-zA-Z0-9_-]+$/.test(loanId)) return false;
+        if (scopeOverride === null) queueCollectionOp('loans', loanId, 'delete', userId, activeHousehold);
+        if (!fb.ready || !fb.db) return false;
         const fns = fb.fns;
-        const scopeSegs = getCloudScopeSegments(userId, cloudState.householdCode);
+        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
         try {
-          if (!/^[a-zA-Z0-9_-]+$/.test(loanId)) return;
           await fns.deleteDoc(fns.doc(fb.db, ...scopeSegs, 'loanSimulations', loanId));
+          if (scopeOverride === null) clearCollectionOp('loans', loanId, 'delete', userId, activeHousehold);
+          return true;
         } catch (err) {
           console.error('Error borrando simulación de préstamo en Firestore:', err);
+          return false;
+        }
+      }
+
+      async function flushPendingCollectionOps(col, scopeOverride = null) {
+        if (!fb.ready || !cloudState.user || !fb.db) return;
+        const userId = cloudState.user.uid;
+        const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
+        const bucket = getPendingCollectionBucket(col, userId, activeHousehold);
+        if (bucket.upserts.length === 0 && bucket.deletes.length === 0) return;
+
+        for (const id of bucket.deletes) {
+          if (col === 'payslips') await deletePayslipFromCloud(id, activeHousehold);
+          else if (col === 'debts') await deleteDebtFromCloud(id, activeHousehold);
+          else if (col === 'loans') await deleteLoanSimulationFromCloud(id, activeHousehold);
+        }
+        for (const id of bucket.upserts) {
+          if (col === 'payslips') {
+            const rec = payslips.find(p => String(p.id) === id);
+            if (rec) await savePayslipToCloud(rec, activeHousehold);
+            else clearCollectionOp('payslips', id, 'upsert', userId, activeHousehold);
+          } else if (col === 'debts') {
+            const rec = debts.find(d => String(d.id) === id);
+            if (rec) await saveDebtToCloud(rec, activeHousehold);
+            else clearCollectionOp('debts', id, 'upsert', userId, activeHousehold);
+          } else if (col === 'loans') {
+            const rec = loanSimulations.find(l => String(l.id) === id);
+            if (rec) await saveLoanSimulationToCloud(rec, activeHousehold);
+            else clearCollectionOp('loans', id, 'upsert', userId, activeHousehold);
+          }
+        }
+      }
+
+      async function flushAllPendingCloudOps() {
+        if (!fb.ready || !cloudState.user || !fb.db) return;
+        const userId = cloudState.user.uid;
+        const activeHousehold = cloudState.householdCode;
+        if (cloudSyncTimer || hasPendingFinanceSyncForScope(userId, activeHousehold) || latestFinanceSaveRev > syncedFinanceSaveRev) {
+          await flushCurrentFinanceToCloud();
+        }
+        // Flush any debounced debt saves right away
+        Object.keys(debtCloudTimers).forEach(id => {
+          clearTimeout(debtCloudTimers[id]);
+          delete debtCloudTimers[id];
+          queueCollectionOp('debts', id, 'upsert', userId, activeHousehold);
+        });
+        if (collectionsFlushInFlight) return;
+        collectionsFlushInFlight = true;
+        try {
+          await flushPendingCollectionOps('payslips', activeHousehold);
+          await flushPendingCollectionOps('debts', activeHousehold);
+          await flushPendingCollectionOps('loans', activeHousehold);
+        } finally {
+          collectionsFlushInFlight = false;
         }
       }
 
@@ -6535,9 +6912,14 @@
           if (firstPayslips && cloudList.length === 0 && shouldSeedIfEmpty && seedPayslipsSnapshot.length > 0) {
             seedPayslipsSnapshot.forEach(p => savePayslipToCloud(p, householdCode));
           } else {
-            payslips = cloudList;
+            const hasPendingPayslips = hasPendingCollectionOps('payslips', userId, householdCode);
+            payslips = applyPendingCollectionOverlay('payslips', cloudList, payslips, userId, householdCode)
+              .sort((a, b) => (b.createdAtMillis || 0) - (a.createdAtMillis || 0));
             savePayslips();
             if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
+            if (hasPendingPayslips && !collectionsFlushInFlight) {
+              flushPendingCollectionOps('payslips', householdCode);
+            }
           }
           firstPayslips = false;
         }, err => {
@@ -6572,7 +6954,9 @@
           if (firstDebts && cloudList.length === 0 && shouldSeedIfEmpty && seedDebtsSnapshot.length > 0) {
             seedDebtsSnapshot.forEach(d => saveDebtToCloud(d, householdCode));
           } else if (!snap.metadata.hasPendingWrites && (firstDebts || Date.now() > suppressCloudPushUntil)) {
-            debts = cloudList;
+            const hasPendingDebts = hasPendingCollectionOps('debts', userId, householdCode);
+            debts = applyPendingCollectionOverlay('debts', cloudList, debts, userId, householdCode)
+              .sort((a, b) => (b.createdAtMillis || 0) - (a.createdAtMillis || 0));
             const purgedOnSync = purgeSettledDebts(true);
             if (!purgedOnSync.changed) saveDebts();
             if (firstDebts) {
@@ -6585,6 +6969,9 @@
               } else {
                 refreshDebtLiveTotals();
               }
+            }
+            if (hasPendingDebts && !collectionsFlushInFlight) {
+              flushPendingCollectionOps('debts', householdCode);
             }
           }
           firstDebts = false;
@@ -6615,10 +7002,15 @@
           if (firstLoans && cloudList.length === 0 && shouldSeedIfEmpty && seedLoansSnapshot.length > 0) {
             seedLoansSnapshot.forEach(l => saveLoanSimulationToCloud(l, householdCode));
           } else if (!snap.metadata.hasPendingWrites) {
-            loanSimulations = cloudList;
+            const hasPendingLoans = hasPendingCollectionOps('loans', userId, householdCode);
+            loanSimulations = applyPendingCollectionOverlay('loans', cloudList, loanSimulations, userId, householdCode)
+              .sort((a, b) => (b.updatedAtMillis || b.createdAtMillis || 0) - (a.updatedAtMillis || a.createdAtMillis || 0));
             saveLoanSimulations();
             if (uiPrefs.activeTab === 'PRESTAMOS') {
               renderSavedLoanSimulations();
+            }
+            if (hasPendingLoans && !collectionsFlushInFlight) {
+              flushPendingCollectionOps('loans', householdCode);
             }
           }
           firstLoans = false;
@@ -6859,8 +7251,13 @@
           isDestructive: false,
           onConfirm: async () => {
             try {
-              if (cloudState.user && fb.ready && navigator.onLine !== false && (cloudSyncTimer || currentCloudWriteInFlight || hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode))) {
-                await flushCurrentFinanceToCloud();
+              if (cloudState.user && fb.ready && navigator.onLine !== false && (
+                cloudSyncTimer || currentCloudWriteInFlight ||
+                hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode) ||
+                hasAnyPendingCollectionOps(cloudState.user.uid, cloudState.householdCode) ||
+                Object.keys(debtCloudTimers).length > 0
+              )) {
+                await flushAllPendingCloudOps();
               }
               clearTimeout(cloudSyncTimer);
               cloudSyncTimer = null;
@@ -6868,6 +7265,7 @@
               syncedFinanceSaveRev = 0;
               currentCloudWriteInFlight = false;
               currentCloudWriteQueued = false;
+              collectionsFlushInFlight = false;
               guestSessionActive = false;
               setAuthHint(false);
               clearCloudListeners();
@@ -8528,9 +8926,10 @@
               ` : ''}
             </div>
             <div class="budget-toolbar-row">
-              <div class="budget-toolbar-actions">
+              <div class="budget-toolbar-actions" style="flex-wrap:wrap">
                 <button class="btn btn-primary" id="btn-add-concept" type="button">+ Concepto</button>
                 <button class="btn btn-tonal" id="btn-add-month" type="button">+ Añadir mes</button>
+                <button class="btn btn-ghost" id="btn-copy-month" type="button" style="border:1px solid var(--border)">Copiar mes</button>
               </div>
               ${numMonths > 1 ? `
                 <div class="budget-view-controls">
@@ -8659,12 +9058,52 @@
         };
         let pendingDelIdx = -1;
         let isDirty = false;
+        let subSearchQuery = '';
+        let subSortMode = 'manual';
+        const initialSubOrder = draft.subItems.map(s => s.id);
+        let directCopyFromIdx = 0;
+        const subCopyFromIdx = {};
+        const focusMonthIdx = Math.min(Math.max(0, Number(uiPrefs.budgetFocusMonthIdx) || 0), Math.max(0, months.length - 1));
 
         const computeDraftTotals = () => {
           if (draft.subItems.length === 0) return draft.values.slice();
           return months.map((_, mIdx) =>
             clamp(round2(draft.subItems.reduce((sum, s) => sum + clamp(round2(Number(s.values?.[mIdx] ?? 0)), 0, 1e6), 0)), 0, 1e6)
           );
+        };
+
+        const applySubSort = (mode) => {
+          subSortMode = mode;
+          if (mode === 'manual') {
+            const rank = new Map(initialSubOrder.map((id, idx) => [id, idx]));
+            draft.subItems.sort((a, b) => (rank.has(a.id) ? rank.get(a.id) : 9999) - (rank.has(b.id) ? rank.get(b.id) : 9999));
+          } else if (mode === 'name_asc') {
+            draft.subItems.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'es', { sensitivity: 'base' }));
+          } else if (mode === 'name_desc') {
+            draft.subItems.sort((a, b) => String(b.name || '').localeCompare(String(a.name || ''), 'es', { sensitivity: 'base' }));
+          } else if (mode === 'amount_desc' || mode === 'amount_asc') {
+            const valOf = s => clamp(round2(parseNum(s.values?.[focusMonthIdx] ?? 0)), 0, 1e6);
+            draft.subItems.sort((a, b) => mode === 'amount_desc' ? valOf(b) - valOf(a) : valOf(a) - valOf(b));
+          }
+          isDirty = true;
+        };
+
+        const applyCopySeries = (arr, fromIdx, mode) => {
+          const safeFrom = Math.min(Math.max(0, Number(fromIdx) || 0), Math.max(0, months.length - 1));
+          const sourceVal = clamp(round2(parseNum(arr[safeFrom] ?? 0)), 0, 1e6);
+          const updatedLabels = [];
+          if (mode === 'all') {
+            for (let m = 0; m < months.length; m++) {
+              arr[m] = sourceVal;
+              updatedLabels.push(months[m]);
+            }
+          } else {
+            for (let m = safeFrom; m < months.length; m += 2) {
+              arr[m] = sourceVal;
+              updatedLabels.push(months[m]);
+            }
+          }
+          return { sourceVal, updatedLabels };
         };
 
         const root = document.getElementById('modal-root');
@@ -8677,9 +9116,33 @@
           });
         };
 
+        const getVisibleSubEntries = () => {
+          const q = subSearchQuery.trim().toLowerCase();
+          return draft.subItems
+            .map((sub, sIdx) => ({ sub, sIdx }))
+            .filter(({ sub }) => !q || String(sub.name || '').toLowerCase().includes(q));
+        };
+
+        const updateSubSearchVisibility = () => {
+          const q = subSearchQuery.trim().toLowerCase();
+          let visibleCount = 0;
+          root.querySelectorAll('[data-bcat-subcard]').forEach(card => {
+            const sIdx = Number(card.dataset.bcatSubcard);
+            const sub = draft.subItems[sIdx];
+            const match = !q || String(sub?.name || '').toLowerCase().includes(q);
+            card.style.display = match ? '' : 'none';
+            if (match) visibleCount++;
+          });
+          const emptyEl = root.querySelector('#bcat-sub-empty-search');
+          if (emptyEl) emptyEl.style.display = (draft.subItems.length > 0 && visibleCount === 0) ? '' : 'none';
+        };
+
         const renderModalBody = (focusSelector = null) => {
           const totals = computeDraftTotals();
           const hasSubs = draft.subItems.length > 0;
+          const visibleSubs = getVisibleSubEntries();
+          const showFilterBar = draft.subItems.length >= 2;
+          const focusMonthLabel = months[focusMonthIdx] || `Mes ${focusMonthIdx + 1}`;
           root.innerHTML = `
             <div class="modal-backdrop" id="bcat-modal-backdrop">
               <div class="modal-card bcat-modal-card" role="dialog" aria-modal="true">
@@ -8716,8 +9179,26 @@
                         <span class="field-label">Subítems (${draft.subItems.length})</span>
                         <button type="button" class="btn btn-emerald" id="bcat-add-sub" style="min-height:36px;padding:0.3rem 0.7rem;font-size:0.8rem">+ Añadir subítem</button>
                       </div>
-                      ${draft.subItems.map((sub, sIdx) => `
-                        <div class="bcat-subitem-card" data-bcat-subcard="${sIdx}">
+                      ${showFilterBar ? `
+                        <div class="bcat-filter-row">
+                          <input class="input" type="search" id="bcat-sub-search" value="${esc(subSearchQuery)}" placeholder="Buscar subítem..." aria-label="Buscar subítem" />
+                          <select id="bcat-sub-sort" aria-label="Ordenar subítems">
+                            <option value="manual" ${subSortMode === 'manual' ? 'selected' : ''}>Orden original</option>
+                            <option value="name_asc" ${subSortMode === 'name_asc' ? 'selected' : ''}>Nombre A → Z</option>
+                            <option value="name_desc" ${subSortMode === 'name_desc' ? 'selected' : ''}>Nombre Z → A</option>
+                            <option value="amount_desc" ${subSortMode === 'amount_desc' ? 'selected' : ''}>Mayor importe (${esc(focusMonthLabel)})</option>
+                            <option value="amount_asc" ${subSortMode === 'amount_asc' ? 'selected' : ''}>Menor importe (${esc(focusMonthLabel)})</option>
+                          </select>
+                        </div>
+                      ` : ''}
+                      <div id="bcat-sub-empty-search" class="bcat-empty-search" style="display:${visibleSubs.length === 0 ? '' : 'none'}">
+                        No hay subítems que coincidan con «${esc(subSearchQuery)}».
+                      </div>
+                      ${draft.subItems.map((sub, sIdx) => {
+                        const isMatch = !subSearchQuery.trim() || String(sub.name || '').toLowerCase().includes(subSearchQuery.trim().toLowerCase());
+                        const fromIdx = Math.min(Math.max(0, Number(subCopyFromIdx[sub.id]) || 0), Math.max(0, months.length - 1));
+                        return `
+                        <div class="bcat-subitem-card" data-bcat-subcard="${sIdx}" style="${isMatch ? '' : 'display:none'}">
                           <div class="bcat-subitem-head">
                             <input class="input" type="text" maxlength="60" value="${esc(sub.name)}" placeholder="Ej. Netflix, Luz, Gimnasio..." data-bcat-subname="${sIdx}" style="flex:1;min-height:38px" />
                             ${pendingDelIdx === sIdx ? `
@@ -8740,20 +9221,25 @@
                             `).join('')}
                           </div>
                           ${months.length > 1 ? `
-                            <div style="display:flex;justify-content:flex-end">
-                              <button type="button" class="bcat-inline-link" data-bcat-subcopy="${sIdx}">Repetir importe de ${esc(months[0])} en todos los meses</button>
+                            <div class="bcat-copy-bar">
+                              <span class="bcat-copy-label">Repetir desde</span>
+                              <select class="bcat-copy-select" data-bcat-subfrom="${sIdx}" aria-label="Mes de origen para repetir">
+                                ${months.map((mName, mIdx) => `<option value="${mIdx}" ${mIdx === fromIdx ? 'selected' : ''}>${esc(mName)}</option>`).join('')}
+                              </select>
+                              <button type="button" class="bcat-copy-chip" data-bcat-subcopy="${sIdx}" data-bcat-copymode="all">Todos</button>
+                              ${months.length > 2 ? `
+                                <button type="button" class="bcat-copy-chip" data-bcat-subcopy="${sIdx}" data-bcat-copymode="alt" title="Copia desde el mes elegido saltando un mes (mes por medio)">Mes por medio</button>
+                              ` : ''}
                             </div>
                           ` : ''}
                         </div>
-                      `).join('')}
+                      `;
+                      }).join('')}
                     </div>
                   ` : `
                     <div class="bcat-subitem-card">
                       <div class="bcat-sub-tools">
                         <span class="field-label">Importes por mes</span>
-                        ${months.length > 1 ? `
-                          <button type="button" class="bcat-inline-link" id="bcat-direct-copy">Repetir ${esc(months[0])} en todos</button>
-                        ` : ''}
                       </div>
                       <div class="bcat-months-grid">
                         ${months.map((mName, mIdx) => `
@@ -8763,6 +9249,18 @@
                           </div>
                         `).join('')}
                       </div>
+                      ${months.length > 1 ? `
+                        <div class="bcat-copy-bar">
+                          <span class="bcat-copy-label">Repetir desde</span>
+                          <select class="bcat-copy-select" id="bcat-direct-from" aria-label="Mes de origen para repetir">
+                            ${months.map((mName, mIdx) => `<option value="${mIdx}" ${mIdx === directCopyFromIdx ? 'selected' : ''}>${esc(mName)}</option>`).join('')}
+                          </select>
+                          <button type="button" class="bcat-copy-chip" data-bcat-directcopy="all">Todos</button>
+                          ${months.length > 2 ? `
+                            <button type="button" class="bcat-copy-chip" data-bcat-directcopy="alt" title="Copia desde el mes elegido saltando un mes (mes por medio)">Mes por medio</button>
+                          ` : ''}
+                        </div>
+                      ` : ''}
                       <div style="display:flex;justify-content:flex-start;padding-top:0.2rem">
                         <button type="button" class="btn btn-emerald" id="bcat-add-sub" style="min-height:38px;font-size:0.82rem">+ Añadir subítem</button>
                       </div>
@@ -8792,12 +9290,29 @@
           const nameInp = document.getElementById('bcat-name-input');
           nameInp.oninput = e => { draft.name = e.target.value.slice(0, 60); isDirty = true; };
 
+          const subSearchInp = document.getElementById('bcat-sub-search');
+          if (subSearchInp) {
+            subSearchInp.oninput = e => {
+              subSearchQuery = e.target.value;
+              updateSubSearchVisibility();
+            };
+          }
+
+          const subSortSel = document.getElementById('bcat-sub-sort');
+          if (subSortSel) {
+            subSortSel.onchange = e => {
+              applySubSort(e.target.value);
+              renderModalBody();
+            };
+          }
+
           const addSubBtn = document.getElementById('bcat-add-sub');
           if (addSubBtn) {
             addSubBtn.onclick = () => {
               if (draft.subItems.length >= 40) { showToast('Máximo de 40 subítems por concepto'); return; }
               isDirty = true;
               pendingDelIdx = -1;
+              subSearchQuery = '';
               if (draft.subItems.length === 0) {
                 const hasExistingValue = draft.values.some(v => Number(v) > 0);
                 if (hasExistingValue) {
@@ -8808,24 +9323,35 @@
                   });
                 }
               }
+              const newId = uid('subcat');
               draft.subItems.push({
-                id: uid('subcat'),
+                id: newId,
                 name: '',
                 values: new Array(months.length).fill(0)
               });
+              initialSubOrder.push(newId);
               renderModalBody(`[data-bcat-subname="${draft.subItems.length - 1}"]`);
             };
           }
 
-          const directCopy = document.getElementById('bcat-direct-copy');
-          if (directCopy) {
-            directCopy.onclick = () => {
-              isDirty = true;
-              const first = clamp(round2(Number(draft.values[0] ?? 0)), 0, 1e6);
-              draft.values = months.map(() => first);
-              renderModalBody();
+          const directFromSel = document.getElementById('bcat-direct-from');
+          if (directFromSel) {
+            directFromSel.onchange = e => {
+              directCopyFromIdx = Math.min(Math.max(0, Number(e.target.value) || 0), Math.max(0, months.length - 1));
             };
           }
+
+          root.querySelectorAll('[data-bcat-directcopy]').forEach(btn => {
+            btn.onclick = () => {
+              const mode = btn.dataset.bcatDirectcopy === 'alt' ? 'alt' : 'all';
+              const { sourceVal, updatedLabels } = applyCopySeries(draft.values, directCopyFromIdx, mode);
+              isDirty = true;
+              renderModalBody();
+              showToast(mode === 'alt'
+                ? `Mes por medio (${formatEuro(sourceVal)}): ${updatedLabels.join(', ')}`
+                : `Copiado ${formatEuro(sourceVal)} a todos los meses`);
+            };
+          });
 
           root.querySelectorAll('[data-bcat-direct-m]').forEach(inp => {
             inp.oninput = e => {
@@ -8854,13 +9380,27 @@
             };
           });
 
+          root.querySelectorAll('[data-bcat-subfrom]').forEach(sel => {
+            sel.onchange = e => {
+              const sIdx = Number(sel.dataset.bcatSubfrom);
+              const sub = draft.subItems[sIdx];
+              if (sub) subCopyFromIdx[sub.id] = Math.min(Math.max(0, Number(e.target.value) || 0), Math.max(0, months.length - 1));
+            };
+          });
+
           root.querySelectorAll('[data-bcat-subcopy]').forEach(btn => {
             btn.onclick = () => {
               const sIdx = Number(btn.dataset.bcatSubcopy);
-              const first = clamp(round2(Number(draft.subItems[sIdx].values[0] ?? 0)), 0, 1e6);
-              draft.subItems[sIdx].values = months.map(() => first);
+              const sub = draft.subItems[sIdx];
+              if (!sub) return;
+              const mode = btn.dataset.bcatCopymode === 'alt' ? 'alt' : 'all';
+              const fromIdx = Math.min(Math.max(0, Number(subCopyFromIdx[sub.id]) || 0), Math.max(0, months.length - 1));
+              const { sourceVal, updatedLabels } = applyCopySeries(sub.values, fromIdx, mode);
               isDirty = true;
               renderModalBody();
+              showToast(mode === 'alt'
+                ? `Mes por medio (${formatEuro(sourceVal)}): ${updatedLabels.join(', ')}`
+                : `Copiado ${formatEuro(sourceVal)} a todos los meses`);
             };
           });
 
@@ -8943,6 +9483,100 @@
         renderModalBody();
       }
 
+      function openCopyBudgetMonthModal() {
+        const months = financeState.months;
+        if (!Array.isArray(months) || months.length === 0) return;
+        const canAddMonth = months.length < 24;
+        const defaultFrom = Math.min(Math.max(0, Number(uiPrefs.budgetFocusMonthIdx) || 0), months.length - 1);
+        const defaultTo = defaultFrom + 1 < months.length
+          ? String(defaultFrom + 1)
+          : (canAddMonth ? 'NEW' : String(Math.max(0, defaultFrom - 1)));
+        const nextSuggested = MONTH_SUGGESTIONS[months.length] || `Mes ${months.length + 1}`;
+        const root = document.getElementById('modal-root');
+        root.innerHTML = `
+          <div class="modal-backdrop" id="copy-month-backdrop">
+            <div class="modal-card" role="dialog" aria-modal="true" style="max-width:420px">
+              <div>
+                <div class="modal-title">Copiar mes completo</div>
+                <p style="font-size:0.82rem;color:var(--text-muted);margin-top:0.25rem">
+                  Copia todos los conceptos y sus subítems de un mes a otro. Podrás revertirlo con Deshacer.
+                </p>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:0.75rem">
+                <div class="field-group">
+                  <label class="field-label" for="copy-month-from">Mes de origen</label>
+                  <select class="input" id="copy-month-from">
+                    ${months.map((mName, mIdx) => `<option value="${mIdx}" ${mIdx === defaultFrom ? 'selected' : ''}>${esc(mName)}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="copy-month-to">Mes de destino</label>
+                  <select class="input" id="copy-month-to">
+                    ${canAddMonth ? `<option value="NEW" ${defaultTo === 'NEW' ? 'selected' : ''}>+ Crear mes nuevo (${esc(nextSuggested)})</option>` : ''}
+                    ${months.map((mName, mIdx) => `<option value="${mIdx}" ${String(mIdx) === defaultTo ? 'selected' : ''}>${esc(mName)}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div class="modal-actions">
+                <button class="btn btn-ghost" id="copy-month-cancel" type="button">Cancelar</button>
+                <button class="btn btn-primary" id="copy-month-confirm" type="button">Copiar</button>
+              </div>
+            </div>
+          </div>
+        `;
+        document.getElementById('copy-month-backdrop').onclick = e => {
+          if (e.target.id === 'copy-month-backdrop') closeModal();
+        };
+        document.getElementById('copy-month-cancel').onclick = closeModal;
+        document.getElementById('copy-month-confirm').onclick = () => {
+          const fromIdx = Number(document.getElementById('copy-month-from').value);
+          const toRaw = document.getElementById('copy-month-to').value;
+          if (!Number.isInteger(fromIdx) || fromIdx < 0 || fromIdx >= financeState.months.length) return;
+          if (toRaw !== 'NEW' && Number(toRaw) === fromIdx) {
+            showToast('Elige un mes de destino distinto al de origen');
+            return;
+          }
+          commitPendingTypingSnapshot();
+          pushUndoSnapshot(financeState);
+          let targetIdx;
+          if (toRaw === 'NEW') {
+            if (financeState.months.length >= 24) {
+              showToast('Máximo de 24 meses alcanzado');
+              return;
+            }
+            const newName = MONTH_SUGGESTIONS[financeState.months.length] || `Mes ${financeState.months.length + 1}`;
+            financeState.months.push(newName);
+            targetIdx = financeState.months.length - 1;
+            financeState.categories.forEach(c => {
+              c.values.push(0);
+              if (Array.isArray(c.subItems)) {
+                c.subItems.forEach(s => s.values.push(0));
+              }
+            });
+          } else {
+            targetIdx = Number(toRaw);
+          }
+
+          financeState.categories.forEach(c => {
+            if (Array.isArray(c.subItems) && c.subItems.length > 0) {
+              c.subItems.forEach(s => {
+                s.values[targetIdx] = clamp(round2(parseNum(s.values?.[fromIdx] ?? 0)), 0, 1e6);
+              });
+              syncCategoryFromSubItems(c, financeState.months.length);
+            } else {
+              c.values[targetIdx] = clamp(round2(parseNum(c.values?.[fromIdx] ?? 0)), 0, 1e6);
+            }
+          });
+
+          uiPrefs.budgetFocusMonthIdx = targetIdx;
+          saveUiPrefs();
+          saveFinanceState(true);
+          closeModal();
+          renderBudgetTab();
+          showToast(`Copiado "${financeState.months[fromIdx]}" en "${financeState.months[targetIdx]}"`);
+        };
+      }
+
       function bindBudgetEvents() {
         document.querySelectorAll('[data-income-mode]').forEach(btn => {
           btn.onclick = () => {
@@ -8995,6 +9629,11 @@
           renderBudgetTab();
           showToast('Nuevo concepto añadido');
         };
+
+        const copyMonthBtn = document.getElementById('btn-copy-month');
+        if (copyMonthBtn) {
+          copyMonthBtn.onclick = () => openCopyBudgetMonthModal();
+        }
 
         document.getElementById('btn-add-month').onclick = () => {
           if (financeState.months.length >= 24) { showToast('Máximo de 24 meses alcanzado'); return; }
@@ -10770,14 +11409,17 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
       function exportBackupJson() {
         const payload = {
           app: 'Finanzas Personales',
-          version: 2,
+          version: 3,
           exportedAt: new Date().toISOString(),
           financeState,
           baseState: (() => {
             try { return JSON.parse(localStorage.getItem(KEYS.BASE) || 'null'); } catch (_) { return null; }
           })(),
           payslips,
+          payslipBreakdowns,
           debts,
+          loanSimulations,
+          simulatorState,
           taxRules,
           customization: { ...customization, geminiApiKey: '' } // Do not export secret API key by default
         };
@@ -10816,10 +11458,23 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
               savePayslips();
               if (cloudState.user) payslips.forEach(p => savePayslipToCloud(p));
             }
+            if (parsed.payslipBreakdowns && typeof parsed.payslipBreakdowns === 'object' && !Array.isArray(parsed.payslipBreakdowns)) {
+              payslipBreakdowns = parsed.payslipBreakdowns;
+              savePayslipBreakdowns();
+            }
             if (Array.isArray(parsed.debts)) {
               debts = parsed.debts.map(normalizeDebt);
               saveDebts();
               if (cloudState.user) debts.forEach(d => saveDebtToCloud(d));
+            }
+            if (Array.isArray(parsed.loanSimulations)) {
+              loanSimulations = parsed.loanSimulations.map(normalizeLoanSimulation).filter(Boolean);
+              saveLoanSimulations();
+              if (cloudState.user) loanSimulations.forEach(l => saveLoanSimulationToCloud(l));
+            }
+            if (parsed.simulatorState && typeof parsed.simulatorState === 'object') {
+              simulatorState = { ...defaultSimulatorState(), ...parsed.simulatorState };
+              saveSimulatorState();
             }
             if (parsed.taxRules) {
               const validRules = sanitizeIrpfTaxRules(parsed.taxRules);
@@ -10834,6 +11489,10 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
 
             closeModal();
             renderActiveTab();
+            if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
+            else if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
+            else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
+            else if (uiPrefs.activeTab === 'PRESTAMOS') renderLoansTab();
             showToast('Copia JSON importada correctamente');
           } catch (_) {
             showToast('El archivo JSON no tiene un formato válido');
@@ -14150,24 +14809,24 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
           document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') {
               if (swRegistration) swRegistration.update().catch(() => {});
-              if (cloudState.user && fb.ready && hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode)) {
-                flushCurrentFinanceToCloud();
+              if (cloudState.user && fb.ready) {
+                flushAllPendingCloudOps();
               }
             } else if (document.visibilityState === 'hidden') {
-              if (cloudState.user && fb.ready && (cloudSyncTimer || hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode))) {
-                flushCurrentFinanceToCloud();
+              if (cloudState.user && fb.ready) {
+                flushAllPendingCloudOps();
               }
             }
           });
         }
         window.addEventListener('pagehide', () => {
-          if (cloudState.user && fb.ready && (cloudSyncTimer || hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode))) {
-            flushCurrentFinanceToCloud();
+          if (cloudState.user && fb.ready) {
+            flushAllPendingCloudOps();
           }
         });
         window.addEventListener('online', () => {
-          if (cloudState.user && fb.ready && hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode)) {
-            flushCurrentFinanceToCloud();
+          if (cloudState.user && fb.ready) {
+            flushAllPendingCloudOps();
           }
         });
         window.addEventListener('beforeinstallprompt', e => {
