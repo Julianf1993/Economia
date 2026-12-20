@@ -4281,6 +4281,7 @@
           payersMode: 'ONE_PAYER',
           annualPeriodsOverride: null,
           expandedDebtIds: {},
+          debtSortMode: 'FINISH',
           summaryStripCollapsed: false,
           simCurAdvExpanded: false,
           simOffAdvExpanded: false,
@@ -10411,8 +10412,17 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         return String(ra.name || '').localeCompare(String(rb.name || ''), 'es', { sensitivity: 'base' });
       }
 
+      function compareAmountRanks(ra, rb) {
+        if (ra.tier !== rb.tier) return ra.tier - rb.tier;
+        if (ra.remaining !== rb.remaining) return rb.remaining - ra.remaining; // Descending amount remaining (highest first)
+        if (ra.steps !== rb.steps) return ra.steps - rb.steps;
+        return String(ra.name || '').localeCompare(String(rb.name || ''), 'es', { sensitivity: 'base' });
+      }
+
       function compareSubDebtsByFinish(a, b) {
-        return compareFinishRanks(getSubDebtFinishRank(a), getSubDebtFinishRank(b));
+        return (uiPrefs.debtSortMode === 'AMOUNT')
+          ? compareAmountRanks(getSubDebtFinishRank(a), getSubDebtFinishRank(b))
+          : compareFinishRanks(getSubDebtFinishRank(a), getSubDebtFinishRank(b));
       }
 
       function getDebtFinishRank(debt) {
@@ -10445,7 +10455,9 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
       }
 
       function compareDebtsByFinish(a, b) {
-        return compareFinishRanks(getDebtFinishRank(a), getDebtFinishRank(b));
+        return (uiPrefs.debtSortMode === 'AMOUNT')
+          ? compareAmountRanks(getDebtFinishRank(a), getDebtFinishRank(b))
+          : compareFinishRanks(getDebtFinishRank(a), getDebtFinishRank(b));
       }
 
       function computeAllDebtsSummary() {
@@ -11699,10 +11711,14 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                 <div class="card-header debt-toolbar-card" style="border-bottom:none">
                   <div>
                     <div class="card-header-title">Control de Deudas</div>
-                    <div class="card-header-sub">${debts.length} ${debts.length === 1 ? 'deuda' : 'deudas'}${debts.length > 1 ? ' · por próximo a finalizar' : ''}</div>
+                    <div class="card-header-sub">${debts.length} ${debts.length === 1 ? 'deuda' : 'deudas'}</div>
                   </div>
 
-                  <div class="debt-header-actions">
+                  <div class="debt-header-actions" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                    <div class="budget-mode-seg" role="radiogroup" aria-label="Orden de deudas">
+                      <button type="button" class="${uiPrefs.debtSortMode !== 'AMOUNT' ? 'active' : ''}" data-debt-sort="FINISH">Por cuotas / plazo</button>
+                      <button type="button" class="${uiPrefs.debtSortMode === 'AMOUNT' ? 'active' : ''}" data-debt-sort="AMOUNT">Por importe pendiente</button>
+                    </div>
                     <button class="btn btn-primary" id="btn-add-debt" type="button">+ Nueva deuda</button>
                   </div>
                 </div>
@@ -11714,6 +11730,14 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             <div id="debt-ledger-host">${buildDebtLedgerHtml()}</div>
           </div>
         `;
+
+        container.querySelectorAll('[data-debt-sort]').forEach(btn => {
+          btn.onclick = () => {
+            uiPrefs.debtSortMode = btn.dataset.debtSort === 'AMOUNT' ? 'AMOUNT' : 'FINISH';
+            saveUiPrefs();
+            renderDebtsTab();
+          };
+        });
 
         const addBtn = document.getElementById('btn-add-debt');
         if (addBtn) addBtn.onclick = openAddDebtModal;
