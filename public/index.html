@@ -4588,6 +4588,7 @@
       // =========================================================
       const KEYS = {
         CURRENT: 'finanzas_app_state_v2',
+        CURRENT_PENDING: 'finanzas_app_state_pending_v1',
         BASE: 'finanzas_app_base_v2',
         PAYSLIPS: 'finanzas_payslips_v2',
         PAYSLIP_BREAKDOWNS: 'finanzas_payslip_breakdowns_v2',
@@ -4939,6 +4940,11 @@
       let cloudSyncTimer = null;
       let suppressCloudPushUntil = 0;
       let scopeAttachGen = 0;
+      let latestFinanceSaveRev = 0;
+      let syncedFinanceSaveRev = 0;
+      let currentCloudWriteInFlight = false;
+      let currentCloudWriteQueued = false;
+      let lastCloudErrorToastAt = 0;
 
       // =========================================================
       // NORMALIZATION & MATH
@@ -4989,7 +4995,7 @@
         const rolled = new Array(len).fill(0);
         cat.subItems.forEach(s => {
           for (let m = 0; m < len; m++) {
-            rolled[m] = round2(rolled[m] + clamp(round2(Number(s?.values?.[m] ?? 0)), 0, 1e6));
+            rolled[m] = round2(rolled[m] + clamp(round2(parseNum(s?.values?.[m] ?? 0)), 0, 1e6));
           }
         });
         cat.values = rolled.map(v => clamp(v, 0, 1e6));
@@ -5045,13 +5051,13 @@
                 ? c.subItems.slice(0, 40).map((s, sIdx) => ({
                     id: String(s?.id || `subcat_${i}_${sIdx}_${uid('sc')}`),
                     name: String(s?.name ?? `Subítem ${sIdx + 1}`).slice(0, 60),
-                    values: months.map((_, mIdx) => clamp(round2(Number(s?.values?.[mIdx] ?? 0)), 0, 1e6))
+                    values: months.map((_, mIdx) => clamp(round2(parseNum(s?.values?.[mIdx] ?? 0)), 0, 1e6))
                   }))
                 : [];
               const cat = {
                 id: String(c.id || `cat_${i}_${uid('c')}`),
                 name: String(c.name ?? `Concepto ${i + 1}`).slice(0, 60),
-                values: months.map((_, mIdx) => clamp(round2(Number(c.values?.[mIdx] ?? 0)), 0, 1e6)),
+                values: months.map((_, mIdx) => clamp(round2(parseNum(c.values?.[mIdx] ?? 0)), 0, 1e6)),
                 subItems
               };
               syncCategoryFromSubItems(cat, months.length);
@@ -5325,22 +5331,85 @@
         return `${baseKey}_u_${uid}`;
       }
 
-      function saveLocalFinanceState() {
+      function getFinanceScopeKey(userId, householdCode) {
+        return householdCode ? `households:${householdCode}` : `users:${userId}`;
+      }
+
+      function getPendingFinanceSyncKey(userId) {
+        return getUserStorageKey(KEYS.CURRENT_PENDING, userId);
+      }
+
+      function readPendingFinanceSync(userId) {
+        if (!userId) return null;
         try {
-          if (cloudState.user && cloudState.user.uid) {
-            localStorage.setItem(getUserStorageKey(KEYS.CURRENT, cloudState.user.uid), JSON.stringify(financeState));
-            localStorage.setItem(KEYS.CURRENT, JSON.stringify(financeState));
-          } else {
-            localStorage.setItem(KEYS.GUEST_CURRENT, JSON.stringify(financeState));
+          const raw = localStorage.getItem(getPendingFinanceSyncKey(userId));
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return null;
+          return {
+            scope: String(parsed.scope || `users:${userId}`),
+            rev: Number(parsed.rev) || 0,
+            updatedAt: Number(parsed.updatedAt) || 0
+          };
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function markPendingFinanceSync(userId, householdCode, rev) {
+        if (!userId) return;
+        try {
+          localStorage.setItem(getPendingFinanceSyncKey(userId), JSON.stringify({
+            scope: getFinanceScopeKey(userId, householdCode),
+            rev: Number(rev) || 0,
+            updatedAt: Date.now()
+          }));
+        } catch (_) {}
+      }
+
+      function clearPendingFinanceSync(userId, householdCode, confirmedRev) {
+        if (!userId) return;
+        try {
+          const pending = readPendingFinanceSync(userId);
+          if (!pending) return;
+          const expectedScope = getFinanceScopeKey(userId, householdCode);
+          if (pending.scope === expectedScope && confirmedRev >= pending.rev) {
+            localStorage.removeItem(getPendingFinanceSyncKey(userId));
           }
         } catch (_) {}
       }
 
+      function hasPendingFinanceSyncForScope(userId, householdCode) {
+        const pending = readPendingFinanceSync(userId);
+        if (!pending) return false;
+        return pending.scope === getFinanceScopeKey(userId, householdCode);
+      }
+
+      function saveLocalFinanceState() {
+        try {
+          const serialized = JSON.stringify(financeState);
+          if (cloudState.user && cloudState.user.uid) {
+            localStorage.setItem(getUserStorageKey(KEYS.CURRENT, cloudState.user.uid), serialized);
+            localStorage.setItem(KEYS.CURRENT, serialized);
+          } else {
+            localStorage.setItem(KEYS.GUEST_CURRENT, serialized);
+          }
+          return true;
+        } catch (err) {
+          console.error('Error guardando estado financiero localmente:', err);
+          showToast('No se pudo guardar en este dispositivo (espacio lleno)');
+          return false;
+        }
+      }
+
       function saveFinanceState(immediateCloud = false) {
-        saveLocalFinanceState();
-        if (cloudState.user) {
+        const savedLocal = saveLocalFinanceState();
+        if (cloudState.user && cloudState.user.uid) {
+          latestFinanceSaveRev++;
+          markPendingFinanceSync(cloudState.user.uid, cloudState.householdCode, latestFinanceSaveRev);
           scheduleCloudFinanceSave(immediateCloud);
         }
+        return savedLocal;
       }
 
       function savePayslips() {
@@ -5574,6 +5643,9 @@
         } catch (_) { loanSimulations = []; }
 
         purgeSettledDebts(false);
+        const pendingSync = readPendingFinanceSync(user.uid);
+        latestFinanceSaveRev = Math.max(latestFinanceSaveRev, pendingSync?.rev || 0);
+        syncedFinanceSaveRev = 0;
         undoHistory = [];
         pendingTypingSnapshot = null;
         updateUndoButton();
@@ -5956,8 +6028,8 @@
         }
       }
 
-      async function saveConfigToCloud(configId, state, scopeOverride = null) {
-        if (!fb.ready || !cloudState.user || !fb.db) return;
+      async function saveConfigToCloud(configId, state, scopeOverride = null, targetRev = null) {
+        if (!fb.ready || !cloudState.user || !fb.db) return false;
         const userId = cloudState.user.uid;
         const fns = fb.fns;
         const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
@@ -5966,36 +6038,117 @@
           cloudState.status = 'syncing';
           cloudState.error = '';
           renderAuthAndSyncUI();
+          suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 2500);
           const docRef = fns.doc(fb.db, ...scopeSegs, 'financeConfigs', configId);
-          const existingSnap = await fns.getDoc(docRef);
-          const isCreate = !existingSnap.exists();
-          const payload = buildFirestoreFinanceDoc(userId, state, isCreate);
-          suppressCloudPushUntil = Date.now() + 1200;
-          if (isCreate) {
-            await fns.setDoc(docRef, payload);
+          const canAssumeExists = scopeOverride === null && (
+            (configId === 'current' && cloudState.currentExists === true) ||
+            (configId === 'base' && cloudState.baseExists === true)
+          );
+
+          if (canAssumeExists) {
+            try {
+              const updatePayload = buildFirestoreFinanceDoc(userId, state, false);
+              await fns.updateDoc(docRef, updatePayload);
+            } catch (updateErr) {
+              const code = String(updateErr?.code || '');
+              const msg = String(updateErr?.message || '').toLowerCase();
+              if (code === 'not-found' || msg.includes('no document to update')) {
+                const createPayload = buildFirestoreFinanceDoc(userId, state, true);
+                await fns.setDoc(docRef, createPayload);
+              } else {
+                throw updateErr;
+              }
+            }
           } else {
-            await fns.updateDoc(docRef, payload);
+            const existingSnap = await fns.getDoc(docRef);
+            const isCreate = !existingSnap.exists();
+            const payload = buildFirestoreFinanceDoc(userId, state, isCreate);
+            suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 2500);
+            if (isCreate) {
+              await fns.setDoc(docRef, payload);
+            } else {
+              await fns.updateDoc(docRef, payload);
+            }
           }
-          if (configId === 'current') cloudState.currentExists = true;
-          if (configId === 'base') cloudState.baseExists = true;
-          cloudState.status = 'synced';
+
+          suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 1200);
+          if (configId === 'current' && scopeOverride === null) {
+            cloudState.currentExists = true;
+            if (typeof targetRev === 'number') {
+              syncedFinanceSaveRev = Math.max(syncedFinanceSaveRev, targetRev);
+              if (targetRev >= latestFinanceSaveRev) {
+                clearPendingFinanceSync(userId, activeHousehold, targetRev);
+              }
+            } else {
+              clearPendingFinanceSync(userId, activeHousehold, latestFinanceSaveRev);
+            }
+          }
+          if (configId === 'base' && scopeOverride === null) cloudState.baseExists = true;
+          if (!currentCloudWriteQueued && latestFinanceSaveRev <= syncedFinanceSaveRev) {
+            cloudState.status = 'synced';
+          }
           renderAuthAndSyncUI();
+          return true;
         } catch (err) {
           console.error('Error guardando en Firestore:', err);
           cloudState.status = 'error';
           cloudState.error = err?.message || 'Error al sincronizar en la nube';
           renderAuthAndSyncUI();
+          const now = Date.now();
+          if (now - lastCloudErrorToastAt > 4000) {
+            lastCloudErrorToastAt = now;
+            showToast('Guardado en el dispositivo. Error al sincronizar en la nube.');
+          }
+          return false;
         }
+      }
+
+      async function flushCurrentFinanceToCloud() {
+        clearTimeout(cloudSyncTimer);
+        cloudSyncTimer = null;
+        if (!fb.ready || !cloudState.user || !fb.db) return false;
+        if (currentCloudWriteInFlight) {
+          currentCloudWriteQueued = true;
+          return false;
+        }
+        currentCloudWriteInFlight = true;
+        let ok = true;
+        try {
+          do {
+            currentCloudWriteQueued = false;
+            const userId = cloudState.user?.uid;
+            if (!userId || !fb.ready || !fb.db) break;
+            const revAtStart = latestFinanceSaveRev;
+            const pending = readPendingFinanceSync(userId);
+            const revToClear = Math.max(revAtStart, pending?.rev || 0);
+            const snapshot = clone(financeState);
+            ok = await saveConfigToCloud('current', snapshot, null, revToClear);
+            if (!ok) break;
+          } while (currentCloudWriteQueued || latestFinanceSaveRev > syncedFinanceSaveRev);
+        } finally {
+          currentCloudWriteInFlight = false;
+        }
+        return ok;
       }
 
       function scheduleCloudFinanceSave(immediate = false) {
         clearTimeout(cloudSyncTimer);
-        if (!cloudState.user || !fb.ready) return;
+        cloudSyncTimer = null;
+        if (!cloudState.user) return;
+        if (!fb.ready || !fb.db) {
+          cloudState.status = 'local';
+          renderAuthAndSyncUI();
+          return;
+        }
         cloudState.status = 'syncing';
         renderAuthAndSyncUI();
-        cloudSyncTimer = setTimeout(() => {
-          saveConfigToCloud('current', financeState);
-        }, immediate ? 50 : 750);
+        if (immediate) {
+          flushCurrentFinanceToCloud();
+        } else {
+          cloudSyncTimer = setTimeout(() => {
+            flushCurrentFinanceToCloud();
+          }, 500);
+        }
       }
 
       async function savePayslipToCloud(record, scopeOverride = null) {
@@ -6295,8 +6448,16 @@
         const currentRef = fns.doc(fb.db, ...scopeSegs, 'financeConfigs', 'current');
         cloudUnsubs.push(fns.onSnapshot(currentRef, snap => {
           if (gen !== scopeAttachGen) return;
+          const hasPendingLocal = hasPendingFinanceSyncForScope(userId, householdCode) || (latestFinanceSaveRev > syncedFinanceSaveRev);
           if (snap.exists()) {
             cloudState.currentExists = true;
+            if (hasPendingLocal) {
+              firstCurrent = false;
+              if (!currentCloudWriteInFlight) {
+                flushCurrentFinanceToCloud();
+              }
+              return;
+            }
             if (!snap.metadata.hasPendingWrites && (firstCurrent || Date.now() > suppressCloudPushUntil)) {
               const cloudData = snap.data();
               financeState = normalizeFinanceState(cloudData);
@@ -6314,8 +6475,10 @@
             saveConfigToCloud('current', financeState, householdCode);
           }
           firstCurrent = false;
-          cloudState.status = 'synced';
-          cloudState.error = '';
+          if (!hasPendingLocal && !currentCloudWriteInFlight) {
+            cloudState.status = 'synced';
+            cloudState.error = '';
+          }
           renderAuthAndSyncUI();
         }, err => {
           if (gen !== scopeAttachGen) return;
@@ -6696,6 +6859,15 @@
           isDestructive: false,
           onConfirm: async () => {
             try {
+              if (cloudState.user && fb.ready && navigator.onLine !== false && (cloudSyncTimer || currentCloudWriteInFlight || hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode))) {
+                await flushCurrentFinanceToCloud();
+              }
+              clearTimeout(cloudSyncTimer);
+              cloudSyncTimer = null;
+              latestFinanceSaveRev = 0;
+              syncedFinanceSaveRev = 0;
+              currentCloudWriteInFlight = false;
+              currentCloudWriteQueued = false;
               guestSessionActive = false;
               setAuthHint(false);
               clearCloudListeners();
@@ -8472,19 +8644,21 @@
       function openBudgetCategoryModal(cIdx) {
         const cat = financeState.categories[cIdx];
         if (!cat) return;
+        const targetCatId = cat.id;
         const months = financeState.months.slice();
         const draft = {
           name: String(cat.name || '').slice(0, 60),
-          values: months.map((_, mIdx) => clamp(round2(Number(cat.values?.[mIdx] ?? 0)), 0, 1e6)),
+          values: months.map((_, mIdx) => clamp(round2(parseNum(cat.values?.[mIdx] ?? 0)), 0, 1e6)),
           subItems: Array.isArray(cat.subItems)
             ? cat.subItems.map((s, idx) => ({
                 id: s.id || `subcat_${uid('sc')}_${idx}`,
                 name: String(s.name || '').slice(0, 60),
-                values: months.map((_, mIdx) => clamp(round2(Number(s.values?.[mIdx] ?? 0)), 0, 1e6))
+                values: months.map((_, mIdx) => clamp(round2(parseNum(s.values?.[mIdx] ?? 0)), 0, 1e6))
               }))
             : []
         };
         let pendingDelIdx = -1;
+        let isDirty = false;
 
         const computeDraftTotals = () => {
           if (draft.subItems.length === 0) return draft.values.slice();
@@ -8605,17 +8779,24 @@
           `;
 
           document.getElementById('bcat-modal-backdrop').onclick = e => {
-            if (e.target.id === 'bcat-modal-backdrop') closeModal();
+            if (e.target.id === 'bcat-modal-backdrop') {
+              if (isDirty) {
+                showToast('Tienes cambios sin guardar. Pulsa Guardar o Cancelar.');
+              } else {
+                closeModal();
+              }
+            }
           };
           document.getElementById('bcat-cancel').onclick = closeModal;
 
           const nameInp = document.getElementById('bcat-name-input');
-          nameInp.oninput = e => { draft.name = e.target.value.slice(0, 60); };
+          nameInp.oninput = e => { draft.name = e.target.value.slice(0, 60); isDirty = true; };
 
           const addSubBtn = document.getElementById('bcat-add-sub');
           if (addSubBtn) {
             addSubBtn.onclick = () => {
               if (draft.subItems.length >= 40) { showToast('Máximo de 40 subítems por concepto'); return; }
+              isDirty = true;
               pendingDelIdx = -1;
               if (draft.subItems.length === 0) {
                 const hasExistingValue = draft.values.some(v => Number(v) > 0);
@@ -8639,6 +8820,7 @@
           const directCopy = document.getElementById('bcat-direct-copy');
           if (directCopy) {
             directCopy.onclick = () => {
+              isDirty = true;
               const first = clamp(round2(Number(draft.values[0] ?? 0)), 0, 1e6);
               draft.values = months.map(() => first);
               renderModalBody();
@@ -8649,6 +8831,7 @@
             inp.oninput = e => {
               const mIdx = Number(e.target.dataset.bcatDirectM);
               draft.values[mIdx] = clamp(parseNum(e.target.value), 0, 1e6);
+              isDirty = true;
               updateTotalsStrip();
             };
           });
@@ -8657,6 +8840,7 @@
             inp.oninput = e => {
               const sIdx = Number(e.target.dataset.bcatSubname);
               draft.subItems[sIdx].name = e.target.value.slice(0, 60);
+              isDirty = true;
             };
           });
 
@@ -8665,6 +8849,7 @@
               const sIdx = Number(e.target.dataset.bcatSubvalS);
               const mIdx = Number(e.target.dataset.bcatSubvalM);
               draft.subItems[sIdx].values[mIdx] = clamp(parseNum(e.target.value), 0, 1e6);
+              isDirty = true;
               updateTotalsStrip();
             };
           });
@@ -8674,6 +8859,7 @@
               const sIdx = Number(btn.dataset.bcatSubcopy);
               const first = clamp(round2(Number(draft.subItems[sIdx].values[0] ?? 0)), 0, 1e6);
               draft.subItems[sIdx].values = months.map(() => first);
+              isDirty = true;
               renderModalBody();
             };
           });
@@ -8695,6 +8881,7 @@
               const sIdx = Number(btn.dataset.bcatSubdelYes);
               draft.subItems.splice(sIdx, 1);
               pendingDelIdx = -1;
+              isDirty = true;
               if (draft.subItems.length === 0) {
                 draft.values = new Array(months.length).fill(0);
               }
@@ -8718,24 +8905,31 @@
               cleanSubs.push({
                 id: s.id || uid('subcat'),
                 name: sName || `Subítem ${cleanSubs.length + 1}`,
-                values: months.map((_, mIdx) => clamp(round2(Number(s.values?.[mIdx] ?? 0)), 0, 1e6))
+                values: months.map((_, mIdx) => clamp(round2(parseNum(s.values?.[mIdx] ?? 0)), 0, 1e6))
               });
             }
 
             commitPendingTypingSnapshot();
             pushUndoSnapshot(financeState);
-            const target = financeState.categories[cIdx];
+            const target = financeState.categories.find(c => c.id === targetCatId) || financeState.categories[cIdx];
+            if (!target) {
+              closeModal();
+              showToast('No se encontró el concepto');
+              return;
+            }
             target.name = cleanName;
             target.subItems = cleanSubs;
             if (cleanSubs.length > 0) {
               syncCategoryFromSubItems(target, financeState.months.length);
             } else {
-              target.values = months.map((_, mIdx) => clamp(round2(Number(draft.values?.[mIdx] ?? 0)), 0, 1e6));
+              target.values = financeState.months.map((_, mIdx) => clamp(round2(parseNum(draft.values?.[mIdx] ?? 0)), 0, 1e6));
             }
-            saveFinanceState(true);
+            const savedLocal = saveFinanceState(true);
             closeModal();
             renderBudgetTab();
-            showToast(cleanSubs.length > 0 ? `"${cleanName}" guardado (${cleanSubs.length} subítem${cleanSubs.length === 1 ? '' : 's'})` : `"${cleanName}" guardado`);
+            if (savedLocal) {
+              showToast(cleanSubs.length > 0 ? `"${cleanName}" guardado (${cleanSubs.length} subítem${cleanSubs.length === 1 ? '' : 's'})` : `"${cleanName}" guardado`);
+            }
           };
 
           if (focusSelector) {
@@ -13954,11 +14148,28 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             })
             .catch(() => {});
           document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible' && swRegistration) {
-              swRegistration.update().catch(() => {});
+            if (document.visibilityState === 'visible') {
+              if (swRegistration) swRegistration.update().catch(() => {});
+              if (cloudState.user && fb.ready && hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode)) {
+                flushCurrentFinanceToCloud();
+              }
+            } else if (document.visibilityState === 'hidden') {
+              if (cloudState.user && fb.ready && (cloudSyncTimer || hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode))) {
+                flushCurrentFinanceToCloud();
+              }
             }
           });
         }
+        window.addEventListener('pagehide', () => {
+          if (cloudState.user && fb.ready && (cloudSyncTimer || hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode))) {
+            flushCurrentFinanceToCloud();
+          }
+        });
+        window.addEventListener('online', () => {
+          if (cloudState.user && fb.ready && hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode)) {
+            flushCurrentFinanceToCloud();
+          }
+        });
         window.addEventListener('beforeinstallprompt', e => {
           e.preventDefault();
           deferredInstallPrompt = e;
