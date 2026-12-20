@@ -6370,6 +6370,7 @@
       function originalFinanceState() {
         return {
           incomeMode: 'solo',
+          baremoGeneral: 0,
           earnings: [
             { id: 'earn_0', name: 'Adicional', type: 'fixed', amount: 0, quantity: 0, rate: 0 },
             { id: 'earn_1', name: 'Monto fijo', type: 'fixed', amount: 0, quantity: 0, rate: 0 },
@@ -6642,6 +6643,11 @@
         return Math.round(n * 100) / 100;
       }
 
+      function round4(n) {
+        if (!Number.isFinite(n)) return 0;
+        return Math.round((Number(n) + Number.EPSILON) * 10000) / 10000;
+      }
+
       function clamp(val, min, max) {
         const n = Number(val);
         if (!Number.isFinite(n)) return min;
@@ -6655,6 +6661,19 @@
         const [intRaw, dec] = fixed.split('.');
         const intFormatted = intRaw.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
         return (neg ? '−' : '') + `${intFormatted},${dec} €`;
+      }
+
+      function formatBaremo(val) {
+        const n = clamp(round4(parseNum(val)), 0, 1e6);
+        if (Math.abs(n - Math.round(n)) < 0.0001) return String(Math.round(n));
+        return n.toFixed(4).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',');
+      }
+
+      function safeCssEscape(str) {
+        if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+          return CSS.escape(str);
+        }
+        return String(str ?? '').replace(/["'\\]/g, '\\$&');
       }
 
       function formatSignedEuro(amount) {
@@ -6691,6 +6710,9 @@
 
       const VALID_EARN_CALC_MODES = ['fixed', 'qty_rate', 'ref_op', 'formula'];
       const VALID_EARN_REF_OPS = ['mul', 'div', 'pct', 'add', 'sub'];
+      const VALID_EARN_BAREMO_MODES = ['none', 'mul', 'ref'];
+      const BAREMO_GENERAL_REF_ID = '__baremo_general__';
+      const BAREMO_ITEM_REF_SUFFIX = '::baremo';
 
       function formatCalcQty(val) {
         const n = clamp(round2(parseNum(val)), 0, 10000);
@@ -6701,6 +6723,7 @@
       function defaultEarningSubItem(partial = {}) {
         const calcMode = VALID_EARN_CALC_MODES.includes(partial.calcMode) ? partial.calcMode : 'fixed';
         const refOp = VALID_EARN_REF_OPS.includes(partial.refOp) ? partial.refOp : 'mul';
+        const baremoMode = VALID_EARN_BAREMO_MODES.includes(partial.baremoMode) ? partial.baremoMode : 'none';
         return {
           id: String(partial.id || uid('esub')).slice(0, 80),
           name: String(partial.name ?? 'Ítem').slice(0, 60),
@@ -6711,7 +6734,9 @@
           refId: String(partial.refId || '').slice(0, 80),
           refOp,
           refVal: clamp(round2(parseNum(partial.refVal ?? 0)), -1e6, 1e6),
-          formula: String(partial.formula || '').slice(0, 200)
+          formula: String(partial.formula || '').slice(0, 200),
+          baremo: clamp(round4(parseNum(partial.baremo ?? 0)), 0, 1e6),
+          baremoMode
         };
       }
 
@@ -6846,8 +6871,9 @@
         return { ok: true, value: clamp(round2(rawVal), 0, 1e6), error: '' };
       }
 
-      function resolveEarningsCalculations(earnings) {
+      function resolveEarningsCalculations(earnings, baremoGeneralRaw = 0) {
         const list = Array.isArray(earnings) ? earnings : [];
+        const baremoGeneral = clamp(round4(parseNum(baremoGeneralRaw)), 0, 1e6);
         const nodeById = new Map();
         const subsByParent = new Map();
 
@@ -6867,69 +6893,128 @@
         const memo = new Map();
         const visiting = new Set();
 
-        function findRefByName(refName, preferredParentId) {
+        function findRefByName(refName, preferredParentId, selfItem = null) {
           const needle = String(refName || '').trim().toLowerCase();
           if (!needle) return null;
+          if (needle === 'baremo general') {
+            return { kind: 'scalar', value: baremoGeneral };
+          }
+          if (needle === 'baremo') {
+            const hasOwn = selfItem && VALID_EARN_BAREMO_MODES.includes(selfItem.baremoMode) && selfItem.baremoMode !== 'none';
+            const val = hasOwn ? clamp(round4(parseNum(selfItem.baremo ?? 0)), 0, 1e6) : baremoGeneral;
+            return { kind: 'scalar', value: val };
+          }
+          if (needle.endsWith('· baremo') || needle.endsWith(': baremo')) {
+            const baseNeedle = needle.replace(/\s*[·:]\s*baremo$/, '').trim();
+            if (baseNeedle) {
+              if (preferredParentId) {
+                const sibs = subsByParent.get(preferredParentId) || [];
+                for (const s of sibs) {
+                  if (String(s.name || '').trim().toLowerCase() === baseNeedle && s.baremoMode && s.baremoMode !== 'none') {
+                    return { kind: 'scalar', value: clamp(round4(parseNum(s.baremo ?? 0)), 0, 1e6) };
+                  }
+                }
+              }
+              for (const [id, node] of nodeById.entries()) {
+                const itemName = String(node.item.name || '').trim().toLowerCase();
+                if (itemName === baseNeedle && node.item.baremoMode && node.item.baremoMode !== 'none') {
+                  return { kind: 'scalar', value: clamp(round4(parseNum(node.item.baremo ?? 0)), 0, 1e6) };
+                }
+              }
+            }
+          }
           if (preferredParentId) {
             const sibs = subsByParent.get(preferredParentId) || [];
             for (const s of sibs) {
-              if (String(s.name || '').trim().toLowerCase() === needle) return String(s.id);
+              if (String(s.name || '').trim().toLowerCase() === needle) return { kind: 'node', id: String(s.id) };
             }
           }
           for (const [id, node] of nodeById.entries()) {
             if (node.kind === 'sub' && String(node.item.name || '').trim().toLowerCase() === needle) {
-              return id;
+              return { kind: 'node', id };
             }
           }
           for (const [id, node] of nodeById.entries()) {
             if (node.kind === 'earn' && String(node.item.name || '').trim().toLowerCase() === needle) {
-              return id;
+              return { kind: 'node', id };
             }
           }
           return null;
         }
 
+        function applyItemBaremo(val, item) {
+          if (!item || item.baremoMode !== 'mul') return val;
+          const factor = clamp(round4(parseNum(item.baremo ?? 0)), 0, 1e6);
+          return clamp(round2(val * factor), 0, 1e6);
+        }
+
+        function resolveRefValue(targetId, currentItemId) {
+          if (!targetId) return { ok: false, value: 0, error: 'Elige un ítem de referencia' };
+          if (targetId === BAREMO_GENERAL_REF_ID) {
+            return { ok: true, value: baremoGeneral, error: '' };
+          }
+          if (targetId.endsWith(BAREMO_ITEM_REF_SUFFIX)) {
+            const baseId = targetId.slice(0, -BAREMO_ITEM_REF_SUFFIX.length);
+            const targetNode = nodeById.get(baseId);
+            if (!targetNode) return { ok: false, value: 0, error: 'Baremo no encontrado' };
+            const bVal = clamp(round4(parseNum(targetNode.item.baremo ?? 0)), 0, 1e6);
+            return { ok: true, value: bVal, error: '' };
+          }
+          if (!nodeById.has(targetId)) {
+            return { ok: false, value: 0, error: 'Ítem no encontrado' };
+          }
+          if (targetId === currentItemId) {
+            return { ok: false, value: 0, error: 'Referencia circular' };
+          }
+          return evalNode(targetId);
+        }
+
         function evalCalcItem(item, itemId, preferredParentId) {
           const mode = VALID_EARN_CALC_MODES.includes(item.calcMode) ? item.calcMode : 'fixed';
+          let computed = { ok: true, value: 0, error: '' };
+
           if (mode === 'qty_rate') {
             const q = clamp(parseNum(item.quantity), 0, 10000);
             const r = clamp(parseNum(item.rate), 0, 1e5);
-            return { ok: true, value: clamp(round2(q * r), 0, 1e6), error: '' };
-          }
-          if (mode === 'ref_op') {
+            computed = { ok: true, value: clamp(round2(q * r), 0, 1e6), error: '' };
+          } else if (mode === 'ref_op') {
             const targetId = String(item.refId || '').trim();
-            if (!targetId || !nodeById.has(targetId)) {
-              return { ok: false, value: 0, error: 'Elige un ítem de referencia' };
+            const tRes = resolveRefValue(targetId, itemId);
+            if (!tRes.ok) {
+              computed = { ok: false, value: 0, error: tRes.error || 'Referencia con error' };
+            } else {
+              const baseVal = tRes.value;
+              const op = VALID_EARN_REF_OPS.includes(item.refOp) ? item.refOp : 'mul';
+              const factor = clamp(parseNum(item.refVal), -1e6, 1e6);
+              let resVal = 0;
+              if (op === 'mul') resVal = baseVal * factor;
+              else if (op === 'div') {
+                if (Math.abs(factor) < 1e-9) return { ok: false, value: 0, error: 'División por 0' };
+                resVal = baseVal / factor;
+              } else if (op === 'pct') resVal = baseVal * (factor / 100);
+              else if (op === 'add') resVal = baseVal + factor;
+              else if (op === 'sub') resVal = baseVal - factor;
+              computed = { ok: true, value: clamp(round2(resVal), 0, 1e6), error: '' };
             }
-            if (targetId === itemId) {
-              return { ok: false, value: 0, error: 'Referencia circular' };
-            }
-            const tRes = evalNode(targetId);
-            if (!tRes.ok) return { ok: false, value: 0, error: tRes.error || 'Referencia con error' };
-            const baseVal = tRes.value;
-            const op = VALID_EARN_REF_OPS.includes(item.refOp) ? item.refOp : 'mul';
-            const factor = clamp(parseNum(item.refVal), -1e6, 1e6);
-            let resVal = 0;
-            if (op === 'mul') resVal = baseVal * factor;
-            else if (op === 'div') {
-              if (Math.abs(factor) < 1e-9) return { ok: false, value: 0, error: 'División por 0' };
-              resVal = baseVal / factor;
-            } else if (op === 'pct') resVal = baseVal * (factor / 100);
-            else if (op === 'add') resVal = baseVal + factor;
-            else if (op === 'sub') resVal = baseVal - factor;
-            return { ok: true, value: clamp(round2(resVal), 0, 1e6), error: '' };
-          }
-          if (mode === 'formula') {
-            return evaluateEarningFormula(item.formula, refName => {
-              const targetId = findRefByName(refName, preferredParentId);
-              if (!targetId) return { ok: false, error: `No existe [${refName}]` };
+          } else if (mode === 'formula') {
+            computed = evaluateEarningFormula(item.formula, refName => {
+              const refObj = findRefByName(refName, preferredParentId, item);
+              if (!refObj) return { ok: false, error: `No existe [${refName}]` };
+              if (refObj.kind === 'scalar') return { ok: true, value: refObj.value };
+              const targetId = refObj.id;
               if (targetId === itemId) return { ok: false, error: 'Referencia circular' };
               const res = evalNode(targetId);
               if (!res.ok) return { ok: false, error: res.error || `Error en [${refName}]` };
               return { ok: true, value: res.value };
             });
+          } else {
+            computed = { ok: true, value: clamp(round2(parseNum(item.amount)), 0, 1e6), error: '' };
           }
-          return { ok: true, value: clamp(round2(parseNum(item.amount)), 0, 1e6), error: '' };
+
+          if (computed.ok) {
+            computed.value = applyItemBaremo(computed.value, item);
+          }
+          return computed;
         }
 
         function evalNode(nodeId) {
@@ -6946,7 +7031,8 @@
             if (earn.type === 'quantity_rate') {
               const q = clamp(parseNum(earn.quantity), 0, 10000);
               const r = clamp(parseNum(earn.rate), 0, 1e5);
-              result = { ok: true, value: clamp(round2(q * r), 0, 1e6), error: '' };
+              const baseVal = clamp(round2(q * r), 0, 1e6);
+              result = { ok: true, value: applyItemBaremo(baseVal, earn), error: '' };
             } else {
               const subs = subsByParent.get(nodeId) || [];
               if (subs.length > 0) {
@@ -6955,7 +7041,8 @@
                   const sId = String(s.id || `${nodeId}_sub_${sIdx}`);
                   sum = round2(sum + evalNode(sId).value);
                 });
-                result = { ok: true, value: clamp(sum, 0, 1e6), error: '' };
+                const totalSubs = clamp(sum, 0, 1e6);
+                result = { ok: true, value: applyItemBaremo(totalSubs, earn), error: '' };
               } else {
                 result = evalCalcItem(earn, nodeId, null);
               }
@@ -6972,12 +7059,12 @@
           evalNode(eId);
         });
 
-        return { nodeById, results: memo };
+        return { nodeById, results: memo, baremoGeneral };
       }
 
-      function syncEarningsNormalizedValues(earnings) {
+      function syncEarningsNormalizedValues(earnings, baremoGeneralRaw = 0) {
         const list = Array.isArray(earnings) ? earnings : [];
-        const { results } = resolveEarningsCalculations(list);
+        const { results } = resolveEarningsCalculations(list, baremoGeneralRaw);
         list.forEach((earn, idx) => {
           if (!earn) return;
           const eId = String(earn.id || `earn_${idx}`);
@@ -6986,12 +7073,12 @@
             subs.forEach((sub, sIdx) => {
               const sId = String(sub.id || `${eId}_sub_${sIdx}`);
               const res = results.get(sId);
-              if (res && sub.calcMode !== 'fixed') {
+              if (res && (sub.calcMode !== 'fixed' || (sub.baremoMode === 'mul' && sub.baremo > 0))) {
                 sub.amount = clamp(round2(res.value), 0, 1e6);
               }
             });
             const eRes = results.get(eId);
-            if (eRes && (subs.length > 0 || (earn.calcMode && earn.calcMode !== 'fixed'))) {
+            if (eRes && (subs.length > 0 || (earn.calcMode && earn.calcMode !== 'fixed') || (earn.baremoMode === 'mul' && earn.baremo > 0))) {
               earn.amount = clamp(round2(eRes.value), 0, 1e6);
             }
           }
@@ -6999,40 +7086,60 @@
         return results;
       }
 
-      function formatEarningCalcMeta(item, resolved, nodeById) {
+      function formatEarningCalcMeta(item, resolved, nodeById, baremoGeneral = 0) {
         if (!item) return 'Importe fijo';
         const hasSubs = item.type !== 'quantity_rate' && Array.isArray(item.subItems) && item.subItems.length > 0;
+        let baseMeta = '';
         if (hasSubs) {
           const n = item.subItems.length;
-          return `${n} ${n === 1 ? 'ítem sumado' : 'ítems sumados'}`;
+          baseMeta = `${n} ${n === 1 ? 'ítem sumado' : 'ítems sumados'}`;
+        } else {
+          const mode = item.type === 'quantity_rate'
+            ? 'qty_rate'
+            : (VALID_EARN_CALC_MODES.includes(item.calcMode) ? item.calcMode : 'fixed');
+          if (mode === 'qty_rate') {
+            baseMeta = `${formatCalcQty(item.quantity)} × ${formatEuro(item.rate)}`;
+          } else if (mode === 'ref_op') {
+            if (item.refId === BAREMO_GENERAL_REF_ID) {
+              const op = VALID_EARN_REF_OPS.includes(item.refOp) ? item.refOp : 'mul';
+              const valStr = formatCalcQty(item.refVal);
+              baseMeta = op === 'pct' ? `${valStr}% de Baremo general` : op === 'div' ? `Baremo general ÷ ${valStr}` : op === 'add' ? `Baremo general + ${formatEuro(item.refVal)}` : op === 'sub' ? `Baremo general − ${formatEuro(item.refVal)}` : `Baremo general × ${valStr}`;
+            } else if (item.refId && item.refId.endsWith(BAREMO_ITEM_REF_SUFFIX)) {
+              const baseId = item.refId.slice(0, -BAREMO_ITEM_REF_SUFFIX.length);
+              const target = nodeById ? nodeById.get(baseId) : null;
+              const tName = (target?.item?.name || '').trim() || 'Ítem';
+              baseMeta = `Baremo de ${tName}`;
+            } else {
+              const target = item.refId && nodeById ? nodeById.get(item.refId) : null;
+              const tName = (target?.item?.name || '').trim() || 'Otro ítem';
+              const op = VALID_EARN_REF_OPS.includes(item.refOp) ? item.refOp : 'mul';
+              const valStr = formatCalcQty(item.refVal);
+              if (op === 'pct') baseMeta = `${valStr}% de ${tName}`;
+              else if (op === 'div') baseMeta = `${tName} ÷ ${valStr}`;
+              else if (op === 'add') baseMeta = `${tName} + ${formatEuro(item.refVal)}`;
+              else if (op === 'sub') baseMeta = `${tName} − ${formatEuro(item.refVal)}`;
+              else baseMeta = `${tName} × ${valStr}`;
+            }
+          } else if (mode === 'formula') {
+            const f = String(item.formula || '').trim();
+            baseMeta = f ? `f(x): ${f}` : 'Fórmula personalizada';
+          } else {
+            baseMeta = 'Importe fijo';
+          }
         }
-        const mode = item.type === 'quantity_rate'
-          ? 'qty_rate'
-          : (VALID_EARN_CALC_MODES.includes(item.calcMode) ? item.calcMode : 'fixed');
-        if (mode === 'qty_rate') {
-          return `${formatCalcQty(item.quantity)} × ${formatEuro(item.rate)}`;
+        if (item.baremoMode === 'mul' && item.baremo > 0) {
+          return `${baseMeta} · × ${formatBaremo(item.baremo)}`;
         }
-        if (mode === 'ref_op') {
-          const target = item.refId && nodeById ? nodeById.get(item.refId) : null;
-          const tName = (target?.item?.name || '').trim() || 'Otro ítem';
-          const op = VALID_EARN_REF_OPS.includes(item.refOp) ? item.refOp : 'mul';
-          const valStr = formatCalcQty(item.refVal);
-          if (op === 'pct') return `${valStr}% de ${tName}`;
-          if (op === 'div') return `${tName} ÷ ${valStr}`;
-          if (op === 'add') return `${tName} + ${formatEuro(item.refVal)}`;
-          if (op === 'sub') return `${tName} − ${formatEuro(item.refVal)}`;
-          return `${tName} × ${valStr}`;
+        if (item.baremoMode === 'ref' && item.baremo > 0) {
+          return `${baseMeta} · Baremo ${formatBaremo(item.baremo)}`;
         }
-        if (mode === 'formula') {
-          const f = String(item.formula || '').trim();
-          return f ? `f(x): ${f}` : 'Fórmula personalizada';
-        }
-        return 'Importe fijo';
+        return baseMeta;
       }
 
       function normalizeFinanceState(raw) {
         const base = originalFinanceState();
         if (!raw || typeof raw !== 'object') return base;
+        const baremoGeneral = clamp(round4(parseNum(raw.baremoGeneral ?? 0)), 0, 1e6);
 
         // Legacy compatibility from old v1 structure
         if (raw.salary && !Array.isArray(raw.earnings)) {
@@ -7062,6 +7169,7 @@
           })) : base.categories.map(c => ({ ...c, subItems: [] }));
           return {
             incomeMode: raw.incomeMode === 'solo' ? 'solo' : 'conjunto',
+            baremoGeneral,
             earnings: legacyEarnings,
             deductions: legacyDeductions,
             partnerSalaries: legacyPartners,
@@ -7101,6 +7209,8 @@
               const calcMode = type === 'quantity_rate'
                 ? 'qty_rate'
                 : (VALID_EARN_CALC_MODES.includes(e.calcMode) ? e.calcMode : 'fixed');
+              const baremoMode = VALID_EARN_BAREMO_MODES.includes(e.baremoMode) ? e.baremoMode : 'none';
+              const baremo = clamp(round4(parseNum(e.baremo ?? 0)), 0, 1e6);
               const subItems = type === 'fixed' && Array.isArray(e.subItems)
                 ? e.subItems.slice(0, 40).map((s, sIdx) => defaultEarningSubItem({
                     ...s,
@@ -7119,6 +7229,8 @@
                 refOp: VALID_EARN_REF_OPS.includes(e.refOp) ? e.refOp : 'mul',
                 refVal: clamp(round2(parseNum(e.refVal ?? 0)), -1e6, 1e6),
                 formula: String(e.formula || '').slice(0, 200),
+                baremo,
+                baremoMode,
                 subItems
               };
             })
@@ -7129,10 +7241,12 @@
               refOp: 'mul',
               refVal: 0,
               formula: '',
+              baremo: 0,
+              baremoMode: 'none',
               subItems: []
             }));
 
-        syncEarningsNormalizedValues(earnings);
+        syncEarningsNormalizedValues(earnings, baremoGeneral);
 
         const deductions = Array.isArray(raw.deductions)
           ? raw.deductions.slice(0, 30).map((d, i) => {
@@ -7156,6 +7270,7 @@
 
         return {
           incomeMode: raw.incomeMode === 'solo' ? 'solo' : 'conjunto',
+          baremoGeneral,
           earnings,
           deductions,
           partnerSalaries,
@@ -7165,7 +7280,8 @@
       }
 
       function computeSalaryMetrics(state) {
-        const resolved = resolveEarningsCalculations(state.earnings);
+        const baremoGeneral = clamp(round4(parseNum(state.baremoGeneral ?? 0)), 0, 1e6);
+        const resolved = resolveEarningsCalculations(state.earnings, baremoGeneral);
         const earningsBreakdown = state.earnings.map((item, idx) => {
           const eId = String(item.id || `earn_${idx}`);
           const eRes = resolved.results.get(eId);
@@ -7182,7 +7298,7 @@
               sub,
               subtotal: round2(clamp(sRes.value, 0, 1e6)),
               error: sRes.error || '',
-              meta: formatEarningCalcMeta(sub, sRes, resolved.nodeById)
+              meta: formatEarningCalcMeta(sub, sRes, resolved.nodeById, baremoGeneral)
             };
           });
           return {
@@ -7190,7 +7306,7 @@
             subtotal,
             subBreakdown,
             error: eRes?.error || '',
-            meta: formatEarningCalcMeta(item, eRes, resolved.nodeById)
+            meta: formatEarningCalcMeta(item, eRes, resolved.nodeById, baremoGeneral)
           };
         });
         const totalBruto = round2(earningsBreakdown.reduce((sum, x) => sum + x.subtotal, 0));
@@ -7213,6 +7329,7 @@
         const activeSyncedIncome = state.incomeMode === 'solo' ? tuNeto : totalNetoConjunto;
 
         return {
+          baremoGeneral,
           earningsBreakdown,
           totalBruto,
           deductionBreakdown,
@@ -7931,21 +8048,34 @@
             quantity: clamp(round2(Number(e.quantity ?? 0)), 0, 10000),
             rate: clamp(round2(Number(e.rate ?? 0)), 0, 1e5)
           };
+          const eBaremoMode = VALID_EARN_BAREMO_MODES.includes(e.baremoMode) ? e.baremoMode : 'none';
+          if (eBaremoMode !== 'none') {
+            out.baremo = clamp(round4(Number(e.baremo ?? 0)), 0, 1e6);
+            out.baremoMode = eBaremoMode;
+          }
           if (type === 'fixed') {
             const subs = Array.isArray(e.subItems) ? e.subItems : [];
             if (subs.length > 0) {
-              out.subItems = subs.slice(0, 40).map((s, sIdx) => ({
-                id: clipUtf8(s?.id || `${out.id}_sub_${sIdx}`, 80),
-                name: clipUtf8(s?.name ?? 'Ítem', 60),
-                calcMode: VALID_EARN_CALC_MODES.includes(s?.calcMode) ? s.calcMode : 'fixed',
-                amount: clamp(round2(Number(s?.amount ?? 0)), 0, 1e6),
-                quantity: clamp(round2(Number(s?.quantity ?? 0)), 0, 10000),
-                rate: clamp(round2(Number(s?.rate ?? 0)), 0, 1e5),
-                refId: clipUtf8(s?.refId || '', 80),
-                refOp: VALID_EARN_REF_OPS.includes(s?.refOp) ? s.refOp : 'mul',
-                refVal: clamp(round2(Number(s?.refVal ?? 0)), -1e6, 1e6),
-                formula: clipUtf8(s?.formula || '', 200)
-              }));
+              out.subItems = subs.slice(0, 40).map((s, sIdx) => {
+                const subOut = {
+                  id: clipUtf8(s?.id || `${out.id}_sub_${sIdx}`, 80),
+                  name: clipUtf8(s?.name ?? 'Ítem', 60),
+                  calcMode: VALID_EARN_CALC_MODES.includes(s?.calcMode) ? s.calcMode : 'fixed',
+                  amount: clamp(round2(Number(s?.amount ?? 0)), 0, 1e6),
+                  quantity: clamp(round2(Number(s?.quantity ?? 0)), 0, 10000),
+                  rate: clamp(round2(Number(s?.rate ?? 0)), 0, 1e5),
+                  refId: clipUtf8(s?.refId || '', 80),
+                  refOp: VALID_EARN_REF_OPS.includes(s?.refOp) ? s.refOp : 'mul',
+                  refVal: clamp(round2(Number(s?.refVal ?? 0)), -1e6, 1e6),
+                  formula: clipUtf8(s?.formula || '', 200)
+                };
+                const sBaremoMode = VALID_EARN_BAREMO_MODES.includes(s?.baremoMode) ? s.baremoMode : 'none';
+                if (sBaremoMode !== 'none') {
+                  subOut.baremo = clamp(round4(Number(s?.baremo ?? 0)), 0, 1e6);
+                  subOut.baremoMode = sBaremoMode;
+                }
+                return subOut;
+              });
             } else if (e.calcMode && e.calcMode !== 'fixed' && VALID_EARN_CALC_MODES.includes(e.calcMode)) {
               out.calcMode = e.calcMode;
               if (e.calcMode === 'ref_op') {
@@ -7997,6 +8127,7 @@
         const payload = {
           incomeMode: norm.incomeMode === 'solo' ? 'solo' : 'conjunto',
           salary: salaryMap,
+          baremoGeneral: clamp(round4(Number(norm.baremoGeneral ?? 0)), 0, 1e6),
           earnings: safeEarnings,
           deductions: safeDeductions,
           partnerSalaries: safePartners,
@@ -10596,9 +10727,9 @@
               const metaEl = document.querySelector(`[data-earn-row-meta="${idx}"]`);
               if (metaEl) metaEl.textContent = meta;
               (subBreakdown || []).forEach(({ sub, subtotal: subAmt, error, meta: subMeta }) => {
-                const sAmtEl = document.querySelector(`[data-earn-sub-row-amt="${CSS.escape(sub.id)}"]`);
+                const sAmtEl = document.querySelector(`[data-earn-sub-row-amt="${safeCssEscape(sub.id)}"]`);
                 if (sAmtEl) sAmtEl.textContent = formatEuro(subAmt);
-                const sMetaEl = document.querySelector(`[data-earn-sub-row-meta="${CSS.escape(sub.id)}"]`);
+                const sMetaEl = document.querySelector(`[data-earn-sub-row-meta="${safeCssEscape(sub.id)}"]`);
                 if (sMetaEl) {
                   sMetaEl.textContent = error || subMeta;
                   sMetaEl.style.color = error ? 'var(--rose)' : '';
@@ -11050,30 +11181,30 @@
           if (isSplit) {
             draft.subItems.forEach(s => {
               const sRes = resolved.results.get(s.id) || { ok: true, value: 0, error: '' };
-              const amtEl = root.querySelector(`[data-earn-sub-amt="${CSS.escape(s.id)}"]`);
+              const amtEl = root.querySelector(`[data-earn-sub-amt="${safeCssEscape(s.id)}"]`);
               if (amtEl) amtEl.textContent = formatEuro(sRes.value);
-              const metaEl = root.querySelector(`[data-earn-sub-meta="${CSS.escape(s.id)}"]`);
+              const metaEl = root.querySelector(`[data-earn-sub-meta="${safeCssEscape(s.id)}"]`);
               if (metaEl) {
                 metaEl.textContent = sRes.error || formatEarningCalcMeta(s, sRes, resolved.nodeById, curBaremoGen);
                 metaEl.style.color = sRes.error ? 'var(--rose)' : '';
               }
-              const nameEl = root.querySelector(`[data-earn-sub-name="${CSS.escape(s.id)}"]`);
+              const nameEl = root.querySelector(`[data-earn-sub-name="${safeCssEscape(s.id)}"]`);
               if (nameEl) nameEl.textContent = (s.name || '').trim() || 'Ítem sin nombre';
 
-              const prevBox = root.querySelector(`[data-earn-preview-box="${CSS.escape(s.id)}"]`);
+              const prevBox = root.querySelector(`[data-earn-preview-box="${safeCssEscape(s.id)}"]`);
               if (prevBox) prevBox.classList.toggle('is-error', !sRes.ok);
-              const edMsg = root.querySelector(`[data-earn-ed-msg="${CSS.escape(s.id)}"]`);
+              const edMsg = root.querySelector(`[data-earn-ed-msg="${safeCssEscape(s.id)}"]`);
               if (edMsg) edMsg.textContent = sRes.ok ? formatEarningCalcMeta(s, sRes, resolved.nodeById, curBaremoGen) : sRes.error;
-              const edRes = root.querySelector(`[data-earn-ed-res="${CSS.escape(s.id)}"]`);
+              const edRes = root.querySelector(`[data-earn-ed-res="${safeCssEscape(s.id)}"]`);
               if (edRes) edRes.textContent = formatEuro(sRes.value);
             });
           } else {
             const dRes = resolved.results.get(draft.id) || { ok: true, value: 0, error: '' };
-            const prevBox = root.querySelector(`[data-earn-preview-box="${CSS.escape(draft.id)}"]`);
+            const prevBox = root.querySelector(`[data-earn-preview-box="${safeCssEscape(draft.id)}"]`);
             if (prevBox) prevBox.classList.toggle('is-error', !dRes.ok);
-            const edMsg = root.querySelector(`[data-earn-ed-msg="${CSS.escape(draft.id)}"]`);
+            const edMsg = root.querySelector(`[data-earn-ed-msg="${safeCssEscape(draft.id)}"]`);
             if (edMsg) edMsg.textContent = dRes.ok ? formatEarningCalcMeta(draft, dRes, resolved.nodeById, curBaremoGen) : dRes.error;
-            const edRes = root.querySelector(`[data-earn-ed-res="${CSS.escape(draft.id)}"]`);
+            const edRes = root.querySelector(`[data-earn-ed-res="${safeCssEscape(draft.id)}"]`);
             if (edRes) edRes.textContent = formatEuro(dRes.value);
           }
 
@@ -11394,7 +11525,7 @@
 
             const activeSub = draft.subItems.find(s => s.id === editingSubId);
             if (activeSub) {
-              const sNameInp = root.querySelector(`[data-earn-subname="${CSS.escape(activeSub.id)}"]`);
+              const sNameInp = root.querySelector(`[data-earn-subname="${safeCssEscape(activeSub.id)}"]`);
               if (sNameInp) {
                 let prevSubName = String(activeSub.name || '').trim();
                 sNameInp.oninput = e => {
