@@ -292,6 +292,72 @@
       border-color: color-mix(in srgb, var(--rose) 35%, transparent);
     }
 
+    .privacy-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .privacy-btn:hover {
+      color: var(--text-main);
+      background: color-mix(in srgb, var(--bg-subtle) 75%, var(--border));
+    }
+
+    .privacy-btn.is-active {
+      background: var(--primary-tint);
+      color: var(--primary);
+      border-color: var(--primary-border);
+    }
+
+    body.privacy-mode .summary-metric-val,
+    body.privacy-mode .ledger-hero-amount,
+    body.privacy-mode .ledger-hero-sub,
+    body.privacy-mode .ledger-line-val,
+    body.privacy-mode .ledger-net-pill .tabular,
+    body.privacy-mode .ledger-mobile-val,
+    body.privacy-mode .item-row-amount,
+    body.privacy-mode .item-row-meta.tabular,
+    body.privacy-mode .footer-amount,
+    body.privacy-mode .header-inline-total,
+    body.privacy-mode .budget-cell-sum,
+    body.privacy-mode .budget-sub-row-amt,
+    body.privacy-mode .budget-table tfoot td:not(.sticky-col-cell),
+    body.privacy-mode .budget-cell-input:not(:focus),
+    body.privacy-mode .budget-dist-val,
+    body.privacy-mode .bcat-total-chip-val,
+    body.privacy-mode .bcat-sub-chip-val,
+    body.privacy-mode .payslip-card .tabular,
+    body.privacy-mode .payslip-stats .stat-value,
+    body.privacy-mode .ai-stat-tile .stat-value,
+    body.privacy-mode .sim-compare-table tbody td:not(:first-child),
+    body.privacy-mode .sim-insight-box strong,
+    body.privacy-mode .sim-bd-total,
+    body.privacy-mode .sim-item-amt,
+    body.privacy-mode .sim-item-meta.tabular,
+    body.privacy-mode .sim-bd-editor-sub,
+    body.privacy-mode .debt-balance-big,
+    body.privacy-mode .subdebt-bal,
+    body.privacy-mode .debt-rolled-val,
+    body.privacy-mode .debt-meta-pct,
+    body.privacy-mode .subdebt-meta-text,
+    body.privacy-mode .debt-ledger-row strong,
+    body.privacy-mode .input.tabular:not(:focus) {
+      filter: blur(6.5px);
+      user-select: none;
+      transition: filter 0.16s ease;
+    }
+
     .btn-google-signin {
       appearance: none;
       border: 1px solid var(--border-strong);
@@ -647,8 +713,44 @@
     }
 
     @media (max-width: 720px) {
+      .topbar-inner {
+        padding: 0.36rem 0.78rem;
+        gap: 0.4rem;
+      }
+      .topbar-row {
+        gap: 0.5rem;
+      }
+      .brand {
+        gap: 0.52rem;
+      }
+      .topbar .app-logo {
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        font-size: 0.98rem;
+      }
+      .brand-title {
+        font-size: 0.94rem;
+        letter-spacing: -0.01em;
+      }
+      .toolbar-actions {
+        gap: 0.22rem;
+      }
+      .status-pill,
+      .privacy-btn {
+        width: 32px;
+        height: 32px;
+      }
+      .topbar .icon-btn {
+        width: 38px;
+        height: 38px;
+      }
       .container {
-        padding: 0 0.9rem calc(5.8rem + env(safe-area-inset-bottom, 0px));
+        margin-top: 0.72rem;
+        padding: 0 0.8rem calc(5.8rem + env(safe-area-inset-bottom, 0px));
+      }
+      .summary-strip-wrap {
+        margin-bottom: 0.75rem;
       }
     }
 
@@ -3136,6 +3238,386 @@
       pointer-events: none;
     }
 
+    /* Simulator Gross Breakdown */
+    .sim-gross-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .sim-gross-head .field-label {
+      margin: 0;
+    }
+
+    .sim-breakdown-pill-btn {
+      appearance: none;
+      border: 1px solid var(--primary-border);
+      background: var(--primary-tint);
+      color: var(--primary);
+      border-radius: 999px;
+      padding: 0.22rem 0.62rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.28rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .sim-breakdown-pill-btn:hover {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+
+    .sim-breakdown-pill-btn.is-muted {
+      border-color: var(--border-strong);
+      background: transparent;
+      color: var(--text-muted);
+    }
+
+    .sim-breakdown-pill-btn.is-muted:hover {
+      color: var(--text-main);
+      background: var(--bg-subtle);
+      border-color: var(--border-strong);
+    }
+
+    .input.is-computed {
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      font-weight: 700;
+      border-style: dashed;
+      cursor: default;
+    }
+
+    .sim-bd-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      overflow: hidden;
+    }
+
+    .sim-bd-head {
+      appearance: none;
+      width: 100%;
+      border: none;
+      background: transparent;
+      padding: 0.55rem 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text-main);
+      transition: background 0.14s ease;
+    }
+
+    .sim-bd-head:hover {
+      background: color-mix(in srgb, var(--bg-card) 55%, transparent);
+    }
+
+    .sim-bd-head-left {
+      display: flex;
+      align-items: center;
+      gap: 0.42rem;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .sim-bd-chevron {
+      width: 16px;
+      height: 16px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      transition: transform 0.18s ease;
+    }
+
+    .sim-bd-card.is-open .sim-bd-chevron {
+      transform: rotate(180deg);
+    }
+
+    .sim-bd-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .sim-bd-split-pill {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sim-bd-total {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--primary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .sim-bd-split-bar {
+      height: 3px;
+      display: flex;
+      background: color-mix(in srgb, var(--border) 60%, transparent);
+      overflow: hidden;
+    }
+
+    .sim-bd-split-fixed {
+      background: var(--primary);
+      transition: width 0.22s ease;
+    }
+
+    .sim-bd-split-var {
+      background: #F59E0B;
+      transition: width 0.22s ease;
+    }
+
+    .sim-bd-body {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+    }
+
+    .sim-bd-card.is-open .sim-bd-body {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+
+    .sim-bd-inner {
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .sim-bd-content {
+      padding: 0.55rem 0.7rem 0.7rem;
+      border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+      display: flex;
+      flex-direction: column;
+      gap: 0.42rem;
+    }
+
+    .sim-bd-item {
+      background: var(--bg-card);
+      border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      transition: border-color 0.15s ease;
+    }
+
+    .sim-bd-item.is-editing {
+      border-color: var(--primary-border);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 12%, transparent);
+    }
+
+    .sim-bd-item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.45rem;
+      padding: 0.42rem 0.4rem 0.42rem 0.62rem;
+      min-height: 44px;
+      cursor: pointer;
+    }
+
+    .sim-bd-item-row:hover {
+      background: color-mix(in srgb, var(--bg-subtle) 55%, transparent);
+    }
+
+    .sim-bd-item-main {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .sim-item-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--primary);
+    }
+
+    .sim-item-dot.is-var {
+      background: #F59E0B;
+    }
+
+    .sim-item-text {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.05rem;
+    }
+
+    .sim-item-name {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sim-item-meta {
+      font-size: 0.69rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sim-bd-item-right {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      flex-shrink: 0;
+    }
+
+    .sim-item-amt {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .sim-item-del-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .sim-item-del-btn:hover {
+      background: var(--rose-bg);
+      color: var(--rose);
+    }
+
+    .sim-bd-editor {
+      padding: 0.6rem 0.65rem 0.65rem;
+      border-top: 1px dashed var(--border);
+      background: color-mix(in srgb, var(--bg-subtle) 45%, var(--bg-card));
+      display: flex;
+      flex-direction: column;
+      gap: 0.52rem;
+    }
+
+    .sim-bd-ed-row {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .sim-bd-ed-row > .input {
+      flex: 1 1 140px;
+      min-height: 38px;
+      padding: 0.36rem 0.62rem;
+      font-size: 0.84rem;
+    }
+
+    .sim-bd-seg {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .sim-bd-seg button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.28rem 0.54rem;
+      border-radius: calc(var(--radius-sm) - 2px);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+
+    .sim-bd-seg button.active {
+      background: var(--bg-card);
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .sim-bd-seg button.active.is-var {
+      color: #D97706;
+    }
+
+    .sim-bd-ed-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-top: 0.15rem;
+    }
+
+    .sim-bd-editor-sub {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .sim-bd-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      padding-top: 0.15rem;
+    }
+
+    .sim-bd-quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.3rem;
+      align-items: center;
+    }
+
+    .sim-bd-quick-chip {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      border-radius: 999px;
+      padding: 0.22rem 0.55rem;
+      font-size: 0.71rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .sim-bd-quick-chip:hover {
+      border-color: var(--primary-border);
+      color: var(--primary);
+      background: var(--primary-tint);
+    }
+
     .summary-kpi {
       appearance: none;
       text-align: left;
@@ -3871,6 +4353,101 @@
       border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
     }
 
+    .budget-dist-wrap {
+      padding: 0.68rem 1rem 0.76rem;
+      background: var(--bg-card);
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+      display: flex;
+      flex-direction: column;
+      gap: 0.46rem;
+    }
+
+    .budget-dist-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+
+    .budget-dist-title {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .budget-dist-status {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .budget-dist-status.is-ok {
+      color: var(--secondary);
+    }
+
+    .budget-dist-status.is-over {
+      color: var(--rose);
+    }
+
+    .budget-dist-bar {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+      overflow: hidden;
+      display: flex;
+      gap: 2px;
+      padding: 1px;
+    }
+
+    .budget-dist-seg {
+      height: 100%;
+      border-radius: 999px;
+      min-width: 3px;
+      transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .budget-dist-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem 0.8rem;
+    }
+
+    .budget-dist-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.32rem;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      max-width: 100%;
+    }
+
+    .budget-dist-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .budget-dist-chip-name {
+      color: var(--text-main);
+      font-weight: 600;
+      max-width: 115px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .budget-dist-empty {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
     .budget-toolbar-actions {
       display: flex;
       align-items: center;
@@ -4256,6 +4833,7 @@
     body.has-wallpaper .card-header,
     body.has-wallpaper .table-actions-bar,
     body.has-wallpaper .budget-toolbar-row,
+    body.has-wallpaper .budget-dist-wrap,
     body.has-wallpaper .empty-box,
     body.has-wallpaper .item-box,
     body.has-wallpaper .debt-sub-item,
@@ -4268,8 +4846,13 @@
     body.has-wallpaper .stepper,
     body.has-wallpaper .budget-mode-seg,
     body.has-wallpaper .budget-month-arrow,
-    body.has-wallpaper .overflow-menu-btn {
+    body.has-wallpaper .overflow-menu-btn,
+    body.has-wallpaper .sim-bd-item {
       background: color-mix(in srgb, var(--bg-card) 78%, transparent);
+    }
+
+    body.has-wallpaper .sim-bd-card {
+      background: color-mix(in srgb, var(--bg-subtle) 65%, transparent);
     }
 
     body.has-wallpaper .budget-cell-input:focus {
@@ -4913,6 +5496,9 @@
         </div>
 
         <div class="toolbar-actions">
+          <button class="privacy-btn" id="btn-privacy-toggle" type="button" aria-pressed="false" aria-label="Ocultar importes" title="Modo privacidad: ocultar importes">
+            <svg class="ico" style="width:16px;height:16px" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
+          </button>
           <div class="status-pill" id="cloud-sync-pill" title="Estado de almacenamiento y sincronización">
             <svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>
             <span class="sync-label-full" id="cloud-sync-label">Solo local</span>
@@ -5232,6 +5818,49 @@
         };
       }
 
+      function defaultSimulatorItem(partial = {}) {
+        const mode = ['annual', 'monthly', 'qty_monthly', 'qty_annual'].includes(partial.mode) ? partial.mode : 'annual';
+        return {
+          id: String(partial.id || uid('simi')).slice(0, 80),
+          name: String(partial.name || 'Concepto').slice(0, 60),
+          kind: partial.kind === 'variable' ? 'variable' : 'fixed',
+          mode,
+          amount: clamp(round2(Number(partial.amount) || 0), 0, 1e7),
+          periods: Number(partial.periods) === 14 ? 14 : 12,
+          quantity: clamp(round2(Number(partial.quantity) || 0), 0, 10000),
+          rate: clamp(round2(Number(partial.rate) || 0), 0, 1e6)
+        };
+      }
+
+      function computeSimulatorItemAnnual(item) {
+        if (!item) return 0;
+        if (item.mode === 'monthly') {
+          return round2((Number(item.amount) || 0) * (item.periods === 14 ? 14 : 12));
+        }
+        if (item.mode === 'qty_monthly') {
+          return round2((Number(item.quantity) || 0) * (Number(item.rate) || 0) * 12);
+        }
+        if (item.mode === 'qty_annual') {
+          return round2((Number(item.quantity) || 0) * (Number(item.rate) || 0));
+        }
+        return round2(Number(item.amount) || 0);
+      }
+
+      function computeSimulatorBreakdownTotals(items) {
+        let fixed = 0;
+        let variable = 0;
+        (Array.isArray(items) ? items : []).forEach(it => {
+          const val = computeSimulatorItemAnnual(it);
+          if (it.kind === 'variable') variable = round2(variable + val);
+          else fixed = round2(fixed + val);
+        });
+        return {
+          fixed,
+          variable,
+          total: round2(fixed + variable)
+        };
+      }
+
       function defaultSimulatorState() {
         return {
           currentGrossAnnual: 0,
@@ -5239,13 +5868,37 @@
           currentSsPct: 6.5,
           currentIrpfMode: 'auto',
           currentIrpfManualPct: 0,
+          currentUseBreakdown: false,
+          currentItems: [],
           offerGrossAnnual: 0,
           offerBonusAnnual: 0,
           offerPeriods: 12,
           offerSsPct: 6.5,
           offerIrpfMode: 'auto',
-          offerIrpfManualPct: 0
+          offerIrpfManualPct: 0,
+          offerUseBreakdown: false,
+          offerItems: []
         };
+      }
+
+      function normalizeSimulatorState(raw) {
+        const base = defaultSimulatorState();
+        const merged = raw && typeof raw === 'object' ? { ...base, ...raw } : base;
+        merged.currentItems = Array.isArray(merged.currentItems)
+          ? merged.currentItems.map(it => defaultSimulatorItem(it))
+          : [];
+        merged.offerItems = Array.isArray(merged.offerItems)
+          ? merged.offerItems.map(it => defaultSimulatorItem(it))
+          : [];
+        merged.currentUseBreakdown = Boolean(merged.currentUseBreakdown && merged.currentItems.length >= 0);
+        merged.offerUseBreakdown = Boolean(merged.offerUseBreakdown && merged.offerItems.length >= 0);
+        if (merged.currentUseBreakdown) {
+          merged.currentGrossAnnual = computeSimulatorBreakdownTotals(merged.currentItems).total;
+        }
+        if (merged.offerUseBreakdown) {
+          merged.offerGrossAnnual = computeSimulatorBreakdownTotals(merged.offerItems).total;
+        }
+        return merged;
       }
 
       function defaultIrpfTaxRules() {
@@ -5319,9 +5972,12 @@
           summaryStripCollapsed: false,
           simCurAdvExpanded: false,
           simOffAdvExpanded: false,
+          simCurBreakdownExpanded: false,
+          simOffBreakdownExpanded: false,
           budgetViewMode: 'FOCUS',
           budgetFocusMonthIdx: 0,
-          mobileLedgersExpanded: {}
+          mobileLedgersExpanded: {},
+          privacyMode: false
         };
       }
 
@@ -5335,6 +5991,7 @@
       let customization = defaultCustomization();
       let uiPrefs = defaultUiPrefs();
       let simulatorState = defaultSimulatorState();
+      let editingSimItemKey = null;
       let debts = [];
       let debtCloudMeta = {};
       let debtCloudTimers = {};
@@ -6158,7 +6815,7 @@
 
         try {
           const rawSim = localStorage.getItem(KEYS.GUEST_SIMULATOR);
-          if (rawSim) simulatorState = { ...defaultSimulatorState(), ...JSON.parse(rawSim) };
+          if (rawSim) simulatorState = normalizeSimulatorState(JSON.parse(rawSim));
           else simulatorState = defaultSimulatorState();
         } catch (_) { simulatorState = defaultSimulatorState(); }
 
@@ -6231,7 +6888,7 @@
 
         try {
           const rawSim = localStorage.getItem(uSim) || localStorage.getItem(KEYS.SIMULATOR);
-          if (rawSim) simulatorState = { ...defaultSimulatorState(), ...JSON.parse(rawSim) };
+          if (rawSim) simulatorState = normalizeSimulatorState(JSON.parse(rawSim));
         } catch (_) {}
 
         try {
@@ -9385,6 +10042,10 @@
               ` : '')}
             </div>
 
+            <div class="budget-dist-wrap" id="budget-dist-wrap">
+              ${buildBudgetDistHtml(bm, focusIdx, sm.activeSyncedIncome)}
+            </div>
+
             <div class="table-scroll">
               <table class="budget-table ${isFocusMode ? 'is-focus' : ''}">
                 <thead>
@@ -9492,6 +10153,81 @@
         bindBudgetEvents();
       }
 
+      function buildBudgetDistHtml(bm, focusIdx, netIncome) {
+        const monthName = (financeState.months[focusIdx] || '').trim() || `Mes ${focusIdx + 1}`;
+        const monthTotal = round2(Number(bm.monthTotals[focusIdx] ?? 0));
+        const net = round2(Math.max(0, Number(netIncome) || 0));
+        const scale = Math.max(net, monthTotal);
+
+        if (scale <= 0.005) {
+          return `<div class="budget-dist-empty">Reparto · ${esc(monthName)}: añade importes en Sueldo o Presupuesto para ver la distribución visual.</div>`;
+        }
+
+        const palette = ['var(--primary)', '#0EA5E9', '#F59E0B', '#8B5CF6'];
+        const nonZero = financeState.categories
+          .map(cat => ({ name: (cat.name || '').trim() || 'Concepto', val: round2(Math.max(0, Number(cat.values?.[focusIdx] ?? 0))) }))
+          .filter(x => x.val > 0.005)
+          .sort((a, b) => b.val - a.val);
+
+        const top = nonZero.slice(0, 4).map((item, idx) => ({
+          label: item.name,
+          val: item.val,
+          color: palette[idx]
+        }));
+        const restSum = round2(nonZero.slice(4).reduce((s, x) => s + x.val, 0));
+        if (restSum > 0.005) {
+          top.push({ label: 'Otros', val: restSum, color: '#94A3B8' });
+        }
+
+        const free = round2(net - monthTotal);
+        if (net > 0 && free > 0.005) {
+          top.push({
+            label: 'Libre',
+            val: free,
+            color: 'color-mix(in srgb, var(--secondary) 48%, transparent)',
+            dotColor: 'var(--secondary)'
+          });
+        }
+
+        const statusHtml = net > 0
+          ? (free >= 0
+              ? `<span class="budget-dist-status is-ok">Libre <span class="budget-dist-val tabular">${formatSignedEuro(free)}</span></span>`
+              : `<span class="budget-dist-status is-over">Exceso <span class="budget-dist-val tabular">${formatSignedEuro(free)}</span></span>`)
+          : `<span class="budget-dist-status">Gasto <span class="budget-dist-val tabular">${formatEuro(monthTotal)}</span></span>`;
+
+        const spentRatioText = net > 0
+          ? `${Math.round((monthTotal / net) * 100)}% del neto`
+          : '100% del gasto';
+
+        return `
+          <div class="budget-dist-top">
+            <span class="budget-dist-title">
+              <span>Reparto · ${esc(monthName)}</span>
+              <span class="subtle-meta-text tabular">${esc(spentRatioText)}</span>
+            </span>
+            ${statusHtml}
+          </div>
+          <div class="budget-dist-bar" role="img" aria-label="Distribución visual del presupuesto">
+            ${top.map(seg => {
+              const w = Math.max(1.5, (seg.val / scale) * 100);
+              return `<span class="budget-dist-seg" style="width:${w.toFixed(2)}%;background:${seg.color}" title="${esc(seg.label)}: ${formatEuro(seg.val)}"></span>`;
+            }).join('')}
+          </div>
+          <div class="budget-dist-legend">
+            ${top.map(seg => {
+              const pct = Math.max(1, Math.round((seg.val / scale) * 100));
+              return `
+                <span class="budget-dist-chip">
+                  <span class="budget-dist-dot" style="background:${seg.dotColor || seg.color}"></span>
+                  <span class="budget-dist-chip-name">${esc(seg.label)}</span>
+                  <span class="tabular">${pct}%</span>
+                </span>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
       function refreshBudgetLiveTotals() {
         const sm = computeSalaryMetrics(financeState);
         const bm = computeMonthlyMetrics(financeState, sm.activeSyncedIncome);
@@ -9510,6 +10246,8 @@
           const trigEl = document.getElementById(`budget-cat-trig-${cIdx}`);
           if (trigEl) trigEl.style.setProperty('--cat-pct', `${pctNum}%`);
         });
+        const distEl = document.getElementById('budget-dist-wrap');
+        if (distEl) distEl.innerHTML = buildBudgetDistHtml(bm, focusIdx, sm.activeSyncedIncome);
         renderSummaryStrip();
       }
 
@@ -12161,7 +12899,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
               if (cloudState.user) loanSimulations.forEach(l => saveLoanSimulationToCloud(l));
             }
             if (parsed.simulatorState && typeof parsed.simulatorState === 'object') {
-              simulatorState = { ...defaultSimulatorState(), ...parsed.simulatorState };
+              simulatorState = normalizeSimulatorState(parsed.simulatorState);
               saveSimulatorState();
             }
             if (parsed.taxRules) {
@@ -12231,11 +12969,161 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         };
       }
 
+      function formatSimItemFormula(item) {
+        if (!item) return '';
+        if (item.mode === 'monthly') {
+          return `Mensual · ${formatEuro(item.amount)} × ${item.periods === 14 ? 14 : 12} pagas`;
+        }
+        if (item.mode === 'qty_monthly') {
+          return `Variable · ${formatPercent(item.quantity)}/mes × ${formatEuro(item.rate)} × 12`;
+        }
+        if (item.mode === 'qty_annual') {
+          return `Variable · ${formatPercent(item.quantity)}/año × ${formatEuro(item.rate)}`;
+        }
+        return item.kind === 'variable' ? 'Variable · Anual' : 'Fijo · Anual';
+      }
+
+      function buildSimulatorBreakdownHtml(side) {
+        const isCur = side === 'cur';
+        const useBd = isCur ? simulatorState.currentUseBreakdown : simulatorState.offerUseBreakdown;
+        const items = isCur ? simulatorState.currentItems : simulatorState.offerItems;
+        const isOpen = isCur ? Boolean(uiPrefs.simCurBreakdownExpanded) : Boolean(uiPrefs.simOffBreakdownExpanded);
+        const sidePeriods = isCur ? simulatorState.currentPeriods : simulatorState.offerPeriods;
+
+        if (!useBd) return '';
+
+        const totals = computeSimulatorBreakdownTotals(items);
+        const fixedPct = totals.total > 0 ? Math.round((totals.fixed / totals.total) * 100) : 0;
+        const varPct = totals.total > 0 ? Math.max(0, 100 - fixedPct) : 0;
+        const splitLabel = items.length === 0
+          ? 'Sin ítems'
+          : (totals.variable > 0.005
+              ? `Fijo ${fixedPct}% · Var ${varPct}%`
+              : `${items.length} ${items.length === 1 ? 'ítem fijo' : 'ítems fijos'}`);
+
+        const itemsHtml = items.length === 0
+          ? `<div style="font-size:0.76rem;color:var(--text-muted);padding:0.2rem 0.1rem">Añade los conceptos que forman tu bruto (base, nocturnidad, festivos, incentivos...):</div>`
+          : items.map(it => {
+              const ann = computeSimulatorItemAnnual(it);
+              const isEditing = editingSimItemKey === `${side}:${it.id}`;
+              const isVar = it.kind === 'variable';
+              const modeGroup = it.mode === 'annual' ? 'annual' : (it.mode === 'monthly' ? 'monthly' : 'qty');
+              return `
+                <div class="sim-bd-item ${isEditing ? 'is-editing' : ''}" data-sim-item-box="${side}:${esc(it.id)}">
+                  <div class="sim-bd-item-row" data-sim-item-toggle="${side}:${esc(it.id)}" role="button" tabindex="0" aria-expanded="${isEditing ? 'true' : 'false'}">
+                    <div class="sim-bd-item-main">
+                      <span class="sim-item-dot ${isVar ? 'is-var' : ''}" data-sim-item-dot="${side}:${esc(it.id)}"></span>
+                      <div class="sim-item-text">
+                        <span class="sim-item-name" data-sim-item-name="${side}:${esc(it.id)}">${esc(it.name || 'Concepto')}</span>
+                        <span class="sim-item-meta tabular" data-sim-item-meta="${side}:${esc(it.id)}">${esc(formatSimItemFormula(it))}</span>
+                      </div>
+                    </div>
+                    <div class="sim-bd-item-right">
+                      <span class="sim-item-amt tabular" data-sim-item-total="${side}:${esc(it.id)}">${formatEuro(ann)}</span>
+                      <button class="sim-item-del-btn" type="button" data-sim-item-del="${side}:${esc(it.id)}" title="Eliminar ítem" aria-label="Eliminar ${esc(it.name || 'ítem')}">
+                        <svg style="width:15px;height:15px" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                  ${isEditing ? `
+                    <div class="sim-bd-editor">
+                      <div class="sim-bd-ed-row">
+                        <input class="input" type="text" maxlength="60" value="${esc(it.name)}" placeholder="Nombre (ej. Nocturnidad)" data-sim-item-field="name" data-sim-item-target="${side}:${esc(it.id)}" aria-label="Nombre del concepto" />
+                        <div class="sim-bd-seg" role="group" aria-label="Tipo de concepto">
+                          <button type="button" class="${!isVar ? 'active' : ''}" data-sim-item-kind="${side}:${esc(it.id)}:fixed">Fijo</button>
+                          <button type="button" class="${isVar ? 'active is-var' : ''}" data-sim-item-kind="${side}:${esc(it.id)}:variable">Variable</button>
+                        </div>
+                      </div>
+                      <div class="sim-bd-ed-row">
+                        <div class="sim-bd-seg" role="group" aria-label="Frecuencia de cálculo">
+                          <button type="button" class="${modeGroup === 'annual' ? 'active' : ''}" data-sim-item-mode="${side}:${esc(it.id)}:annual">Anual</button>
+                          <button type="button" class="${modeGroup === 'monthly' ? 'active' : ''}" data-sim-item-mode="${side}:${esc(it.id)}:monthly">Mensual</button>
+                          <button type="button" class="${modeGroup === 'qty' ? 'active' : ''}" data-sim-item-mode="${side}:${esc(it.id)}:qty">Cantidad × €</button>
+                        </div>
+                      </div>
+                      ${modeGroup === 'annual' ? `
+                        <div class="sim-bd-ed-row">
+                          <input class="input tabular" type="number" step="50" min="0" value="${it.amount || ''}" placeholder="Importe anual (€)" data-sim-item-field="amount" data-sim-item-target="${side}:${esc(it.id)}" aria-label="Importe anual en euros" />
+                        </div>
+                      ` : (modeGroup === 'monthly' ? `
+                        <div class="sim-bd-ed-row">
+                          <input class="input tabular" type="number" step="10" min="0" value="${it.amount || ''}" placeholder="€/mes" data-sim-item-field="amount" data-sim-item-target="${side}:${esc(it.id)}" aria-label="Importe mensual en euros" />
+                          <div class="sim-bd-seg" role="group" aria-label="Pagas al año">
+                            <button type="button" class="${it.periods !== 14 ? 'active' : ''}" data-sim-item-periods="${side}:${esc(it.id)}:12">× 12</button>
+                            <button type="button" class="${it.periods === 14 ? 'active' : ''}" data-sim-item-periods="${side}:${esc(it.id)}:14">× 14</button>
+                          </div>
+                        </div>
+                      ` : `
+                        <div class="sim-bd-ed-row">
+                          <input class="input tabular" type="number" step="1" min="0" value="${it.quantity || ''}" placeholder="Cant." data-sim-item-field="quantity" data-sim-item-target="${side}:${esc(it.id)}" aria-label="Cantidad" />
+                          <span style="font-size:0.8rem;font-weight:700;color:var(--text-muted)">×</span>
+                          <input class="input tabular" type="number" step="0.5" min="0" value="${it.rate || ''}" placeholder="€/ud" data-sim-item-field="rate" data-sim-item-target="${side}:${esc(it.id)}" aria-label="Euros por unidad" />
+                          <div class="sim-bd-seg" role="group" aria-label="Periodo">
+                            <button type="button" class="${it.mode === 'qty_monthly' ? 'active' : ''}" data-sim-item-qmode="${side}:${esc(it.id)}:qty_monthly">Al mes</button>
+                            <button type="button" class="${it.mode === 'qty_annual' ? 'active' : ''}" data-sim-item-qmode="${side}:${esc(it.id)}:qty_annual">Al año</button>
+                          </div>
+                        </div>
+                      `)}
+                      <div class="sim-bd-ed-foot">
+                        <span class="sim-bd-editor-sub tabular" data-sim-ed-sub="${side}:${esc(it.id)}">Aporta ${formatEuro(ann)} / año</span>
+                        <button class="btn btn-tonal" type="button" data-sim-item-done="${side}:${esc(it.id)}" style="min-height:34px;padding:0.25rem 0.72rem;font-size:0.76rem">Listo</button>
+                      </div>
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('');
+
+        return `
+          <div class="sim-bd-card ${isOpen ? 'is-open' : ''}" id="sim-bd-card-${side}">
+            <button class="sim-bd-head" type="button" data-sim-bd-toggle="${side}" aria-expanded="${isOpen ? 'true' : 'false'}">
+              <div class="sim-bd-head-left">
+                <svg class="sim-bd-chevron" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+                <span class="sim-bd-title">Desglose (${items.length})</span>
+                <span class="sim-bd-split-pill" data-sim-bd-split="${side}">${esc(splitLabel)}</span>
+              </div>
+              <span class="sim-bd-total tabular" data-sim-bd-total="${side}">${formatEuro(totals.total)}</span>
+            </button>
+            <div class="sim-bd-split-bar" aria-hidden="true">
+              <span class="sim-bd-split-fixed" data-sim-bd-bar-fixed="${side}" style="width:${fixedPct}%"></span>
+              <span class="sim-bd-split-var" data-sim-bd-bar-var="${side}" style="width:${varPct}%"></span>
+            </div>
+            <div class="sim-bd-body">
+              <div class="sim-bd-inner">
+                <div class="sim-bd-content">
+                  ${itemsHtml}
+                  <div class="sim-bd-footer">
+                    <div class="sim-bd-quick-chips">
+                      <button type="button" class="sim-bd-quick-chip" data-sim-quick-item="${side}:custom" style="color:var(--primary);border-color:var(--primary-border);background:var(--primary-tint)">+ Ítem</button>
+                      <button type="button" class="sim-bd-quick-chip" data-sim-quick-item="${side}:base">+ Base (${sidePeriods}p)</button>
+                      <button type="button" class="sim-bd-quick-chip" data-sim-quick-item="${side}:nocturnidad">+ Nocturnidad</button>
+                      <button type="button" class="sim-bd-quick-chip" data-sim-quick-item="${side}:festivos">+ Festivos</button>
+                      <button type="button" class="sim-bd-quick-chip" data-sim-quick-item="${side}:incentivos">+ Variable</button>
+                      <button type="button" class="sim-bd-quick-chip" data-sim-quick-item="${side}:horas">+ Horas extra</button>
+                    </div>
+                    ${!isCur && simulatorState.currentItems.length > 0 ? `
+                      <button type="button" class="sim-bd-quick-chip" id="btn-sim-copy-bd-from-cur" style="color:var(--secondary);border-color:var(--secondary-border)">Copiar de Actual</button>
+                    ` : ''}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
       function buildSimulatorLedgerHtml(cur, off) {
         const diffAnnualGross = round2(off.totalGross - cur.totalGross);
         const diffAnnualNet = round2(off.annualNet - cur.annualNet);
         const diffMonthly12 = round2(off.monthlyNetProrated12 - cur.monthlyNetProrated12);
         const diffPctNet = cur.annualNet > 0 ? round2((diffAnnualNet / cur.annualNet) * 100) : (off.annualNet > 0 ? 100 : 0);
+
+        const curSplit = simulatorState.currentUseBreakdown && simulatorState.currentItems.length > 0
+          ? computeSimulatorBreakdownTotals(simulatorState.currentItems)
+          : null;
+        const offSplit = simulatorState.offerUseBreakdown && simulatorState.offerItems.length > 0
+          ? computeSimulatorBreakdownTotals(simulatorState.offerItems)
+          : null;
 
         const isGain = diffAnnualNet > 0.005;
         const isLoss = diffAnnualNet < -0.005;
@@ -12251,7 +13139,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
           const netDropPct = cur.totalGross > 0 ? clamp(round2((Math.abs(diffAnnualNet) / Math.abs(diffAnnualGross)) * 100), 0, 100) : 0;
           insightHtml = `Aunque el bruto baja <strong>${formatEuro(Math.abs(diffAnnualGross))}</strong> al año, tu neto solo baja <strong>${formatEuro(Math.abs(diffAnnualNet))}</strong> (${formatPercent(netDropPct)}% del recorte) por el ajuste fiscal.`;
         } else {
-          insightHtml = `Introduce tu bruto anual actual y el de la oferta (o usa los atajos de subida) para ver cuánto cambiaría tu sueldo neto real.`;
+          insightHtml = `Introduce tu bruto anual actual y el de la oferta (o desglósalo en fijo y variables) para ver cuánto cambiaría tu sueldo neto real.`;
         }
 
         const pctBadge = cur.annualNet > 0 && (isGain || isLoss)
@@ -12292,6 +13180,13 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                     <td>${formatEuro(cur.totalGross)}</td>
                     <td style="color:var(--secondary-vibrant)">${formatEuro(off.totalGross)}</td>
                   </tr>
+                  ${(curSplit || offSplit) ? `
+                  <tr style="font-size:0.72rem;opacity:0.86">
+                    <td>↳ Fijo / Variable</td>
+                    <td>${curSplit ? `${formatEuro(curSplit.fixed)} / ${formatEuro(curSplit.variable)}` : 'Importe único'}</td>
+                    <td>${offSplit ? `${formatEuro(offSplit.fixed)} / ${formatEuro(offSplit.variable)}` : 'Importe único'}</td>
+                  </tr>
+                  ` : ''}
                   <tr>
                     <td>Seguridad Social</td>
                     <td style="color:var(--rose-vibrant)">− ${formatEuro(cur.annualSs)}</td>
@@ -12390,7 +13285,16 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
       function renderSimulatorTab() {
         const container = document.getElementById('tab-simulador');
         if (!container) return;
+        if (simulatorState.currentUseBreakdown) {
+          simulatorState.currentGrossAnnual = computeSimulatorBreakdownTotals(simulatorState.currentItems).total;
+        }
+        if (simulatorState.offerUseBreakdown) {
+          simulatorState.offerGrossAnnual = computeSimulatorBreakdownTotals(simulatorState.offerItems).total;
+        }
         const { cur, off } = getCurrentSimScenarios();
+
+        const curHasBd = Boolean(simulatorState.currentUseBreakdown);
+        const offHasBd = Boolean(simulatorState.offerUseBreakdown);
 
         container.innerHTML = `
           <div class="salary-grid">
@@ -12407,9 +13311,18 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                 </div>
                 <div class="card-body">
                   <div class="field-group">
-                    <label class="field-label" for="sim-cur-gross">Bruto anual actual (€)</label>
-                    <input class="input tabular" id="sim-cur-gross" type="number" step="100" min="0" value="${simulatorState.currentGrossAnnual}" />
+                    <div class="sim-gross-head">
+                      <label class="field-label" for="sim-cur-gross">Bruto anual actual (€)</label>
+                      ${curHasBd ? `
+                        <button class="sim-breakdown-pill-btn is-muted" type="button" data-sim-disable-bd="cur" title="Volver a introducir un único bruto manual">Importe único</button>
+                      ` : `
+                        <button class="sim-breakdown-pill-btn" type="button" data-sim-enable-bd="cur">${simulatorState.currentItems.length > 0 ? `Usar desglose (${simulatorState.currentItems.length})` : 'Desglosar en ítems'}</button>
+                      `}
+                    </div>
+                    <input class="input tabular ${curHasBd ? 'is-computed' : ''}" id="sim-cur-gross" type="number" step="100" min="0" value="${simulatorState.currentGrossAnnual}" ${curHasBd ? 'readonly' : ''} />
                   </div>
+
+                  ${buildSimulatorBreakdownHtml('cur')}
 
                   <button class="sim-adv-toggle ${uiPrefs.simCurAdvExpanded ? 'is-open' : ''}" type="button" id="btn-sim-cur-adv">
                     <span>Ajustes avanzados (${simulatorState.currentPeriods} pagas · IRPF ${simulatorState.currentIrpfMode === 'auto' ? 'auto' : formatPercent(simulatorState.currentIrpfManualPct) + '%'})</span>
@@ -12477,9 +13390,18 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                   </div>
 
                   <div class="field-group">
-                    <label class="field-label" for="sim-off-gross">Bruto anual oferta (€)</label>
-                    <input class="input tabular" id="sim-off-gross" type="number" step="100" min="0" value="${simulatorState.offerGrossAnnual}" />
+                    <div class="sim-gross-head">
+                      <label class="field-label" for="sim-off-gross">Bruto anual oferta (€)</label>
+                      ${offHasBd ? `
+                        <button class="sim-breakdown-pill-btn is-muted" type="button" data-sim-disable-bd="off" title="Volver a introducir un único bruto manual">Importe único</button>
+                      ` : `
+                        <button class="sim-breakdown-pill-btn" type="button" data-sim-enable-bd="off">${simulatorState.offerItems.length > 0 ? `Usar desglose (${simulatorState.offerItems.length})` : 'Desglosar en ítems'}</button>
+                      `}
+                    </div>
+                    <input class="input tabular ${offHasBd ? 'is-computed' : ''}" id="sim-off-gross" type="number" step="100" min="0" value="${simulatorState.offerGrossAnnual}" ${offHasBd ? 'readonly' : ''} />
                   </div>
+
+                  ${buildSimulatorBreakdownHtml('off')}
 
                   <button class="sim-adv-toggle ${uiPrefs.simOffAdvExpanded ? 'is-open' : ''}" type="button" id="btn-sim-off-adv">
                     <span>Bonus y ajustes avanzados (${simulatorState.offerPeriods} pagas · IRPF ${simulatorState.offerIrpfMode === 'auto' ? 'auto' : formatPercent(simulatorState.offerIrpfManualPct) + '%'})</span>
@@ -12538,6 +13460,62 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
       function bindSimulatorEvents(cur, off) {
         bindCopySimBtn(cur, off);
 
+        const syncRaisePctField = () => {
+          const pctEl = document.getElementById('sim-off-raise-pct');
+          if (!pctEl || document.activeElement === pctEl) return;
+          if (simulatorState.currentGrossAnnual > 0) {
+            const pct = round2(((simulatorState.offerGrossAnnual - simulatorState.currentGrossAnnual) / simulatorState.currentGrossAnnual) * 100);
+            pctEl.value = String(pct);
+          } else {
+            pctEl.value = '';
+          }
+        };
+
+        const syncSideBreakdownLive = (side, editedItem) => {
+          const isCur = side === 'cur';
+          const items = isCur ? simulatorState.currentItems : simulatorState.offerItems;
+          const totals = computeSimulatorBreakdownTotals(items);
+          if (isCur) simulatorState.currentGrossAnnual = totals.total;
+          else simulatorState.offerGrossAnnual = totals.total;
+
+          const grossEl = document.getElementById(isCur ? 'sim-cur-gross' : 'sim-off-gross');
+          if (grossEl) grossEl.value = String(totals.total);
+          syncRaisePctField();
+
+          const fixedPct = totals.total > 0 ? Math.round((totals.fixed / totals.total) * 100) : 0;
+          const varPct = totals.total > 0 ? Math.max(0, 100 - fixedPct) : 0;
+          const splitLabel = items.length === 0
+            ? 'Sin ítems'
+            : (totals.variable > 0.005
+                ? `Fijo ${fixedPct}% · Var ${varPct}%`
+                : `${items.length} ${items.length === 1 ? 'ítem fijo' : 'ítems fijos'}`);
+
+          const bdTotEl = document.querySelector(`[data-sim-bd-total="${side}"]`);
+          if (bdTotEl) bdTotEl.textContent = formatEuro(totals.total);
+          const bdSplitEl = document.querySelector(`[data-sim-bd-split="${side}"]`);
+          if (bdSplitEl) bdSplitEl.textContent = splitLabel;
+          const barFixed = document.querySelector(`[data-sim-bd-bar-fixed="${side}"]`);
+          if (barFixed) barFixed.style.width = `${fixedPct}%`;
+          const barVar = document.querySelector(`[data-sim-bd-bar-var="${side}"]`);
+          if (barVar) barVar.style.width = `${varPct}%`;
+
+          if (editedItem) {
+            const key = `${side}:${editedItem.id}`;
+            const itemAnnual = computeSimulatorItemAnnual(editedItem);
+            const itTotEl = document.querySelector(`[data-sim-item-total="${key}"]`);
+            if (itTotEl) itTotEl.textContent = formatEuro(itemAnnual);
+            const itMetaEl = document.querySelector(`[data-sim-item-meta="${key}"]`);
+            if (itMetaEl) itMetaEl.textContent = formatSimItemFormula(editedItem);
+            const itNameEl = document.querySelector(`[data-sim-item-name="${key}"]`);
+            if (itNameEl) itNameEl.textContent = editedItem.name || 'Concepto';
+            const edSubEl = document.querySelector(`[data-sim-ed-sub="${key}"]`);
+            if (edSubEl) edSubEl.textContent = `Aporta ${formatEuro(itemAnnual)} / año`;
+          }
+
+          saveSimulatorState();
+          refreshSimulatorLiveTotals();
+        };
+
         const curAdvBtn = document.getElementById('btn-sim-cur-adv');
         if (curAdvBtn) {
           curAdvBtn.onclick = () => {
@@ -12557,15 +13535,305 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
           };
         }
 
-        document.getElementById('btn-sim-load-salary').onclick = () => {
+        document.querySelectorAll('[data-sim-enable-bd]').forEach(btn => {
+          btn.onclick = () => {
+            const side = btn.dataset.simEnableBd === 'off' ? 'off' : 'cur';
+            const isCur = side === 'cur';
+            const items = isCur ? simulatorState.currentItems : simulatorState.offerItems;
+            const curGross = isCur ? simulatorState.currentGrossAnnual : simulatorState.offerGrossAnnual;
+            const periods = isCur ? simulatorState.currentPeriods : simulatorState.offerPeriods;
 
+            if (isCur) {
+              simulatorState.currentUseBreakdown = true;
+              uiPrefs.simCurBreakdownExpanded = true;
+            } else {
+              simulatorState.offerUseBreakdown = true;
+              uiPrefs.simOffBreakdownExpanded = true;
+            }
+            if (items.length === 0) {
+              const seed = defaultSimulatorItem({
+                name: 'Salario base',
+                kind: 'fixed',
+                mode: 'annual',
+                amount: curGross > 0 ? curGross : 0,
+                periods
+              });
+              items.push(seed);
+              if (curGross <= 0) editingSimItemKey = `${side}:${seed.id}`;
+            }
+            saveUiPrefs();
+            saveSimulatorState();
+            renderSimulatorTab();
+          };
+        });
+
+        document.querySelectorAll('[data-sim-disable-bd]').forEach(btn => {
+          btn.onclick = () => {
+            const side = btn.dataset.simDisableBd === 'off' ? 'off' : 'cur';
+            if (side === 'cur') {
+              simulatorState.currentUseBreakdown = false;
+            } else {
+              simulatorState.offerUseBreakdown = false;
+            }
+            if (editingSimItemKey && editingSimItemKey.startsWith(`${side}:`)) {
+              editingSimItemKey = null;
+            }
+            saveSimulatorState();
+            renderSimulatorTab();
+          };
+        });
+
+        document.querySelectorAll('[data-sim-bd-toggle]').forEach(btn => {
+          btn.onclick = () => {
+            const side = btn.dataset.simBdToggle === 'off' ? 'off' : 'cur';
+            const prefKey = side === 'cur' ? 'simCurBreakdownExpanded' : 'simOffBreakdownExpanded';
+            uiPrefs[prefKey] = !uiPrefs[prefKey];
+            saveUiPrefs();
+            document.getElementById(`sim-bd-card-${side}`)?.classList.toggle('is-open', uiPrefs[prefKey]);
+            btn.setAttribute('aria-expanded', uiPrefs[prefKey] ? 'true' : 'false');
+          };
+        });
+
+        const getSideItems = side => side === 'off' ? simulatorState.offerItems : simulatorState.currentItems;
+        const parseItemKey = raw => {
+          const idx = String(raw || '').indexOf(':');
+          if (idx <= 0) return null;
+          return { side: raw.slice(0, idx), rest: raw.slice(idx + 1) };
+        };
+
+        document.querySelectorAll('[data-sim-item-toggle]').forEach(row => {
+          const handleRowToggle = e => {
+            if (e.target.closest('[data-sim-item-del]')) return;
+            const key = row.dataset.simItemToggle;
+            editingSimItemKey = editingSimItemKey === key ? null : key;
+            renderSimulatorTab();
+          };
+          row.onclick = handleRowToggle;
+          row.onkeydown = e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              handleRowToggle(e);
+            }
+          };
+        });
+
+        document.querySelectorAll('[data-sim-item-del]').forEach(btn => {
+          btn.onclick = e => {
+            e.stopPropagation();
+            const parsed = parseItemKey(btn.dataset.simItemDel);
+            if (!parsed) return;
+            const list = getSideItems(parsed.side);
+            const idx = list.findIndex(x => x.id === parsed.rest);
+            if (idx < 0) return;
+            list.splice(idx, 1);
+            if (editingSimItemKey === btn.dataset.simItemDel) editingSimItemKey = null;
+            const total = computeSimulatorBreakdownTotals(list).total;
+            if (parsed.side === 'cur') simulatorState.currentGrossAnnual = total;
+            else simulatorState.offerGrossAnnual = total;
+            saveSimulatorState();
+            renderSimulatorTab();
+          };
+        });
+
+        document.querySelectorAll('[data-sim-item-done]').forEach(btn => {
+          btn.onclick = () => {
+            editingSimItemKey = null;
+            renderSimulatorTab();
+          };
+        });
+
+        document.querySelectorAll('[data-sim-item-kind]').forEach(btn => {
+          btn.onclick = () => {
+            const parts = String(btn.dataset.simItemKind || '').split(':');
+            if (parts.length !== 3) return;
+            const [side, itemId, kind] = parts;
+            const item = getSideItems(side).find(x => x.id === itemId);
+            if (!item) return;
+            item.kind = kind === 'variable' ? 'variable' : 'fixed';
+            saveSimulatorState();
+            renderSimulatorTab();
+          };
+        });
+
+        document.querySelectorAll('[data-sim-item-mode]').forEach(btn => {
+          btn.onclick = () => {
+            const parts = String(btn.dataset.simItemMode || '').split(':');
+            if (parts.length !== 3) return;
+            const [side, itemId, modeGrp] = parts;
+            const item = getSideItems(side).find(x => x.id === itemId);
+            if (!item) return;
+            const prevAnnual = computeSimulatorItemAnnual(item);
+            if (modeGrp === 'annual') {
+              item.mode = 'annual';
+              if (prevAnnual > 0) item.amount = prevAnnual;
+            } else if (modeGrp === 'monthly') {
+              const p = side === 'off' ? simulatorState.offerPeriods : simulatorState.currentPeriods;
+              item.periods = p === 14 ? 14 : 12;
+              item.mode = 'monthly';
+              if (prevAnnual > 0) item.amount = round2(prevAnnual / item.periods);
+            } else {
+              item.mode = item.mode === 'qty_annual' ? 'qty_annual' : 'qty_monthly';
+            }
+            const total = computeSimulatorBreakdownTotals(getSideItems(side)).total;
+            if (side === 'cur') simulatorState.currentGrossAnnual = total;
+            else simulatorState.offerGrossAnnual = total;
+            saveSimulatorState();
+            renderSimulatorTab();
+          };
+        });
+
+        document.querySelectorAll('[data-sim-item-periods]').forEach(btn => {
+          btn.onclick = () => {
+            const parts = String(btn.dataset.simItemPeriods || '').split(':');
+            if (parts.length !== 3) return;
+            const [side, itemId, pStr] = parts;
+            const item = getSideItems(side).find(x => x.id === itemId);
+            if (!item) return;
+            item.periods = Number(pStr) === 14 ? 14 : 12;
+            const total = computeSimulatorBreakdownTotals(getSideItems(side)).total;
+            if (side === 'cur') simulatorState.currentGrossAnnual = total;
+            else simulatorState.offerGrossAnnual = total;
+            saveSimulatorState();
+            renderSimulatorTab();
+          };
+        });
+
+        document.querySelectorAll('[data-sim-item-qmode]').forEach(btn => {
+          btn.onclick = () => {
+            const parts = String(btn.dataset.simItemQmode || '').split(':');
+            if (parts.length !== 3) return;
+            const [side, itemId, qMode] = parts;
+            const item = getSideItems(side).find(x => x.id === itemId);
+            if (!item) return;
+            item.mode = qMode === 'qty_annual' ? 'qty_annual' : 'qty_monthly';
+            const total = computeSimulatorBreakdownTotals(getSideItems(side)).total;
+            if (side === 'cur') simulatorState.currentGrossAnnual = total;
+            else simulatorState.offerGrossAnnual = total;
+            saveSimulatorState();
+            renderSimulatorTab();
+          };
+        });
+
+        document.querySelectorAll('[data-sim-item-field]').forEach(inp => {
+          inp.oninput = e => {
+            const field = inp.dataset.simItemField;
+            const parsed = parseItemKey(inp.dataset.simItemTarget);
+            if (!parsed) return;
+            const item = getSideItems(parsed.side).find(x => x.id === parsed.rest);
+            if (!item) return;
+            if (field === 'name') {
+              item.name = String(e.target.value || '').slice(0, 60);
+            } else if (field === 'amount') {
+              item.amount = clamp(parseNum(e.target.value), 0, 1e7);
+            } else if (field === 'quantity') {
+              item.quantity = clamp(parseNum(e.target.value), 0, 10000);
+            } else if (field === 'rate') {
+              item.rate = clamp(parseNum(e.target.value), 0, 1e6);
+            }
+            syncSideBreakdownLive(parsed.side, item);
+          };
+        });
+
+        document.querySelectorAll('[data-sim-quick-item]').forEach(btn => {
+          btn.onclick = () => {
+            const [sideRaw, preset] = String(btn.dataset.simQuickItem || '').split(':');
+            const side = sideRaw === 'off' ? 'off' : 'cur';
+            const list = getSideItems(side);
+            const sidePeriods = side === 'off' ? simulatorState.offerPeriods : simulatorState.currentPeriods;
+            let newItem = null;
+            if (preset === 'base') {
+              newItem = defaultSimulatorItem({ name: 'Salario base', kind: 'fixed', mode: 'monthly', amount: 0, periods: sidePeriods });
+            } else if (preset === 'nocturnidad') {
+              newItem = defaultSimulatorItem({ name: 'Nocturnidad', kind: 'variable', mode: 'qty_monthly', quantity: 0, rate: 0 });
+            } else if (preset === 'festivos') {
+              newItem = defaultSimulatorItem({ name: 'Festivos', kind: 'variable', mode: 'qty_monthly', quantity: 0, rate: 0 });
+            } else if (preset === 'incentivos') {
+              newItem = defaultSimulatorItem({ name: 'Incentivos / Variable', kind: 'variable', mode: 'annual', amount: 0 });
+            } else if (preset === 'horas') {
+              newItem = defaultSimulatorItem({ name: 'Horas extra', kind: 'variable', mode: 'qty_monthly', quantity: 0, rate: 0 });
+            } else {
+              newItem = defaultSimulatorItem({ name: 'Nuevo concepto', kind: 'variable', mode: 'annual', amount: 0 });
+            }
+            list.push(newItem);
+            if (side === 'cur') {
+              simulatorState.currentUseBreakdown = true;
+              uiPrefs.simCurBreakdownExpanded = true;
+            } else {
+              simulatorState.offerUseBreakdown = true;
+              uiPrefs.simOffBreakdownExpanded = true;
+            }
+            editingSimItemKey = `${side}:${newItem.id}`;
+            saveUiPrefs();
+            saveSimulatorState();
+            renderSimulatorTab();
+            setTimeout(() => {
+              const box = document.querySelector(`[data-sim-item-box="${side}:${newItem.id}"]`);
+              const focusSel = preset === 'custom'
+                ? '[data-sim-item-field="name"]'
+                : (newItem.mode === 'qty_monthly' ? '[data-sim-item-field="quantity"]' : '[data-sim-item-field="amount"]');
+              box?.querySelector(focusSel)?.focus();
+            }, 20);
+          };
+        });
+
+        const copyBdBtn = document.getElementById('btn-sim-copy-bd-from-cur');
+        if (copyBdBtn) {
+          copyBdBtn.onclick = () => {
+            if (simulatorState.currentItems.length === 0) return;
+            simulatorState.offerItems = simulatorState.currentItems.map(it => defaultSimulatorItem({ ...it, id: uid('simi') }));
+            simulatorState.offerUseBreakdown = true;
+            uiPrefs.simOffBreakdownExpanded = true;
+            simulatorState.offerGrossAnnual = computeSimulatorBreakdownTotals(simulatorState.offerItems).total;
+            editingSimItemKey = null;
+            saveUiPrefs();
+            saveSimulatorState();
+            renderSimulatorTab();
+            showToast('Desglose copiado a Nueva oferta');
+          };
+        }
+
+        document.getElementById('btn-sim-load-salary').onclick = () => {
           const m = computeSalaryMetrics(financeState);
           if (m.totalBruto <= 0) {
             showToast('Añade primero un importe en 1. Sueldo o escribe tu bruto anual directamente');
             return;
           }
           const periods = uiPrefs.annualPeriodsOverride === 14 ? 14 : 12;
-          simulatorState.currentGrossAnnual = round2(m.totalBruto * periods);
+          const activeEarnings = (financeState.earnings || []).filter(e => {
+            const sub = e.type === 'quantity_rate'
+              ? (Number(e.quantity) || 0) * (Number(e.rate) || 0)
+              : (Number(e.amount) || 0);
+            return sub > 0.005;
+          });
+          const hasVariablesOrMulti = activeEarnings.length > 1 || activeEarnings.some(e => e.type === 'quantity_rate');
+          if (hasVariablesOrMulti) {
+            simulatorState.currentItems = activeEarnings.map(e => {
+              if (e.type === 'quantity_rate') {
+                return defaultSimulatorItem({
+                  name: e.name || 'Variable',
+                  kind: 'variable',
+                  mode: 'qty_monthly',
+                  quantity: Number(e.quantity) || 0,
+                  rate: Number(e.rate) || 0
+                });
+              }
+              const isVarName = /incentiv|bonus|extra|comisi|variab|nocturn|festiv|guardi|plus/i.test(e.name || '');
+              return defaultSimulatorItem({
+                name: e.name || 'Concepto',
+                kind: isVarName ? 'variable' : 'fixed',
+                mode: 'monthly',
+                amount: Number(e.amount) || 0,
+                periods
+              });
+            });
+            simulatorState.currentUseBreakdown = true;
+            uiPrefs.simCurBreakdownExpanded = true;
+            simulatorState.currentGrossAnnual = computeSimulatorBreakdownTotals(simulatorState.currentItems).total;
+            editingSimItemKey = null;
+          } else {
+            simulatorState.currentUseBreakdown = false;
+            simulatorState.currentGrossAnnual = round2(m.totalBruto * periods);
+          }
           simulatorState.currentPeriods = periods;
           const ssSum = financeState.deductions
             .filter(d => d.type === 'percentage' && /contingencia|desempleo|formaci[oó]n|mei|seg\.?\s*social/i.test(d.name || ''))
@@ -12577,25 +13845,17 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
           if (simulatorState.offerGrossAnnual <= 0) {
             simulatorState.offerGrossAnnual = simulatorState.currentGrossAnnual;
           }
+          saveUiPrefs();
           saveSimulatorState();
           renderSimulatorTab();
-          showToast(`Bruto anual cargado desde 1. Sueldo (${periods} pagas)`);
-        };
-
-        const syncRaisePctField = () => {
-          const pctEl = document.getElementById('sim-off-raise-pct');
-          if (!pctEl || document.activeElement === pctEl) return;
-          if (simulatorState.currentGrossAnnual > 0) {
-            const pct = round2(((simulatorState.offerGrossAnnual - simulatorState.currentGrossAnnual) / simulatorState.currentGrossAnnual) * 100);
-            pctEl.value = String(pct);
-          } else {
-            pctEl.value = '';
-          }
+          showToast(hasVariablesOrMulti
+            ? `Cargados ${simulatorState.currentItems.length} ítems desde 1. Sueldo (${periods} pagas)`
+            : `Bruto anual cargado desde 1. Sueldo (${periods} pagas)`);
         };
 
         const bindNum = (id, key, min, max) => {
           const el = document.getElementById(id);
-          if (!el) return;
+          if (!el || el.readOnly) return;
           el.oninput = e => {
             simulatorState[key] = clamp(parseNum(e.target.value), min, max);
             if (key === 'currentGrossAnnual' || key === 'offerGrossAnnual') {
@@ -12627,11 +13887,17 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             return;
           }
           const pct = clamp(parseNum(raw), -90, 500);
+          const wasBd = simulatorState.offerUseBreakdown;
+          simulatorState.offerUseBreakdown = false;
           simulatorState.offerGrossAnnual = round2(Math.max(0, simulatorState.currentGrossAnnual * (1 + pct / 100)));
-          const offGrossEl = document.getElementById('sim-off-gross');
-          if (offGrossEl) offGrossEl.value = String(simulatorState.offerGrossAnnual);
           saveSimulatorState();
-          refreshSimulatorLiveTotals();
+          if (wasBd) {
+            renderSimulatorTab();
+          } else {
+            const offGrossEl = document.getElementById('sim-off-gross');
+            if (offGrossEl) offGrossEl.value = String(simulatorState.offerGrossAnnual);
+            refreshSimulatorLiveTotals();
+          }
         };
 
         if (raisePctEl) {
@@ -12694,6 +13960,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
               document.getElementById('sim-cur-gross')?.focus();
               return;
             }
+            simulatorState.offerUseBreakdown = false;
             simulatorState.offerGrossAnnual = kind === 'pct'
               ? round2(base * (1 + val / 100))
               : round2(base + val);
@@ -15520,10 +16787,27 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         refreshInstallMenuUi();
       }
 
+      const EYE_OPEN_SVG = `<svg class="ico" style="width:16px;height:16px" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>`;
+      const EYE_OFF_SVG = `<svg class="ico" style="width:16px;height:16px" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46A11.804 11.804 0 0 0 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78 3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/></svg>`;
+
+      function applyPrivacyModeUi() {
+        const active = Boolean(uiPrefs.privacyMode);
+        document.body.classList.toggle('privacy-mode', active);
+        const btn = document.getElementById('btn-privacy-toggle');
+        if (btn) {
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          btn.setAttribute('aria-label', active ? 'Mostrar importes' : 'Ocultar importes');
+          btn.title = active ? 'Modo privacidad activo (toca para mostrar importes)' : 'Modo privacidad: ocultar importes';
+          btn.innerHTML = active ? EYE_OFF_SVG : EYE_OPEN_SVG;
+        }
+      }
+
       document.addEventListener('DOMContentLoaded', () => {
         loadPreferencesFromStorage();
         loadGuestSessionData();
         applyCustomizationStyles();
+        applyPrivacyModeUi();
         applyTabVisibility();
         updateUndoButton();
 
@@ -15608,6 +16892,16 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
           dropdown.classList.add('hidden');
           openHouseholdModal();
         };
+        const privacyBtn = document.getElementById('btn-privacy-toggle');
+        if (privacyBtn) {
+          privacyBtn.onclick = () => {
+            uiPrefs.privacyMode = !uiPrefs.privacyMode;
+            saveUiPrefs();
+            applyPrivacyModeUi();
+            showToast(uiPrefs.privacyMode ? 'Importes ocultos' : 'Importes visibles');
+          };
+        }
+
         const syncPillEl = document.getElementById('cloud-sync-pill');
         if (syncPillEl) {
           syncPillEl.onclick = async () => {
