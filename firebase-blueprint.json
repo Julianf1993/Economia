@@ -163,6 +163,34 @@
         "userId", "name", "remainingAmount", "originalAmount", "reductionAmount",
         "frequency", "payDay", "lastAppliedMonth", "notes", "createdAt", "updatedAt"
       ]
+    },
+    "LoanOfferItem": {
+      "title": "LoanOfferItem",
+      "description": "Oferta o escenario de préstamo con importe, plazo, TIN y comisión",
+      "type": "object",
+      "properties": {
+        "amount": { "type": "number", "description": "Importe solicitado en euros" },
+        "termMonths": { "type": "integer", "description": "Plazo de devolución en meses" },
+        "tinPct": { "type": "number", "description": "Tipo de Interés Nominal anual (TIN %)" },
+        "feeType": { "type": "string", "enum": ["pct", "eur"], "description": "Unidad de la comisión de apertura: porcentaje o euros fijos" },
+        "feeValue": { "type": "number", "description": "Valor de la comisión de apertura" }
+      },
+      "required": ["amount", "termMonths", "tinPct", "feeType", "feeValue"]
+    },
+    "LoanSimulationRecord": {
+      "title": "LoanSimulationRecord",
+      "description": "Simulación guardada de préstamos personales con comparativa opcional",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID del usuario autenticado propietario" },
+        "name": { "type": "string", "description": "Nombre identificativo de la simulación guardada" },
+        "offerA": { "$ref": "#/entities/LoanOfferItem", "description": "Oferta principal A simulada" },
+        "offerB": { "$ref": "#/entities/LoanOfferItem", "description": "Oferta comparada B opcional" },
+        "isComparing": { "type": "boolean", "description": "Indica si la simulación incluye comparativa entre dos ofertas" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Fecha de guardado (serverTimestamp)" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Fecha de actualización (serverTimestamp)" }
+      },
+      "required": ["userId", "name", "offerA", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -182,6 +210,10 @@
       "schema": { "$ref": "#/entities/DebtItem" },
       "description": "Registro individual de deudas con reducción automática mensual o manual"
     },
+    "/users/{userId}/loanSimulations/{loanId}": {
+      "schema": { "$ref": "#/entities/LoanSimulationRecord" },
+      "description": "Simulaciones guardadas de préstamos personales del usuario"
+    },
     "/households/{householdId}/financeConfigs/{configId}": {
       "schema": { "$ref": "#/entities/FinanceConfig" },
       "description": "Configuración financiera compartida del hogar ('current' y 'base')"
@@ -193,6 +225,10 @@
     "/households/{householdId}/debts/{debtId}": {
       "schema": { "$ref": "#/entities/DebtItem" },
       "description": "Registro compartido de deudas del hogar con reducción automática mensual o manual"
+    },
+    "/households/{householdId}/loanSimulations/{loanId}": {
+      "schema": { "$ref": "#/entities/LoanSimulationRecord" },
+      "description": "Simulaciones guardadas de préstamos personales del hogar"
     }
   }
 }

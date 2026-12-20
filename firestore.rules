@@ -219,6 +219,34 @@ service cloud.firestore {
              isValidDebtBody(data);
     }
 
+    function isValidLoanOfferMap(offer) {
+      return offer is map &&
+             offer.keys().hasAll(['amount', 'termMonths', 'tinPct', 'feeType', 'feeValue']) &&
+             offer.keys().hasOnly(['amount', 'termMonths', 'tinPct', 'feeType', 'feeValue']) &&
+             offer.amount is number && offer.amount >= 0 && offer.amount <= 10000000 &&
+             offer.termMonths is int && offer.termMonths >= 1 && offer.termMonths <= 600 &&
+             offer.tinPct is number && offer.tinPct >= 0 && offer.tinPct <= 100 &&
+             offer.feeType is string && offer.feeType in ['pct', 'eur'] &&
+             offer.feeValue is number && offer.feeValue >= 0 && offer.feeValue <= 1000000;
+    }
+
+    function isValidLoanSimulationBody(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             isValidLoanOfferMap(data.offerA) &&
+             (!('isComparing' in data) || data.isComparing is bool) &&
+             (!('offerB' in data) || data.offerB == null || isValidLoanOfferMap(data.offerB));
+    }
+
+    function isValidLoanSimulation(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             isValidLoanSimulationBody(data);
+    }
+
+    function isValidHouseholdLoanSimulation(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidLoanSimulationBody(data);
+    }
+
     match /users/{userId}/profile/{docId} {
       allow get: if isOwner(userId) && docId == 'settings';
       allow list: if isOwner(userId);
@@ -334,6 +362,29 @@ service cloud.firestore {
       allow delete: if isOwner(userId) && isValidId(debtId);
     }
 
+    match /users/{userId}/loanSimulations/{loanId} {
+      allow get: if isOwner(userId) && isValidId(loanId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(loanId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'offerA', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'offerA', 'offerB', 'isComparing', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidLoanSimulation(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(loanId) &&
+                       isValidLoanSimulation(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'offerA', 'offerB', 'isComparing', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(loanId);
+    }
+
     match /households/{householdId}/financeConfigs/{configId} {
       allow get: if isHouseholdMember(householdId) && isValidId(configId) && configId in ['current', 'base'];
       allow list: if isHouseholdMember(householdId);
@@ -427,6 +478,30 @@ service cloud.firestore {
                        ]);
 
       allow delete: if isHouseholdMember(householdId) && isValidId(debtId);
+    }
+
+    match /households/{householdId}/loanSimulations/{loanId} {
+      allow get: if isHouseholdMember(householdId) && isValidId(loanId);
+      allow list: if isHouseholdMember(householdId);
+
+      allow create: if isHouseholdMember(householdId) &&
+                       isValidId(loanId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'name', 'offerA', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'offerA', 'offerB', 'isComparing', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidHouseholdLoanSimulation(incoming());
+
+      allow update: if isHouseholdMember(householdId) &&
+                       isValidId(loanId) &&
+                       isValidHouseholdLoanSimulation(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'offerA', 'offerB', 'isComparing', 'updatedAt']);
+
+      allow delete: if isHouseholdMember(householdId) && isValidId(loanId);
     }
   }
 }
