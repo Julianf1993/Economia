@@ -1441,8 +1441,9 @@
       min-width: 92px;
       min-height: 38px;
       text-align: right;
-      border: 1px solid var(--border);
-      background: var(--bg-card);
+      border: 1px solid transparent;
+      border-bottom-color: color-mix(in srgb, var(--border) 60%, transparent);
+      background: transparent;
       color: var(--text-main);
       border-radius: 6px;
       padding: 0.35rem 0.5rem;
@@ -1450,10 +1451,16 @@
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       outline: none;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .budget-cell-input:hover {
+      background: color-mix(in srgb, var(--bg-subtle) 65%, transparent);
     }
 
     .budget-cell-input:focus {
       border-color: var(--primary);
+      background: var(--bg-card);
     }
 
     .mini-del-btn {
@@ -1531,9 +1538,10 @@
       align-items: center;
       justify-content: flex-end;
       padding: 0.35rem 0.55rem;
-      border: 1px dashed var(--border);
+      border: 1px solid transparent;
+      border-bottom: 1px dashed color-mix(in srgb, var(--primary) 42%, var(--border));
       border-radius: 6px;
-      background: var(--bg-subtle);
+      background: transparent;
       color: var(--text-main);
       font-size: 0.88rem;
       font-weight: 700;
@@ -1544,7 +1552,8 @@
 
     .budget-cell-sum:hover,
     .budget-cell-sum:focus-visible {
-      border-color: var(--primary);
+      border-color: var(--primary-border);
+      background: var(--primary-tint);
       color: var(--primary);
       outline: none;
     }
@@ -3238,6 +3247,14 @@
       display: none;
     }
 
+    .debt-card.is-collapsed .debt-head-right {
+      display: none;
+    }
+
+    .debt-card.is-collapsed .debt-progress-wrap {
+      padding-top: 0.15rem;
+    }
+
     .debt-header-actions {
       display: flex;
       align-items: center;
@@ -3726,12 +3743,12 @@
 
     .budget-toolbar-row {
       background: var(--bg-subtle);
-      padding: 0 1rem 0.9rem;
+      padding: 0 0.9rem 0.75rem;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 0.55rem;
-      flex-wrap: wrap;
+      gap: 0.45rem;
+      flex-wrap: nowrap;
       border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
     }
 
@@ -3740,6 +3757,72 @@
       align-items: center;
       gap: 0.4rem;
       flex-shrink: 0;
+    }
+
+    .budget-menu-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .budget-options-popover {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      min-width: 215px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      padding: 0.35rem;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+
+    .budget-options-popover.hidden {
+      display: none;
+    }
+
+    .budget-opt-item {
+      appearance: none;
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text-main);
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 0.55rem 0.7rem;
+      border-radius: var(--radius-xs);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      text-align: left;
+      cursor: pointer;
+      min-height: 40px;
+    }
+
+    .budget-opt-item:hover,
+    .budget-opt-item:focus-visible {
+      background: var(--bg-subtle);
+      outline: none;
+    }
+
+    .budget-opt-item.is-danger {
+      color: var(--rose);
+    }
+
+    .budget-opt-item.is-danger:hover {
+      background: var(--rose-bg);
+    }
+
+    .budget-opt-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 0.2rem 0.35rem;
     }
 
     .budget-view-controls {
@@ -4056,12 +4139,15 @@
     }
 
     body.has-wallpaper .input,
-    body.has-wallpaper .budget-cell-input,
     body.has-wallpaper .stepper,
     body.has-wallpaper .budget-mode-seg,
     body.has-wallpaper .budget-month-arrow,
     body.has-wallpaper .overflow-menu-btn {
       background: color-mix(in srgb, var(--bg-card) 78%, transparent);
+    }
+
+    body.has-wallpaper .budget-cell-input:focus {
+      background: color-mix(in srgb, var(--bg-card) 92%, transparent);
     }
 
     body.has-wallpaper table.budget-table .sticky-col-cell {
@@ -5107,6 +5193,7 @@
           payersMode: 'ONE_PAYER',
           annualPeriodsOverride: null,
           expandedDebtIds: {},
+          debtsExpanded: true,
           debtSortMode: 'FINISH',
           summaryStripCollapsed: false,
           simCurAdvExpanded: false,
@@ -7850,11 +7937,11 @@
               <!-- EARNINGS CARD -->
               <div class="card">
                 <div class="card-header collapsible ${uiPrefs.earningsExpanded ? 'open' : ''}" id="toggle-earnings">
-                  <div>
+                  <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
                     <div class="card-header-title">Devengos (Ingresos Brutos)</div>
-                    <div class="card-header-sub">${m.earningsBreakdown.length} ${m.earningsBreakdown.length === 1 ? 'concepto' : 'conceptos'}</div>
+                    <span class="subtle-meta-text tabular">${m.earningsBreakdown.length}</span>
                   </div>
-                  <div style="display:flex;align-items:center;gap:8px">
+                  <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
                     <span class="header-inline-total emerald tabular" id="earn-header-badge">${formatEuro(m.totalBruto)}</span>
                     <svg class="ico" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
                       <path d="${uiPrefs.earningsExpanded ? 'M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z' : 'M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z'}"/>
@@ -7862,7 +7949,7 @@
                   </div>
                 </div>
                 <div class="card-body ${uiPrefs.earningsExpanded ? '' : 'hidden'}" id="earnings-body">
-                  ${m.earningsBreakdown.length === 0 ? `<div class="empty-box">No hay devengos activos. Pulsa el botón inferior para añadir un concepto salarial.</div>` : m.earningsBreakdown.map(({ item, subtotal }, idx) => `
+                  ${m.earningsBreakdown.length === 0 ? `<div class="empty-box">No hay devengos activos.</div>` : m.earningsBreakdown.map(({ item, subtotal }, idx) => `
                     <div class="item-row">
                       <div class="item-row-info">
                         <div class="item-row-name">${esc((item.name || '').trim() || 'Devengo')}</div>
@@ -7886,7 +7973,7 @@
                     Añadir devengo
                   </button>
                 </div>
-                <div class="card-footer-bar emerald">
+                <div class="card-footer-bar emerald ${uiPrefs.earningsExpanded ? '' : 'hidden'}">
                   <div>
                     <div class="footer-sub" id="earn-count-sub">${m.earningsBreakdown.length === 1 ? '1 devengo activo' : `${m.earningsBreakdown.length} devengos activos`}</div>
                     <div class="footer-title">Total Bruto</div>
@@ -7898,11 +7985,11 @@
               <!-- DEDUCTIONS CARD -->
               <div class="card">
                 <div class="card-header collapsible ${uiPrefs.deductionsExpanded ? 'open' : ''}" id="toggle-deductions">
-                  <div>
+                  <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
                     <div class="card-header-title">Deducciones</div>
-                    <div class="card-header-sub">${m.deductionBreakdown.length} ${m.deductionBreakdown.length === 1 ? 'concepto' : 'conceptos'}</div>
+                    <span class="subtle-meta-text tabular">${m.deductionBreakdown.length}</span>
                   </div>
-                  <div style="display:flex;align-items:center;gap:8px">
+                  <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
                     <span class="header-inline-total tabular" id="ded-header-badge">${formatEuro(m.totalDescuentos)}</span>
                     <svg class="ico" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
                       <path d="${uiPrefs.deductionsExpanded ? 'M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z' : 'M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z'}"/>
@@ -7910,7 +7997,7 @@
                   </div>
                 </div>
                 <div class="card-body ${uiPrefs.deductionsExpanded ? '' : 'hidden'}" id="deductions-body">
-                  ${m.deductionBreakdown.length === 0 ? `<div class="empty-box">No hay deducciones activas. Pulsa el botón inferior para añadir una retención o cuota.</div>` : m.deductionBreakdown.map(({ item, amount }, idx) => `
+                  ${m.deductionBreakdown.length === 0 ? `<div class="empty-box">No hay deducciones activas.</div>` : m.deductionBreakdown.map(({ item, amount }, idx) => `
                     <div class="item-row">
                       <div class="item-row-info">
                         <div class="item-row-name">${esc((item.name || '').trim() || 'Deducción')}</div>
@@ -7934,7 +8021,7 @@
                     Añadir deducción
                   </button>
                 </div>
-                <div class="card-footer-bar slate">
+                <div class="card-footer-bar slate ${uiPrefs.deductionsExpanded ? '' : 'hidden'}">
                   <div>
                     <div class="footer-sub" id="ded-count-sub">${m.deductionBreakdown.length === 1 ? '1 deducción activa' : `${m.deductionBreakdown.length} deducciones activas`}</div>
                     <div class="footer-title">Total Descuentos</div>
@@ -7946,11 +8033,11 @@
               <!-- PARTNER SALARIES CARD -->
               <div class="card">
                 <div class="card-header collapsible ${uiPrefs.partnersExpanded ? 'open' : ''}" id="toggle-partners">
-                  <div>
+                  <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
                     <div class="card-header-title">Nóminas adicionales</div>
-                    <div class="card-header-sub">${m.partnerBreakdown.length} ${m.partnerBreakdown.length === 1 ? 'nómina' : 'nóminas'}</div>
+                    <span class="subtle-meta-text tabular">${m.partnerBreakdown.length}</span>
                   </div>
-                  <div style="display:flex;align-items:center;gap:8px">
+                  <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
                     <span class="header-inline-total violet tabular" id="partner-header-badge">${formatEuro(m.sueldoNovia)}</span>
                     <svg class="ico" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
                       <path d="${uiPrefs.partnersExpanded ? 'M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z' : 'M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z'}"/>
@@ -7958,7 +8045,7 @@
                   </div>
                 </div>
                 <div class="card-body ${uiPrefs.partnersExpanded ? '' : 'hidden'}" id="partners-body">
-                  ${m.partnerBreakdown.length === 0 ? `<div class="empty-box">No hay nóminas adicionales activas. Puedes añadir otra si necesitas sumar otro sueldo neto.</div>` : m.partnerBreakdown.map((item, idx) => `
+                  ${m.partnerBreakdown.length === 0 ? `<div class="empty-box">No hay nóminas adicionales activas.</div>` : m.partnerBreakdown.map((item, idx) => `
                     <div class="item-row">
                       <div class="item-row-info">
                         <div class="item-row-name">${esc((item.name || '').trim() || 'Nómina adicional')}</div>
@@ -9089,39 +9176,56 @@
         const visibleMonthIndices = isFocusMode ? [focusIdx] : financeState.months.map((_, i) => i);
         container.innerHTML = `
           <div class="card">
-            <div class="card-header" style="border-bottom:none;flex-wrap:wrap">
-              <div>
-                <div class="card-header-title">Desglose Mensual por Categoría</div>
-                <div class="card-header-sub">Despliega un concepto para ver sus subítems o toca el lápiz para editar</div>
+            <div class="card-header" style="border-bottom:none;padding-bottom:0.65rem">
+              <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
+                <div class="card-header-title">Presupuesto</div>
+                ${sm.partnerBreakdown.length > 0 ? `<span class="subtle-meta-text">${financeState.incomeMode === 'solo' ? 'Solo' : 'Conjunto'}</span>` : ''}
               </div>
-              ${sm.partnerBreakdown.length > 0 ? `
-                <div class="budget-mode-seg" role="group" aria-label="Modo de ingresos">
-                  <button type="button" class="${financeState.incomeMode !== 'solo' ? 'active' : ''}" data-income-mode="conjunto" title="Total Neto Conjunto">Conjunto</button>
-                  <button type="button" class="${financeState.incomeMode === 'solo' ? 'active' : ''}" data-income-mode="solo" title="Solo Tu Sueldo Neto">Solo</button>
+              <div class="budget-menu-wrap">
+                <button class="btn btn-ghost" id="btn-budget-more" type="button" aria-haspopup="true" aria-expanded="false" style="min-height:36px;padding:0.25rem 0.65rem;border:1px solid var(--border);font-size:0.8rem">
+                  <svg class="ico" style="width:16px;height:16px" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+                  <span>Meses</span>
+                </button>
+                <div class="budget-options-popover hidden" id="budget-options-menu" role="menu">
+                  <button class="budget-opt-item" id="btn-add-month" type="button" role="menuitem">
+                    <span>+ Añadir mes</span>
+                  </button>
+                  <button class="budget-opt-item" id="btn-copy-month" type="button" role="menuitem">
+                    <span>Copiar mes</span>
+                  </button>
+                  ${numMonths > 1 ? `
+                    <button class="budget-opt-item" type="button" role="menuitem" data-budget-view="${isFocusMode ? 'ALL' : 'FOCUS'}">
+                      <span>${isFocusMode ? `Ver todos (${numMonths})` : 'Ver solo mes actual'}</span>
+                    </button>
+                  ` : ''}
+                  ${sm.partnerBreakdown.length > 0 ? `
+                    <div class="budget-opt-divider"></div>
+                    <button class="budget-opt-item" type="button" role="menuitem" data-income-mode="${financeState.incomeMode === 'solo' ? 'conjunto' : 'solo'}">
+                      <span>Cambiar a ingreso ${financeState.incomeMode === 'solo' ? 'Conjunto' : 'Solo'}</span>
+                    </button>
+                  ` : ''}
+                  ${numMonths > 1 ? `
+                    <div class="budget-opt-divider"></div>
+                    <button class="budget-opt-item is-danger" type="button" role="menuitem" data-month-del="${focusIdx}">
+                      <span>Eliminar ${esc(financeState.months[focusIdx] || `Mes ${focusIdx + 1}`)}</span>
+                    </button>
+                  ` : ''}
                 </div>
-              ` : ''}
+              </div>
             </div>
             <div class="budget-toolbar-row">
-              <div class="budget-toolbar-actions" style="flex-wrap:wrap">
-                <button class="btn btn-primary" id="btn-add-concept" type="button">+ Concepto</button>
-                <button class="btn btn-tonal" id="btn-add-month" type="button">+ Añadir mes</button>
-                <button class="btn btn-ghost" id="btn-copy-month" type="button" style="border:1px solid var(--border)">Copiar mes</button>
+              <div class="budget-toolbar-actions">
+                <button class="btn btn-primary" id="btn-add-concept" type="button" style="min-height:38px;padding:0.35rem 0.8rem">+ Concepto</button>
               </div>
-              ${numMonths > 1 ? `
-                <div class="budget-view-controls">
-                  ${isFocusMode ? `
-                    <div class="budget-month-nav">
-                      <button type="button" class="budget-month-arrow" id="btn-budget-prev-month" aria-label="Mes anterior" ${focusIdx <= 0 ? 'disabled' : ''}>‹</button>
-                      <span class="budget-month-pill">${esc(financeState.months[focusIdx] || `Mes ${focusIdx + 1}`)}</span>
-                      <button type="button" class="budget-month-arrow" id="btn-budget-next-month" aria-label="Mes siguiente" ${focusIdx >= numMonths - 1 ? 'disabled' : ''}>›</button>
-                    </div>
-                  ` : ''}
-                  <div class="budget-mode-seg" role="group" aria-label="Vista de meses">
-                    <button type="button" class="${isFocusMode ? 'active' : ''}" data-budget-view="FOCUS">Mes actual</button>
-                    <button type="button" class="${!isFocusMode ? 'active' : ''}" data-budget-view="ALL">Todos (${numMonths})</button>
-                  </div>
+              ${numMonths > 1 && isFocusMode ? `
+                <div class="budget-month-nav">
+                  <button type="button" class="budget-month-arrow" id="btn-budget-prev-month" aria-label="Mes anterior" ${focusIdx <= 0 ? 'disabled' : ''}>‹</button>
+                  <span class="budget-month-pill">${esc(financeState.months[focusIdx] || `Mes ${focusIdx + 1}`)}</span>
+                  <button type="button" class="budget-month-arrow" id="btn-budget-next-month" aria-label="Mes siguiente" ${focusIdx >= numMonths - 1 ? 'disabled' : ''}>›</button>
                 </div>
-              ` : ''}
+              ` : (numMonths > 1 ? `
+                <button type="button" class="btn btn-ghost" data-budget-view="FOCUS" style="min-height:36px;padding:0.25rem 0.65rem;font-size:0.78rem;border:1px solid var(--border)">Mes actual</button>
+              ` : '')}
             </div>
 
             <div class="table-scroll">
@@ -9134,14 +9238,7 @@
                       const activeCls = mIdx === focusIdx && !isFocusMode ? 'is-active-month' : '';
                       return `
                       <th class="month-header-cell ${activeCls}">
-                        <div class="cell-inline">
-                          <input class="input" type="text" maxlength="40" value="${esc(mName)}" data-month-name="${mIdx}" />
-                          ${financeState.months.length > 1 ? `
-                            <button class="mini-del-btn" title="Eliminar mes ${esc(mName)}" data-month-del="${mIdx}">
-                              <svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-                            </button>
-                          ` : ''}
-                        </div>
+                        <input class="input" type="text" maxlength="40" value="${esc(mName)}" data-month-name="${mIdx}" style="width:100%;min-height:34px;border-color:transparent;background:transparent" />
                       </th>
                     `;
                     }).join('')}
@@ -9167,11 +9264,6 @@
                             </span>
                             ${hasSubs ? `<span class="subtle-meta-text" style="font-weight:600">${subCount}</span>` : ''}
                           </button>
-                          ${financeState.categories.length > 1 ? `
-                            <button class="mini-del-btn" title="Eliminar ${esc(cat.name)}" data-cat-del="${cIdx}">
-                              <svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-                            </button>
-                          ` : ''}
                         </div>
                       </td>
                       ${visibleMonthIndices.map(mIdx => {
@@ -9359,11 +9451,6 @@
               <div class="modal-card bcat-modal-card" role="dialog" aria-modal="true">
                 <div>
                   <div class="modal-title">${hasSubs ? `Desglose de "${esc(draft.name || 'Concepto')}"` : `Editar "${esc(draft.name || 'Concepto')}"`}</div>
-                  <p style="font-size:0.8rem;color:var(--text-muted);margin-top:0.2rem">
-                    ${hasSubs
-                      ? 'Despliega un subítem o toca el lápiz para editarlo. La suma se calcula sola en cada mes.'
-                      : 'Puedes editar los importes o desglosar este concepto en subítems (ej. Netflix, Gimnasio, Luz, Gas).'}
-                  </p>
                 </div>
 
                 <div class="bcat-modal-scroll">
@@ -9507,9 +9594,14 @@
                   `}
                 </div>
 
-                <div class="modal-actions" style="margin-top:0">
-                  <button class="btn btn-ghost" id="bcat-cancel" type="button">Cancelar</button>
-                  <button class="btn btn-primary" id="bcat-save" type="button">Guardar</button>
+                <div class="modal-actions" style="margin-top:0;justify-content:space-between;flex-wrap:wrap">
+                  ${financeState.categories.length > 1 ? `
+                    <button class="btn btn-ghost" id="bcat-delete-cat" type="button" style="color:var(--rose)">Eliminar concepto</button>
+                  ` : `<span></span>`}
+                  <div style="display:flex;gap:0.5rem">
+                    <button class="btn btn-ghost" id="bcat-cancel" type="button">Cancelar</button>
+                    <button class="btn btn-primary" id="bcat-save" type="button">Guardar</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -9525,6 +9617,31 @@
             }
           };
           document.getElementById('bcat-cancel').onclick = closeModal;
+
+          const delCatBtn = document.getElementById('bcat-delete-cat');
+          if (delCatBtn) {
+            delCatBtn.onclick = () => {
+              const target = financeState.categories.find(c => c.id === targetCatId) || financeState.categories[cIdx];
+              if (!target || financeState.categories.length <= 1) return;
+              const cName = target.name || 'Concepto';
+              const subCount = Array.isArray(target.subItems) ? target.subItems.length : 0;
+              showConfirmDialog({
+                title: '¿Eliminar concepto?',
+                message: `Se eliminará la fila «${cName}»${subCount ? ` y sus ${subCount} subítem(s)` : ''} del presupuesto. Podrás revertirlo con Deshacer.`,
+                confirmLabel: 'Eliminar',
+                onConfirm: () => {
+                  commitPendingTypingSnapshot();
+                  pushUndoSnapshot(financeState);
+                  expandedBudgetCatIds.delete(target.id);
+                  const rmIdx = financeState.categories.findIndex(c => c.id === target.id);
+                  if (rmIdx >= 0) financeState.categories.splice(rmIdx, 1);
+                  saveFinanceState();
+                  renderBudgetTab();
+                  showToast(`Concepto "${cName}" eliminado`);
+                }
+              });
+            };
+          }
 
           const nameInp = document.getElementById('bcat-name-input');
           nameInp.oninput = e => { draft.name = e.target.value.slice(0, 60); isDirty = true; };
@@ -9800,9 +9917,6 @@
             <div class="modal-card" role="dialog" aria-modal="true" style="max-width:420px">
               <div>
                 <div class="modal-title">Copiar mes completo</div>
-                <p style="font-size:0.82rem;color:var(--text-muted);margin-top:0.25rem">
-                  Copia todos los conceptos y sus subítems de un mes a otro. Podrás revertirlo con Deshacer.
-                </p>
               </div>
               <div style="display:flex;flex-direction:column;gap:0.75rem">
                 <div class="field-group">
@@ -9880,8 +9994,39 @@
       }
 
       function bindBudgetEvents() {
+        const moreBtn = document.getElementById('btn-budget-more');
+        const moreMenu = document.getElementById('budget-options-menu');
+        const closeBudgetMenu = () => {
+          if (moreMenu) moreMenu.classList.add('hidden');
+          if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
+          if (window._budgetMenuOutsideClick) {
+            document.removeEventListener('click', window._budgetMenuOutsideClick);
+            window._budgetMenuOutsideClick = null;
+          }
+        };
+        if (window._budgetMenuOutsideClick) {
+          document.removeEventListener('click', window._budgetMenuOutsideClick);
+          window._budgetMenuOutsideClick = null;
+        }
+        if (moreBtn && moreMenu) {
+          moreBtn.onclick = e => {
+            e.stopPropagation();
+            const isOpen = !moreMenu.classList.contains('hidden');
+            if (isOpen) {
+              closeBudgetMenu();
+            } else {
+              moreMenu.classList.remove('hidden');
+              moreBtn.setAttribute('aria-expanded', 'true');
+              window._budgetMenuOutsideClick = () => closeBudgetMenu();
+              document.addEventListener('click', window._budgetMenuOutsideClick);
+            }
+          };
+          moreMenu.onclick = e => e.stopPropagation();
+        }
+
         document.querySelectorAll('[data-income-mode]').forEach(btn => {
           btn.onclick = () => {
+            closeBudgetMenu();
             commitPendingTypingSnapshot();
             pushUndoSnapshot(financeState);
             financeState.incomeMode = btn.dataset.incomeMode === 'solo' ? 'solo' : 'conjunto';
@@ -9893,6 +10038,7 @@
 
         document.querySelectorAll('[data-budget-view]').forEach(btn => {
           btn.onclick = () => {
+            closeBudgetMenu();
             uiPrefs.budgetViewMode = btn.dataset.budgetView === 'ALL' ? 'ALL' : 'FOCUS';
             saveUiPrefs();
             renderBudgetTab();
@@ -9918,6 +10064,7 @@
         }
 
         document.getElementById('btn-add-concept').onclick = () => {
+          closeBudgetMenu();
           if (financeState.categories.length >= 50) { showToast('Máximo de 50 conceptos alcanzado'); return; }
           commitPendingTypingSnapshot();
           pushUndoSnapshot(financeState);
@@ -9934,10 +10081,14 @@
 
         const copyMonthBtn = document.getElementById('btn-copy-month');
         if (copyMonthBtn) {
-          copyMonthBtn.onclick = () => openCopyBudgetMonthModal();
+          copyMonthBtn.onclick = () => {
+            closeBudgetMenu();
+            openCopyBudgetMonthModal();
+          };
         }
 
         document.getElementById('btn-add-month').onclick = () => {
+          closeBudgetMenu();
           if (financeState.months.length >= 24) { showToast('Máximo de 24 meses alcanzado'); return; }
           commitPendingTypingSnapshot();
           pushUndoSnapshot(financeState);
@@ -9967,6 +10118,7 @@
 
         document.querySelectorAll('[data-month-del]').forEach(btn => {
           btn.onclick = () => {
+            closeBudgetMenu();
             const mIdx = Number(btn.dataset.monthDel);
             if (financeState.months.length <= 1) return;
             const mName = financeState.months[mIdx] || 'Mes';
@@ -10135,9 +10287,8 @@
             <!-- REGISTERED PAYSLIPS LIST (COLLAPSIBLE) -->
             <div class="card">
               <div class="card-header collapsible ${uiPrefs.payslipsExpanded ? 'open' : ''}" id="toggle-payslips-list">
-                <div>
+                <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
                   <div class="card-header-title">Nóminas registradas</div>
-                  <div class="card-header-sub">${payslips.length === 0 ? 'Sin nóminas' : `${payslips.length} ${payslips.length === 1 ? 'mes' : 'meses'}`}</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px">
                   <span class="header-inline-total muted tabular">${payslips.length}</span>
@@ -13809,32 +13960,50 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
           `;
         }).join('');
 
+        const debtsSectionOpen = uiPrefs.debtsExpanded !== false;
+        const totalDebtPending = debts.reduce((s, d) => s + clamp(round2(Number(d.remainingAmount) || 0), 0, 1e9), 0);
         container.innerHTML = `
           <div class="salary-grid">
             <div class="stack">
               <div class="card">
-                <div class="card-header debt-toolbar-card" style="border-bottom:none">
-                  <div>
+                <div class="card-header collapsible ${debtsSectionOpen ? 'open' : ''}" id="toggle-debts-list" style="border-bottom:${debtsSectionOpen ? '1px solid color-mix(in srgb, var(--border) 60%, transparent)' : 'none'}">
+                  <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
                     <div class="card-header-title">Control de Deudas</div>
-                    <div class="card-header-sub">${debts.length} ${debts.length === 1 ? 'deuda' : 'deudas'}</div>
+                    <span class="subtle-meta-text tabular">${debts.length}</span>
                   </div>
-
-                  <div class="debt-header-actions" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                    <div class="budget-mode-seg" role="radiogroup" aria-label="Orden de deudas">
-                      <button type="button" class="${uiPrefs.debtSortMode !== 'AMOUNT' ? 'active' : ''}" data-debt-sort="FINISH">Por cuotas / plazo</button>
-                      <button type="button" class="${uiPrefs.debtSortMode === 'AMOUNT' ? 'active' : ''}" data-debt-sort="AMOUNT" title="Ordenar de menor a mayor saldo restante">Menor importe pendiente</button>
-                    </div>
-                    <button class="btn btn-primary" id="btn-add-debt" type="button">+ Nueva deuda</button>
+                  <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+                    <span class="header-inline-total tabular" style="color:var(--rose)">${formatEuro(totalDebtPending)}</span>
+                    <svg class="ico" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
+                      <path d="${debtsSectionOpen ? 'M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z' : 'M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z'}"/>
+                    </svg>
                   </div>
                 </div>
-                <div class="debt-flat-list">
-                  ${cardsHtml}
+                <div class="${debtsSectionOpen ? '' : 'hidden'}">
+                  <div class="debt-toolbar-card" style="display:flex;align-items:center;justify-content:space-between;gap:0.45rem;flex-wrap:wrap;padding:0.65rem 1rem 0.15rem">
+                    <div class="budget-mode-seg" role="radiogroup" aria-label="Orden de deudas">
+                      <button type="button" class="${uiPrefs.debtSortMode !== 'AMOUNT' ? 'active' : ''}" data-debt-sort="FINISH">Plazo</button>
+                      <button type="button" class="${uiPrefs.debtSortMode === 'AMOUNT' ? 'active' : ''}" data-debt-sort="AMOUNT" title="Ordenar de menor a mayor saldo restante">Menor importe</button>
+                    </div>
+                    <button class="btn btn-primary" id="btn-add-debt" type="button" style="min-height:38px;padding:0.35rem 0.8rem">+ Nueva deuda</button>
+                  </div>
+                  <div class="debt-flat-list">
+                    ${cardsHtml}
+                  </div>
                 </div>
               </div>
             </div>
             <div id="debt-ledger-host">${buildDebtLedgerHtml()}</div>
           </div>
         `;
+
+        const toggleDebtsBtn = document.getElementById('toggle-debts-list');
+        if (toggleDebtsBtn) {
+          toggleDebtsBtn.onclick = () => {
+            uiPrefs.debtsExpanded = !(uiPrefs.debtsExpanded !== false);
+            saveUiPrefs();
+            renderDebtsTab();
+          };
+        }
 
         container.querySelectorAll('[data-debt-sort]').forEach(btn => {
           btn.onclick = () => {
@@ -14727,7 +14896,6 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                 <div class="loans-toolbar-title">
                   <span>Simulador de préstamos</span>
                 </div>
-                <div class="loans-toolbar-sub">Calcula cuota, intereses, TAE aproximada y tabla de amortización en tiempo real.</div>
               </div>
               <div class="loans-toolbar-actions">
                 <button class="btn ${loanDraftState.isComparing ? 'btn-primary' : 'btn-secondary'}" type="button" id="btn-loan-toggle-compare" style="min-height:42px">
@@ -14753,7 +14921,6 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
               <div class="loan-amortization-head">
                 <div>
                   <div style="font-size:0.96rem;font-weight:800;color:var(--text-main)">Tabla de amortización mes a mes</div>
-                  <div style="font-size:0.76rem;color:var(--text-muted)">Desglose de cuota, intereses, capital amortizado y saldo pendiente.</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
                   <div id="loan-amort-tabs-host"></div>
@@ -14769,7 +14936,6 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
               <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap">
                 <div>
                   <div style="font-size:0.96rem;font-weight:800;color:var(--text-main)">Simulaciones guardadas</div>
-                  <div style="font-size:0.76rem;color:var(--text-muted)">${cloudState.user ? 'Sincronizadas en tu cuenta de Google.' : 'Guardadas localmente en este dispositivo (modo invitado).'}</div>
                 </div>
                 <span class="subtle-meta-text" id="loan-saved-count">0 guardadas</span>
               </div>
