@@ -6656,32 +6656,9 @@
           return true;
         } catch (err) {
           const code = String(err?.code || '');
-          let diagTag = '';
-          if (code === 'permission-denied') {
-            const scopeLabel = activeHousehold ? 'hogar' : 'personal';
-            const parts = [`${scopeLabel}/${writeOp}`];
-            try {
-              const diagRef = fns.doc(fb.db, ...scopeSegs, 'financeConfigs', configId);
-              const dSnap = await fns.getDoc(diagRef);
-              if (dSnap.exists()) {
-                const d = dSnap.data() || {};
-                const uidOk = d.userId === userId ? 'ok' : (d.userId ? 'dif' : 'falta');
-                const caOk = d.createdAt && typeof d.createdAt.toDate === 'function' ? 'ok' : (d.createdAt ? 'tipo' : 'falta');
-                parts.push(`uid:${uidOk}`, `ca:${caOk}`);
-              } else {
-                parts.push('doc:no');
-              }
-            } catch (readErr) {
-              parts.push(`read:${String(readErr?.code || 'err')}`);
-            }
-            const normCheck = buildFirestoreFinanceDoc(userId, state, false);
-            const cat0Subs = Array.isArray(normCheck.categories?.[0]?.subItems) ? normCheck.categories[0].subItems.length : 0;
-            parts.push(`sub0:${cat0Subs}`);
-            diagTag = ` [${parts.join(' · ')}]`;
-          }
-          console.error('Error guardando en Firestore:', configId, code, diagTag, err);
+          console.error('Error guardando en Firestore:', configId, code, err);
           const errText = code
-            ? `${configId} · ${code}${diagTag}: ${err?.message || 'Error al sincronizar en la nube'}`
+            ? `${configId} · ${code}: ${err?.message || 'Error al sincronizar en la nube'}`
             : (err?.message || 'Error al sincronizar en la nube');
           if (configId === 'current' && scopeOverride === null) {
             lastFinanceCloudErrorAt = Date.now();
@@ -7199,7 +7176,7 @@
               }
               return;
             }
-            if (!snap.metadata.hasPendingWrites && (firstCurrent || Date.now() > suppressCloudPushUntil)) {
+            if (!snap.metadata.hasPendingWrites && cloudState.status !== 'error' && !financeCloudErrorPermanent && (firstCurrent || Date.now() > suppressCloudPushUntil)) {
               const cloudData = snap.data();
               financeState = normalizeFinanceState(cloudData);
               saveLocalFinanceState();
@@ -7216,7 +7193,7 @@
             saveConfigToCloud('current', financeState, householdCode);
           }
           firstCurrent = false;
-          if (!hasPendingLocal && !currentCloudWriteInFlight) {
+          if (!hasPendingLocal && !currentCloudWriteInFlight && cloudState.status !== 'error' && !financeCloudErrorPermanent) {
             cloudState.status = 'synced';
             cloudState.error = '';
           }

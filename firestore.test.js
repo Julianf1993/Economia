@@ -655,3 +655,121 @@ test("Budget categories subItems: nested concepts allowed with strict validation
   );
 });
 
+test("Household heavy payload: update with partnerSalaries, earnings, deductions, 24 months, and 8+ category subItems stays well under expression limits", async () => {
+  const HOUSEHOLD_CODE = "HOGAR-HEAVY1";
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const created = new Date(Date.now() - 20000);
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("profile").doc("settings").set({
+      userId: ALICE_UID,
+      householdCode: HOUSEHOLD_CODE,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    bobDb.collection("users").doc(BOB_UID).collection("profile").doc("settings").set({
+      userId: BOB_UID,
+      householdCode: HOUSEHOLD_CODE,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  const months24 = Array.from({ length: 24 }, (_, i) => `Mes ${i + 1}`);
+  const subItems12 = Array.from({ length: 12 }, (_, i) => ({
+    name: `Subitem ${i + 1}`,
+    values: months24.map(() => 36.42),
+  }));
+
+  const heavyPayload = {
+    ...validConfigPayload(ALICE_UID, created),
+    partnerSalaries: [
+      { name: "Sueldo de Lis", amount: 1450.5 },
+      { name: "Extra pareja", amount: 200.0 },
+    ],
+    months: months24,
+    categories: [
+      { name: "Servicios", values: months24.map(() => 437.0), subItems: subItems12 },
+      { name: "Alquiler", values: months24.map(() => 1080.0) },
+      { name: "Comida", values: months24.map(() => 350.0) },
+      { name: "Ahorro", values: months24.map(() => 162.0) },
+    ],
+  };
+
+  const aliceSharedCfg = aliceDb
+    .collection("households")
+    .doc(HOUSEHOLD_CODE)
+    .collection("financeConfigs")
+    .doc("current");
+
+  await assertSucceeds(aliceSharedCfg.set(heavyPayload));
+
+  // Update from second household member with updated subItems & partnerSalaries
+  const bobSharedCfg = bobDb
+    .collection("households")
+    .doc(HOUSEHOLD_CODE)
+    .collection("financeConfigs")
+    .doc("current");
+
+  await assertSucceeds(
+    bobSharedCfg.update({
+      incomeMode: "conjunto",
+      salary: { ...validSalary(), pctIrpf: 19.0 },
+      earnings: validEarnings(),
+      deductions: validDeductions(),
+      partnerSalaries: [{ name: "Sueldo de Lis", amount: 1520.0 }],
+      months: months24,
+      categories: heavyPayload.categories,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Household debt with subDebts and household loanSimulation with offerB also succeed
+  const sharedDebtRef = aliceDb.collection("households").doc(HOUSEHOLD_CODE).collection("debts").doc("hd_heavy");
+  await assertSucceeds(
+    sharedDebtRef.set({
+      userId: ALICE_UID,
+      name: "Préstamo reforma",
+      remainingAmount: 3200,
+      originalAmount: 5000,
+      reductionAmount: 200,
+      frequency: "monthly",
+      payDay: 5,
+      lastAppliedMonth: "2026-12",
+      notes: "Con subdeudas",
+      subDebts: [
+        {
+          id: "sub_h1",
+          name: "Ventanas",
+          remainingAmount: 1200,
+          originalAmount: 2000,
+          reductionAmount: 100,
+          frequency: "monthly",
+          payDay: 5,
+          lastAppliedMonth: "2026-12",
+          notes: "Cuota fija",
+        },
+      ],
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  const sharedLoanRef = bobDb.collection("households").doc(HOUSEHOLD_CODE).collection("loanSimulations").doc("hl_heavy");
+  await assertSucceeds(
+    sharedLoanRef.set({
+      userId: BOB_UID,
+      name: "Hipoteca comparada",
+      offerA: { amount: 150000, termMonths: 360, tinPct: 2.8, feeType: "pct", feeValue: 0.5 },
+      offerB: { amount: 150000, termMonths: 300, tinPct: 2.5, feeType: "eur", feeValue: 600 },
+      isComparing: true,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+});
+
+

@@ -44,14 +44,15 @@ service cloud.firestore {
     }
 
     function isValidSalary(s) {
+      let k = s.keys();
       return s is map &&
-             s.keys().hasAll([
+             k.hasAll([
                'etiquetaAdicional', 'conceptoAdicional', 'montoFijo',
                'diasNocturnidad', 'valorNocturnidad', 'diasFestivos',
                'valorFestivos', 'incentivos', 'pctIrpf',
                'etiquetaNovia', 'sueldoNovia'
              ]) &&
-             s.keys().hasOnly([
+             k.hasOnly([
                'etiquetaAdicional', 'conceptoAdicional', 'montoFijo',
                'diasNocturnidad', 'valorNocturnidad', 'diasFestivos',
                'valorFestivos', 'incentivos', 'pctIrpf',
@@ -70,57 +71,79 @@ service cloud.firestore {
              s.sueldoNovia is number && s.sueldoNovia >= 0 && s.sueldoNovia <= 1000000;
     }
 
+    function isValidEarningItem(item) {
+      let k = item.keys();
+      return item is map &&
+             k.hasAll(['name', 'type', 'amount', 'quantity', 'rate']) &&
+             k.hasOnly(['name', 'type', 'amount', 'quantity', 'rate']) &&
+             item.name is string && item.name.size() <= 60 &&
+             item.type is string && item.type in ['fixed', 'quantity_rate'] &&
+             item.amount is number && item.amount >= 0 && item.amount <= 1000000 &&
+             item.quantity is int && item.quantity >= 0 && item.quantity <= 1000 &&
+             item.rate is number && item.rate >= 0 && item.rate <= 100000;
+    }
+
     function isValidEarningsList(list) {
       return list is list &&
              list.size() <= 30 &&
-             (list.size() == 0 || (
-               list[0] is map &&
-               list[0].keys().hasAll(['name', 'type', 'amount', 'quantity', 'rate']) &&
-               list[0].keys().hasOnly(['name', 'type', 'amount', 'quantity', 'rate']) &&
-               list[0].name is string && list[0].name.size() <= 60 &&
-               list[0].type is string && list[0].type in ['fixed', 'quantity_rate'] &&
-               list[0].amount is number && list[0].amount >= 0 && list[0].amount <= 1000000 &&
-               list[0].quantity is int && list[0].quantity >= 0 && list[0].quantity <= 1000 &&
-               list[0].rate is number && list[0].rate >= 0 && list[0].rate <= 100000
-             ));
+             (list.size() == 0 || isValidEarningItem(list[0]));
+    }
+
+    function isValidDeductionItem(item) {
+      let k = item.keys();
+      return item is map &&
+             k.hasAll(['name', 'type', 'value']) &&
+             k.hasOnly(['name', 'type', 'value']) &&
+             item.name is string && item.name.size() <= 60 &&
+             item.type is string && item.type in ['percentage', 'fixed'] &&
+             item.value is number && item.value >= 0 &&
+             (item.type == 'fixed' ? item.value <= 1000000 : item.value <= 100);
     }
 
     function isValidDeductionsList(list) {
       return list is list &&
              list.size() <= 30 &&
-             (list.size() == 0 || (
-               list[0] is map &&
-               list[0].keys().hasAll(['name', 'type', 'value']) &&
-               list[0].keys().hasOnly(['name', 'type', 'value']) &&
-               list[0].name is string && list[0].name.size() <= 60 &&
-               list[0].type is string && list[0].type in ['percentage', 'fixed'] &&
-               list[0].value is number && list[0].value >= 0 &&
-               (list[0].type == 'fixed' ? list[0].value <= 1000000 : list[0].value <= 100)
-             ));
+             (list.size() == 0 || isValidDeductionItem(list[0]));
+    }
+
+    function isValidPartnerItem(item) {
+      let k = item.keys();
+      return item is map &&
+             k.hasAll(['name', 'amount']) &&
+             k.hasOnly(['name', 'amount']) &&
+             item.name is string && item.name.size() <= 60 &&
+             item.amount is number && item.amount >= 0 && item.amount <= 1000000;
     }
 
     function isValidPartnerSalariesList(list) {
       return list is list &&
              list.size() <= 20 &&
-             (list.size() == 0 || (
-               list[0] is map &&
-               list[0].keys().hasAll(['name', 'amount']) &&
-               list[0].keys().hasOnly(['name', 'amount']) &&
-               list[0].name is string && list[0].name.size() <= 60 &&
-               list[0].amount is number && list[0].amount >= 0 && list[0].amount <= 1000000
-             ));
+             (list.size() == 0 || isValidPartnerItem(list[0]));
+    }
+
+    function isValidCategorySubItem(item) {
+      let k = item.keys();
+      return item is map &&
+             k.hasAll(['name', 'values']) &&
+             k.hasOnly(['name', 'values']) &&
+             item.name is string && item.name.size() <= 60 &&
+             item.values is list && item.values.size() <= 24;
     }
 
     function isValidCategorySubItemsList(list) {
       return list is list &&
              list.size() <= 40 &&
-             (list.size() == 0 || (
-               list[0] is map &&
-               list[0].keys().hasAll(['name', 'values']) &&
-               list[0].keys().hasOnly(['name', 'values']) &&
-               list[0].name is string && list[0].name.size() <= 60 &&
-               list[0].values is list && list[0].values.size() <= 24
-             ));
+             (list.size() == 0 || isValidCategorySubItem(list[0]));
+    }
+
+    function isValidCategoryItem(cat) {
+      let k = cat.keys();
+      return cat is map &&
+             k.hasAll(['name', 'values']) &&
+             k.hasOnly(['name', 'values', 'subItems']) &&
+             cat.name is string && cat.name.size() <= 60 &&
+             cat.values is list && cat.values.size() <= 24 &&
+             (!('subItems' in cat) || isValidCategorySubItemsList(cat.subItems));
     }
 
     function isValidFinanceConfigBody(data) {
@@ -132,12 +155,7 @@ service cloud.firestore {
              data.months is list && data.months.size() >= 1 && data.months.size() <= 24 &&
              data.months[0] is string && data.months[0].size() <= 40 &&
              data.categories is list && data.categories.size() >= 1 && data.categories.size() <= 50 &&
-             data.categories[0] is map &&
-             data.categories[0].keys().hasAll(['name', 'values']) &&
-             data.categories[0].keys().hasOnly(['name', 'values', 'subItems']) &&
-             data.categories[0].name is string && data.categories[0].name.size() <= 60 &&
-             data.categories[0].values is list && data.categories[0].values.size() <= 24 &&
-             (!('subItems' in data.categories[0]) || isValidCategorySubItemsList(data.categories[0].subItems));
+             isValidCategoryItem(data.categories[0]);
     }
 
     function isValidFinanceConfig(data, userId) {
@@ -172,29 +190,32 @@ service cloud.firestore {
              isValidPayslipBody(data);
     }
 
+    function isValidSubDebtItem(item) {
+      let k = item.keys();
+      return item is map &&
+             k.hasAll([
+               'id', 'name', 'remainingAmount', 'originalAmount',
+               'reductionAmount', 'frequency', 'payDay', 'lastAppliedMonth', 'notes'
+             ]) &&
+             k.hasOnly([
+               'id', 'name', 'remainingAmount', 'originalAmount',
+               'reductionAmount', 'frequency', 'payDay', 'lastAppliedMonth', 'notes'
+             ]) &&
+             item.id is string && item.id.size() >= 1 && item.id.size() <= 80 &&
+             item.name is string && item.name.size() >= 1 && item.name.size() <= 80 &&
+             item.remainingAmount is number && item.remainingAmount >= 0 && item.remainingAmount <= 10000000 &&
+             item.originalAmount is number && item.originalAmount >= 0 && item.originalAmount <= 10000000 &&
+             item.reductionAmount is number && item.reductionAmount >= 0 && item.reductionAmount <= 10000000 &&
+             item.frequency is string && item.frequency in ['monthly', 'manual'] &&
+             item.payDay is int && item.payDay >= 1 && item.payDay <= 28 &&
+             item.lastAppliedMonth is string && item.lastAppliedMonth.matches('^(\\d{4}-\\d{2})?$') &&
+             item.notes is string && item.notes.size() <= 300;
+    }
+
     function isValidSubDebtsList(list) {
       return list is list &&
              list.size() <= 40 &&
-             (list.size() == 0 || (
-               list[0] is map &&
-               list[0].keys().hasAll([
-                 'id', 'name', 'remainingAmount', 'originalAmount',
-                 'reductionAmount', 'frequency', 'payDay', 'lastAppliedMonth', 'notes'
-               ]) &&
-               list[0].keys().hasOnly([
-                 'id', 'name', 'remainingAmount', 'originalAmount',
-                 'reductionAmount', 'frequency', 'payDay', 'lastAppliedMonth', 'notes'
-               ]) &&
-               list[0].id is string && list[0].id.size() >= 1 && list[0].id.size() <= 80 &&
-               list[0].name is string && list[0].name.size() >= 1 && list[0].name.size() <= 80 &&
-               list[0].remainingAmount is number && list[0].remainingAmount >= 0 && list[0].remainingAmount <= 10000000 &&
-               list[0].originalAmount is number && list[0].originalAmount >= 0 && list[0].originalAmount <= 10000000 &&
-               list[0].reductionAmount is number && list[0].reductionAmount >= 0 && list[0].reductionAmount <= 10000000 &&
-               list[0].frequency is string && list[0].frequency in ['monthly', 'manual'] &&
-               list[0].payDay is int && list[0].payDay >= 1 && list[0].payDay <= 28 &&
-               list[0].lastAppliedMonth is string && list[0].lastAppliedMonth.matches('^(\\d{4}-\\d{2})?$') &&
-               list[0].notes is string && list[0].notes.size() <= 300
-             ));
+             (list.size() == 0 || isValidSubDebtItem(list[0]));
     }
 
     function isValidDebtBody(data) {
@@ -220,9 +241,10 @@ service cloud.firestore {
     }
 
     function isValidLoanOfferMap(offer) {
+      let k = offer.keys();
       return offer is map &&
-             offer.keys().hasAll(['amount', 'termMonths', 'tinPct', 'feeType', 'feeValue']) &&
-             offer.keys().hasOnly(['amount', 'termMonths', 'tinPct', 'feeType', 'feeValue']) &&
+             k.hasAll(['amount', 'termMonths', 'tinPct', 'feeType', 'feeValue']) &&
+             k.hasOnly(['amount', 'termMonths', 'tinPct', 'feeType', 'feeValue']) &&
              offer.amount is number && offer.amount >= 0 && offer.amount <= 10000000 &&
              offer.termMonths is int && offer.termMonths >= 1 && offer.termMonths <= 600 &&
              offer.tinPct is number && offer.tinPct >= 0 && offer.tinPct <= 100 &&
@@ -270,29 +292,36 @@ service cloud.firestore {
       allow delete: if isOwner(userId) && docId == 'settings';
     }
 
+    function canCreateUserFinanceConfig(userId, configId) {
+      let req = incoming();
+      let rk = req.keys();
+      return isOwner(userId) &&
+             configId in ['current', 'base'] &&
+             rk.hasAll(['userId', 'incomeMode', 'salary', 'months', 'categories', 'createdAt', 'updatedAt']) &&
+             rk.hasOnly(['userId', 'incomeMode', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'createdAt', 'updatedAt']) &&
+             req.createdAt is timestamp && req.createdAt <= request.time &&
+             req.updatedAt is timestamp && req.updatedAt <= request.time &&
+             isValidFinanceConfig(req, userId);
+    }
+
+    function canUpdateUserFinanceConfig(userId, configId) {
+      let req = incoming();
+      let cur = existing();
+      return isOwner(userId) &&
+             configId in ['current', 'base'] &&
+             isValidFinanceConfig(req, userId) &&
+             req.userId == cur.userId &&
+             req.createdAt == cur.createdAt &&
+             req.updatedAt is timestamp && req.updatedAt <= request.time &&
+             req.diff(cur).affectedKeys().hasOnly(['incomeMode', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'updatedAt']);
+    }
+
     match /users/{userId}/financeConfigs/{configId} {
-      allow get: if isOwner(userId) && isValidId(configId) && configId in ['current', 'base'];
+      allow get: if isOwner(userId) && configId in ['current', 'base'];
       allow list: if isOwner(userId);
-
-      allow create: if isOwner(userId) &&
-                       isValidId(configId) &&
-                       configId in ['current', 'base'] &&
-                       incoming().keys().hasAll(['userId', 'incomeMode', 'salary', 'months', 'categories', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'incomeMode', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'createdAt', 'updatedAt']) &&
-                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
-                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
-                       isValidFinanceConfig(incoming(), userId);
-
-      allow update: if isOwner(userId) &&
-                       isValidId(configId) &&
-                       configId in ['current', 'base'] &&
-                       isValidFinanceConfig(incoming(), userId) &&
-                       incoming().userId == existing().userId &&
-                       incoming().createdAt == existing().createdAt &&
-                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['incomeMode', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'updatedAt']);
-
-      allow delete: if isOwner(userId) && isValidId(configId) && configId in ['current', 'base'];
+      allow create: if canCreateUserFinanceConfig(userId, configId);
+      allow update: if canUpdateUserFinanceConfig(userId, configId);
+      allow delete: if isOwner(userId) && configId in ['current', 'base'];
     }
 
     match /users/{userId}/payslips/{payslipId} {
@@ -385,30 +414,37 @@ service cloud.firestore {
       allow delete: if isOwner(userId) && isValidId(loanId);
     }
 
+    function canCreateHouseholdFinanceConfig(householdId, configId) {
+      let req = incoming();
+      let rk = req.keys();
+      return isHouseholdMember(householdId) &&
+             configId in ['current', 'base'] &&
+             req.userId == request.auth.uid &&
+             rk.hasAll(['userId', 'incomeMode', 'salary', 'months', 'categories', 'createdAt', 'updatedAt']) &&
+             rk.hasOnly(['userId', 'incomeMode', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'createdAt', 'updatedAt']) &&
+             req.createdAt is timestamp && req.createdAt <= request.time &&
+             req.updatedAt is timestamp && req.updatedAt <= request.time &&
+             isValidHouseholdFinanceConfig(req);
+    }
+
+    function canUpdateHouseholdFinanceConfig(householdId, configId) {
+      let req = incoming();
+      let cur = existing();
+      return isHouseholdMember(householdId) &&
+             configId in ['current', 'base'] &&
+             isValidHouseholdFinanceConfig(req) &&
+             req.userId == cur.userId &&
+             req.createdAt == cur.createdAt &&
+             req.updatedAt is timestamp && req.updatedAt <= request.time &&
+             req.diff(cur).affectedKeys().hasOnly(['incomeMode', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'updatedAt']);
+    }
+
     match /households/{householdId}/financeConfigs/{configId} {
-      allow get: if isHouseholdMember(householdId) && isValidId(configId) && configId in ['current', 'base'];
+      allow get: if isHouseholdMember(householdId) && configId in ['current', 'base'];
       allow list: if isHouseholdMember(householdId);
-
-      allow create: if isHouseholdMember(householdId) &&
-                       isValidId(configId) &&
-                       configId in ['current', 'base'] &&
-                       incoming().userId == request.auth.uid &&
-                       incoming().keys().hasAll(['userId', 'incomeMode', 'salary', 'months', 'categories', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'incomeMode', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'createdAt', 'updatedAt']) &&
-                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
-                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
-                       isValidHouseholdFinanceConfig(incoming());
-
-      allow update: if isHouseholdMember(householdId) &&
-                       isValidId(configId) &&
-                       configId in ['current', 'base'] &&
-                       isValidHouseholdFinanceConfig(incoming()) &&
-                       incoming().userId == existing().userId &&
-                       incoming().createdAt == existing().createdAt &&
-                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['incomeMode', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'updatedAt']);
-
-      allow delete: if isHouseholdMember(householdId) && isValidId(configId) && configId in ['current', 'base'];
+      allow create: if canCreateHouseholdFinanceConfig(householdId, configId);
+      allow update: if canUpdateHouseholdFinanceConfig(householdId, configId);
+      allow delete: if isHouseholdMember(householdId) && configId in ['current', 'base'];
     }
 
     match /households/{householdId}/payslips/{payslipId} {
