@@ -3877,7 +3877,7 @@
         </button>
         <button class="btn" id="gate-btn-guest" type="button">Ingresar como invitado</button>
       </div>
-      <div class="entry-note" id="entry-gate-note">Como invitado tus datos se guardan en este dispositivo. Si ya iniciaste sesión con Google, entrarás directo la próxima vez.</div>
+      <div class="entry-note" id="entry-gate-note">Como invitado empiezas con todo en 0 listo para editar en este dispositivo. Con Google tus datos se guardan en la nube.</div>
     </div>
   </section>
 
@@ -3909,6 +3909,10 @@
                 <span>Iniciar sesión con Google</span>
               </button>
             </div>
+            <button class="dropdown-item hidden" id="menu-reset-guest" type="button" title="Restablecer todos los datos a 0">
+              <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.77 20 14.44 20 13c0-4.42-3.58-8-8-8zm-6.7 1.7L3.9 8.1l1.4 1.4C4.46 10.36 4 11.63 4 13c0 4.42 3.58 8 8 8v4l5-5-5-5v4c-3.31 0-6-2.69-6-6 0-1.02.26-1.99.71-2.83l1.59 1.59z"/></svg>
+              <span>Restablecer todo a 0</span>
+            </button>
             <button class="dropdown-item" id="btn-household-space" type="button" title="Espacio Compartido / Hogar">
               <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 2 12h3v8h6v-6h2v6h6v-8h3L12 3zm-2 8.5c0-.83.67-1.5 1.5-1.5h1c.83 0 1.5.67 1.5 1.5v.5h-4v-.5z"/></svg>
               <span id="household-btn-label">Hogar</span>
@@ -4024,6 +4028,12 @@
         SIMULATOR: 'finanzas_simulator_v1',
         DEBTS: 'finanzas_debts_v1',
         AUTH_HINT: 'finanzas_auth_hint_v1',
+        GUEST_CURRENT: 'finanzas_guest_state_v1',
+        GUEST_DEBTS: 'finanzas_guest_debts_v1',
+        GUEST_PAYSLIPS: 'finanzas_guest_payslips_v1',
+        GUEST_PAYSLIP_BREAKDOWNS: 'finanzas_guest_payslip_breakdowns_v1',
+        GUEST_SIMULATOR: 'finanzas_guest_simulator_v1',
+        GUEST_AI_AUDIT: 'finanzas_guest_ai_audit_v1',
         LEGACY_CURRENT: 'finanzas_personales_current_v1',
         LEGACY_BASE: 'finanzas_personales_base_v1'
       };
@@ -4727,8 +4737,19 @@
       // =========================================================
       // STORAGE, CLOUD FIRESTORE SYNC & UNDO
       // =========================================================
+      function getUserStorageKey(baseKey, uid) {
+        return `${baseKey}_u_${uid}`;
+      }
+
       function saveLocalFinanceState() {
-        try { localStorage.setItem(KEYS.CURRENT, JSON.stringify(financeState)); } catch (_) {}
+        try {
+          if (cloudState.user && cloudState.user.uid) {
+            localStorage.setItem(getUserStorageKey(KEYS.CURRENT, cloudState.user.uid), JSON.stringify(financeState));
+            localStorage.setItem(KEYS.CURRENT, JSON.stringify(financeState));
+          } else {
+            localStorage.setItem(KEYS.GUEST_CURRENT, JSON.stringify(financeState));
+          }
+        } catch (_) {}
       }
 
       function saveFinanceState(immediateCloud = false) {
@@ -4739,21 +4760,50 @@
       }
 
       function savePayslips() {
-        try { localStorage.setItem(KEYS.PAYSLIPS, JSON.stringify(payslips)); } catch (_) {}
+        try {
+          if (cloudState.user && cloudState.user.uid) {
+            localStorage.setItem(getUserStorageKey(KEYS.PAYSLIPS, cloudState.user.uid), JSON.stringify(payslips));
+            localStorage.setItem(KEYS.PAYSLIPS, JSON.stringify(payslips));
+          } else {
+            localStorage.setItem(KEYS.GUEST_PAYSLIPS, JSON.stringify(payslips));
+          }
+        } catch (_) {}
       }
 
       function saveDebts() {
-        try { localStorage.setItem(KEYS.DEBTS, JSON.stringify(debts)); } catch (_) {}
+        try {
+          if (cloudState.user && cloudState.user.uid) {
+            localStorage.setItem(getUserStorageKey(KEYS.DEBTS, cloudState.user.uid), JSON.stringify(debts));
+            localStorage.setItem(KEYS.DEBTS, JSON.stringify(debts));
+          } else {
+            localStorage.setItem(KEYS.GUEST_DEBTS, JSON.stringify(debts));
+          }
+        } catch (_) {}
       }
 
       function savePayslipBreakdowns() {
-        try { localStorage.setItem(KEYS.PAYSLIP_BREAKDOWNS, JSON.stringify(payslipBreakdowns)); } catch (_) {}
+        try {
+          if (cloudState.user && cloudState.user.uid) {
+            localStorage.setItem(getUserStorageKey(KEYS.PAYSLIP_BREAKDOWNS, cloudState.user.uid), JSON.stringify(payslipBreakdowns));
+            localStorage.setItem(KEYS.PAYSLIP_BREAKDOWNS, JSON.stringify(payslipBreakdowns));
+          } else {
+            localStorage.setItem(KEYS.GUEST_PAYSLIP_BREAKDOWNS, JSON.stringify(payslipBreakdowns));
+          }
+        } catch (_) {}
       }
 
       function saveAiAuditReport(report) {
         try {
-          if (report) localStorage.setItem(KEYS.AI_AUDIT, JSON.stringify(report));
-          else localStorage.removeItem(KEYS.AI_AUDIT);
+          const key = (cloudState.user && cloudState.user.uid)
+            ? getUserStorageKey(KEYS.AI_AUDIT, cloudState.user.uid)
+            : KEYS.GUEST_AI_AUDIT;
+          if (report) {
+            localStorage.setItem(key, JSON.stringify(report));
+            if (cloudState.user) localStorage.setItem(KEYS.AI_AUDIT, JSON.stringify(report));
+          } else {
+            localStorage.removeItem(key);
+            if (cloudState.user) localStorage.removeItem(KEYS.AI_AUDIT);
+          }
         } catch (_) {}
       }
 
@@ -4769,30 +4819,7 @@
         try { localStorage.setItem(KEYS.UI_PREFS, JSON.stringify(uiPrefs)); } catch (_) {}
       }
 
-      function loadAllFromStorage() {
-        try {
-          const rawCurrent = localStorage.getItem(KEYS.CURRENT) || localStorage.getItem(KEYS.LEGACY_CURRENT);
-          if (rawCurrent) financeState = normalizeFinanceState(JSON.parse(rawCurrent));
-        } catch (_) { financeState = originalFinanceState(); }
-
-        try {
-          const rawPayslips = localStorage.getItem(KEYS.PAYSLIPS);
-          if (rawPayslips) {
-            const arr = JSON.parse(rawPayslips);
-            if (Array.isArray(arr)) payslips = arr;
-          }
-        } catch (_) { payslips = []; }
-
-        try {
-          const rawBreakdowns = localStorage.getItem(KEYS.PAYSLIP_BREAKDOWNS);
-          if (rawBreakdowns) payslipBreakdowns = JSON.parse(rawBreakdowns) || {};
-        } catch (_) { payslipBreakdowns = {}; }
-
-        try {
-          const rawAudit = localStorage.getItem(KEYS.AI_AUDIT);
-          if (rawAudit) aiAuditState.report = JSON.parse(rawAudit);
-        } catch (_) {}
-
+      function loadPreferencesFromStorage() {
         try {
           const rawRules = localStorage.getItem(KEYS.IRPF_RULES);
           if (rawRules) {
@@ -4813,20 +4840,126 @@
           const rawUi = localStorage.getItem(KEYS.UI_PREFS);
           if (rawUi) uiPrefs = { ...defaultUiPrefs(), ...JSON.parse(rawUi) };
         } catch (_) { uiPrefs = defaultUiPrefs(); }
+      }
+
+      function loadGuestSessionData(forceReset = false) {
+        if (forceReset) {
+          try {
+            localStorage.removeItem(KEYS.GUEST_CURRENT);
+            localStorage.removeItem(KEYS.GUEST_DEBTS);
+            localStorage.removeItem(KEYS.GUEST_PAYSLIPS);
+            localStorage.removeItem(KEYS.GUEST_PAYSLIP_BREAKDOWNS);
+            localStorage.removeItem(KEYS.GUEST_SIMULATOR);
+            localStorage.removeItem(KEYS.GUEST_AI_AUDIT);
+          } catch (_) {}
+        }
 
         try {
-          const rawSim = localStorage.getItem(KEYS.SIMULATOR);
+          const rawCurrent = localStorage.getItem(KEYS.GUEST_CURRENT);
+          if (rawCurrent) financeState = normalizeFinanceState(JSON.parse(rawCurrent));
+          else financeState = originalFinanceState();
+        } catch (_) { financeState = originalFinanceState(); }
+
+        try {
+          const rawPayslips = localStorage.getItem(KEYS.GUEST_PAYSLIPS);
+          if (rawPayslips) {
+            const arr = JSON.parse(rawPayslips);
+            payslips = Array.isArray(arr) ? arr : [];
+          } else {
+            payslips = [];
+          }
+        } catch (_) { payslips = []; }
+
+        try {
+          const rawBreakdowns = localStorage.getItem(KEYS.GUEST_PAYSLIP_BREAKDOWNS);
+          payslipBreakdowns = rawBreakdowns ? (JSON.parse(rawBreakdowns) || {}) : {};
+        } catch (_) { payslipBreakdowns = {}; }
+
+        try {
+          const rawAudit = localStorage.getItem(KEYS.GUEST_AI_AUDIT);
+          aiAuditState.report = rawAudit ? JSON.parse(rawAudit) : null;
+        } catch (_) { aiAuditState.report = null; }
+
+        try {
+          const rawSim = localStorage.getItem(KEYS.GUEST_SIMULATOR);
           if (rawSim) simulatorState = { ...defaultSimulatorState(), ...JSON.parse(rawSim) };
+          else simulatorState = defaultSimulatorState();
         } catch (_) { simulatorState = defaultSimulatorState(); }
 
         try {
-          const rawDebts = localStorage.getItem(KEYS.DEBTS);
+          const rawDebts = localStorage.getItem(KEYS.GUEST_DEBTS);
+          if (rawDebts) {
+            const arr = JSON.parse(rawDebts);
+            debts = Array.isArray(arr) ? arr.map(normalizeDebt) : [];
+          } else {
+            debts = [];
+          }
+        } catch (_) { debts = []; }
+
+        purgeSettledDebts(false);
+        undoHistory = [];
+        pendingTypingSnapshot = null;
+        updateUndoButton();
+      }
+
+      function loadUserSessionData(user) {
+        if (!user || !user.uid) return;
+        const uCurrent = getUserStorageKey(KEYS.CURRENT, user.uid);
+        const uDebts = getUserStorageKey(KEYS.DEBTS, user.uid);
+        const uPayslips = getUserStorageKey(KEYS.PAYSLIPS, user.uid);
+        const uBreakdowns = getUserStorageKey(KEYS.PAYSLIP_BREAKDOWNS, user.uid);
+        const uAudit = getUserStorageKey(KEYS.AI_AUDIT, user.uid);
+        const uSim = getUserStorageKey(KEYS.SIMULATOR, user.uid);
+
+        try {
+          const raw = localStorage.getItem(uCurrent) || localStorage.getItem(KEYS.CURRENT);
+          if (raw) financeState = normalizeFinanceState(JSON.parse(raw));
+        } catch (_) {}
+
+        try {
+          const rawDebts = localStorage.getItem(uDebts) || localStorage.getItem(KEYS.DEBTS);
           if (rawDebts) {
             const arr = JSON.parse(rawDebts);
             if (Array.isArray(arr)) debts = arr.map(normalizeDebt);
           }
-        } catch (_) { debts = []; }
+        } catch (_) {}
+
+        try {
+          const rawPayslips = localStorage.getItem(uPayslips) || localStorage.getItem(KEYS.PAYSLIPS);
+          if (rawPayslips) {
+            const arr = JSON.parse(rawPayslips);
+            if (Array.isArray(arr)) payslips = arr;
+          }
+        } catch (_) {}
+
+        try {
+          const rawBreakdowns = localStorage.getItem(uBreakdowns) || localStorage.getItem(KEYS.PAYSLIP_BREAKDOWNS);
+          if (rawBreakdowns) payslipBreakdowns = JSON.parse(rawBreakdowns) || {};
+        } catch (_) {}
+
+        try {
+          const rawAudit = localStorage.getItem(uAudit) || localStorage.getItem(KEYS.AI_AUDIT);
+          if (rawAudit) aiAuditState.report = JSON.parse(rawAudit);
+        } catch (_) {}
+
+        try {
+          const rawSim = localStorage.getItem(uSim) || localStorage.getItem(KEYS.SIMULATOR);
+          if (rawSim) simulatorState = { ...defaultSimulatorState(), ...JSON.parse(rawSim) };
+        } catch (_) {}
+
         purgeSettledDebts(false);
+        undoHistory = [];
+        pendingTypingSnapshot = null;
+        updateUndoButton();
+      }
+
+      function loadAllFromStorage() {
+        loadPreferencesFromStorage();
+        if (cloudState.user && cloudState.user.uid) {
+          loadUserSessionData(cloudState.user);
+        } else {
+          loadGuestSessionData();
+        }
       }
 
       function buildFirestoreFinanceDoc(userId, state, forCreate) {
@@ -4939,10 +5072,12 @@
         const subtitle = document.getElementById('brand-subtitle');
         const signOutItem = document.getElementById('menu-sign-out');
         const signOutDivider = document.getElementById('menu-signout-divider');
+        const resetGuestItem = document.getElementById('menu-reset-guest');
         if (!pill || !label || !slot) return;
 
         if (signOutItem) signOutItem.classList.toggle('hidden', !cloudState.user);
         if (signOutDivider) signOutDivider.classList.toggle('hidden', !cloudState.user);
+        if (resetGuestItem) resetGuestItem.classList.toggle('hidden', Boolean(cloudState.user));
 
         pill.classList.remove('synced', 'syncing', 'error');
         if (!cloudState.user) {
@@ -5629,8 +5764,12 @@
       function enterAppSession(via) {
         clearTimeout(initialAuthCheckTimer);
         initialAuthCheckTimer = null;
-        if (via === 'guest') guestSessionActive = true;
-        else if (via === 'google') guestSessionActive = false;
+        if (via === 'guest') {
+          guestSessionActive = true;
+          loadGuestSessionData();
+        } else if (via === 'google') {
+          guestSessionActive = false;
+        }
 
         document.body.classList.remove('app-gated');
         const gate = document.getElementById('entry-gate');
@@ -5646,6 +5785,9 @@
           }
         } else {
           renderActiveTab();
+          if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
+          else if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
+          else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
         }
       }
 
@@ -5688,6 +5830,7 @@
                 activeScope: null,
                 pendingTransitionMode: 'initial'
               };
+              loadUserSessionData(user);
               renderAuthAndSyncUI();
               enterAppSession('google');
               attachCloudListeners(user);
@@ -5711,6 +5854,7 @@
                   renderDebtsTab();
                 }
               } else {
+                loadGuestSessionData();
                 showEntryGate('choose');
               }
             }
@@ -5779,14 +5923,21 @@
       function handleGoogleSignOut() {
         showConfirmDialog({
           title: '¿Cerrar sesión en la nube?',
-          message: 'Se desconectará la sincronización con Cloud Firestore, pero tus datos actuales permanecerán guardados localmente en este navegador.',
+          message: 'Se desconectará tu cuenta de Google. Para ingresar como invitado encontrarás todos los datos en 0 listos para editar.',
           confirmLabel: 'Cerrar sesión',
           isDestructive: false,
           onConfirm: async () => {
             try {
               guestSessionActive = false;
               setAuthHint(false);
+              clearCloudListeners();
               if (fb.ready && fb.auth) await fb.fns.signOut(fb.auth);
+              cloudState.user = null;
+              loadGuestSessionData(true);
+              renderActiveTab();
+              if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
+              else if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
+              else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
               showEntryGate('choose');
               showToast('Sesión cerrada.');
             } catch (err) {
@@ -9732,7 +9883,13 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
       // TAB 4: SALARY RAISE / JOB OFFER SIMULATOR
       // =========================================================
       function saveSimulatorState() {
-        try { localStorage.setItem(KEYS.SIMULATOR, JSON.stringify(simulatorState)); } catch (_) {}
+        try {
+          const key = (cloudState.user && cloudState.user.uid)
+            ? getUserStorageKey(KEYS.SIMULATOR, cloudState.user.uid)
+            : KEYS.GUEST_SIMULATOR;
+          localStorage.setItem(key, JSON.stringify(simulatorState));
+          if (cloudState.user) localStorage.setItem(KEYS.SIMULATOR, JSON.stringify(simulatorState));
+        } catch (_) {}
       }
 
       function computeJobScenario(grossAnnual, bonusAnnual, periods, ssPct, irpfMode, irpfManualPct, rules) {
@@ -12144,7 +12301,8 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
       }
 
       document.addEventListener('DOMContentLoaded', () => {
-        loadAllFromStorage();
+        loadPreferencesFromStorage();
+        loadGuestSessionData();
         applyCustomizationStyles();
         applyTabVisibility();
         updateUndoButton();
@@ -12154,10 +12312,12 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
           showEntryGate('checking');
           initialAuthCheckTimer = setTimeout(() => {
             if (!cloudState.user && !guestSessionActive) {
+              loadGuestSessionData();
               showEntryGate('choose');
             }
           }, 2500);
         } else {
+          loadGuestSessionData();
           showEntryGate('choose');
         }
 
@@ -12174,6 +12334,32 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         if (gateGuestBtn) {
           gateGuestBtn.onclick = () => {
             enterAppSession('guest');
+          };
+        }
+
+        const resetGuestMenuBtn = document.getElementById('menu-reset-guest');
+        if (resetGuestMenuBtn) {
+          resetGuestMenuBtn.onclick = () => {
+            document.getElementById('toolbar-dropdown')?.classList.add('hidden');
+            showConfirmDialog({
+              title: '¿Poner todos los datos en 0?',
+              message: 'Se borrarán los datos locales de invitado y volverán a estar todos los ingresos, gastos, deudas y nóminas en 0 listos para editar.',
+              confirmLabel: 'Poner en 0',
+              isDestructive: true,
+              onConfirm: () => {
+                loadGuestSessionData(true);
+                saveLocalFinanceState();
+                saveDebts();
+                savePayslips();
+                savePayslipBreakdowns();
+                saveSimulatorState();
+                renderActiveTab();
+                if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
+                else if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
+                else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
+                showToast('Datos de invitado restablecidos a 0');
+              }
+            });
           };
         }
 
