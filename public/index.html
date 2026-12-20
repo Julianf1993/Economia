@@ -10413,9 +10413,12 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
       }
 
       function compareAmountRanks(ra, rb) {
-        if (ra.tier !== rb.tier) return ra.tier - rb.tier;
-        if (ra.remaining !== rb.remaining) return rb.remaining - ra.remaining; // Descending amount remaining (highest first)
+        const aPaid = ra.tier === 3;
+        const bPaid = rb.tier === 3;
+        if (aPaid !== bPaid) return aPaid ? 1 : -1;
+        if (ra.remaining !== rb.remaining) return ra.remaining - rb.remaining; // Ascendente: menor a mayor
         if (ra.steps !== rb.steps) return ra.steps - rb.steps;
+        if (ra.payDay !== rb.payDay) return ra.payDay - rb.payDay;
         return String(ra.name || '').localeCompare(String(rb.name || ''), 'es', { sensitivity: 'base' });
       }
 
@@ -11717,7 +11720,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                   <div class="debt-header-actions" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                     <div class="budget-mode-seg" role="radiogroup" aria-label="Orden de deudas">
                       <button type="button" class="${uiPrefs.debtSortMode !== 'AMOUNT' ? 'active' : ''}" data-debt-sort="FINISH">Por cuotas / plazo</button>
-                      <button type="button" class="${uiPrefs.debtSortMode === 'AMOUNT' ? 'active' : ''}" data-debt-sort="AMOUNT">Por importe pendiente</button>
+                      <button type="button" class="${uiPrefs.debtSortMode === 'AMOUNT' ? 'active' : ''}" data-debt-sort="AMOUNT" title="Ordenar de menor a mayor saldo restante">Menor importe pendiente</button>
                     </div>
                     <button class="btn btn-primary" id="btn-add-debt" type="button">+ Nueva deuda</button>
                   </div>
