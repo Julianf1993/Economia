@@ -654,7 +654,7 @@
 
     .card {
       background: var(--bg-card);
-      border: 1px solid var(--border);
+      border: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
       border-radius: var(--radius-lg);
       box-shadow: var(--shadow-sm);
       overflow: hidden;
@@ -667,7 +667,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
-      border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
     }
 
     .card-header.collapsible {
@@ -694,10 +694,10 @@
     }
 
     .card-body {
-      padding: 1.1rem 1.15rem;
+      padding: 1.15rem 1.2rem;
       display: flex;
       flex-direction: column;
-      gap: 0.85rem;
+      gap: 0.95rem;
     }
 
     .pill-badge {
@@ -729,7 +729,7 @@
     /* Buttons */
     .btn {
       appearance: none;
-      border: 1px solid var(--border-strong);
+      border: 1px solid color-mix(in srgb, var(--border-strong) 70%, transparent);
       background: var(--bg-card);
       color: var(--text-main);
       font-size: 0.84rem;
@@ -766,7 +766,7 @@
 
     .btn-tonal {
       background: var(--primary-tint);
-      border-color: var(--primary-border);
+      border-color: color-mix(in srgb, var(--primary-border) 60%, transparent);
       color: var(--primary);
     }
 
@@ -778,13 +778,13 @@
 
     .btn-emerald-outline {
       background: var(--secondary-bg);
-      border-color: var(--secondary-border);
+      border-color: color-mix(in srgb, var(--secondary-border) 65%, transparent);
       color: var(--secondary);
     }
 
     .btn-violet-outline {
       background: var(--violet-bg);
-      border-color: color-mix(in srgb, var(--violet) 35%, transparent);
+      border-color: color-mix(in srgb, var(--violet) 24%, transparent);
       color: var(--violet-text);
     }
 
@@ -913,7 +913,7 @@
     .stack {
       display: flex;
       flex-direction: column;
-      gap: 1.45rem;
+      gap: 1.5rem;
     }
 
     .item-box {
@@ -1392,7 +1392,7 @@
       z-index: 5;
       min-width: 150px;
       max-width: 190px;
-      border-right: 1px solid var(--border);
+      border-right: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
     }
 
     table.budget-table thead .sticky-col-cell {
@@ -1430,10 +1430,39 @@
       font-size: 0.84rem;
     }
 
-    .month-header-cell .input {
-      text-align: right;
+    .month-header-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.78rem;
       font-weight: 700;
-      font-size: 0.8rem;
+      text-align: right;
+      width: 100%;
+      min-height: 36px;
+      padding: 0.3rem 0.5rem;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .month-header-btn:hover,
+    .month-header-btn:focus-visible {
+      background: color-mix(in srgb, var(--bg-card) 75%, transparent);
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .budget-cat-pct {
+      flex-shrink: 0;
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--text-subtle);
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
     }
 
     .budget-cell-input {
@@ -1937,17 +1966,52 @@
       margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 1.1rem;
+      gap: 1.25rem;
     }
 
     .btn-row {
       display: flex;
-      gap: 0.6rem;
+      gap: 0.55rem;
       flex-wrap: wrap;
     }
 
     .btn-row > * {
-      flex: 1 1 180px;
+      flex: 1 1 150px;
+    }
+
+    .ai-actions-row {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: nowrap;
+    }
+
+    .ai-actions-row .btn-primary {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 0.45rem 0.7rem;
+      font-size: 0.82rem;
+      white-space: nowrap;
+    }
+
+    .ai-actions-row .ai-sec-btn {
+      flex: 0 0 auto;
+      min-height: 44px;
+      padding: 0.45rem 0.72rem;
+      font-size: 0.78rem;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 390px) {
+      .ai-actions-row {
+        flex-wrap: wrap;
+      }
+      .ai-actions-row .btn-primary {
+        flex: 1 1 100%;
+      }
+      .ai-actions-row .ai-sec-btn {
+        flex: 1 1 0;
+      }
     }
 
     .payslip-card {
@@ -2083,7 +2147,7 @@
 
     /* AI Assistant Panel */
     .ai-assistant-card {
-      border: 1.5px solid var(--primary-border);
+      border: 1px solid color-mix(in srgb, var(--primary-border) 62%, transparent);
     }
 
     .ai-header-bar {
@@ -2897,88 +2961,76 @@
       border-color: rgba(251, 113, 133, 0.45) !important;
     }
 
-    /* Executive Summary Strip (compact & collapsible) */
+    /* Executive Summary Strip (single slim bar) */
     .summary-strip-wrap {
-      margin-bottom: 0.85rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.42rem;
+      margin-bottom: 1rem;
     }
 
     .summary-strip-bar {
-      display: flex;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
       background: var(--bg-card);
-      border: 1px solid var(--border);
+      border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
       border-radius: var(--radius-md);
-      padding: 0.42rem 0.72rem;
+      padding: 0.18rem 0.35rem;
       box-shadow: var(--shadow-sm);
     }
 
-    .summary-strip-compact-metrics {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-      min-width: 0;
-      font-size: 0.78rem;
-      color: var(--text-muted);
-    }
-
-    .summary-strip-compact-metrics strong {
-      color: var(--text-main);
-      font-weight: 800;
-    }
-
-    .summary-toggle-btn {
+    .summary-metric-btn {
       appearance: none;
       border: none;
       background: transparent;
-      color: var(--text-muted);
-      font-size: 0.72rem;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-      padding: 0.22rem 0.45rem;
-      border-radius: 999px;
-      cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .summary-toggle-btn:hover {
-      background: var(--bg-subtle);
       color: var(--text-main);
+      border-radius: var(--radius-sm);
+      padding: 0.42rem 0.4rem;
+      min-height: 44px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.08rem;
+      cursor: pointer;
+      min-width: 0;
+      transition: background 0.14s ease;
     }
 
-    .summary-toggle-btn svg {
-      width: 16px;
-      height: 16px;
-      transition: transform 0.18s ease;
+    .summary-metric-btn:hover,
+    .summary-metric-btn:focus-visible {
+      background: var(--bg-subtle);
+      outline: none;
     }
 
-    .summary-strip-wrap.is-collapsed .summary-toggle-btn svg {
-      transform: rotate(180deg);
+    .summary-metric-btn + .summary-metric-btn {
+      position: relative;
     }
 
-    .summary-strip-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.45rem;
+    .summary-metric-btn + .summary-metric-btn::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 22%;
+      bottom: 22%;
+      width: 1px;
+      background: color-mix(in srgb, var(--border) 65%, transparent);
     }
 
-    .summary-strip-wrap.is-collapsed .summary-strip-grid {
-      display: none;
+    .summary-metric-label {
+      font-size: 0.66rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+      white-space: nowrap;
     }
 
-    @media (min-width: 760px) {
-      .summary-strip-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 0.6rem;
-      }
+    .summary-metric-val {
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
     }
 
     .sim-adv-toggle {
@@ -4235,7 +4287,7 @@
 
     .loan-offer-card {
       background: var(--bg-card);
-      border: 1px solid var(--border);
+      border: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
       border-radius: var(--radius-lg);
       padding: 1.25rem;
       box-shadow: var(--shadow-sm);
@@ -4306,10 +4358,14 @@
     }
 
     .loan-quick-chips {
-      display: flex;
+      display: none;
       flex-wrap: wrap;
       gap: 0.3rem;
-      margin-top: 0.35rem;
+      margin-top: 0.38rem;
+    }
+
+    .field-group:focus-within .loan-quick-chips {
+      display: flex;
     }
 
     .loan-quick-chip {
@@ -9193,6 +9249,9 @@
                   <button class="budget-opt-item" id="btn-copy-month" type="button" role="menuitem">
                     <span>Copiar mes</span>
                   </button>
+                  <button class="budget-opt-item" type="button" role="menuitem" data-month-rename="${focusIdx}">
+                    <span>Renombrar ${esc(financeState.months[focusIdx] || `Mes ${focusIdx + 1}`)}</span>
+                  </button>
                   ${numMonths > 1 ? `
                     <button class="budget-opt-item" type="button" role="menuitem" data-budget-view="${isFocusMode ? 'ALL' : 'FOCUS'}">
                       <span>${isFocusMode ? `Ver todos (${numMonths})` : 'Ver solo mes actual'}</span>
@@ -9238,22 +9297,26 @@
                       const activeCls = mIdx === focusIdx && !isFocusMode ? 'is-active-month' : '';
                       return `
                       <th class="month-header-cell ${activeCls}">
-                        <input class="input" type="text" maxlength="40" value="${esc(mName)}" data-month-name="${mIdx}" style="width:100%;min-height:34px;border-color:transparent;background:transparent" />
+                        <button type="button" class="month-header-btn" data-month-rename="${mIdx}" title="Toca para renombrar el mes">${esc(mName)}</button>
                       </th>
                     `;
                     }).join('')}
                   </tr>
                 </thead>
                 <tbody>
-                  ${financeState.categories.map((cat, cIdx) => {
-                    const subs = Array.isArray(cat.subItems) ? cat.subItems : [];
-                    const subCount = subs.length;
-                    const hasSubs = subCount > 0;
-                    const isCatExpanded = hasSubs && expandedBudgetCatIds.has(cat.id);
-                    const chevronHtml = hasSubs
-                      ? `<svg class="budget-cat-chevron${isCatExpanded ? ' open' : ''}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.29 6.71a.996.996 0 0 0 0 1.41L13.17 12l-3.88 3.88a.996.996 0 1 0 1.41 1.41l4.59-4.59a.996.996 0 0 0 0-1.41L10.7 6.7c-.38-.38-1.02-.38-1.41.01z"/></svg>`
-                      : '';
-                    return `
+                  ${(() => {
+                    const focusMonthTotal = Number(bm.monthTotals[focusIdx] ?? 0);
+                    return financeState.categories.map((cat, cIdx) => {
+                      const subs = Array.isArray(cat.subItems) ? cat.subItems : [];
+                      const subCount = subs.length;
+                      const hasSubs = subCount > 0;
+                      const isCatExpanded = hasSubs && expandedBudgetCatIds.has(cat.id);
+                      const focusCatVal = Number(cat.values[focusIdx] ?? 0);
+                      const pctText = (focusMonthTotal > 0 && focusCatVal > 0) ? `${Math.round((focusCatVal / focusMonthTotal) * 100)}%` : '';
+                      const chevronHtml = hasSubs
+                        ? `<svg class="budget-cat-chevron${isCatExpanded ? ' open' : ''}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.29 6.71a.996.996 0 0 0 0 1.41L13.17 12l-3.88 3.88a.996.996 0 1 0 1.41 1.41l4.59-4.59a.996.996 0 0 0 0-1.41L10.7 6.7c-.38-.38-1.02-.38-1.41.01z"/></svg>`
+                        : '';
+                      return `
                     <tr>
                       <td class="sticky-col-cell">
                         <div class="cell-inline">
@@ -9262,7 +9325,10 @@
                               ${chevronHtml}
                               <span class="budget-cat-trigger-name">${esc(cat.name)}</span>
                             </span>
-                            ${hasSubs ? `<span class="subtle-meta-text" style="font-weight:600">${subCount}</span>` : ''}
+                            <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-shrink:0">
+                              <span class="budget-cat-pct" id="budget-cat-pct-${cIdx}">${pctText}</span>
+                              ${hasSubs ? `<span class="subtle-meta-text" style="font-weight:600">${subCount}</span>` : ''}
+                            </span>
                           </button>
                         </div>
                       </td>
@@ -9305,7 +9371,8 @@
                     </tr>
                     `).join('') : ''}
                   `;
-                  }).join('')}
+                    }).join('');
+                  })()}
                 </tbody>
                 <tfoot>
                   <tr>
@@ -9333,6 +9400,14 @@
         bm.monthTotals.forEach((tot, idx) => {
           const td = document.getElementById(`budget-col-tot-${idx}`);
           if (td) td.textContent = formatEuro(tot);
+        });
+        const focusIdx = Math.min(Math.max(0, Number(uiPrefs.budgetFocusMonthIdx) || 0), Math.max(0, financeState.months.length - 1));
+        const focusTotal = Number(bm.monthTotals[focusIdx] ?? 0);
+        financeState.categories.forEach((cat, cIdx) => {
+          const pctEl = document.getElementById(`budget-cat-pct-${cIdx}`);
+          if (!pctEl) return;
+          const v = Number(cat.values[focusIdx] ?? 0);
+          pctEl.textContent = (focusTotal > 0 && v > 0) ? `${Math.round((v / focusTotal) * 100)}%` : '';
         });
         renderSummaryStrip();
       }
@@ -10106,13 +10181,11 @@
           showToast(`Mes "${suggested}" añadido`);
         };
 
-        document.querySelectorAll('[data-month-name]').forEach(inp => {
-          inp.oninput = e => {
-            const idx = Number(e.target.dataset.monthName);
-            beginTypingSnapshot(financeState);
-            financeState.months[idx] = e.target.value.slice(0, 40);
-            saveFinanceState();
-            refreshBudgetLiveTotals();
+        document.querySelectorAll('[data-month-rename]').forEach(btn => {
+          btn.onclick = () => {
+            closeBudgetMenu();
+            const mIdx = Number(btn.dataset.monthRename);
+            openRenameBudgetMonthModal(mIdx);
           };
         });
 
@@ -10207,6 +10280,45 @@
         });
       }
 
+      function openRenameBudgetMonthModal(mIdx) {
+        if (mIdx < 0 || mIdx >= financeState.months.length) return;
+        const current = String(financeState.months[mIdx] || '');
+        const root = document.getElementById('modal-root');
+        root.innerHTML = `
+          <div class="modal-backdrop" id="rename-month-backdrop">
+            <div class="modal-card" role="dialog" aria-modal="true" style="max-width:380px">
+              <div class="modal-title">Renombrar mes</div>
+              <input class="input" id="rename-month-input" type="text" maxlength="40" value="${esc(current)}" placeholder="Ej. Febrero" style="width:100%" />
+              <div class="modal-actions">
+                <button class="btn btn-ghost" id="rename-month-cancel" type="button">Cancelar</button>
+                <button class="btn btn-primary" id="rename-month-save" type="button">Guardar</button>
+              </div>
+            </div>
+          </div>
+        `;
+        const inp = document.getElementById('rename-month-input');
+        const save = () => {
+          const next = inp.value.trim().slice(0, 40);
+          if (!next) { inp.focus(); return; }
+          commitPendingTypingSnapshot();
+          pushUndoSnapshot(financeState);
+          financeState.months[mIdx] = next;
+          saveFinanceState();
+          closeModal();
+          renderBudgetTab();
+          renderSummaryStrip();
+          showToast(`Mes renombrado a "${next}"`);
+        };
+        document.getElementById('rename-month-cancel').onclick = closeModal;
+        document.getElementById('rename-month-backdrop').onclick = e => { if (e.target.id === 'rename-month-backdrop') closeModal(); };
+        document.getElementById('rename-month-save').onclick = save;
+        inp.addEventListener('keydown', e => {
+          if (e.key === 'Enter') { e.preventDefault(); save(); }
+          else if (e.key === 'Escape') { closeModal(); }
+        });
+        setTimeout(() => { inp.focus(); inp.select(); }, 20);
+      }
+
       // =========================================================
       // TAB 3: PAYSLIPS, AI ASSISTANT (GEMINI 3.5 FLASH-LITE) & IRPF
       // =========================================================
@@ -10224,22 +10336,18 @@
                 <div>
                   <div class="card-header-title">Asistente IA de Nóminas e IRPF</div>
                 </div>
-                <span class="pill-badge badge-primary">Gemini 3.5 Flash-Lite</span>
-
               </div>
               <div class="card-body">
-                <div class="btn-row">
+                <div class="ai-actions-row">
                   <button class="btn btn-primary" id="btn-upload-payslip" ${(isAnalyzing || isAuditing) ? 'disabled' : ''}>
                     <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zM8 15.01l1.41 1.41L11 14.84V19h2v-4.16l1.59 1.59L16 15.01 12.01 11z"/></svg>
-                    Subir PDF / foto con IA
+                    Subir PDF / foto
                   </button>
-                  <button class="btn btn-tonal" id="btn-add-manual-payslip" type="button">
-                    <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-                    Añadir manual
+                  <button class="btn btn-tonal ai-sec-btn" id="btn-add-manual-payslip" type="button">
+                    Manual
                   </button>
-                  <button class="btn btn-violet-outline" id="btn-ai-audit-saved" ${(isAnalyzing || isAuditing || payslips.length === 0) ? 'disabled' : ''}>
-                    <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
-                    ${isAuditing ? 'Auditando...' : 'Auditar nóminas guardadas'}
+                  <button class="btn btn-violet-outline ai-sec-btn" id="btn-ai-audit-saved" ${(isAnalyzing || isAuditing || payslips.length === 0) ? 'disabled' : ''}>
+                    ${isAuditing ? 'Auditando...' : 'Auditar'}
                   </button>
                 </div>
 
@@ -10320,9 +10428,6 @@
                       </div>
                       <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
                         <span class="tabular" style="font-weight:800;font-size:0.95rem;color:var(--secondary)">${formatEuro(p.netSalary)}</span>
-                        <button class="trash-del-btn" type="button" title="Eliminar nómina" aria-label="Eliminar ${esc(p.periodLabel)}" data-payslip-del="${idx}" style="width:32px;height:32px;min-width:32px;min-height:32px">
-                          ${TRASH_ICON_SVG}
-                        </button>
                       </div>
                     </div>
                     <div class="payslip-card-body">
@@ -10331,6 +10436,7 @@
                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                           <button class="btn btn-ghost" type="button" style="min-height:36px;padding:0.25rem 0.6rem;font-size:0.75rem" data-payslip-edit="${idx}">Editar</button>
                           ${hasBreakdown ? `<button class="btn btn-tonal" type="button" style="min-height:36px;padding:0.25rem 0.65rem;font-size:0.75rem" data-payslip-load="${idx}">Cargar en Sueldo</button>` : ''}
+                          <button class="btn btn-ghost" type="button" style="min-height:36px;padding:0.25rem 0.6rem;font-size:0.75rem;color:var(--rose)" data-payslip-del="${idx}" aria-label="Eliminar ${esc(p.periodLabel)}">Eliminar</button>
                         </div>
                       </div>
                       <div class="payslip-stats">
@@ -14993,6 +15099,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
 
         // Quick chips
         container.querySelectorAll('[data-loan-chip-slot]').forEach(btn => {
+          btn.addEventListener('mousedown', e => e.preventDefault());
           btn.onclick = () => {
             const slot = btn.dataset.loanChipSlot;
             const field = btn.dataset.loanChipField;
@@ -15096,55 +15203,23 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         const isCollapsed = !!uiPrefs.summaryStripCollapsed;
 
         host.innerHTML = `
-          <div class="summary-strip-wrap ${isCollapsed ? 'is-collapsed' : ''}">
+          <div class="summary-strip-wrap">
             <div class="summary-strip-bar">
-              <div class="summary-strip-compact-metrics tabular">
-                ${isCollapsed ? `
-                  <span>Neto <strong>${formatEuro(net)}</strong></span>
-                  <span>Gasto <strong>${formatEuro(expense)}</strong></span>
-                  <span style="color:${isPos ? 'var(--secondary)' : 'var(--rose)'}">Libre <strong>${formatSignedEuro(free)}</strong></span>
-                ` : `
-                  <span style="font-size:0.7rem;font-weight:700;letter-spacing:0.05em;text-transform:uppercase">Resumen · ${esc(monthName)}</span>
-                `}
-              </div>
-              <button class="summary-toggle-btn" id="btn-toggle-summary-strip" type="button" aria-expanded="${isCollapsed ? 'false' : 'true'}">
-                <span>${isCollapsed ? 'Ver' : 'Ocultar'}</span>
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z"/></svg>
+              <button class="summary-metric-btn" type="button" data-summary-jump="SUELDO" title="Ir a Sueldo">
+                <span class="summary-metric-label">Neto</span>
+                <span class="summary-metric-val tabular" style="color:var(--primary)">${formatEuro(net)}</span>
               </button>
-            </div>
-            <div class="summary-strip-grid">
-              <button class="summary-kpi" type="button" data-summary-jump="SUELDO" title="Ir a Sueldo">
-                <div class="summary-kpi-top">
-                  <span class="summary-kpi-label">Neto mensual</span>
-                </div>
-                <div class="summary-kpi-val tabular" style="color:var(--primary)">${formatEuro(net)}</div>
+              <button class="summary-metric-btn" type="button" data-summary-jump="PRESUPUESTO" title="Ir a Presupuesto">
+                <span class="summary-metric-label">Gasto · ${esc(monthName)}</span>
+                <span class="summary-metric-val tabular">${formatEuro(expense)}</span>
               </button>
-
-              <button class="summary-kpi kpi-expense" type="button" data-summary-jump="PRESUPUESTO" title="Ir a Presupuesto">
-                <div class="summary-kpi-top">
-                  <span class="summary-kpi-label">Gasto (${esc(monthName)})</span>
-                </div>
-                <div class="summary-kpi-val tabular">${formatEuro(expense)}</div>
-              </button>
-
-              <button class="summary-kpi ${isPos ? 'kpi-free-pos' : 'kpi-free-neg'}" type="button" data-summary-jump="PRESUPUESTO" title="Ir a Presupuesto">
-                <div class="summary-kpi-top">
-                  <span class="summary-kpi-label">Dinero libre</span>
-                </div>
-                <div class="summary-kpi-val tabular" style="color:${isPos ? 'var(--secondary)' : 'var(--rose)'}">${formatSignedEuro(free)}</div>
+              <button class="summary-metric-btn" type="button" data-summary-jump="PRESUPUESTO" title="Ir a Presupuesto">
+                <span class="summary-metric-label">Libre</span>
+                <span class="summary-metric-val tabular" style="color:${isPos ? 'var(--secondary)' : 'var(--rose)'}">${formatSignedEuro(free)}</span>
               </button>
             </div>
           </div>
         `;
-
-        const toggleSummaryBtn = document.getElementById('btn-toggle-summary-strip');
-        if (toggleSummaryBtn) {
-          toggleSummaryBtn.onclick = () => {
-            uiPrefs.summaryStripCollapsed = !uiPrefs.summaryStripCollapsed;
-            saveUiPrefs();
-            renderSummaryStrip();
-          };
-        }
 
         host.querySelectorAll('[data-summary-jump]').forEach(btn => {
           btn.onclick = () => {
