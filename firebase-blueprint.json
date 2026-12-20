@@ -60,11 +60,12 @@
     },
     "BudgetCategory": {
       "title": "BudgetCategory",
-      "description": "Categoría de gasto mensual con importes por mes",
+      "description": "Categoría de gasto mensual con importes por mes y subítems opcionales",
       "type": "object",
       "properties": {
         "name": { "type": "string", "description": "Nombre del concepto de presupuesto" },
-        "values": { "type": "array", "description": "Importes mensuales alineados con la lista de meses" }
+        "values": { "type": "array", "description": "Importes mensuales alineados con la lista de meses" },
+        "subItems": { "type": "array", "description": "Lista opcional de subítems desglosados dentro de la categoría" }
       },
       "required": ["name", "values"]
     },

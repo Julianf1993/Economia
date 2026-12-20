@@ -2590,6 +2590,12 @@
       transform: translateX(-50%) translateY(0);
     }
 
+    @media (max-width: 720px) {
+      .toast {
+        bottom: calc(4.9rem + env(safe-area-inset-bottom, 0px));
+      }
+    }
+
     .spinner {
       width: 16px;
       height: 16px;
@@ -6319,7 +6325,12 @@
             }
           }
           if (configId === 'base' && scopeOverride === null) cloudState.baseExists = true;
-          if (!currentCloudWriteQueued && latestFinanceSaveRev <= syncedFinanceSaveRev) {
+          if (configId === 'current' && scopeOverride === null) {
+            if (!currentCloudWriteQueued && latestFinanceSaveRev <= syncedFinanceSaveRev) {
+              cloudState.status = 'synced';
+              cloudState.error = '';
+            }
+          } else if (cloudState.status !== 'error' && !currentCloudWriteQueued && latestFinanceSaveRev <= syncedFinanceSaveRev) {
             cloudState.status = 'synced';
             cloudState.error = '';
           }
@@ -6327,13 +6338,16 @@
           return true;
         } catch (err) {
           const code = String(err?.code || '');
-          console.error('Error guardando en Firestore:', code, err);
+          console.error('Error guardando en Firestore:', configId, code, err);
           if (configId === 'current' && scopeOverride === null) {
             lastFinanceCloudErrorAt = Date.now();
             financeCloudErrorPermanent = (code === 'permission-denied' || code === 'invalid-argument' || code === 'unauthenticated');
+            cloudState.status = 'error';
+            cloudState.error = code ? `${configId} · ${code}: ${err?.message || 'Error al sincronizar en la nube'}` : (err?.message || 'Error al sincronizar en la nube');
+          } else if (cloudState.status !== 'error') {
+            cloudState.status = 'error';
+            cloudState.error = code ? `${configId} · ${code}: ${err?.message || 'Error al sincronizar en la nube'}` : (err?.message || 'Error al sincronizar en la nube');
           }
-          cloudState.status = 'error';
-          cloudState.error = code ? `${code}: ${err?.message || 'Error al sincronizar en la nube'}` : (err?.message || 'Error al sincronizar en la nube');
           renderAuthAndSyncUI();
           return false;
         }
@@ -6751,7 +6765,8 @@
           lastCollectionCloudErrorAt = 0;
         }
         const canRetryFinance = !financeCloudErrorPermanent && (forceRetry || Date.now() - lastFinanceCloudErrorAt > 15000);
-        if (canRetryFinance && (cloudSyncTimer || hasPendingFinanceSyncForScope(userId, activeHousehold) || latestFinanceSaveRev > syncedFinanceSaveRev)) {
+        const hasPendingFinance = cloudSyncTimer || hasPendingFinanceSyncForScope(userId, activeHousehold) || latestFinanceSaveRev > syncedFinanceSaveRev;
+        if (canRetryFinance && (hasPendingFinance || (forceRetry && cloudState.status === 'error'))) {
           await flushCurrentFinanceToCloud();
         }
         // Flush any debounced debt saves right away
@@ -6864,9 +6879,10 @@
           renderAuthAndSyncUI();
         }, err => {
           if (gen !== scopeAttachGen) return;
-          console.error('Snapshot current error:', err);
+          const code = String(err?.code || '');
+          console.error('Snapshot current error:', code, err);
           cloudState.status = 'error';
-          cloudState.error = err?.message || 'Error de lectura en Firestore';
+          cloudState.error = code ? `lectura · ${code}: ${err?.message || 'Error de lectura en Firestore'}` : (err?.message || 'Error de lectura en Firestore');
           renderAuthAndSyncUI();
         }));
 
