@@ -6197,25 +6197,41 @@
         }
       }
 
+      function clipUtf8(str, maxBytes) {
+        const s = String(str ?? '');
+        if (typeof TextEncoder === 'undefined') return s.slice(0, maxBytes);
+        const enc = new TextEncoder();
+        if (enc.encode(s).length <= maxBytes) return s;
+        let out = '';
+        let bytes = 0;
+        for (const ch of s) {
+          const b = enc.encode(ch).length;
+          if (bytes + b > maxBytes) break;
+          out += ch;
+          bytes += b;
+        }
+        return out;
+      }
+
       function buildFirestoreFinanceDoc(userId, state, forCreate) {
         const norm = normalizeFinanceState(state);
         const fns = fb.fns;
-        const safeMonths = (norm.months.length ? norm.months : ['Enero']).slice(0, 24).map((m, i) => String(m || `Mes ${i + 1}`).trim().slice(0, 40) || `Mes ${i + 1}`);
+        const safeMonths = (norm.months.length ? norm.months : ['Enero']).slice(0, 24).map((m, i) => clipUtf8(String(m || `Mes ${i + 1}`).trim(), 40) || `Mes ${i + 1}`);
         const safeCategories = (norm.categories.length ? norm.categories : originalFinanceState().categories).slice(0, 50).map((c, i) => {
           const out = {
-            name: String(c.name ?? `Concepto ${i + 1}`).slice(0, 60),
+            name: clipUtf8(c.name ?? `Concepto ${i + 1}`, 60),
             values: safeMonths.map((_, mIdx) => clamp(round2(Number(c.values?.[mIdx] ?? 0)), 0, 1e6))
           };
           if (Array.isArray(c.subItems) && c.subItems.length > 0) {
             out.subItems = c.subItems.slice(0, 40).map((s, sIdx) => ({
-              name: String(s?.name ?? `Subítem ${sIdx + 1}`).slice(0, 60),
+              name: clipUtf8(s?.name ?? `Subítem ${sIdx + 1}`, 60),
               values: safeMonths.map((_, mIdx) => clamp(round2(Number(s?.values?.[mIdx] ?? 0)), 0, 1e6))
             }));
           }
           return out;
         });
         const safeEarnings = norm.earnings.slice(0, 30).map(e => ({
-          name: String(e.name ?? 'Devengo').slice(0, 60),
+          name: clipUtf8(e.name ?? 'Devengo', 60),
           type: e.type === 'quantity_rate' ? 'quantity_rate' : 'fixed',
           amount: clamp(round2(Number(e.amount ?? 0)), 0, 1e6),
           quantity: Math.round(clamp(Number(e.quantity ?? 0), 0, 1000)),
@@ -6224,13 +6240,13 @@
         const safeDeductions = norm.deductions.slice(0, 30).map(d => {
           const type = d.type === 'fixed' ? 'fixed' : 'percentage';
           return {
-            name: String(d.name ?? 'Deducción').slice(0, 60),
+            name: clipUtf8(d.name ?? 'Deducción', 60),
             type,
             value: clamp(round2(Number(d.value ?? 0)), 0, type === 'fixed' ? 1e6 : 100)
           };
         });
         const safePartners = norm.partnerSalaries.slice(0, 20).map(p => ({
-          name: String(p.name ?? 'Nómina adicional').slice(0, 60),
+          name: clipUtf8(p.name ?? 'Nómina adicional', 60),
           amount: clamp(round2(Number(p.amount ?? 0)), 0, 1e6)
         }));
 
@@ -6243,7 +6259,7 @@
         const partnerTotal = clamp(round2(safePartners.reduce((s, p) => s + p.amount, 0)), 0, 1e6);
 
         const salaryMap = {
-          etiquetaAdicional: (e0?.name || 'Adicional').slice(0, 60),
+          etiquetaAdicional: clipUtf8(e0?.name || 'Adicional', 60),
           conceptoAdicional: e0?.type === 'fixed' ? e0.amount : 0,
           montoFijo: e1?.type === 'fixed' ? e1.amount : 0,
           diasNocturnidad: Math.round(clamp(e2?.quantity ?? 0, 0, 365)),
@@ -6252,7 +6268,7 @@
           valorFestivos: clamp(e3?.rate ?? 0, 0, 1e5),
           incentivos: e4?.type === 'fixed' ? e4.amount : 0,
           pctIrpf: irpfDed ? irpfDed.value : 0,
-          etiquetaNovia: (safePartners[0]?.name || 'Nómina adicional').slice(0, 60),
+          etiquetaNovia: clipUtf8(safePartners[0]?.name || 'Nómina adicional', 60),
           sueldoNovia: partnerTotal
         };
 
@@ -6571,6 +6587,7 @@
         const fns = fb.fns;
         const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
         const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
+        let writeOp = 'init';
         try {
           cloudState.status = 'syncing';
           cloudState.error = '';
@@ -6584,12 +6601,14 @@
 
           if (canAssumeExists) {
             try {
+              writeOp = 'update';
               const updatePayload = buildFirestoreFinanceDoc(userId, state, false);
               await fns.updateDoc(docRef, updatePayload);
             } catch (updateErr) {
               const code = String(updateErr?.code || '');
               const msg = String(updateErr?.message || '').toLowerCase();
               if (code === 'not-found' || msg.includes('no document to update')) {
+                writeOp = 'create';
                 const createPayload = buildFirestoreFinanceDoc(userId, state, true);
                 await fns.setDoc(docRef, createPayload);
               } else {
@@ -6599,6 +6618,7 @@
           } else {
             const existingSnap = await fns.getDoc(docRef);
             const isCreate = !existingSnap.exists();
+            writeOp = isCreate ? 'create' : 'update';
             const payload = buildFirestoreFinanceDoc(userId, state, isCreate);
             suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 2500);
             if (isCreate) {
@@ -6636,15 +6656,41 @@
           return true;
         } catch (err) {
           const code = String(err?.code || '');
-          console.error('Error guardando en Firestore:', configId, code, err);
+          let diagTag = '';
+          if (code === 'permission-denied') {
+            const scopeLabel = activeHousehold ? 'hogar' : 'personal';
+            const parts = [`${scopeLabel}/${writeOp}`];
+            try {
+              const diagRef = fns.doc(fb.db, ...scopeSegs, 'financeConfigs', configId);
+              const dSnap = await fns.getDoc(diagRef);
+              if (dSnap.exists()) {
+                const d = dSnap.data() || {};
+                const uidOk = d.userId === userId ? 'ok' : (d.userId ? 'dif' : 'falta');
+                const caOk = d.createdAt && typeof d.createdAt.toDate === 'function' ? 'ok' : (d.createdAt ? 'tipo' : 'falta');
+                parts.push(`uid:${uidOk}`, `ca:${caOk}`);
+              } else {
+                parts.push('doc:no');
+              }
+            } catch (readErr) {
+              parts.push(`read:${String(readErr?.code || 'err')}`);
+            }
+            const normCheck = buildFirestoreFinanceDoc(userId, state, false);
+            const cat0Subs = Array.isArray(normCheck.categories?.[0]?.subItems) ? normCheck.categories[0].subItems.length : 0;
+            parts.push(`sub0:${cat0Subs}`);
+            diagTag = ` [${parts.join(' · ')}]`;
+          }
+          console.error('Error guardando en Firestore:', configId, code, diagTag, err);
+          const errText = code
+            ? `${configId} · ${code}${diagTag}: ${err?.message || 'Error al sincronizar en la nube'}`
+            : (err?.message || 'Error al sincronizar en la nube');
           if (configId === 'current' && scopeOverride === null) {
             lastFinanceCloudErrorAt = Date.now();
             financeCloudErrorPermanent = (code === 'permission-denied' || code === 'invalid-argument' || code === 'unauthenticated');
             cloudState.status = 'error';
-            cloudState.error = code ? `${configId} · ${code}: ${err?.message || 'Error al sincronizar en la nube'}` : (err?.message || 'Error al sincronizar en la nube');
+            cloudState.error = errText;
           } else if (cloudState.status !== 'error') {
             cloudState.status = 'error';
-            cloudState.error = code ? `${configId} · ${code}: ${err?.message || 'Error al sincronizar en la nube'}` : (err?.message || 'Error al sincronizar en la nube');
+            cloudState.error = errText;
           }
           renderAuthAndSyncUI();
           return false;
