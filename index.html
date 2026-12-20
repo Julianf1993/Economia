@@ -660,6 +660,15 @@
       overflow: hidden;
     }
 
+    .card.allow-popover-overflow {
+      overflow: visible;
+    }
+
+    .card.allow-popover-overflow > .card-header:first-child {
+      border-top-left-radius: var(--radius-lg);
+      border-top-right-radius: var(--radius-lg);
+    }
+
     .card-header {
       background: var(--bg-subtle);
       padding: 0.95rem 1.2rem;
@@ -677,7 +686,33 @@
     }
 
     .card-header.collapsible.open {
-      border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+    }
+
+    .collapse-chevron {
+      transition: transform 0.22s ease, color 0.16s ease;
+    }
+
+    .card-header.collapsible.open .collapse-chevron {
+      transform: rotate(180deg);
+    }
+
+    .accordion-body {
+      display: grid;
+      grid-template-rows: 1fr;
+      opacity: 1;
+      transition: grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+    }
+
+    .accordion-body.is-collapsed {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .accordion-inner {
+      min-height: 0;
+      overflow: hidden;
     }
 
     .card-header-title {
@@ -1373,7 +1408,7 @@
 
     table.budget-table th,
     table.budget-table td {
-      border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 38%, transparent);
       padding: 0.45rem 0.5rem;
       vertical-align: middle;
     }
@@ -1471,16 +1506,15 @@
       min-height: 38px;
       text-align: right;
       border: 1px solid transparent;
-      border-bottom-color: color-mix(in srgb, var(--border) 60%, transparent);
       background: transparent;
       color: var(--text-main);
-      border-radius: 6px;
+      border-radius: 8px;
       padding: 0.35rem 0.5rem;
       font-size: 0.88rem;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       outline: none;
-      transition: background 0.14s ease, border-color 0.14s ease;
+      transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
     }
 
     .budget-cell-input:hover {
@@ -1490,6 +1524,7 @@
     .budget-cell-input:focus {
       border-color: var(--primary);
       background: var(--bg-card);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 14%, transparent);
     }
 
     .mini-del-btn {
@@ -1521,19 +1556,20 @@
       gap: 0.4rem;
       padding: 0.35rem 0.5rem;
       border: 1px solid transparent;
-      border-radius: 6px;
-      background: transparent;
+      border-radius: 8px;
+      background-color: transparent;
+      background-image: linear-gradient(90deg, color-mix(in srgb, var(--primary) 9%, transparent) var(--cat-pct, 0%), transparent var(--cat-pct, 0%));
       color: var(--text-main);
       font-size: 0.85rem;
       font-weight: 700;
       text-align: left;
       cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
     .budget-cat-trigger:hover,
     .budget-cat-trigger:focus-visible {
-      background: var(--bg-subtle);
+      background-color: var(--bg-subtle);
       border-color: var(--border);
       outline: none;
     }
@@ -1568,8 +1604,7 @@
       justify-content: flex-end;
       padding: 0.35rem 0.55rem;
       border: 1px solid transparent;
-      border-bottom: 1px dashed color-mix(in srgb, var(--primary) 42%, var(--border));
-      border-radius: 6px;
+      border-radius: 8px;
       background: transparent;
       color: var(--text-main);
       font-size: 0.88rem;
@@ -1735,10 +1770,25 @@
       color: var(--primary);
     }
 
+    @keyframes subRowIn {
+      from {
+        opacity: 0;
+        transform: translateY(-4px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .budget-sub-row {
+      animation: subRowIn 0.18s ease-out;
+    }
+
     .budget-sub-row td {
       padding: 0.25rem 0.55rem;
       background: color-mix(in srgb, var(--bg-subtle) 55%, transparent);
-      border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 38%, transparent);
     }
 
     .budget-sub-row .sticky-col-cell {
@@ -2037,13 +2087,17 @@
     }
 
     .payslip-card-body {
-      display: flex;
-      flex-direction: column;
-      gap: 0.55rem;
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      pointer-events: none;
+      transition: grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
     }
 
-    .payslip-card.is-collapsed .payslip-card-body {
-      display: none;
+    .payslip-card.is-expanded .payslip-card-body {
+      grid-template-rows: 1fr;
+      opacity: 1;
+      pointer-events: auto;
     }
 
     .payslip-chevron {
@@ -3068,14 +3122,18 @@
     }
 
     .sim-adv-body {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
+      display: grid;
+      grid-template-rows: 1fr;
+      opacity: 1;
       padding-top: 0.2rem;
+      transition: grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, padding-top 0.22s ease;
     }
 
-    .sim-adv-body.hidden {
-      display: none;
+    .sim-adv-body.is-collapsed {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      padding-top: 0;
+      pointer-events: none;
     }
 
     .summary-kpi {
@@ -3276,15 +3334,20 @@
     }
 
     .debt-card-body {
-      display: flex;
-      flex-direction: column;
-      gap: 0.85rem;
+      display: grid;
+      grid-template-rows: 1fr;
+      opacity: 1;
       padding-top: 0.78rem;
-      border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+      border-top: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+      transition: grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, padding-top 0.22s ease, border-color 0.22s ease;
     }
 
     .debt-card.is-collapsed .debt-card-body {
-      display: none;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      padding-top: 0;
+      border-top-color: transparent;
+      pointer-events: none;
     }
 
     .debt-card.is-collapsed .debt-badges {
@@ -3540,10 +3603,14 @@
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 0.65rem;
-      padding: 0.45rem 0 0.25rem;
+      padding: 0.35rem 0 0.15rem;
       border-radius: 0;
       background: transparent;
       border: none;
+    }
+
+    .debt-rolled-summary.cols-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .debt-rolled-summary.cols-4 {
@@ -3551,7 +3618,7 @@
     }
 
     @media (max-width: 560px) {
-      .debt-rolled-summary,
+      .debt-rolled-summary:not(.cols-2),
       .debt-rolled-summary.cols-4 {
         grid-template-columns: 1fr 1fr;
       }
@@ -4242,9 +4309,9 @@
       gap: 0.65rem;
       flex-wrap: wrap;
       background: var(--bg-card);
-      border: 1px solid var(--border);
+      border: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
       border-radius: var(--radius-lg);
-      padding: 0.9rem 1.15rem;
+      padding: 0.85rem 1.15rem;
       box-shadow: var(--shadow-sm);
     }
 
@@ -8017,47 +8084,51 @@
               <div class="card">
                 <div class="card-header collapsible ${uiPrefs.earningsExpanded ? 'open' : ''}" id="toggle-earnings">
                   <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
-                    <div class="card-header-title">Devengos (Ingresos Brutos)</div>
+                    <div class="card-header-title">Devengos</div>
                     <span class="subtle-meta-text tabular">${m.earningsBreakdown.length}</span>
                   </div>
                   <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
                     <span class="header-inline-total emerald tabular" id="earn-header-badge">${formatEuro(m.totalBruto)}</span>
-                    <svg class="ico" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
-                      <path d="${uiPrefs.earningsExpanded ? 'M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z' : 'M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z'}"/>
+                    <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
+                      <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
                     </svg>
                   </div>
                 </div>
-                <div class="card-body ${uiPrefs.earningsExpanded ? '' : 'hidden'}" id="earnings-body">
-                  ${m.earningsBreakdown.length === 0 ? `<div class="empty-box">No hay devengos activos.</div>` : m.earningsBreakdown.map(({ item, subtotal }, idx) => `
-                    <div class="item-row">
-                      <div class="item-row-info">
-                        <div class="item-row-name">${esc((item.name || '').trim() || 'Devengo')}</div>
-                        <div class="item-row-meta tabular">${item.type === 'fixed' ? 'Importe fijo' : `${item.quantity} × ${formatEuro(item.rate)}`}</div>
-                      </div>
-                      <div class="item-row-right">
-                        <span class="item-row-amount emerald tabular">${formatEuro(subtotal)}</span>
-                        <div class="row-action-btns">
-                          <button class="pencil-edit-btn" type="button" data-earn-edit="${idx}" title="Editar devengo" aria-label="Editar ${esc((item.name || '').trim() || 'devengo')}">
-                            ${PENCIL_ICON_SVG}
-                          </button>
-                          <button class="trash-del-btn" type="button" data-earn-del="${idx}" title="Eliminar devengo" aria-label="Eliminar ${esc((item.name || '').trim() || 'devengo')}">
-                            ${TRASH_ICON_SVG}
-                          </button>
+                <div class="accordion-body ${uiPrefs.earningsExpanded ? '' : 'is-collapsed'}" id="earnings-collapse">
+                  <div class="accordion-inner">
+                    <div class="card-body" id="earnings-body">
+                      ${m.earningsBreakdown.length === 0 ? `<div class="empty-box">No hay devengos activos.</div>` : m.earningsBreakdown.map(({ item, subtotal }, idx) => `
+                        <div class="item-row">
+                          <div class="item-row-info">
+                            <div class="item-row-name">${esc((item.name || '').trim() || 'Devengo')}</div>
+                            <div class="item-row-meta tabular">${item.type === 'fixed' ? 'Importe fijo' : `${item.quantity} × ${formatEuro(item.rate)}`}</div>
+                          </div>
+                          <div class="item-row-right">
+                            <span class="item-row-amount emerald tabular">${formatEuro(subtotal)}</span>
+                            <div class="row-action-btns">
+                              <button class="pencil-edit-btn" type="button" data-earn-edit="${idx}" title="Editar devengo" aria-label="Editar ${esc((item.name || '').trim() || 'devengo')}">
+                                ${PENCIL_ICON_SVG}
+                              </button>
+                              <button class="trash-del-btn" type="button" data-earn-del="${idx}" title="Eliminar devengo" aria-label="Eliminar ${esc((item.name || '').trim() || 'devengo')}">
+                                ${TRASH_ICON_SVG}
+                              </button>
+                            </div>
+                          </div>
                         </div>
-                      </div>
+                      `).join('')}
+                      <button class="btn btn-emerald-outline btn-block" id="btn-add-earning" type="button">
+                        <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                        Añadir devengo
+                      </button>
                     </div>
-                  `).join('')}
-                  <button class="btn btn-emerald-outline btn-block" id="btn-add-earning" type="button">
-                    <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-                    Añadir devengo
-                  </button>
-                </div>
-                <div class="card-footer-bar emerald ${uiPrefs.earningsExpanded ? '' : 'hidden'}">
-                  <div>
-                    <div class="footer-sub" id="earn-count-sub">${m.earningsBreakdown.length === 1 ? '1 devengo activo' : `${m.earningsBreakdown.length} devengos activos`}</div>
-                    <div class="footer-title">Total Bruto</div>
+                    <div class="card-footer-bar emerald">
+                      <div>
+                        <div class="footer-sub" id="earn-count-sub">${m.earningsBreakdown.length === 1 ? '1 devengo activo' : `${m.earningsBreakdown.length} devengos activos`}</div>
+                        <div class="footer-title">Total Bruto</div>
+                      </div>
+                      <div class="footer-amount tabular" id="earn-total-footer">${formatEuro(m.totalBruto)}</div>
+                    </div>
                   </div>
-                  <div class="footer-amount tabular" id="earn-total-footer">${formatEuro(m.totalBruto)}</div>
                 </div>
               </div>
 
@@ -8070,42 +8141,46 @@
                   </div>
                   <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
                     <span class="header-inline-total tabular" id="ded-header-badge">${formatEuro(m.totalDescuentos)}</span>
-                    <svg class="ico" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
-                      <path d="${uiPrefs.deductionsExpanded ? 'M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z' : 'M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z'}"/>
+                    <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
+                      <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
                     </svg>
                   </div>
                 </div>
-                <div class="card-body ${uiPrefs.deductionsExpanded ? '' : 'hidden'}" id="deductions-body">
-                  ${m.deductionBreakdown.length === 0 ? `<div class="empty-box">No hay deducciones activas.</div>` : m.deductionBreakdown.map(({ item, amount }, idx) => `
-                    <div class="item-row">
-                      <div class="item-row-info">
-                        <div class="item-row-name">${esc((item.name || '').trim() || 'Deducción')}</div>
-                        <div class="item-row-meta tabular">${item.type === 'percentage' ? `${formatPercent(item.value)}% sobre bruto` : 'Cuota fija'}</div>
-                      </div>
-                      <div class="item-row-right">
-                        <span class="item-row-amount rose tabular">− ${formatEuro(amount)}</span>
-                        <div class="row-action-btns">
-                          <button class="pencil-edit-btn" type="button" data-ded-edit="${idx}" title="Editar deducción" aria-label="Editar ${esc((item.name || '').trim() || 'deducción')}">
-                            ${PENCIL_ICON_SVG}
-                          </button>
-                          <button class="trash-del-btn" type="button" data-ded-del="${idx}" title="Eliminar deducción" aria-label="Eliminar ${esc((item.name || '').trim() || 'deducción')}">
-                            ${TRASH_ICON_SVG}
-                          </button>
+                <div class="accordion-body ${uiPrefs.deductionsExpanded ? '' : 'is-collapsed'}" id="deductions-collapse">
+                  <div class="accordion-inner">
+                    <div class="card-body" id="deductions-body">
+                      ${m.deductionBreakdown.length === 0 ? `<div class="empty-box">No hay deducciones activas.</div>` : m.deductionBreakdown.map(({ item, amount }, idx) => `
+                        <div class="item-row">
+                          <div class="item-row-info">
+                            <div class="item-row-name">${esc((item.name || '').trim() || 'Deducción')}</div>
+                            <div class="item-row-meta tabular">${item.type === 'percentage' ? `${formatPercent(item.value)}% sobre bruto` : 'Cuota fija'}</div>
+                          </div>
+                          <div class="item-row-right">
+                            <span class="item-row-amount rose tabular">− ${formatEuro(amount)}</span>
+                            <div class="row-action-btns">
+                              <button class="pencil-edit-btn" type="button" data-ded-edit="${idx}" title="Editar deducción" aria-label="Editar ${esc((item.name || '').trim() || 'deducción')}">
+                                ${PENCIL_ICON_SVG}
+                              </button>
+                              <button class="trash-del-btn" type="button" data-ded-del="${idx}" title="Eliminar deducción" aria-label="Eliminar ${esc((item.name || '').trim() || 'deducción')}">
+                                ${TRASH_ICON_SVG}
+                              </button>
+                            </div>
+                          </div>
                         </div>
-                      </div>
+                      `).join('')}
+                      <button class="btn btn-tonal btn-block" id="btn-add-deduction" type="button">
+                        <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                        Añadir deducción
+                      </button>
                     </div>
-                  `).join('')}
-                  <button class="btn btn-tonal btn-block" id="btn-add-deduction" type="button">
-                    <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-                    Añadir deducción
-                  </button>
-                </div>
-                <div class="card-footer-bar slate ${uiPrefs.deductionsExpanded ? '' : 'hidden'}">
-                  <div>
-                    <div class="footer-sub" id="ded-count-sub">${m.deductionBreakdown.length === 1 ? '1 deducción activa' : `${m.deductionBreakdown.length} deducciones activas`}</div>
-                    <div class="footer-title">Total Descuentos</div>
+                    <div class="card-footer-bar slate">
+                      <div>
+                        <div class="footer-sub" id="ded-count-sub">${m.deductionBreakdown.length === 1 ? '1 deducción activa' : `${m.deductionBreakdown.length} deducciones activas`}</div>
+                        <div class="footer-title">Total Descuentos</div>
+                      </div>
+                      <div class="footer-amount tabular" id="ded-total-footer">${formatEuro(m.totalDescuentos)}</div>
+                    </div>
                   </div>
-                  <div class="footer-amount tabular" id="ded-total-footer">${formatEuro(m.totalDescuentos)}</div>
                 </div>
               </div>
 
@@ -8118,35 +8193,39 @@
                   </div>
                   <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
                     <span class="header-inline-total violet tabular" id="partner-header-badge">${formatEuro(m.sueldoNovia)}</span>
-                    <svg class="ico" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
-                      <path d="${uiPrefs.partnersExpanded ? 'M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z' : 'M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z'}"/>
+                    <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
+                      <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
                     </svg>
                   </div>
                 </div>
-                <div class="card-body ${uiPrefs.partnersExpanded ? '' : 'hidden'}" id="partners-body">
-                  ${m.partnerBreakdown.length === 0 ? `<div class="empty-box">No hay nóminas adicionales activas.</div>` : m.partnerBreakdown.map((item, idx) => `
-                    <div class="item-row">
-                      <div class="item-row-info">
-                        <div class="item-row-name">${esc((item.name || '').trim() || 'Nómina adicional')}</div>
-                        <div class="item-row-meta">Importe neto mensual</div>
-                      </div>
-                      <div class="item-row-right">
-                        <span class="item-row-amount violet tabular">+ ${formatEuro(item.amount)}</span>
-                        <div class="row-action-btns">
-                          <button class="pencil-edit-btn" type="button" data-partner-edit="${idx}" title="Editar nómina adicional" aria-label="Editar ${esc((item.name || '').trim() || 'nómina adicional')}">
-                            ${PENCIL_ICON_SVG}
-                          </button>
-                          <button class="trash-del-btn" type="button" data-partner-del="${idx}" title="Eliminar nómina adicional" aria-label="Eliminar ${esc((item.name || '').trim() || 'nómina adicional')}">
-                            ${TRASH_ICON_SVG}
-                          </button>
+                <div class="accordion-body ${uiPrefs.partnersExpanded ? '' : 'is-collapsed'}" id="partners-collapse">
+                  <div class="accordion-inner">
+                    <div class="card-body" id="partners-body">
+                      ${m.partnerBreakdown.length === 0 ? `<div class="empty-box">No hay nóminas adicionales activas.</div>` : m.partnerBreakdown.map((item, idx) => `
+                        <div class="item-row">
+                          <div class="item-row-info">
+                            <div class="item-row-name">${esc((item.name || '').trim() || 'Nómina adicional')}</div>
+                            <div class="item-row-meta">Importe neto mensual</div>
+                          </div>
+                          <div class="item-row-right">
+                            <span class="item-row-amount violet tabular">+ ${formatEuro(item.amount)}</span>
+                            <div class="row-action-btns">
+                              <button class="pencil-edit-btn" type="button" data-partner-edit="${idx}" title="Editar nómina adicional" aria-label="Editar ${esc((item.name || '').trim() || 'nómina adicional')}">
+                                ${PENCIL_ICON_SVG}
+                              </button>
+                              <button class="trash-del-btn" type="button" data-partner-del="${idx}" title="Eliminar nómina adicional" aria-label="Eliminar ${esc((item.name || '').trim() || 'nómina adicional')}">
+                                ${TRASH_ICON_SVG}
+                              </button>
+                            </div>
+                          </div>
                         </div>
-                      </div>
+                      `).join('')}
+                      <button class="btn btn-violet-outline btn-block" id="btn-add-partner" type="button">
+                        <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                        Añadir nómina adicional
+                      </button>
                     </div>
-                  `).join('')}
-                  <button class="btn btn-violet-outline btn-block" id="btn-add-partner" type="button">
-                    <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-                    Añadir nómina adicional
-                  </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -8179,10 +8258,10 @@
 
         return `
           <div class="ledger-card mobile-collapsible ${isMobileLedgerOpen('salary') ? 'is-open' : ''}">
-            ${renderMobileLedgerToggle('salary', 'Resumen de Liquidación', formatEuro(m.totalNetoConjunto), m.partnerBreakdown.length === 0 ? 'Tu sueldo neto' : 'Total neto conjunto')}
+            ${renderMobileLedgerToggle('salary', 'Resumen', formatEuro(m.totalNetoConjunto), m.partnerBreakdown.length === 0 ? 'Tu sueldo neto' : 'Total neto conjunto')}
             <div class="ledger-collapsible-body">
               <div class="ledger-header">
-                <div class="ledger-title">Resumen de Liquidación</div>
+                <div class="ledger-title">Resumen</div>
                 <div style="display:flex;align-items:center;gap:6px">
                   <button class="btn-ledger-outline" id="btn-copy-summary" type="button">
                     <svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
@@ -8750,17 +8829,20 @@
         document.getElementById('toggle-earnings').onclick = () => {
           uiPrefs.earningsExpanded = !uiPrefs.earningsExpanded;
           saveUiPrefs();
-          renderSalaryTab();
+          document.getElementById('toggle-earnings')?.classList.toggle('open', uiPrefs.earningsExpanded);
+          document.getElementById('earnings-collapse')?.classList.toggle('is-collapsed', !uiPrefs.earningsExpanded);
         };
         document.getElementById('toggle-deductions').onclick = () => {
           uiPrefs.deductionsExpanded = !uiPrefs.deductionsExpanded;
           saveUiPrefs();
-          renderSalaryTab();
+          document.getElementById('toggle-deductions')?.classList.toggle('open', uiPrefs.deductionsExpanded);
+          document.getElementById('deductions-collapse')?.classList.toggle('is-collapsed', !uiPrefs.deductionsExpanded);
         };
         document.getElementById('toggle-partners').onclick = () => {
           uiPrefs.partnersExpanded = !uiPrefs.partnersExpanded;
           saveUiPrefs();
-          renderSalaryTab();
+          document.getElementById('toggle-partners')?.classList.toggle('open', uiPrefs.partnersExpanded);
+          document.getElementById('partners-collapse')?.classList.toggle('is-collapsed', !uiPrefs.partnersExpanded);
         };
 
         document.querySelectorAll('[data-earn-edit]').forEach(btn => {
@@ -9335,7 +9417,8 @@
                       const hasSubs = subCount > 0;
                       const isCatExpanded = hasSubs && expandedBudgetCatIds.has(cat.id);
                       const focusCatVal = Number(cat.values[focusIdx] ?? 0);
-                      const pctText = (focusMonthTotal > 0 && focusCatVal > 0) ? `${Math.round((focusCatVal / focusMonthTotal) * 100)}%` : '';
+                      const pctNum = (focusMonthTotal > 0 && focusCatVal > 0) ? Math.min(100, Math.round((focusCatVal / focusMonthTotal) * 100)) : 0;
+                      const pctText = pctNum > 0 ? `${pctNum}%` : '';
                       const chevronHtml = hasSubs
                         ? `<svg class="budget-cat-chevron${isCatExpanded ? ' open' : ''}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.29 6.71a.996.996 0 0 0 0 1.41L13.17 12l-3.88 3.88a.996.996 0 1 0 1.41 1.41l4.59-4.59a.996.996 0 0 0 0-1.41L10.7 6.7c-.38-.38-1.02-.38-1.41.01z"/></svg>`
                         : '';
@@ -9343,7 +9426,7 @@
                     <tr>
                       <td class="sticky-col-cell">
                         <div class="cell-inline">
-                          <button type="button" class="budget-cat-trigger" ${hasSubs ? `data-cat-toggle="${cIdx}" aria-expanded="${isCatExpanded ? 'true' : 'false'}"` : `data-cat-open="${cIdx}"`} title="${hasSubs ? (isCatExpanded ? `Ocultar subítems de ${esc(cat.name)}` : `Desplegar ${subCount} subítem(s) de ${esc(cat.name)}`) : `Editar ${esc(cat.name)} o añadir subítems`}">
+                          <button type="button" class="budget-cat-trigger" id="budget-cat-trig-${cIdx}" style="--cat-pct:${pctNum}%" ${hasSubs ? `data-cat-toggle="${cIdx}" aria-expanded="${isCatExpanded ? 'true' : 'false'}"` : `data-cat-open="${cIdx}"`} title="${hasSubs ? (isCatExpanded ? `Ocultar subítems de ${esc(cat.name)}` : `Desplegar ${subCount} subítem(s) de ${esc(cat.name)}`) : `Editar ${esc(cat.name)} o añadir subítems`}">
                             <span style="display:inline-flex;align-items:center;gap:0.32rem;min-width:0;flex:1">
                               ${chevronHtml}
                               <span class="budget-cat-trigger-name">${esc(cat.name)}</span>
@@ -9427,10 +9510,12 @@
         const focusIdx = Math.min(Math.max(0, Number(uiPrefs.budgetFocusMonthIdx) || 0), Math.max(0, financeState.months.length - 1));
         const focusTotal = Number(bm.monthTotals[focusIdx] ?? 0);
         financeState.categories.forEach((cat, cIdx) => {
-          const pctEl = document.getElementById(`budget-cat-pct-${cIdx}`);
-          if (!pctEl) return;
           const v = Number(cat.values[focusIdx] ?? 0);
-          pctEl.textContent = (focusTotal > 0 && v > 0) ? `${Math.round((v / focusTotal) * 100)}%` : '';
+          const pctNum = (focusTotal > 0 && v > 0) ? Math.min(100, Math.round((v / focusTotal) * 100)) : 0;
+          const pctEl = document.getElementById(`budget-cat-pct-${cIdx}`);
+          if (pctEl) pctEl.textContent = pctNum > 0 ? `${pctNum}%` : '';
+          const trigEl = document.getElementById(`budget-cat-trig-${cIdx}`);
+          if (trigEl) trigEl.style.setProperty('--cat-pct', `${pctNum}%`);
         });
         renderSummaryStrip();
       }
@@ -10357,7 +10442,7 @@
             <div class="card ai-assistant-card">
               <div class="card-header ai-header-bar">
                 <div>
-                  <div class="card-header-title">Asistente IA de Nóminas e IRPF</div>
+                  <div class="card-header-title">Nóminas e IRPF</div>
                 </div>
               </div>
               <div class="card-body">
@@ -10419,60 +10504,66 @@
             <div class="card">
               <div class="card-header collapsible ${uiPrefs.payslipsExpanded ? 'open' : ''}" id="toggle-payslips-list">
                 <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
-                  <div class="card-header-title">Nóminas registradas</div>
+                  <div class="card-header-title">Nóminas guardadas</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px">
                   <span class="header-inline-total muted tabular">${payslips.length}</span>
-                  <svg class="ico" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
-                    <path d="${uiPrefs.payslipsExpanded ? 'M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z' : 'M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z'}"/>
+                  <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
+                    <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
                   </svg>
                 </div>
               </div>
-              <div class="card-body ${uiPrefs.payslipsExpanded ? '' : 'hidden'}">
-                ${payslips.length === 0 ? `
-                  <div class="empty-box" style="display:flex;flex-direction:column;align-items:center;gap:0.65rem">
-                    <span>Aún no has registrado ninguna nómina.</span>
-                    <button class="btn btn-tonal" id="btn-empty-add-manual-payslip" type="button" style="min-height:44px">
-                      <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-                      Añadir nómina manual
-                    </button>
-                  </div>
-                ` : payslips.map((p, idx) => {
-                  const hasBreakdown = Boolean(payslipBreakdowns[p.id]);
-                  const pKey = p.id || String(idx);
-                  const isOpen = !!(uiPrefs.expandedPayslipIds && uiPrefs.expandedPayslipIds[pKey]);
-                  return `
-                  <div class="payslip-card ${isOpen ? 'is-expanded' : 'is-collapsed'}" data-payslip-card="${esc(pKey)}">
-                    <div class="payslip-card-head" data-payslip-toggle="${esc(pKey)}">
-                      <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
-                        <svg class="payslip-chevron" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
-                        <strong style="font-size:0.93rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.periodLabel)}</strong>
-                        <span class="subtle-meta-text">${p.payPeriodsPerYear}p</span>
+              <div class="accordion-body ${uiPrefs.payslipsExpanded ? '' : 'is-collapsed'}" id="payslips-collapse">
+                <div class="accordion-inner">
+                  <div class="card-body">
+                    ${payslips.length === 0 ? `
+                      <div class="empty-box" style="display:flex;flex-direction:column;align-items:center;gap:0.65rem">
+                        <span>Aún no has registrado ninguna nómina.</span>
+                        <button class="btn btn-tonal" id="btn-empty-add-manual-payslip" type="button" style="min-height:44px">
+                          <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                          Añadir nómina manual
+                        </button>
                       </div>
-                      <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
-                        <span class="tabular" style="font-weight:800;font-size:0.95rem;color:var(--secondary)">${formatEuro(p.netSalary)}</span>
-                      </div>
-                    </div>
-                    <div class="payslip-card-body">
-                      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-                        <div style="font-size:0.76rem;color:var(--text-muted);overflow-wrap:anywhere">${esc(p.fileName)}</div>
-                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                          <button class="btn btn-ghost" type="button" style="min-height:36px;padding:0.25rem 0.6rem;font-size:0.75rem" data-payslip-edit="${idx}">Editar</button>
-                          ${hasBreakdown ? `<button class="btn btn-tonal" type="button" style="min-height:36px;padding:0.25rem 0.65rem;font-size:0.75rem" data-payslip-load="${idx}">Cargar en Sueldo</button>` : ''}
-                          <button class="btn btn-ghost" type="button" style="min-height:36px;padding:0.25rem 0.6rem;font-size:0.75rem;color:var(--rose)" data-payslip-del="${idx}" aria-label="Eliminar ${esc(p.periodLabel)}">Eliminar</button>
+                    ` : payslips.map((p, idx) => {
+                      const hasBreakdown = Boolean(payslipBreakdowns[p.id]);
+                      const pKey = p.id || String(idx);
+                      const isOpen = !!(uiPrefs.expandedPayslipIds && uiPrefs.expandedPayslipIds[pKey]);
+                      return `
+                      <div class="payslip-card ${isOpen ? 'is-expanded' : 'is-collapsed'}" data-payslip-card="${esc(pKey)}">
+                        <div class="payslip-card-head" data-payslip-toggle="${esc(pKey)}">
+                          <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
+                            <svg class="payslip-chevron" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+                            <strong style="font-size:0.93rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.periodLabel)}</strong>
+                            <span class="subtle-meta-text">${p.payPeriodsPerYear}p</span>
+                          </div>
+                          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+                            <span class="tabular" style="font-weight:800;font-size:0.95rem;color:var(--secondary)">${formatEuro(p.netSalary)}</span>
+                          </div>
+                        </div>
+                        <div class="payslip-card-body">
+                          <div class="accordion-inner" style="display:flex;flex-direction:column;gap:0.55rem">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                              <div style="font-size:0.76rem;color:var(--text-muted);overflow-wrap:anywhere">${esc(p.fileName)}</div>
+                              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                                <button class="btn btn-ghost" type="button" style="min-height:36px;padding:0.25rem 0.6rem;font-size:0.75rem" data-payslip-edit="${idx}">Editar</button>
+                                ${hasBreakdown ? `<button class="btn btn-tonal" type="button" style="min-height:36px;padding:0.25rem 0.65rem;font-size:0.75rem" data-payslip-load="${idx}">Cargar en Sueldo</button>` : ''}
+                                <button class="btn btn-ghost" type="button" style="min-height:36px;padding:0.25rem 0.6rem;font-size:0.75rem;color:var(--rose)" data-payslip-del="${idx}" aria-label="Eliminar ${esc(p.periodLabel)}">Eliminar</button>
+                              </div>
+                            </div>
+                            <div class="payslip-stats">
+                              <div><div class="stat-label">Bruto</div><div class="stat-value tabular">${formatEuro(p.grossSalary)}</div></div>
+                              <div><div class="stat-label">IRPF (${formatPercent(p.irpfRateApplied)}%)</div><div class="stat-value tabular" style="color:var(--rose)">${formatEuro(p.irpfWithheldAmount)}</div></div>
+                              <div><div class="stat-label">Seg. Social</div><div class="stat-value tabular" style="color:var(--text-muted)">${formatEuro(p.socialSecurityAmount)}</div></div>
+                              <div><div class="stat-label">Neto</div><div class="stat-value tabular" style="color:var(--secondary)">${formatEuro(p.netSalary)}</div></div>
+                            </div>
+                            ${p.notes ? `<div style="font-size:0.76rem;color:var(--text-muted)">${esc(p.notes)}</div>` : ''}
+                          </div>
                         </div>
                       </div>
-                      <div class="payslip-stats">
-                        <div><div class="stat-label">Bruto</div><div class="stat-value tabular">${formatEuro(p.grossSalary)}</div></div>
-                        <div><div class="stat-label">IRPF (${formatPercent(p.irpfRateApplied)}%)</div><div class="stat-value tabular" style="color:var(--rose)">${formatEuro(p.irpfWithheldAmount)}</div></div>
-                        <div><div class="stat-label">Seg. Social</div><div class="stat-value tabular" style="color:var(--text-muted)">${formatEuro(p.socialSecurityAmount)}</div></div>
-                        <div><div class="stat-label">Neto</div><div class="stat-value tabular" style="color:var(--secondary)">${formatEuro(p.netSalary)}</div></div>
-                      </div>
-                      ${p.notes ? `<div style="font-size:0.76rem;color:var(--text-muted)">${esc(p.notes)}</div>` : ''}
-                    </div>
+                    `;
+                    }).join('')}
                   </div>
-                `;
-                }).join('')}
+                </div>
               </div>
             </div>
 
@@ -10828,7 +10919,8 @@
         document.getElementById('toggle-payslips-list').onclick = () => {
           uiPrefs.payslipsExpanded = !uiPrefs.payslipsExpanded;
           saveUiPrefs();
-          renderPayslipsTab();
+          document.getElementById('toggle-payslips-list')?.classList.toggle('open', uiPrefs.payslipsExpanded);
+          document.getElementById('payslips-collapse')?.classList.toggle('is-collapsed', !uiPrefs.payslipsExpanded);
         };
 
         document.querySelectorAll('[data-payslip-edit]').forEach(btn => {
@@ -12315,7 +12407,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
               <div class="card">
                 <div class="card-header">
                   <div>
-                    <div class="card-header-title">Tu situación actual</div>
+                    <div class="card-header-title">Situación actual</div>
                   </div>
                   <button class="btn btn-tonal" id="btn-sim-load-salary" type="button" style="min-height:34px;padding:0.3rem 0.65rem;font-size:0.76rem">
                     Cargar de Sueldo
@@ -12332,31 +12424,33 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
                   </button>
 
-                  <div class="sim-adv-body ${uiPrefs.simCurAdvExpanded ? '' : 'hidden'}" id="sim-cur-adv-body">
-                    <div class="field-group">
-                      <label class="field-label" for="sim-cur-ss">Seg. Social estimada (%)</label>
-                      <input class="input tabular" id="sim-cur-ss" type="number" step="0.05" min="0" max="40" value="${simulatorState.currentSsPct}" />
-                    </div>
-
-                    <div class="field-group">
-                      <span class="field-label">Pagas anuales</span>
-                      <div class="pill-row">
-                        <button class="choice-pill ${simulatorState.currentPeriods === 12 ? 'selected' : ''}" type="button" data-sim-cur-periods="12">12 pagas</button>
-                        <button class="choice-pill ${simulatorState.currentPeriods === 14 ? 'selected' : ''}" type="button" data-sim-cur-periods="14">14 pagas</button>
+                  <div class="sim-adv-body ${uiPrefs.simCurAdvExpanded ? '' : 'is-collapsed'}" id="sim-cur-adv-body">
+                    <div class="accordion-inner" style="display:flex;flex-direction:column;gap:0.75rem">
+                      <div class="field-group">
+                        <label class="field-label" for="sim-cur-ss">Seg. Social estimada (%)</label>
+                        <input class="input tabular" id="sim-cur-ss" type="number" step="0.05" min="0" max="40" value="${simulatorState.currentSsPct}" />
                       </div>
-                    </div>
 
-                    <div class="field-group">
-                      <span class="field-label">Cálculo de IRPF actual</span>
-                      <div class="pill-row">
-                        <button class="choice-pill ${simulatorState.currentIrpfMode === 'auto' ? 'selected' : ''}" type="button" data-sim-cur-irpf="auto">Automático (tramos)</button>
-                        <button class="choice-pill ${simulatorState.currentIrpfMode === 'manual' ? 'selected' : ''}" type="button" data-sim-cur-irpf="manual">Manual (%)</button>
-                      </div>
-                      ${simulatorState.currentIrpfMode === 'manual' ? `
-                        <div style="margin-top:4px;max-width:200px">
-                          <input class="input tabular" id="sim-cur-irpf-pct" type="number" step="0.1" min="0" max="75" value="${simulatorState.currentIrpfManualPct}" placeholder="Ej. 18" />
+                      <div class="field-group">
+                        <span class="field-label">Pagas anuales</span>
+                        <div class="pill-row">
+                          <button class="choice-pill ${simulatorState.currentPeriods === 12 ? 'selected' : ''}" type="button" data-sim-cur-periods="12">12 pagas</button>
+                          <button class="choice-pill ${simulatorState.currentPeriods === 14 ? 'selected' : ''}" type="button" data-sim-cur-periods="14">14 pagas</button>
                         </div>
-                      ` : ''}
+                      </div>
+
+                      <div class="field-group">
+                        <span class="field-label">Cálculo de IRPF actual</span>
+                        <div class="pill-row">
+                          <button class="choice-pill ${simulatorState.currentIrpfMode === 'auto' ? 'selected' : ''}" type="button" data-sim-cur-irpf="auto">Automático (tramos)</button>
+                          <button class="choice-pill ${simulatorState.currentIrpfMode === 'manual' ? 'selected' : ''}" type="button" data-sim-cur-irpf="manual">Manual (%)</button>
+                        </div>
+                        ${simulatorState.currentIrpfMode === 'manual' ? `
+                          <div style="margin-top:4px;max-width:200px">
+                            <input class="input tabular" id="sim-cur-irpf-pct" type="number" step="0.1" min="0" max="75" value="${simulatorState.currentIrpfManualPct}" placeholder="Ej. 18" />
+                          </div>
+                        ` : ''}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -12366,7 +12460,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
               <div class="card">
                 <div class="card-header">
                   <div>
-                    <div class="card-header-title">Nueva oferta o subida</div>
+                    <div class="card-header-title">Nueva oferta</div>
                   </div>
                   <span class="pill-badge badge-emerald">Simulación</span>
                 </div>
@@ -12400,37 +12494,39 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
                   </button>
 
-                  <div class="sim-adv-body ${uiPrefs.simOffAdvExpanded ? '' : 'hidden'}" id="sim-off-adv-body">
-                    <div class="sim-grid-2">
-                      <div class="field-group">
-                        <label class="field-label" for="sim-off-bonus">Variable / bonus anual (€)</label>
-                        <input class="input tabular" id="sim-off-bonus" type="number" step="100" min="0" value="${simulatorState.offerBonusAnnual}" />
-                      </div>
-                      <div class="field-group">
-                        <label class="field-label" for="sim-off-ss">Seg. Social estimada (%)</label>
-                        <input class="input tabular" id="sim-off-ss" type="number" step="0.05" min="0" max="40" value="${simulatorState.offerSsPct}" />
-                      </div>
-                    </div>
-
-                    <div class="field-group">
-                      <span class="field-label">Pagas anuales</span>
-                      <div class="pill-row">
-                        <button class="choice-pill ${simulatorState.offerPeriods === 12 ? 'selected' : ''}" type="button" data-sim-off-periods="12">12 pagas</button>
-                        <button class="choice-pill ${simulatorState.offerPeriods === 14 ? 'selected' : ''}" type="button" data-sim-off-periods="14">14 pagas</button>
-                      </div>
-                    </div>
-
-                    <div class="field-group">
-                      <span class="field-label">Cálculo de IRPF en la oferta</span>
-                      <div class="pill-row">
-                        <button class="choice-pill ${simulatorState.offerIrpfMode === 'auto' ? 'selected' : ''}" type="button" data-sim-off-irpf="auto">Automático (tramos)</button>
-                        <button class="choice-pill ${simulatorState.offerIrpfMode === 'manual' ? 'selected' : ''}" type="button" data-sim-off-irpf="manual">Manual (%)</button>
-                      </div>
-                      ${simulatorState.offerIrpfMode === 'manual' ? `
-                        <div style="margin-top:4px;max-width:200px">
-                          <input class="input tabular" id="sim-off-irpf-pct" type="number" step="0.1" min="0" max="75" value="${simulatorState.offerIrpfManualPct}" placeholder="Ej. 20" />
+                  <div class="sim-adv-body ${uiPrefs.simOffAdvExpanded ? '' : 'is-collapsed'}" id="sim-off-adv-body">
+                    <div class="accordion-inner" style="display:flex;flex-direction:column;gap:0.75rem">
+                      <div class="sim-grid-2">
+                        <div class="field-group">
+                          <label class="field-label" for="sim-off-bonus">Variable / bonus anual (€)</label>
+                          <input class="input tabular" id="sim-off-bonus" type="number" step="100" min="0" value="${simulatorState.offerBonusAnnual}" />
                         </div>
-                      ` : ''}
+                        <div class="field-group">
+                          <label class="field-label" for="sim-off-ss">Seg. Social estimada (%)</label>
+                          <input class="input tabular" id="sim-off-ss" type="number" step="0.05" min="0" max="40" value="${simulatorState.offerSsPct}" />
+                        </div>
+                      </div>
+
+                      <div class="field-group">
+                        <span class="field-label">Pagas anuales</span>
+                        <div class="pill-row">
+                          <button class="choice-pill ${simulatorState.offerPeriods === 12 ? 'selected' : ''}" type="button" data-sim-off-periods="12">12 pagas</button>
+                          <button class="choice-pill ${simulatorState.offerPeriods === 14 ? 'selected' : ''}" type="button" data-sim-off-periods="14">14 pagas</button>
+                        </div>
+                      </div>
+
+                      <div class="field-group">
+                        <span class="field-label">Cálculo de IRPF en la oferta</span>
+                        <div class="pill-row">
+                          <button class="choice-pill ${simulatorState.offerIrpfMode === 'auto' ? 'selected' : ''}" type="button" data-sim-off-irpf="auto">Automático (tramos)</button>
+                          <button class="choice-pill ${simulatorState.offerIrpfMode === 'manual' ? 'selected' : ''}" type="button" data-sim-off-irpf="manual">Manual (%)</button>
+                        </div>
+                        ${simulatorState.offerIrpfMode === 'manual' ? `
+                          <div style="margin-top:4px;max-width:200px">
+                            <input class="input tabular" id="sim-off-irpf-pct" type="number" step="0.1" min="0" max="75" value="${simulatorState.offerIrpfManualPct}" placeholder="Ej. 20" />
+                          </div>
+                        ` : ''}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -12456,7 +12552,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             uiPrefs.simCurAdvExpanded = !uiPrefs.simCurAdvExpanded;
             saveUiPrefs();
             curAdvBtn.classList.toggle('is-open', uiPrefs.simCurAdvExpanded);
-            document.getElementById('sim-cur-adv-body')?.classList.toggle('hidden', !uiPrefs.simCurAdvExpanded);
+            document.getElementById('sim-cur-adv-body')?.classList.toggle('is-collapsed', !uiPrefs.simCurAdvExpanded);
           };
         }
         const offAdvBtn = document.getElementById('btn-sim-off-adv');
@@ -12465,7 +12561,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             uiPrefs.simOffAdvExpanded = !uiPrefs.simOffAdvExpanded;
             saveUiPrefs();
             offAdvBtn.classList.toggle('is-open', uiPrefs.simOffAdvExpanded);
-            document.getElementById('sim-off-adv-body')?.classList.toggle('hidden', !uiPrefs.simOffAdvExpanded);
+            document.getElementById('sim-off-adv-body')?.classList.toggle('is-collapsed', !uiPrefs.simOffAdvExpanded);
           };
         }
 
@@ -13999,16 +14095,22 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                   <span class="debt-name-text">${esc(d.name)}</span>
                 </div>
                 <div class="debt-head-right">
-                  <div class="row-action-btns">
-                    <button class="pencil-edit-btn" type="button" data-debt-add-sub="${esc(d.id)}" title="Añadir concepto" aria-label="Añadir concepto a ${esc(d.name)}">
-                      <svg class="ico" style="width:16px;height:16px" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-                    </button>
-                    <button class="pencil-edit-btn" type="button" data-debt-edit="${esc(d.id)}" title="Editar deuda" aria-label="Editar ${esc(d.name)}">
-                      ${PENCIL_ICON_SVG}
-                    </button>
-                    <button class="trash-del-btn" type="button" data-debt-del="${esc(d.id)}" title="Eliminar deuda" aria-label="Eliminar ${esc(d.name)}">
-                      ${TRASH_ICON_SVG}
-                    </button>
+                  <div class="overflow-menu-wrap">
+                    <button class="overflow-menu-btn" type="button" data-overflow-toggle aria-expanded="false" aria-label="Opciones de ${esc(d.name)}" title="Más opciones" style="width:36px;height:36px;min-width:36px;min-height:36px">${DOTS_ICON_SVG}</button>
+                    <div class="overflow-menu-popover">
+                      <button class="overflow-menu-item" type="button" data-debt-add-sub="${esc(d.id)}">
+                        <svg class="ico" style="width:15px;height:15px" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                        Añadir concepto
+                      </button>
+                      <button class="overflow-menu-item" type="button" data-debt-edit="${esc(d.id)}">
+                        ${PENCIL_ICON_SVG}
+                        Editar deuda
+                      </button>
+                      <button class="overflow-menu-item" type="button" data-debt-del="${esc(d.id)}" style="color:var(--rose)">
+                        ${TRASH_ICON_SVG}
+                        Eliminar deuda
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -14024,66 +14126,56 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
               </div>
 
               <div class="debt-card-body">
-                <div class="debt-card-eta-row tabular">
-                  <span class="debt-eta-text">${esc(st.payoffLabel)}</span>
-                  <span class="debt-meta-pct">${formatPercent(st.pct)}% pagado (${formatEuro(st.paid)} de ${formatEuro(d.originalAmount)})</span>
-                </div>
-                ${!hasSubs ? `
-                  <div class="debt-card-eta-row tabular" style="margin-top:-0.45rem">
-                    <span class="debt-meta-inline">${d.frequency === 'monthly' ? `Auto día ${d.payDay}${appliedThisMonth ? ' · aplicado' : ''}` : 'Manual'}</span>
-                    ${d.lastAppliedMonth ? `<span>Últ. cuota: ${esc(formatMonthKeyEs(d.lastAppliedMonth))}</span>` : ''}
+                <div class="accordion-inner" style="display:flex;flex-direction:column;gap:0.75rem">
+                  <div class="debt-card-eta-row tabular">
+                    <span class="debt-eta-text">${esc(st.payoffLabel)}</span>
+                    <span class="debt-meta-pct">${formatPercent(st.pct)}% pagado (${formatEuro(st.paid)} de ${formatEuro(d.originalAmount)})</span>
                   </div>
-                ` : ''}
-                ${hasSubs ? `
-                  <div class="debt-rolled-summary tabular">
-                    <div class="debt-rolled-cell">
-                      <span class="debt-rolled-label">Pendiente total</span>
-                      <span class="debt-rolled-val" data-rolled="remaining">${formatEuro(d.remainingAmount)}</span>
+                  ${!hasSubs ? `
+                    <div class="debt-card-eta-row tabular" style="margin-top:-0.35rem">
+                      <span class="debt-meta-inline">${d.frequency === 'monthly' ? `Auto día ${d.payDay}${appliedThisMonth ? ' · aplicado' : ''}` : 'Manual'}</span>
+                      ${d.lastAppliedMonth ? `<span>Últ. cuota: ${esc(formatMonthKeyEs(d.lastAppliedMonth))}</span>` : ''}
                     </div>
-                    <div class="debt-rolled-cell">
-                      <span class="debt-rolled-label">Inicial total</span>
-                      <span class="debt-rolled-val" data-rolled="original">${formatEuro(d.originalAmount)}</span>
+                  ` : ''}
+                  ${hasSubs ? `
+                    <div class="debt-rolled-summary cols-2 tabular">
+                      <div class="debt-rolled-cell">
+                        <span class="debt-rolled-label">Inicial total</span>
+                        <span class="debt-rolled-val" data-rolled="original">${formatEuro(d.originalAmount)}</span>
+                      </div>
+                      <div class="debt-rolled-cell">
+                        <span class="debt-rolled-label">Cuotas activas</span>
+                        <span class="debt-rolled-val" data-rolled="reduction">${formatEuro(d.reductionAmount)}</span>
+                      </div>
                     </div>
-                    <div class="debt-rolled-cell">
-                      <span class="debt-rolled-label">Cuotas activas</span>
-                      <span class="debt-rolled-val" data-rolled="reduction">${formatEuro(d.reductionAmount)}</span>
+                    ${d.notes ? `<div class="debt-note-text">${esc(d.notes)}</div>` : ''}
+                    ${subDebtsHtml}
+                  ` : `
+                    <div class="debt-rolled-summary cols-2 tabular">
+                      <div class="debt-rolled-cell">
+                        <span class="debt-rolled-label">Inicial</span>
+                        <span class="debt-rolled-val" data-rolled="original">${formatEuro(d.originalAmount)}</span>
+                      </div>
+                      <div class="debt-rolled-cell">
+                        <span class="debt-rolled-label">Reduce / vez</span>
+                        <span class="debt-rolled-val" data-rolled="reduction">${formatEuro(d.reductionAmount)}</span>
+                      </div>
                     </div>
-                  </div>
-                  ${d.notes ? `<div class="debt-note-text">${esc(d.notes)}</div>` : ''}
-                  ${subDebtsHtml}
-                ` : `
-                  <div class="debt-rolled-summary cols-4 tabular">
-                    <div class="debt-rolled-cell">
-                      <span class="debt-rolled-label">Pendiente</span>
-                      <span class="debt-rolled-val" data-rolled="remaining">${formatEuro(d.remainingAmount)}</span>
-                    </div>
-                    <div class="debt-rolled-cell">
-                      <span class="debt-rolled-label">Inicial</span>
-                      <span class="debt-rolled-val" data-rolled="original">${formatEuro(d.originalAmount)}</span>
-                    </div>
-                    <div class="debt-rolled-cell">
-                      <span class="debt-rolled-label">Reduce / vez</span>
-                      <span class="debt-rolled-val" data-rolled="reduction">${formatEuro(d.reductionAmount)}</span>
-                    </div>
-                    <div class="debt-rolled-cell">
-                      <span class="debt-rolled-label">Modo</span>
-                      <span class="debt-rolled-val">${d.frequency === 'monthly' ? `Auto día ${d.payDay}` : 'Manual'}</span>
-                    </div>
-                  </div>
-                  ${d.notes ? `<div class="debt-note-text">${esc(d.notes)}</div>` : ''}
-                `}
+                    ${d.notes ? `<div class="debt-note-text">${esc(d.notes)}</div>` : ''}
+                  `}
 
-                ${showParentDiscountRow ? `
-                  <div class="debt-actions-row">
-                    <div class="debt-actions-left">
-                      <button class="btn btn-tonal" type="button" data-debt-discount="${esc(d.id)}" ${batchSum <= 0 ? 'disabled' : ''}>
-                        ${hasSubs
-                          ? `Descontar cuotas (${formatEuro(batchSum)})`
-                          : (batchSum > 0 ? `Descontar ${formatEuro(batchSum)}` : 'Sin reducción')}
-                      </button>
+                  ${showParentDiscountRow ? `
+                    <div class="debt-actions-row">
+                      <div class="debt-actions-left">
+                        <button class="btn btn-tonal" type="button" data-debt-discount="${esc(d.id)}" ${batchSum <= 0 ? 'disabled' : ''}>
+                          ${hasSubs
+                            ? `Descontar cuotas (${formatEuro(batchSum)})`
+                            : (batchSum > 0 ? `Descontar ${formatEuro(batchSum)}` : 'Sin reducción')}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ` : ''}
+                  ` : ''}
+                </div>
               </div>
             </article>
           `;
@@ -14094,29 +14186,31 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         container.innerHTML = `
           <div class="salary-grid">
             <div class="stack">
-              <div class="card">
-                <div class="card-header collapsible ${debtsSectionOpen ? 'open' : ''}" id="toggle-debts-list" style="border-bottom:${debtsSectionOpen ? '1px solid color-mix(in srgb, var(--border) 60%, transparent)' : 'none'}">
+              <div class="card allow-popover-overflow">
+                <div class="card-header collapsible ${debtsSectionOpen ? 'open' : ''}" id="toggle-debts-list">
                   <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
-                    <div class="card-header-title">Control de Deudas</div>
+                    <div class="card-header-title">Deudas</div>
                     <span class="subtle-meta-text tabular">${debts.length}</span>
                   </div>
                   <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
                     <span class="header-inline-total tabular" style="color:var(--rose)">${formatEuro(totalDebtPending)}</span>
-                    <svg class="ico" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
-                      <path d="${debtsSectionOpen ? 'M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z' : 'M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z'}"/>
+                    <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
+                      <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
                     </svg>
                   </div>
                 </div>
-                <div class="${debtsSectionOpen ? '' : 'hidden'}">
-                  <div class="debt-toolbar-card" style="display:flex;align-items:center;justify-content:space-between;gap:0.45rem;flex-wrap:wrap;padding:0.65rem 1rem 0.15rem">
-                    <div class="budget-mode-seg" role="radiogroup" aria-label="Orden de deudas">
-                      <button type="button" class="${uiPrefs.debtSortMode !== 'AMOUNT' ? 'active' : ''}" data-debt-sort="FINISH">Plazo</button>
-                      <button type="button" class="${uiPrefs.debtSortMode === 'AMOUNT' ? 'active' : ''}" data-debt-sort="AMOUNT" title="Ordenar de menor a mayor saldo restante">Menor importe</button>
+                <div class="accordion-body ${debtsSectionOpen ? '' : 'is-collapsed'}" id="debts-collapse">
+                  <div class="accordion-inner">
+                    <div class="debt-toolbar-card" style="display:flex;align-items:center;justify-content:space-between;gap:0.45rem;flex-wrap:wrap;padding:0.65rem 1rem 0.15rem">
+                      <div class="budget-mode-seg" role="radiogroup" aria-label="Orden de deudas">
+                        <button type="button" class="${uiPrefs.debtSortMode !== 'AMOUNT' ? 'active' : ''}" data-debt-sort="FINISH">Plazo</button>
+                        <button type="button" class="${uiPrefs.debtSortMode === 'AMOUNT' ? 'active' : ''}" data-debt-sort="AMOUNT" title="Ordenar de menor a mayor saldo restante">Menor importe</button>
+                      </div>
+                      <button class="btn btn-primary" id="btn-add-debt" type="button" style="min-height:38px;padding:0.35rem 0.8rem">+ Nueva deuda</button>
                     </div>
-                    <button class="btn btn-primary" id="btn-add-debt" type="button" style="min-height:38px;padding:0.35rem 0.8rem">+ Nueva deuda</button>
-                  </div>
-                  <div class="debt-flat-list">
-                    ${cardsHtml}
+                    <div class="debt-flat-list">
+                      ${cardsHtml}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -14130,7 +14224,8 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
           toggleDebtsBtn.onclick = () => {
             uiPrefs.debtsExpanded = !(uiPrefs.debtsExpanded !== false);
             saveUiPrefs();
-            renderDebtsTab();
+            toggleDebtsBtn.classList.toggle('open', uiPrefs.debtsExpanded);
+            document.getElementById('debts-collapse')?.classList.toggle('is-collapsed', !uiPrefs.debtsExpanded);
           };
         }
 
@@ -15023,19 +15118,25 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             <div class="loans-toolbar">
               <div class="loans-toolbar-left">
                 <div class="loans-toolbar-title">
-                  <span>Simulador de préstamos</span>
+                  <span>Préstamos</span>
                 </div>
               </div>
               <div class="loans-toolbar-actions">
-                <button class="btn ${loanDraftState.isComparing ? 'btn-primary' : 'btn-secondary'}" type="button" id="btn-loan-toggle-compare" style="min-height:42px">
-                  ${loanDraftState.isComparing ? 'Ocultar comparativa' : 'Comparar dos ofertas'}
+                <button class="btn ${loanDraftState.isComparing ? 'btn-tonal' : 'btn-secondary'}" type="button" id="btn-loan-toggle-compare" style="min-height:38px;padding:0.35rem 0.78rem">
+                  ${loanDraftState.isComparing ? '1 oferta' : 'Comparar'}
                 </button>
-                <button class="btn btn-primary" type="button" id="btn-loan-save-sim" style="min-height:42px">
-                  Guardar simulación
+                <button class="btn btn-primary" type="button" id="btn-loan-save-sim" style="min-height:38px;padding:0.35rem 0.85rem">
+                  Guardar
                 </button>
-                <button class="btn btn-secondary" type="button" id="btn-loan-reset-draft" style="min-height:42px" title="Poner campos a cero">
-                  Limpiar
-                </button>
+                <div class="overflow-menu-wrap">
+                  <button class="overflow-menu-btn" type="button" data-overflow-toggle aria-expanded="false" aria-label="Opciones de préstamos" title="Más opciones">${DOTS_ICON_SVG}</button>
+                  <div class="overflow-menu-popover">
+                    <button class="overflow-menu-item" type="button" id="btn-loan-reset-draft" style="color:var(--rose)">
+                      <svg class="ico" style="width:15px;height:15px" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+                      Limpiar campos
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -15049,7 +15150,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             <div class="loan-amortization-card">
               <div class="loan-amortization-head">
                 <div>
-                  <div style="font-size:0.96rem;font-weight:800;color:var(--text-main)">Tabla de amortización mes a mes</div>
+                  <div style="font-size:0.96rem;font-weight:800;color:var(--text-main)">Amortización</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
                   <div id="loan-amort-tabs-host"></div>
