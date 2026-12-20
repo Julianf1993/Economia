@@ -352,6 +352,10 @@
     body.privacy-mode .debt-meta-pct,
     body.privacy-mode .subdebt-meta-text,
     body.privacy-mode .debt-ledger-row strong,
+    body.privacy-mode .earn-sub-amt,
+    body.privacy-mode .earn-modal-total,
+    body.privacy-mode .earn-sub-meta.tabular,
+    body.privacy-mode .earn-calc-preview-val,
     body.privacy-mode .input.tabular:not(:focus) {
       filter: blur(6.5px);
       user-select: none;
@@ -3618,6 +3622,448 @@
       background: var(--primary-tint);
     }
 
+    /* Devengos sub-items & formula calculator */
+    .earn-row-group + .earn-row-group {
+      border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+    }
+
+    .earn-row-trigger {
+      appearance: none;
+      border: none;
+      background: transparent;
+      padding: 0;
+      margin: 0;
+      text-align: left;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 0.16rem;
+      cursor: pointer;
+      color: inherit;
+    }
+
+    .earn-row-title-line {
+      display: flex;
+      align-items: center;
+      gap: 0.36rem;
+      min-width: 0;
+    }
+
+    .earn-row-chevron {
+      width: 15px;
+      height: 15px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      transition: transform 0.18s ease;
+    }
+
+    .earn-row-group.is-open .earn-row-chevron {
+      transform: rotate(90deg);
+      color: var(--secondary);
+    }
+
+    .earn-sub-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      padding: 0.1rem 0.46rem;
+      border-radius: 999px;
+      font-size: 0.67rem;
+      font-weight: 700;
+      background: var(--emerald-bg);
+      color: var(--secondary);
+      border: 1px solid var(--emerald-border);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .earn-split-link {
+      appearance: none;
+      border: 1px dashed var(--emerald-border);
+      background: transparent;
+      color: var(--secondary);
+      border-radius: 999px;
+      padding: 0.08rem 0.48rem;
+      font-size: 0.67rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .earn-split-link:hover {
+      background: var(--emerald-bg);
+      border-style: solid;
+    }
+
+    .earn-sub-drawer {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+    }
+
+    .earn-row-group.is-open .earn-sub-drawer {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+
+    .earn-sub-drawer-inner {
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .earn-sub-list {
+      margin: 0 0 0.55rem 0.75rem;
+      padding: 0.35rem 0.5rem 0.42rem 0.65rem;
+      border-left: 2px solid var(--emerald-border);
+      background: color-mix(in srgb, var(--bg-subtle) 55%, transparent);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.22rem;
+    }
+
+    .earn-sub-row {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      width: 100%;
+      text-align: left;
+      padding: 0.34rem 0.45rem;
+      min-height: 40px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      cursor: pointer;
+      color: var(--text-main);
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .earn-sub-row:hover {
+      background: var(--bg-card);
+      border-color: var(--border);
+    }
+
+    .earn-sub-left {
+      display: flex;
+      align-items: center;
+      gap: 0.42rem;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .earn-mode-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--secondary);
+    }
+
+    .earn-mode-dot.is-calc {
+      background: var(--primary);
+    }
+
+    .earn-mode-dot.is-qty {
+      background: #F59E0B;
+    }
+
+    .earn-sub-text {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.04rem;
+    }
+
+    .earn-sub-name {
+      font-size: 0.81rem;
+      font-weight: 600;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .earn-sub-meta {
+      font-size: 0.69rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .earn-sub-amt {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .earn-sub-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      padding-top: 0.25rem;
+      margin-top: 0.1rem;
+      border-top: 1px dashed color-mix(in srgb, var(--border) 65%, transparent);
+    }
+
+    .earn-sub-foot-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--secondary);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 0.25rem 0.45rem;
+      min-height: 36px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      cursor: pointer;
+    }
+
+    .earn-sub-foot-btn:hover {
+      background: var(--emerald-bg);
+    }
+
+    .earn-modal-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: var(--radius-sm);
+      background: var(--emerald-bg);
+      border: 1px solid var(--emerald-border);
+    }
+
+    .earn-modal-summary-label {
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .earn-modal-total {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--secondary);
+    }
+
+    .earn-sub-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      overflow: hidden;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .earn-sub-card.is-editing {
+      border-color: var(--emerald-border);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--secondary) 14%, transparent);
+    }
+
+    .earn-sub-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      padding: 0.42rem 0.42rem 0.42rem 0.65rem;
+      min-height: 46px;
+      cursor: pointer;
+    }
+
+    .earn-sub-card-head:hover {
+      background: color-mix(in srgb, var(--bg-subtle) 55%, transparent);
+    }
+
+    .earn-mode-tag {
+      font-size: 0.63rem;
+      font-weight: 700;
+      padding: 0.12rem 0.38rem;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .earn-mode-tag.is-calc {
+      background: var(--primary-tint);
+      color: var(--primary);
+      border-color: var(--primary-border);
+    }
+
+    .earn-mode-tag.is-qty {
+      background: color-mix(in srgb, #F59E0B 14%, transparent);
+      color: #D97706;
+      border-color: color-mix(in srgb, #F59E0B 34%, transparent);
+    }
+
+    .earn-calc-box {
+      padding: 0.65rem;
+      border-top: 1px dashed var(--border);
+      background: color-mix(in srgb, var(--bg-subtle) 45%, var(--bg-card));
+      display: flex;
+      flex-direction: column;
+      gap: 0.52rem;
+    }
+
+    .earn-calc-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 2px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+    }
+
+    .earn-calc-tabs button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 0.34rem 0.25rem;
+      border-radius: calc(var(--radius-sm) - 2px);
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: all 0.14s ease;
+    }
+
+    .earn-calc-tabs button.active {
+      background: var(--bg-card);
+      color: var(--secondary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .earn-op-seg {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 2px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+    }
+
+    .earn-op-seg button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      font-weight: 800;
+      padding: 0.34rem 0.2rem;
+      border-radius: calc(var(--radius-sm) - 2px);
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .earn-op-seg button.active {
+      background: var(--bg-card);
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .earn-calc-preview {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.45rem 0.65rem;
+      border-radius: var(--radius-sm);
+      background: color-mix(in srgb, var(--secondary) 10%, var(--bg-card));
+      border: 1px solid var(--emerald-border);
+      font-size: 0.76rem;
+    }
+
+    .earn-calc-preview.is-error {
+      background: var(--rose-bg);
+      border-color: color-mix(in srgb, var(--rose) 35%, transparent);
+      color: var(--rose);
+    }
+
+    .earn-calc-preview-val {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--secondary);
+      white-space: nowrap;
+    }
+
+    .earn-kbd-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.26rem;
+      align-items: center;
+    }
+
+    .earn-kbd-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-main);
+      border-radius: 7px;
+      min-width: 32px;
+      height: 30px;
+      padding: 0 0.45rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.12s ease;
+    }
+
+    .earn-kbd-btn:hover {
+      border-color: var(--primary-border);
+      color: var(--primary);
+      background: var(--primary-tint);
+    }
+
+    .earn-ref-chip {
+      appearance: none;
+      border: 1px solid var(--primary-border);
+      background: var(--primary-tint);
+      color: var(--primary);
+      border-radius: 999px;
+      padding: 0.2rem 0.54rem;
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .earn-ref-chip:hover {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+
+    @media (max-width: 520px) {
+      .earn-sub-list {
+        margin-left: 0.35rem;
+        padding-left: 0.48rem;
+      }
+      .earn-calc-tabs button {
+        font-size: 0.66rem;
+        padding: 0.34rem 0.15rem;
+      }
+    }
+
     .summary-kpi {
       appearance: none;
       text-align: left;
@@ -4847,11 +5293,13 @@
     body.has-wallpaper .budget-mode-seg,
     body.has-wallpaper .budget-month-arrow,
     body.has-wallpaper .overflow-menu-btn,
-    body.has-wallpaper .sim-bd-item {
+    body.has-wallpaper .sim-bd-item,
+    body.has-wallpaper .earn-sub-card {
       background: color-mix(in srgb, var(--bg-card) 78%, transparent);
     }
 
-    body.has-wallpaper .sim-bd-card {
+    body.has-wallpaper .sim-bd-card,
+    body.has-wallpaper .earn-sub-list {
       background: color-mix(in srgb, var(--bg-subtle) 65%, transparent);
     }
 
@@ -5966,6 +6414,7 @@
           showBrackets: false,
           payersMode: 'ONE_PAYER',
           annualPeriodsOverride: null,
+          expandedEarningIds: {},
           expandedDebtIds: {},
           debtsExpanded: true,
           debtSortMode: 'FINISH',
@@ -6112,6 +6561,347 @@
         cat.values = rolled.map(v => clamp(v, 0, 1e6));
       }
 
+      const VALID_EARN_CALC_MODES = ['fixed', 'qty_rate', 'ref_op', 'formula'];
+      const VALID_EARN_REF_OPS = ['mul', 'div', 'pct', 'add', 'sub'];
+
+      function formatCalcQty(val) {
+        const n = clamp(round2(parseNum(val)), 0, 10000);
+        if (Math.abs(n - Math.round(n)) < 0.001) return String(Math.round(n));
+        return n.toFixed(2).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',');
+      }
+
+      function defaultEarningSubItem(partial = {}) {
+        const calcMode = VALID_EARN_CALC_MODES.includes(partial.calcMode) ? partial.calcMode : 'fixed';
+        const refOp = VALID_EARN_REF_OPS.includes(partial.refOp) ? partial.refOp : 'mul';
+        return {
+          id: String(partial.id || uid('esub')).slice(0, 80),
+          name: String(partial.name ?? 'Ítem').slice(0, 60),
+          calcMode,
+          amount: clamp(round2(parseNum(partial.amount ?? 0)), 0, 1e6),
+          quantity: clamp(round2(parseNum(partial.quantity ?? 0)), 0, 10000),
+          rate: clamp(round2(parseNum(partial.rate ?? 0)), 0, 1e5),
+          refId: String(partial.refId || '').slice(0, 80),
+          refOp,
+          refVal: clamp(round2(parseNum(partial.refVal ?? 0)), -1e6, 1e6),
+          formula: String(partial.formula || '').slice(0, 200)
+        };
+      }
+
+      function evaluateEarningFormula(exprRaw, resolveRefFn) {
+        const expr = String(exprRaw || '').trim();
+        if (!expr) return { ok: false, value: 0, error: 'Escribe una fórmula' };
+
+        const tokens = [];
+        let i = 0;
+        while (i < expr.length) {
+          const ch = expr[i];
+          if (/\s/.test(ch)) {
+            i++;
+            continue;
+          }
+          if (ch === '[') {
+            const closeIdx = expr.indexOf(']', i + 1);
+            if (closeIdx < 0) return { ok: false, value: 0, error: 'Falta cerrar ]' };
+            const refName = expr.slice(i + 1, closeIdx).trim();
+            if (!refName) return { ok: false, value: 0, error: 'Referencia vacía []' };
+            const res = resolveRefFn ? resolveRefFn(refName) : { ok: false, error: `No existe [${refName}]` };
+            if (!res || !res.ok) return { ok: false, value: 0, error: res?.error || `No existe [${refName}]` };
+            tokens.push({ type: 'num', val: Number(res.value) || 0 });
+            i = closeIdx + 1;
+            continue;
+          }
+          if (/[0-9.,]/.test(ch)) {
+            let j = i;
+            let dotCount = 0;
+            while (j < expr.length && /[0-9.,]/.test(expr[j])) {
+              if (expr[j] === '.' || expr[j] === ',') dotCount++;
+              j++;
+            }
+            if (dotCount > 1) return { ok: false, value: 0, error: 'Número no válido' };
+            const numStr = expr.slice(i, j).replace(',', '.');
+            const numVal = parseFloat(numStr);
+            if (!Number.isFinite(numVal)) return { ok: false, value: 0, error: 'Número no válido' };
+            tokens.push({ type: 'num', val: numVal });
+            i = j;
+            continue;
+          }
+          const normOp = ch === '×' ? '*' : ch === '÷' ? '/' : ch === '−' ? '-' : ch;
+          if ('+-*/()%'.includes(normOp)) {
+            tokens.push({ type: 'op', val: normOp });
+            i++;
+            continue;
+          }
+          return { ok: false, value: 0, error: 'Usa [Nombre] para referenciar ítems' };
+        }
+
+        if (tokens.length === 0) return { ok: false, value: 0, error: 'Escribe una fórmula' };
+
+        let pos = 0;
+        let evalErr = '';
+        const peek = () => tokens[pos] || null;
+        const consume = () => tokens[pos++];
+
+        function parseExpr() {
+          let left = parseTerm();
+          while (!evalErr && peek() && peek().type === 'op' && (peek().val === '+' || peek().val === '-')) {
+            const op = consume().val;
+            const right = parseTerm();
+            left = op === '+' ? left + right : left - right;
+          }
+          return left;
+        }
+
+        function parseTerm() {
+          let left = parseUnary();
+          while (!evalErr && peek() && peek().type === 'op' && (peek().val === '*' || peek().val === '/')) {
+            const op = consume().val;
+            const right = parseUnary();
+            if (op === '/') {
+              if (Math.abs(right) < 1e-9) {
+                evalErr = 'División por 0';
+                return 0;
+              }
+              left = left / right;
+            } else {
+              left = left * right;
+            }
+          }
+          return left;
+        }
+
+        function parseUnary() {
+          if (peek() && peek().type === 'op' && (peek().val === '+' || peek().val === '-')) {
+            const op = consume().val;
+            const v = parseUnary();
+            return op === '-' ? -v : v;
+          }
+          return parsePostfix();
+        }
+
+        function parsePostfix() {
+          let val = parsePrimary();
+          while (!evalErr && peek() && peek().type === 'op' && peek().val === '%') {
+            consume();
+            val = val / 100;
+          }
+          return val;
+        }
+
+        function parsePrimary() {
+          const tok = peek();
+          if (!tok) {
+            evalErr = 'Fórmula incompleta';
+            return 0;
+          }
+          if (tok.type === 'num') {
+            consume();
+            return tok.val;
+          }
+          if (tok.type === 'op' && tok.val === '(') {
+            consume();
+            const inner = parseExpr();
+            if (!evalErr && (!peek() || peek().type !== 'op' || peek().val !== ')')) {
+              evalErr = 'Falta cerrar )';
+              return 0;
+            }
+            if (!evalErr) consume();
+            return inner;
+          }
+          evalErr = 'Fórmula incompleta';
+          return 0;
+        }
+
+        const rawVal = parseExpr();
+        if (evalErr) return { ok: false, value: 0, error: evalErr };
+        if (pos < tokens.length) return { ok: false, value: 0, error: 'Revisa los operadores' };
+        if (!Number.isFinite(rawVal)) return { ok: false, value: 0, error: 'Resultado no válido' };
+        return { ok: true, value: clamp(round2(rawVal), 0, 1e6), error: '' };
+      }
+
+      function resolveEarningsCalculations(earnings) {
+        const list = Array.isArray(earnings) ? earnings : [];
+        const nodeById = new Map();
+        const subsByParent = new Map();
+
+        list.forEach((earn, idx) => {
+          if (!earn) return;
+          const eId = String(earn.id || `earn_${idx}`);
+          nodeById.set(eId, { kind: 'earn', item: earn, id: eId, idx });
+          const subs = earn.type !== 'quantity_rate' && Array.isArray(earn.subItems) ? earn.subItems : [];
+          subsByParent.set(eId, subs);
+          subs.forEach((sub, sIdx) => {
+            if (!sub) return;
+            const sId = String(sub.id || `${eId}_sub_${sIdx}`);
+            nodeById.set(sId, { kind: 'sub', item: sub, parent: earn, parentId: eId, id: sId, sIdx });
+          });
+        });
+
+        const memo = new Map();
+        const visiting = new Set();
+
+        function findRefByName(refName, preferredParentId) {
+          const needle = String(refName || '').trim().toLowerCase();
+          if (!needle) return null;
+          if (preferredParentId) {
+            const sibs = subsByParent.get(preferredParentId) || [];
+            for (const s of sibs) {
+              if (String(s.name || '').trim().toLowerCase() === needle) return String(s.id);
+            }
+          }
+          for (const [id, node] of nodeById.entries()) {
+            if (node.kind === 'sub' && String(node.item.name || '').trim().toLowerCase() === needle) {
+              return id;
+            }
+          }
+          for (const [id, node] of nodeById.entries()) {
+            if (node.kind === 'earn' && String(node.item.name || '').trim().toLowerCase() === needle) {
+              return id;
+            }
+          }
+          return null;
+        }
+
+        function evalCalcItem(item, itemId, preferredParentId) {
+          const mode = VALID_EARN_CALC_MODES.includes(item.calcMode) ? item.calcMode : 'fixed';
+          if (mode === 'qty_rate') {
+            const q = clamp(parseNum(item.quantity), 0, 10000);
+            const r = clamp(parseNum(item.rate), 0, 1e5);
+            return { ok: true, value: clamp(round2(q * r), 0, 1e6), error: '' };
+          }
+          if (mode === 'ref_op') {
+            const targetId = String(item.refId || '').trim();
+            if (!targetId || !nodeById.has(targetId)) {
+              return { ok: false, value: 0, error: 'Elige un ítem de referencia' };
+            }
+            if (targetId === itemId) {
+              return { ok: false, value: 0, error: 'Referencia circular' };
+            }
+            const tRes = evalNode(targetId);
+            if (!tRes.ok) return { ok: false, value: 0, error: tRes.error || 'Referencia con error' };
+            const baseVal = tRes.value;
+            const op = VALID_EARN_REF_OPS.includes(item.refOp) ? item.refOp : 'mul';
+            const factor = clamp(parseNum(item.refVal), -1e6, 1e6);
+            let resVal = 0;
+            if (op === 'mul') resVal = baseVal * factor;
+            else if (op === 'div') {
+              if (Math.abs(factor) < 1e-9) return { ok: false, value: 0, error: 'División por 0' };
+              resVal = baseVal / factor;
+            } else if (op === 'pct') resVal = baseVal * (factor / 100);
+            else if (op === 'add') resVal = baseVal + factor;
+            else if (op === 'sub') resVal = baseVal - factor;
+            return { ok: true, value: clamp(round2(resVal), 0, 1e6), error: '' };
+          }
+          if (mode === 'formula') {
+            return evaluateEarningFormula(item.formula, refName => {
+              const targetId = findRefByName(refName, preferredParentId);
+              if (!targetId) return { ok: false, error: `No existe [${refName}]` };
+              if (targetId === itemId) return { ok: false, error: 'Referencia circular' };
+              const res = evalNode(targetId);
+              if (!res.ok) return { ok: false, error: res.error || `Error en [${refName}]` };
+              return { ok: true, value: res.value };
+            });
+          }
+          return { ok: true, value: clamp(round2(parseNum(item.amount)), 0, 1e6), error: '' };
+        }
+
+        function evalNode(nodeId) {
+          if (memo.has(nodeId)) return memo.get(nodeId);
+          if (visiting.has(nodeId)) return { ok: false, value: 0, error: 'Referencia circular' };
+          const node = nodeById.get(nodeId);
+          if (!node) return { ok: false, value: 0, error: 'Ítem no encontrado' };
+          visiting.add(nodeId);
+          let result;
+          if (node.kind === 'sub') {
+            result = evalCalcItem(node.item, nodeId, node.parentId);
+          } else {
+            const earn = node.item;
+            if (earn.type === 'quantity_rate') {
+              const q = clamp(parseNum(earn.quantity), 0, 10000);
+              const r = clamp(parseNum(earn.rate), 0, 1e5);
+              result = { ok: true, value: clamp(round2(q * r), 0, 1e6), error: '' };
+            } else {
+              const subs = subsByParent.get(nodeId) || [];
+              if (subs.length > 0) {
+                let sum = 0;
+                subs.forEach((s, sIdx) => {
+                  const sId = String(s.id || `${nodeId}_sub_${sIdx}`);
+                  sum = round2(sum + evalNode(sId).value);
+                });
+                result = { ok: true, value: clamp(sum, 0, 1e6), error: '' };
+              } else {
+                result = evalCalcItem(earn, nodeId, null);
+              }
+            }
+          }
+          visiting.delete(nodeId);
+          memo.set(nodeId, result);
+          return result;
+        }
+
+        list.forEach((earn, idx) => {
+          if (!earn) return;
+          const eId = String(earn.id || `earn_${idx}`);
+          evalNode(eId);
+        });
+
+        return { nodeById, results: memo };
+      }
+
+      function syncEarningsNormalizedValues(earnings) {
+        const list = Array.isArray(earnings) ? earnings : [];
+        const { results } = resolveEarningsCalculations(list);
+        list.forEach((earn, idx) => {
+          if (!earn) return;
+          const eId = String(earn.id || `earn_${idx}`);
+          if (earn.type !== 'quantity_rate') {
+            const subs = Array.isArray(earn.subItems) ? earn.subItems : [];
+            subs.forEach((sub, sIdx) => {
+              const sId = String(sub.id || `${eId}_sub_${sIdx}`);
+              const res = results.get(sId);
+              if (res && sub.calcMode !== 'fixed') {
+                sub.amount = clamp(round2(res.value), 0, 1e6);
+              }
+            });
+            const eRes = results.get(eId);
+            if (eRes && (subs.length > 0 || (earn.calcMode && earn.calcMode !== 'fixed'))) {
+              earn.amount = clamp(round2(eRes.value), 0, 1e6);
+            }
+          }
+        });
+        return results;
+      }
+
+      function formatEarningCalcMeta(item, resolved, nodeById) {
+        if (!item) return 'Importe fijo';
+        const hasSubs = item.type !== 'quantity_rate' && Array.isArray(item.subItems) && item.subItems.length > 0;
+        if (hasSubs) {
+          const n = item.subItems.length;
+          return `${n} ${n === 1 ? 'ítem sumado' : 'ítems sumados'}`;
+        }
+        const mode = item.type === 'quantity_rate'
+          ? 'qty_rate'
+          : (VALID_EARN_CALC_MODES.includes(item.calcMode) ? item.calcMode : 'fixed');
+        if (mode === 'qty_rate') {
+          return `${formatCalcQty(item.quantity)} × ${formatEuro(item.rate)}`;
+        }
+        if (mode === 'ref_op') {
+          const target = item.refId && nodeById ? nodeById.get(item.refId) : null;
+          const tName = (target?.item?.name || '').trim() || 'Otro ítem';
+          const op = VALID_EARN_REF_OPS.includes(item.refOp) ? item.refOp : 'mul';
+          const valStr = formatCalcQty(item.refVal);
+          if (op === 'pct') return `${valStr}% de ${tName}`;
+          if (op === 'div') return `${tName} ÷ ${valStr}`;
+          if (op === 'add') return `${tName} + ${formatEuro(item.refVal)}`;
+          if (op === 'sub') return `${tName} − ${formatEuro(item.refVal)}`;
+          return `${tName} × ${valStr}`;
+        }
+        if (mode === 'formula') {
+          const f = String(item.formula || '').trim();
+          return f ? `f(x): ${f}` : 'Fórmula personalizada';
+        }
+        return 'Importe fijo';
+      }
+
       function normalizeFinanceState(raw) {
         const base = originalFinanceState();
         if (!raw || typeof raw !== 'object') return base;
@@ -6177,15 +6967,44 @@
           : base.categories.map(c => ({ ...c, subItems: [] }));
 
         const earnings = Array.isArray(raw.earnings)
-          ? raw.earnings.slice(0, 30).map((e, i) => ({
-              id: String(e.id || `earn_${i}_${uid('e')}`),
-              name: String(e.name ?? 'Devengo').slice(0, 60),
-              type: e.type === 'quantity_rate' ? 'quantity_rate' : 'fixed',
-              amount: clamp(e.amount ?? 0, 0, 1e6),
-              quantity: Math.round(clamp(e.quantity ?? 0, 0, 1000)),
-              rate: clamp(e.rate ?? 0, 0, 1e5)
-            }))
-          : base.earnings;
+          ? raw.earnings.slice(0, 30).map((e, i) => {
+              const type = e.type === 'quantity_rate' ? 'quantity_rate' : 'fixed';
+              const eId = String(e.id || `earn_${i}`);
+              const calcMode = type === 'quantity_rate'
+                ? 'qty_rate'
+                : (VALID_EARN_CALC_MODES.includes(e.calcMode) ? e.calcMode : 'fixed');
+              const subItems = type === 'fixed' && Array.isArray(e.subItems)
+                ? e.subItems.slice(0, 40).map((s, sIdx) => defaultEarningSubItem({
+                    ...s,
+                    id: s?.id || `${eId}_sub_${sIdx}`
+                  }))
+                : [];
+              return {
+                id: eId.slice(0, 80),
+                name: String(e.name ?? 'Devengo').slice(0, 60),
+                type,
+                amount: clamp(e.amount ?? 0, 0, 1e6),
+                quantity: clamp(e.quantity ?? 0, 0, 10000),
+                rate: clamp(e.rate ?? 0, 0, 1e5),
+                calcMode,
+                refId: String(e.refId || '').slice(0, 80),
+                refOp: VALID_EARN_REF_OPS.includes(e.refOp) ? e.refOp : 'mul',
+                refVal: clamp(round2(parseNum(e.refVal ?? 0)), -1e6, 1e6),
+                formula: String(e.formula || '').slice(0, 200),
+                subItems
+              };
+            })
+          : base.earnings.map(e => ({
+              ...e,
+              calcMode: e.type === 'quantity_rate' ? 'qty_rate' : 'fixed',
+              refId: '',
+              refOp: 'mul',
+              refVal: 0,
+              formula: '',
+              subItems: []
+            }));
+
+        syncEarningsNormalizedValues(earnings);
 
         const deductions = Array.isArray(raw.deductions)
           ? raw.deductions.slice(0, 30).map((d, i) => {
@@ -6218,11 +7037,33 @@
       }
 
       function computeSalaryMetrics(state) {
-        const earningsBreakdown = state.earnings.map(item => {
-          const subtotal = item.type === 'quantity_rate'
-            ? round2(clamp(item.quantity, 0, 1000) * clamp(item.rate, 0, 1e5))
-            : round2(clamp(item.amount, 0, 1e6));
-          return { item, subtotal };
+        const resolved = resolveEarningsCalculations(state.earnings);
+        const earningsBreakdown = state.earnings.map((item, idx) => {
+          const eId = String(item.id || `earn_${idx}`);
+          const eRes = resolved.results.get(eId);
+          const subtotal = eRes
+            ? round2(clamp(eRes.value, 0, 1e6))
+            : (item.type === 'quantity_rate'
+                ? round2(clamp(item.quantity, 0, 10000) * clamp(item.rate, 0, 1e5))
+                : round2(clamp(item.amount, 0, 1e6)));
+          const subs = item.type !== 'quantity_rate' && Array.isArray(item.subItems) ? item.subItems : [];
+          const subBreakdown = subs.map((sub, sIdx) => {
+            const sId = String(sub.id || `${eId}_sub_${sIdx}`);
+            const sRes = resolved.results.get(sId) || { ok: true, value: sub.amount || 0, error: '' };
+            return {
+              sub,
+              subtotal: round2(clamp(sRes.value, 0, 1e6)),
+              error: sRes.error || '',
+              meta: formatEarningCalcMeta(sub, sRes, resolved.nodeById)
+            };
+          });
+          return {
+            item,
+            subtotal,
+            subBreakdown,
+            error: eRes?.error || '',
+            meta: formatEarningCalcMeta(item, eRes, resolved.nodeById)
+          };
         });
         const totalBruto = round2(earningsBreakdown.reduce((sum, x) => sum + x.subtotal, 0));
 
@@ -6952,13 +7793,44 @@
           }
           return out;
         });
-        const safeEarnings = norm.earnings.slice(0, 30).map(e => ({
-          name: clipUtf8(e.name ?? 'Devengo', 60),
-          type: e.type === 'quantity_rate' ? 'quantity_rate' : 'fixed',
-          amount: clamp(round2(Number(e.amount ?? 0)), 0, 1e6),
-          quantity: Math.round(clamp(Number(e.quantity ?? 0), 0, 1000)),
-          rate: clamp(round2(Number(e.rate ?? 0)), 0, 1e5)
-        }));
+        const safeEarnings = norm.earnings.slice(0, 30).map((e, eIdx) => {
+          const type = e.type === 'quantity_rate' ? 'quantity_rate' : 'fixed';
+          const out = {
+            id: clipUtf8(e.id || `earn_${eIdx}`, 80),
+            name: clipUtf8(e.name ?? 'Devengo', 60),
+            type,
+            amount: clamp(round2(Number(e.amount ?? 0)), 0, 1e6),
+            quantity: clamp(round2(Number(e.quantity ?? 0)), 0, 10000),
+            rate: clamp(round2(Number(e.rate ?? 0)), 0, 1e5)
+          };
+          if (type === 'fixed') {
+            const subs = Array.isArray(e.subItems) ? e.subItems : [];
+            if (subs.length > 0) {
+              out.subItems = subs.slice(0, 40).map((s, sIdx) => ({
+                id: clipUtf8(s?.id || `${out.id}_sub_${sIdx}`, 80),
+                name: clipUtf8(s?.name ?? 'Ítem', 60),
+                calcMode: VALID_EARN_CALC_MODES.includes(s?.calcMode) ? s.calcMode : 'fixed',
+                amount: clamp(round2(Number(s?.amount ?? 0)), 0, 1e6),
+                quantity: clamp(round2(Number(s?.quantity ?? 0)), 0, 10000),
+                rate: clamp(round2(Number(s?.rate ?? 0)), 0, 1e5),
+                refId: clipUtf8(s?.refId || '', 80),
+                refOp: VALID_EARN_REF_OPS.includes(s?.refOp) ? s.refOp : 'mul',
+                refVal: clamp(round2(Number(s?.refVal ?? 0)), -1e6, 1e6),
+                formula: clipUtf8(s?.formula || '', 200)
+              }));
+            } else if (e.calcMode && e.calcMode !== 'fixed' && VALID_EARN_CALC_MODES.includes(e.calcMode)) {
+              out.calcMode = e.calcMode;
+              if (e.calcMode === 'ref_op') {
+                out.refId = clipUtf8(e.refId || '', 80);
+                out.refOp = VALID_EARN_REF_OPS.includes(e.refOp) ? e.refOp : 'mul';
+                out.refVal = clamp(round2(Number(e.refVal ?? 0)), -1e6, 1e6);
+              } else if (e.calcMode === 'formula') {
+                out.formula = clipUtf8(e.formula || '', 200);
+              }
+            }
+          }
+          return out;
+        });
         const safeDeductions = norm.deductions.slice(0, 30).map(d => {
           const type = d.type === 'fixed' ? 'fixed' : 'percentage';
           return {
@@ -8747,25 +9619,78 @@
                 <div class="accordion-body ${uiPrefs.earningsExpanded ? '' : 'is-collapsed'}" id="earnings-collapse">
                   <div class="accordion-inner">
                     <div class="card-body" id="earnings-body">
-                      ${m.earningsBreakdown.length === 0 ? `<div class="empty-box">No hay devengos activos.</div>` : m.earningsBreakdown.map(({ item, subtotal }, idx) => `
-                        <div class="item-row">
-                          <div class="item-row-info">
-                            <div class="item-row-name">${esc((item.name || '').trim() || 'Devengo')}</div>
-                            <div class="item-row-meta tabular">${item.type === 'fixed' ? 'Importe fijo' : `${item.quantity} × ${formatEuro(item.rate)}`}</div>
-                          </div>
-                          <div class="item-row-right">
-                            <span class="item-row-amount emerald tabular">${formatEuro(subtotal)}</span>
-                            <div class="row-action-btns">
-                              <button class="pencil-edit-btn" type="button" data-earn-edit="${idx}" title="Editar devengo" aria-label="Editar ${esc((item.name || '').trim() || 'devengo')}">
-                                ${PENCIL_ICON_SVG}
-                              </button>
-                              <button class="trash-del-btn" type="button" data-earn-del="${idx}" title="Eliminar devengo" aria-label="Eliminar ${esc((item.name || '').trim() || 'devengo')}">
-                                ${TRASH_ICON_SVG}
-                              </button>
+                      ${m.earningsBreakdown.length === 0 ? `<div class="empty-box">No hay devengos activos.</div>` : m.earningsBreakdown.map(({ item, subtotal, subBreakdown, meta }, idx) => {
+                        const itemName = (item.name || '').trim() || 'Devengo';
+                        const hasSubs = subBreakdown && subBreakdown.length > 0;
+                        const isOpen = hasSubs && Boolean(uiPrefs.expandedEarningIds && uiPrefs.expandedEarningIds[item.id]);
+                        return `
+                        <div class="earn-row-group ${isOpen ? 'is-open' : ''}">
+                          <div class="item-row">
+                            <div class="item-row-info">
+                              ${hasSubs ? `
+                                <button class="earn-row-trigger" type="button" data-earn-toggle="${esc(item.id)}" aria-expanded="${isOpen ? 'true' : 'false'}" title="${isOpen ? 'Contraer ítems' : 'Desplegar ítems'}">
+                                  <div class="earn-row-title-line">
+                                    <svg class="earn-row-chevron" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.29 6.71a.996.996 0 0 0 0 1.41L13.17 12l-3.88 3.88a.996.996 0 1 0 1.41 1.41l4.59-4.59a.996.996 0 0 0 0-1.41L10.7 6.7c-.38-.38-1.02-.38-1.41.01z"/></svg>
+                                    <span class="item-row-name">${esc(itemName)}</span>
+                                    <span class="earn-sub-badge tabular">${subBreakdown.length} ${subBreakdown.length === 1 ? 'ítem' : 'ítems'}</span>
+                                  </div>
+                                  <div class="item-row-meta tabular">${esc(subBreakdown.slice(0, 3).map(s => (s.sub.name || '').trim() || 'Ítem').join(' · '))}${subBreakdown.length > 3 ? ` +${subBreakdown.length - 3}` : ''}</div>
+                                </button>
+                              ` : `
+                                <div class="item-row-name">${esc(itemName)}</div>
+                                <div style="display:flex;align-items:center;gap:0.42rem;flex-wrap:wrap">
+                                  <span class="item-row-meta tabular">${esc(meta)}</span>
+                                  ${item.type === 'fixed' ? `<button class="earn-split-link" type="button" data-earn-split="${idx}" title="Dividir ${esc(itemName)} en ítems">Dividir en ítems</button>` : ''}
+                                </div>
+                              `}
+                            </div>
+                            <div class="item-row-right">
+                              <span class="item-row-amount emerald tabular">${formatEuro(subtotal)}</span>
+                              <div class="row-action-btns">
+                                <button class="pencil-edit-btn" type="button" data-earn-edit="${idx}" title="Editar devengo" aria-label="Editar ${esc(itemName)}">
+                                  ${PENCIL_ICON_SVG}
+                                </button>
+                                <button class="trash-del-btn" type="button" data-earn-del="${idx}" title="Eliminar devengo" aria-label="Eliminar ${esc(itemName)}">
+                                  ${TRASH_ICON_SVG}
+                                </button>
+                              </div>
                             </div>
                           </div>
+                          ${hasSubs ? `
+                            <div class="earn-sub-drawer">
+                              <div class="earn-sub-drawer-inner">
+                                <div class="earn-sub-list">
+                                  ${subBreakdown.map(({ sub, subtotal: subAmt, error, meta: subMeta }) => {
+                                    const dotCls = sub.calcMode === 'qty_rate' ? 'is-qty' : (sub.calcMode === 'ref_op' || sub.calcMode === 'formula' ? 'is-calc' : '');
+                                    return `
+                                      <button class="earn-sub-row" type="button" data-earn-sub-edit="${idx}" data-earn-sub-id="${esc(sub.id)}">
+                                        <div class="earn-sub-left">
+                                          <span class="earn-mode-dot ${dotCls}"></span>
+                                          <div class="earn-sub-text">
+                                            <span class="earn-sub-name">${esc((sub.name || '').trim() || 'Ítem')}</span>
+                                            <span class="earn-sub-meta tabular"${error ? ' style="color:var(--rose)"' : ''}>${esc(error || subMeta)}</span>
+                                          </div>
+                                        </div>
+                                        <span class="earn-sub-amt tabular">${formatEuro(subAmt)}</span>
+                                      </button>
+                                    `;
+                                  }).join('')}
+                                  <div class="earn-sub-foot">
+                                    <button class="earn-sub-foot-btn" type="button" data-earn-sub-add="${idx}">
+                                      <svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                                      Añadir ítem
+                                    </button>
+                                    <button class="earn-sub-foot-btn" type="button" data-earn-edit="${idx}" style="color:var(--text-muted)">
+                                      Gestionar
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          ` : ''}
                         </div>
-                      `).join('')}
+                        `;
+                      }).join('')}
                       <button class="btn btn-emerald-outline btn-block" id="btn-add-earning" type="button">
                         <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
                         Añadir devengo
@@ -9004,11 +9929,19 @@
         if (m.earningsBreakdown.length === 0) {
           lines.push('• Sin devengos');
         } else {
-          m.earningsBreakdown.forEach(({ item, subtotal }) => {
+          m.earningsBreakdown.forEach(({ item, subtotal, subBreakdown, meta }) => {
             const n = (item.name || '').trim() || 'Devengo';
-            lines.push(item.type === 'fixed'
-              ? `• ${n}: ${formatEuro(subtotal)}`
-              : `• ${n} (${item.quantity} × ${formatEuro(item.rate)}): ${formatEuro(subtotal)}`);
+            if (subBreakdown && subBreakdown.length > 0) {
+              lines.push(`• ${n}: ${formatEuro(subtotal)}`);
+              subBreakdown.forEach(({ sub, subtotal: subAmt, meta: subMeta }) => {
+                const sn = (sub.name || '').trim() || 'Ítem';
+                lines.push(`   - ${sn}${sub.calcMode !== 'fixed' ? ` (${subMeta})` : ''}: ${formatEuro(subAmt)}`);
+              });
+            } else {
+              lines.push(item.type === 'fixed' && (!item.calcMode || item.calcMode === 'fixed')
+                ? `• ${n}: ${formatEuro(subtotal)}`
+                : `• ${n} (${meta}): ${formatEuro(subtotal)}`);
+            }
           });
         }
         lines.push(`TOTAL BRUTO: ${formatEuro(m.totalBruto)}`);
@@ -9073,12 +10006,22 @@
         const fontFamily = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
         const earnRows = m.earningsBreakdown.length
-          ? m.earningsBreakdown.map(({ item, subtotal }) => ({
-              label: item.type === 'fixed'
-                ? ((item.name || '').trim() || 'Devengo')
-                : `${(item.name || '').trim() || 'Devengo'} (${item.quantity} × ${formatEuro(item.rate)})`,
-              val: formatEuro(subtotal)
-            }))
+          ? m.earningsBreakdown.flatMap(({ item, subtotal, subBreakdown, meta }) => {
+              const name = (item.name || '').trim() || 'Devengo';
+              if (subBreakdown && subBreakdown.length > 0) {
+                return [
+                  { label: name, val: formatEuro(subtotal) },
+                  ...subBreakdown.map(({ sub, subtotal: subAmt }) => ({
+                    label: `   · ${(sub.name || '').trim() || 'Ítem'}`,
+                    val: formatEuro(subAmt)
+                  }))
+                ];
+              }
+              return [{
+                label: item.type === 'fixed' && (!item.calcMode || item.calcMode === 'fixed') ? name : `${name} (${meta})`,
+                val: formatEuro(subtotal)
+              }];
+            })
           : [{ label: 'Sin devengos registrados', val: formatEuro(0) }];
 
         const dedRows = m.deductionBreakdown.length
@@ -9293,10 +10236,20 @@
           return;
         }
         const earnRowsHtml = m.earningsBreakdown.length
-          ? m.earningsBreakdown.map(({ item, subtotal }) => {
-              const label = item.type === 'fixed'
-                ? ((item.name || '').trim() || 'Devengo')
-                : `${(item.name || '').trim() || 'Devengo'} (${item.quantity} × ${formatEuro(item.rate)})`;
+          ? m.earningsBreakdown.map(({ item, subtotal, subBreakdown, meta }) => {
+              const name = (item.name || '').trim() || 'Devengo';
+              if (subBreakdown && subBreakdown.length > 0) {
+                const head = `<tr><td><strong>${esc(name)}</strong></td><td class="num">${formatEuro(subtotal)}</td></tr>`;
+                const subsHtml = subBreakdown.map(({ sub, subtotal: subAmt, meta: subMeta }) => {
+                  const sn = (sub.name || '').trim() || 'Ítem';
+                  const lbl = sub.calcMode !== 'fixed' ? `${sn} (${subMeta})` : sn;
+                  return `<tr><td style="padding-left:18px;color:#475569;font-size:12.5px">· ${esc(lbl)}</td><td class="num" style="color:#475569;font-size:12.5px">${formatEuro(subAmt)}</td></tr>`;
+                }).join('');
+                return head + subsHtml;
+              }
+              const label = item.type === 'fixed' && (!item.calcMode || item.calcMode === 'fixed')
+                ? name
+                : `${name} (${meta})`;
               return `<tr><td>${esc(label)}</td><td class="num">${formatEuro(subtotal)}</td></tr>`;
             }).join('')
           : `<tr><td>Sin devengos registrados</td><td class="num">${formatEuro(0)}</td></tr>`;
@@ -9495,6 +10448,28 @@
           document.getElementById('partners-collapse')?.classList.toggle('is-collapsed', !uiPrefs.partnersExpanded);
         };
 
+        document.querySelectorAll('[data-earn-toggle]').forEach(btn => {
+          btn.onclick = () => {
+            const id = btn.dataset.earnToggle;
+            if (!id) return;
+            if (!uiPrefs.expandedEarningIds || typeof uiPrefs.expandedEarningIds !== 'object') uiPrefs.expandedEarningIds = {};
+            const next = !uiPrefs.expandedEarningIds[id];
+            uiPrefs.expandedEarningIds[id] = next;
+            saveUiPrefs();
+            const grp = btn.closest('.earn-row-group');
+            if (grp) grp.classList.toggle('is-open', next);
+            btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+          };
+        });
+        document.querySelectorAll('[data-earn-split]').forEach(btn => {
+          btn.onclick = () => openEarningModal({ idx: Number(btn.dataset.earnSplit), startSplit: true });
+        });
+        document.querySelectorAll('[data-earn-sub-edit]').forEach(btn => {
+          btn.onclick = () => openEarningModal({ idx: Number(btn.dataset.earnSubEdit), initialSubId: btn.dataset.earnSubId });
+        });
+        document.querySelectorAll('[data-earn-sub-add]').forEach(btn => {
+          btn.onclick = () => openEarningModal({ idx: Number(btn.dataset.earnSubAdd), startSplit: true, addNewSub: true });
+        });
         document.querySelectorAll('[data-earn-edit]').forEach(btn => {
           btn.onclick = () => openEditEarningModal(Number(btn.dataset.earnEdit));
         });
@@ -9571,108 +10546,709 @@
         bindCopySummaryBtn();
       }
 
-      function openEditEarningModal(idx) {
-        const current = financeState.earnings[idx];
-        if (!current) return;
-        let isFixed = current.type !== 'quantity_rate';
-        let draftName = current.name || '';
-        let draftAmt = current.amount ?? 0;
-        let draftQty = current.quantity ?? 0;
-        let draftRate = current.rate ?? 0;
+      function openEarningModal({ idx = null, initialSubId = null, startSplit = false, addNewSub = false } = {}) {
+        const isCreate = idx === null || idx < 0 || !financeState.earnings[idx];
+        if (isCreate && financeState.earnings.length >= 30) {
+          showToast('Máximo de 30 devengos alcanzado');
+          return;
+        }
+        const draftEarnings = JSON.parse(JSON.stringify(financeState.earnings || []));
+        let workingIdx = idx;
+        if (isCreate) {
+          const fresh = {
+            id: uid('earn'),
+            name: '',
+            type: 'fixed',
+            amount: 0,
+            quantity: 0,
+            rate: 0,
+            calcMode: 'fixed',
+            refId: '',
+            refOp: 'mul',
+            refVal: 1,
+            formula: '',
+            subItems: []
+          };
+          draftEarnings.push(fresh);
+          workingIdx = draftEarnings.length - 1;
+        }
+        const draft = draftEarnings[workingIdx];
+        if (!Array.isArray(draft.subItems)) draft.subItems = [];
+        let isSplit = draft.type !== 'quantity_rate' && (startSplit || addNewSub || draft.subItems.length > 0);
+        if (!isSplit && draft.type === 'quantity_rate') {
+          draft.calcMode = 'qty_rate';
+        } else if (!VALID_EARN_CALC_MODES.includes(draft.calcMode)) {
+          draft.calcMode = 'fixed';
+        }
+
+        let editingSubId = null;
+        if (isSplit) {
+          if (draft.subItems.length === 0) {
+            const curVal = resolveEarningsCalculations(draftEarnings).results.get(draft.id)?.value || clamp(parseNum(draft.amount), 0, 1e6);
+            if (curVal > 0.005) {
+              const first = defaultEarningSubItem({ id: uid('esub'), name: 'Salario base', calcMode: 'fixed', amount: curVal });
+              draft.subItems.push(first);
+              if (addNewSub) {
+                const second = defaultEarningSubItem({ id: uid('esub'), name: '', calcMode: 'fixed', amount: 0 });
+                draft.subItems.push(second);
+                editingSubId = second.id;
+              } else {
+                editingSubId = first.id;
+              }
+            } else {
+              const first = defaultEarningSubItem({ id: uid('esub'), name: '', calcMode: 'fixed', amount: 0 });
+              draft.subItems.push(first);
+              editingSubId = first.id;
+            }
+          } else if (addNewSub && draft.subItems.length < 40) {
+            const added = defaultEarningSubItem({ id: uid('esub'), name: '', calcMode: 'fixed', amount: 0 });
+            draft.subItems.push(added);
+            editingSubId = added.id;
+          } else if (initialSubId && draft.subItems.some(s => s.id === initialSubId)) {
+            editingSubId = initialSubId;
+          } else {
+            editingSubId = draft.subItems[0]?.id || null;
+          }
+        }
+
         const root = document.getElementById('modal-root');
 
-        const syncDraftFromDom = () => {
-          const n = document.getElementById('m-earn-name');
-          if (n) draftName = n.value;
-          const a = document.getElementById('m-earn-amt');
-          if (a) draftAmt = a.value;
-          const q = document.getElementById('m-earn-qty');
-          if (q) draftQty = q.value;
-          const r = document.getElementById('m-earn-rate');
-          if (r) draftRate = r.value;
+        const getRefCandidates = (excludeId) => {
+          const resolved = resolveEarningsCalculations(draftEarnings);
+          const list = [];
+          // 1. Other sub-items inside the same devengo
+          draft.subItems.forEach((s, sIdx) => {
+            if (s.id === excludeId) return;
+            const val = resolved.results.get(s.id)?.value ?? 0;
+            const label = (s.name || '').trim() || `Ítem ${sIdx + 1}`;
+            list.push({ id: s.id, name: label, group: 'En este devengo', value: val });
+          });
+          // 2. Other devengos and their sub-items
+          draftEarnings.forEach((e, eIdx) => {
+            if (e.id === draft.id || e.id === excludeId) return;
+            const eName = (e.name || '').trim() || `Devengo ${eIdx + 1}`;
+            const eVal = resolved.results.get(e.id)?.value ?? 0;
+            list.push({ id: e.id, name: eName, group: 'Otros devengos', value: eVal });
+            if (e.type !== 'quantity_rate' && Array.isArray(e.subItems)) {
+              e.subItems.forEach(s => {
+                if (s.id === excludeId) return;
+                const sv = resolved.results.get(s.id)?.value ?? 0;
+                const sn = (s.name || '').trim() || 'Ítem';
+                list.push({ id: s.id, name: `${eName} · ${sn}`, refToken: sn, group: 'Otros devengos', value: sv });
+              });
+            }
+          });
+          return list;
         };
 
-        function draw() {
+        const opMeta = {
+          mul: { label: '×', field: 'Multiplicar por (número)', hint: 'Multiplica el ítem elegido por este número' },
+          div: { label: '÷', field: 'Dividir entre (número)', hint: 'Divide el ítem elegido entre este número' },
+          pct: { label: '%', field: 'Porcentaje (%)', hint: 'Calcula este % sobre el ítem elegido' },
+          add: { label: '+', field: 'Sumar importe (€)', hint: 'Suma esta cantidad al ítem elegido' },
+          sub: { label: '−', field: 'Restar importe (€)', hint: 'Resta esta cantidad al ítem elegido' }
+        };
+
+        const quickOpChips = {
+          mul: [
+            { label: '× 0,25', val: 0.25 },
+            { label: '× 0,5', val: 0.5 },
+            { label: '× 1,25', val: 1.25 },
+            { label: '× 1,5', val: 1.5 },
+            { label: '× 2', val: 2 }
+          ],
+          div: [
+            { label: '÷ 2', val: 2 },
+            { label: '÷ 12', val: 12 },
+            { label: '÷ 14', val: 14 },
+            { label: '÷ 30', val: 30 }
+          ],
+          pct: [
+            { label: '5%', val: 5 },
+            { label: '10%', val: 10 },
+            { label: '15%', val: 15 },
+            { label: '20%', val: 20 }
+          ],
+          add: [
+            { label: '+ 50 €', val: 50 },
+            { label: '+ 100 €', val: 100 },
+            { label: '+ 150 €', val: 150 }
+          ],
+          sub: [
+            { label: '− 50 €', val: 50 },
+            { label: '− 100 €', val: 100 }
+          ]
+        };
+
+        const renderCalcEditorHtml = (target, targetId, scopeAttr) => {
+          const mode = VALID_EARN_CALC_MODES.includes(target.calcMode) ? target.calcMode : 'fixed';
+          const cands = getRefCandidates(targetId);
+          if (mode === 'ref_op' && (!target.refId || !cands.some(c => c.id === target.refId)) && cands.length > 0) {
+            target.refId = cands[0].id;
+          }
+          const resolved = resolveEarningsCalculations(draftEarnings);
+          const res = resolved.results.get(targetId) || { ok: true, value: 0, error: '' };
+          const curOp = VALID_EARN_REF_OPS.includes(target.refOp) ? target.refOp : 'mul';
+          const curOpInfo = opMeta[curOp] || opMeta.mul;
+          const chips = quickOpChips[curOp] || [];
+
+          const sameCands = cands.filter(c => c.group === 'En este devengo');
+          const otherCands = cands.filter(c => c.group !== 'En este devengo');
+
+          return `
+            <div class="earn-calc-tabs" role="tablist">
+              <button type="button" class="${mode === 'fixed' ? 'active' : ''}" data-earn-mode-${scopeAttr}="fixed">Fijo (€)</button>
+              <button type="button" class="${mode === 'qty_rate' ? 'active' : ''}" data-earn-mode-${scopeAttr}="qty_rate">Cant. × €</button>
+              <button type="button" class="${mode === 'ref_op' ? 'active' : ''}" data-earn-mode-${scopeAttr}="ref_op">Otro ítem</button>
+              <button type="button" class="${mode === 'formula' ? 'active' : ''}" data-earn-mode-${scopeAttr}="formula">Calculadora</button>
+            </div>
+            ${mode === 'fixed' ? `
+              <div class="field-group" style="gap:0.2rem">
+                <label class="field-label" style="font-size:0.71rem">Importe (€)</label>
+                <input class="input tabular" type="number" step="0.01" min="0" value="${target.amount ?? 0}" data-earn-in-${scopeAttr}="amount" placeholder="0,00" />
+              </div>
+            ` : mode === 'qty_rate' ? `
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.45rem">
+                <div class="field-group" style="gap:0.2rem">
+                  <label class="field-label" style="font-size:0.71rem">Cantidad</label>
+                  <input class="input tabular" type="number" step="0.01" min="0" max="10000" value="${target.quantity ?? 0}" data-earn-in-${scopeAttr}="quantity" />
+                </div>
+                <div class="field-group" style="gap:0.2rem">
+                  <label class="field-label" style="font-size:0.71rem">Valor unitario (€)</label>
+                  <input class="input tabular" type="number" step="0.01" min="0" value="${target.rate ?? 0}" data-earn-in-${scopeAttr}="rate" />
+                </div>
+              </div>
+            ` : mode === 'ref_op' ? `
+              <div style="display:flex;flex-direction:column;gap:0.45rem">
+                <div class="field-group" style="gap:0.2rem">
+                  <label class="field-label" style="font-size:0.71rem">Tomar valor de</label>
+                  ${cands.length === 0 ? `
+                    <div style="font-size:0.75rem;color:var(--text-muted);padding:0.4rem 0.55rem;border:1px dashed var(--border);border-radius:var(--radius-sm)">
+                      Añade primero otro ítem (ej. Salario base) para calcular desde él.
+                    </div>
+                  ` : `
+                    <select class="input" data-earn-in-${scopeAttr}="refId" style="min-height:38px;padding:0.35rem 0.55rem;font-size:0.82rem">
+                      ${sameCands.length ? `<optgroup label="En este devengo">${sameCands.map(c => `<option value="${esc(c.id)}" ${target.refId === c.id ? 'selected' : ''}>${esc(c.name)} (${formatEuro(c.value)})</option>`).join('')}</optgroup>` : ''}
+                      ${otherCands.length ? `<optgroup label="Otros devengos">${otherCands.map(c => `<option value="${esc(c.id)}" ${target.refId === c.id ? 'selected' : ''}>${esc(c.name)} (${formatEuro(c.value)})</option>`).join('')}</optgroup>` : ''}
+                    </select>
+                  `}
+                </div>
+                <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:0.45rem;align-items:end">
+                  <div class="field-group" style="gap:0.2rem">
+                    <label class="field-label" style="font-size:0.71rem">Operación</label>
+                    <div class="earn-op-seg">
+                      ${VALID_EARN_REF_OPS.map(op => `<button type="button" class="${curOp === op ? 'active' : ''}" data-earn-op-${scopeAttr}="${op}" title="${esc(opMeta[op].hint)}">${opMeta[op].label}</button>`).join('')}
+                    </div>
+                  </div>
+                  <div class="field-group" style="gap:0.2rem">
+                    <label class="field-label" style="font-size:0.71rem">${esc(curOpInfo.field)}</label>
+                    <input class="input tabular" type="number" step="0.01" value="${target.refVal ?? 0}" data-earn-in-${scopeAttr}="refVal" style="min-height:36px" />
+                  </div>
+                </div>
+                ${chips.length ? `
+                  <div class="sim-bd-quick-chips">
+                    ${chips.map(ch => `<button type="button" class="sim-bd-quick-chip" data-earn-qval-${scopeAttr}="${ch.val}">${ch.label}</button>`).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            ` : `
+              <div style="display:flex;flex-direction:column;gap:0.42rem">
+                <div class="field-group" style="gap:0.2rem">
+                  <label class="field-label" style="font-size:0.71rem">Fórmula o cálculo rápido</label>
+                  <input class="input" type="text" maxlength="200" value="${esc(target.formula || '')}" data-earn-in-${scopeAttr}="formula" placeholder="Ej: [Salario base] * 0.15 + 50  o  1800 / 30 * 5" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.81rem" />
+                </div>
+                <div class="earn-kbd-strip">
+                  ${['+', '−', '×', '÷', '(', ')', '%'].map(sym => `<button type="button" class="earn-kbd-btn" data-earn-sym-${scopeAttr}="${sym === '−' ? '-' : sym === '×' ? '*' : sym === '÷' ? '/' : sym}">${sym}</button>`).join('')}
+                  <button type="button" class="earn-kbd-btn" data-earn-sym-${scopeAttr}="CLEAR" style="color:var(--text-muted);font-size:0.7rem">Limpiar</button>
+                </div>
+                ${cands.length ? `
+                  <div class="sim-bd-quick-chips">
+                    <span style="font-size:0.68rem;color:var(--text-muted);font-weight:700">Usar ítem:</span>
+                    ${cands.slice(0, 8).map(c => `<button type="button" class="earn-ref-chip" data-earn-reftok-${scopeAttr}="${esc(c.refToken || c.name)}">+ ${esc(c.refToken || c.name)}</button>`).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            `}
+            ${mode !== 'fixed' ? `
+              <div class="earn-calc-preview ${res.ok ? '' : 'is-error'}" data-earn-preview-box="${esc(targetId)}">
+                <span data-earn-ed-msg="${esc(targetId)}">${esc(res.ok ? formatEarningCalcMeta(target, res, resolved.nodeById) : res.error)}</span>
+                <span class="earn-calc-preview-val tabular" data-earn-ed-res="${esc(targetId)}">${formatEuro(res.value)}</span>
+              </div>
+            ` : ''}
+          `;
+        };
+
+        const syncLiveCalculations = () => {
+          // Ensure top-level type mirrors isSplit cleanly before resolving
+          draft.type = 'fixed';
+          const tempSubBackup = draft.subItems;
+          if (!isSplit) {
+            draft.subItems = [];
+            if (draft.calcMode === 'qty_rate') draft.type = 'quantity_rate';
+          }
+          const resolved = resolveEarningsCalculations(draftEarnings);
+          const total = resolved.results.get(draft.id)?.value ?? 0;
+          const totalEl = root.querySelector('#earn-modal-total');
+          if (totalEl) totalEl.textContent = formatEuro(total);
+
+          if (isSplit) {
+            draft.subItems.forEach(s => {
+              const sRes = resolved.results.get(s.id) || { ok: true, value: 0, error: '' };
+              const amtEl = root.querySelector(`[data-earn-sub-amt="${CSS.escape(s.id)}"]`);
+              if (amtEl) amtEl.textContent = formatEuro(sRes.value);
+              const metaEl = root.querySelector(`[data-earn-sub-meta="${CSS.escape(s.id)}"]`);
+              if (metaEl) {
+                metaEl.textContent = sRes.error || formatEarningCalcMeta(s, sRes, resolved.nodeById);
+                metaEl.style.color = sRes.error ? 'var(--rose)' : '';
+              }
+              const nameEl = root.querySelector(`[data-earn-sub-name="${CSS.escape(s.id)}"]`);
+              if (nameEl) nameEl.textContent = (s.name || '').trim() || 'Ítem sin nombre';
+
+              const prevBox = root.querySelector(`[data-earn-preview-box="${CSS.escape(s.id)}"]`);
+              if (prevBox) prevBox.classList.toggle('is-error', !sRes.ok);
+              const edMsg = root.querySelector(`[data-earn-ed-msg="${CSS.escape(s.id)}"]`);
+              if (edMsg) edMsg.textContent = sRes.ok ? formatEarningCalcMeta(s, sRes, resolved.nodeById) : sRes.error;
+              const edRes = root.querySelector(`[data-earn-ed-res="${CSS.escape(s.id)}"]`);
+              if (edRes) edRes.textContent = formatEuro(sRes.value);
+            });
+          } else {
+            const dRes = resolved.results.get(draft.id) || { ok: true, value: 0, error: '' };
+            const prevBox = root.querySelector(`[data-earn-preview-box="${CSS.escape(draft.id)}"]`);
+            if (prevBox) prevBox.classList.toggle('is-error', !dRes.ok);
+            const edMsg = root.querySelector(`[data-earn-ed-msg="${CSS.escape(draft.id)}"]`);
+            if (edMsg) edMsg.textContent = dRes.ok ? formatEarningCalcMeta(draft, dRes, resolved.nodeById) : dRes.error;
+            const edRes = root.querySelector(`[data-earn-ed-res="${CSS.escape(draft.id)}"]`);
+            if (edRes) edRes.textContent = formatEuro(dRes.value);
+          }
+
+          draft.type = 'fixed';
+          draft.subItems = tempSubBackup;
+        };
+
+        const bindCalcWidgetEvents = (target, targetId, scopeAttr) => {
+          root.querySelectorAll(`[data-earn-mode-${scopeAttr}]`).forEach(btn => {
+            btn.onclick = () => {
+              const nextMode = btn.dataset[scopeAttr === 'single' ? 'earnModeSingle' : 'earnModeSub'];
+              if (!VALID_EARN_CALC_MODES.includes(nextMode)) return;
+              target.calcMode = nextMode;
+              if (nextMode === 'ref_op' && !target.refVal) target.refVal = 1;
+              draw(nextMode === 'ref_op' ? `[data-earn-in-${scopeAttr}="refVal"]` : `[data-earn-in-${scopeAttr}]`);
+            };
+          });
+          root.querySelectorAll(`[data-earn-op-${scopeAttr}]`).forEach(btn => {
+            btn.onclick = () => {
+              target.refOp = btn.dataset[scopeAttr === 'single' ? 'earnOpSingle' : 'earnOpSub'] || 'mul';
+              draw(`[data-earn-in-${scopeAttr}="refVal"]`);
+            };
+          });
+          root.querySelectorAll(`[data-earn-qval-${scopeAttr}]`).forEach(btn => {
+            btn.onclick = () => {
+              target.refVal = parseNum(btn.dataset[scopeAttr === 'single' ? 'earnQvalSingle' : 'earnQvalSub']);
+              const inp = root.querySelector(`[data-earn-in-${scopeAttr}="refVal"]`);
+              if (inp) inp.value = target.refVal;
+              syncLiveCalculations();
+            };
+          });
+          root.querySelectorAll(`[data-earn-sym-${scopeAttr}]`).forEach(btn => {
+            btn.onclick = () => {
+              const sym = btn.dataset[scopeAttr === 'single' ? 'earnSymSingle' : 'earnSymSub'];
+              const inp = root.querySelector(`[data-earn-in-${scopeAttr}="formula"]`);
+              if (!inp) return;
+              if (sym === 'CLEAR') {
+                target.formula = '';
+                inp.value = '';
+                inp.focus();
+                syncLiveCalculations();
+                return;
+              }
+              const insert = sym === '%' ? '%' : (sym === '(' || sym === ')') ? sym : ` ${sym} `;
+              const start = Number.isInteger(inp.selectionStart) ? inp.selectionStart : inp.value.length;
+              const end = Number.isInteger(inp.selectionEnd) ? inp.selectionEnd : inp.value.length;
+              inp.value = inp.value.slice(0, start) + insert + inp.value.slice(end);
+              target.formula = inp.value.slice(0, 200);
+              inp.focus();
+              const caret = start + insert.length;
+              try { inp.setSelectionRange(caret, caret); } catch (_) {}
+              syncLiveCalculations();
+            };
+          });
+          root.querySelectorAll(`[data-earn-reftok-${scopeAttr}]`).forEach(btn => {
+            btn.onclick = () => {
+              const tok = `[${btn.dataset[scopeAttr === 'single' ? 'earnReftokSingle' : 'earnReftokSub']}]`;
+              const inp = root.querySelector(`[data-earn-in-${scopeAttr}="formula"]`);
+              if (!inp) return;
+              const start = Number.isInteger(inp.selectionStart) ? inp.selectionStart : inp.value.length;
+              const end = Number.isInteger(inp.selectionEnd) ? inp.selectionEnd : inp.value.length;
+              const needSpaceBefore = start > 0 && !/[\s(+\-*/]/.test(inp.value[start - 1]);
+              const insert = (needSpaceBefore ? ' ' : '') + tok;
+              inp.value = inp.value.slice(0, start) + insert + inp.value.slice(end);
+              target.formula = inp.value.slice(0, 200);
+              inp.focus();
+              const caret = start + insert.length;
+              try { inp.setSelectionRange(caret, caret); } catch (_) {}
+              syncLiveCalculations();
+            };
+          });
+          root.querySelectorAll(`[data-earn-in-${scopeAttr}]`).forEach(el => {
+            const field = el.dataset[scopeAttr === 'single' ? 'earnInSingle' : 'earnInSub'];
+            const handler = () => {
+              if (field === 'amount') target.amount = clamp(parseNum(el.value), 0, 1e6);
+              else if (field === 'quantity') target.quantity = clamp(parseNum(el.value), 0, 10000);
+              else if (field === 'rate') target.rate = clamp(parseNum(el.value), 0, 1e5);
+              else if (field === 'refId') target.refId = String(el.value || '').slice(0, 80);
+              else if (field === 'refVal') target.refVal = clamp(parseNum(el.value), -1e6, 1e6);
+              else if (field === 'formula') target.formula = String(el.value || '').slice(0, 200);
+              syncLiveCalculations();
+            };
+            el.oninput = handler;
+            if (el.tagName === 'SELECT') el.onchange = handler;
+          });
+        };
+
+        const modeTagMeta = {
+          fixed: { label: 'Fijo', cls: '' },
+          qty_rate: { label: 'Cant.×€', cls: 'is-qty' },
+          ref_op: { label: '×/÷/%', cls: 'is-calc' },
+          formula: { label: 'f(x)', cls: 'is-calc' }
+        };
+
+        function draw(focusSelector = null) {
+          const scrollEl = root.querySelector('.bcat-modal-scroll');
+          const prevScroll = scrollEl ? scrollEl.scrollTop : 0;
+
+          // Evaluate live total for current mode
+          const tempBackup = draft.subItems;
+          draft.type = 'fixed';
+          if (!isSplit) {
+            draft.subItems = [];
+            if (draft.calcMode === 'qty_rate') draft.type = 'quantity_rate';
+          }
+          const resolved = resolveEarningsCalculations(draftEarnings);
+          const totalVal = resolved.results.get(draft.id)?.value ?? 0;
+          draft.type = 'fixed';
+          draft.subItems = tempBackup;
+
+          const quickPresets = ['Salario base', 'Complemento', 'Antigüedad', 'Pagas extra', 'Transporte', 'Plus convenio'];
+          const showQuickPresets = isSplit && draft.subItems.length < 4;
+
           root.innerHTML = `
             <div class="modal-backdrop" id="m-backdrop">
-              <div class="modal-card" role="dialog" aria-modal="true">
-                <div class="modal-title">Editar devengo</div>
-                <div class="field-group">
-                  <label class="field-label" for="m-earn-name">Nombre</label>
-                  <input class="input" id="m-earn-name" type="text" maxlength="60" value="${esc(draftName)}" placeholder="Ej. Plus transporte" />
+              <div class="modal-card bcat-modal-card" role="dialog" aria-modal="true">
+                <div>
+                  <div class="modal-title">${isCreate ? 'Nuevo devengo' : `Editar "${esc((draft.name || '').trim() || 'Devengo')}"`}</div>
                 </div>
-                <div class="pill-row">
-                  <button class="choice-pill ${isFixed ? 'selected' : ''}" type="button" id="m-type-fixed">Importe fijo</button>
-                  <button class="choice-pill ${!isFixed ? 'selected' : ''}" type="button" id="m-type-qty">Cantidad × Valor</button>
-                </div>
-                ${isFixed ? `
+
+                <div class="bcat-modal-scroll">
                   <div class="field-group">
-                    <label class="field-label" for="m-earn-amt">Importe (€)</label>
-                    <input class="input tabular" id="m-earn-amt" type="number" step="0.01" min="0" value="${esc(draftAmt)}" />
+                    <label class="field-label" for="m-earn-name">Nombre del devengo</label>
+                    <input class="input" id="m-earn-name" type="text" maxlength="60" value="${esc(draft.name || '')}" placeholder="Ej. Monto fijo, Plus transporte, Dietas..." />
                   </div>
-                ` : `
-                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-                    <div class="field-group">
-                      <label class="field-label" for="m-earn-qty">Cantidad</label>
-                      <input class="input tabular" id="m-earn-qty" type="number" min="0" max="1000" value="${esc(draftQty)}" />
-                    </div>
-                    <div class="field-group">
-                      <label class="field-label" for="m-earn-rate">Valor unitario (€)</label>
-                      <input class="input tabular" id="m-earn-rate" type="number" step="0.01" min="0" value="${esc(draftRate)}" />
-                    </div>
+
+                  <div class="pill-row">
+                    <button class="choice-pill ${!isSplit ? 'selected' : ''}" type="button" id="m-struct-single">Importe único / cálculo</button>
+                    <button class="choice-pill ${isSplit ? 'selected' : ''}" type="button" id="m-struct-split">Dividir en ítems</button>
                   </div>
-                `}
-                <div class="modal-actions split">
-                  <button class="btn btn-ghost" type="button" id="m-del" style="color:var(--rose)">Eliminar</button>
+
+                  <div class="earn-modal-summary">
+                    <div>
+                      <div class="earn-modal-summary-label">${isSplit ? `Suma de ${draft.subItems.length} ${draft.subItems.length === 1 ? 'ítem' : 'ítems'}` : 'Importe total del devengo'}</div>
+                    </div>
+                    <div class="earn-modal-total tabular" id="earn-modal-total">${formatEuro(totalVal)}</div>
+                  </div>
+
+                  ${!isSplit ? `
+                    <div style="display:flex;flex-direction:column;gap:0.55rem">
+                      ${renderCalcEditorHtml(draft, draft.id, 'single')}
+                    </div>
+                  ` : `
+                    <div style="display:flex;flex-direction:column;gap:0.5rem">
+                      ${draft.subItems.map((sub, sIdx) => {
+                        const isEd = editingSubId === sub.id;
+                        const sRes = resolved.results.get(sub.id) || { ok: true, value: 0, error: '' };
+                        const tag = modeTagMeta[sub.calcMode] || modeTagMeta.fixed;
+                        const sName = (sub.name || '').trim() || 'Ítem sin nombre';
+                        const existingOtherNames = new Set(draft.subItems.map(x => (x.name || '').trim().toLowerCase()));
+                        return `
+                          <div class="earn-sub-card ${isEd ? 'is-editing' : ''}">
+                            <div class="earn-sub-card-head" data-earn-sub-head="${esc(sub.id)}">
+                              <div class="earn-sub-left">
+                                <span class="earn-mode-tag ${tag.cls}">${tag.label}</span>
+                                <div class="earn-sub-text">
+                                  <span class="earn-sub-name" data-earn-sub-name="${esc(sub.id)}">${esc(sName)}</span>
+                                  <span class="earn-sub-meta tabular" data-earn-sub-meta="${esc(sub.id)}"${sRes.error ? ' style="color:var(--rose)"' : ''}>${esc(sRes.error || formatEarningCalcMeta(sub, sRes, resolved.nodeById))}</span>
+                                </div>
+                              </div>
+                              <div style="display:flex;align-items:center;gap:0.2rem;flex-shrink:0">
+                                <span class="earn-sub-amt tabular" data-earn-sub-amt="${esc(sub.id)}">${formatEuro(sRes.value)}</span>
+                                <button class="sim-item-del-btn" type="button" data-earn-sub-del="${sIdx}" title="Quitar ítem" aria-label="Quitar ${esc(sName)}">
+                                  <svg class="ico" style="width:15px;height:15px" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                                </button>
+                              </div>
+                            </div>
+                            ${isEd ? `
+                              <div class="earn-calc-box">
+                                <div class="field-group" style="gap:0.2rem">
+                                  <label class="field-label" style="font-size:0.71rem">Nombre del ítem</label>
+                                  <input class="input" type="text" maxlength="60" value="${esc(sub.name || '')}" data-earn-subname="${esc(sub.id)}" placeholder="Ej. Salario base, Antigüedad, Trienio..." style="min-height:38px" />
+                                </div>
+                                ${!(sub.name || '').trim() ? `
+                                  <div class="sim-bd-quick-chips">
+                                    ${quickPresets.filter(p => !existingOtherNames.has(p.toLowerCase())).slice(0, 4).map(p => `<button type="button" class="sim-bd-quick-chip" data-earn-subpreset="${esc(p)}">${esc(p)}</button>`).join('')}
+                                  </div>
+                                ` : ''}
+                                ${renderCalcEditorHtml(sub, sub.id, 'sub')}
+                              </div>
+                            ` : ''}
+                          </div>
+                        `;
+                      }).join('')}
+
+                      <div style="display:flex;gap:0.45rem;flex-wrap:wrap">
+                        <button class="btn btn-emerald-outline" type="button" id="m-earn-add-sub" style="flex:1 1 130px;min-height:38px;font-size:0.8rem">
+                          <svg class="ico" style="width:15px;height:15px" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                          Añadir ítem
+                        </button>
+                        <button class="btn btn-tonal" type="button" id="m-earn-add-calc" style="flex:1 1 140px;min-height:38px;font-size:0.8rem" title="Añadir un ítem calculado multiplicando o aplicando % a otro ítem">
+                          + Ítem calculado
+                        </button>
+                      </div>
+                      ${showQuickPresets ? `
+                        <div class="sim-bd-quick-chips">
+                          <span style="font-size:0.68rem;color:var(--text-muted);font-weight:700">Rápidos:</span>
+                          ${quickPresets.filter(p => !draft.subItems.some(x => (x.name || '').trim().toLowerCase() === p.toLowerCase())).slice(0, 4).map(p => `<button type="button" class="sim-bd-quick-chip" data-earn-quickadd="${esc(p)}">+ ${esc(p)}</button>`).join('')}
+                        </div>
+                      ` : ''}
+                    </div>
+                  `}
+                </div>
+
+                <div class="modal-actions ${isCreate ? '' : 'split'}">
+                  ${isCreate ? '' : `<button class="btn btn-ghost" type="button" id="m-del" style="color:var(--rose)">Eliminar</button>`}
                   <div class="modal-actions-right">
                     <button class="btn btn-ghost" type="button" id="m-cancel">Cancelar</button>
-                    <button class="btn btn-emerald" type="button" id="m-ok">Guardar</button>
+                    <button class="btn btn-emerald" type="button" id="m-ok">${isCreate ? 'Añadir' : 'Guardar'}</button>
                   </div>
                 </div>
               </div>
             </div>
           `;
-          document.getElementById('m-type-fixed').onclick = () => { syncDraftFromDom(); isFixed = true; draw(); };
-          document.getElementById('m-type-qty').onclick = () => { syncDraftFromDom(); isFixed = false; draw(); };
+
+          const newScroll = root.querySelector('.bcat-modal-scroll');
+          if (newScroll && prevScroll > 0) newScroll.scrollTop = prevScroll;
+
+          const nameInput = document.getElementById('m-earn-name');
+          if (nameInput) {
+            nameInput.oninput = e => {
+              draft.name = String(e.target.value || '').slice(0, 60);
+            };
+          }
+
+          document.getElementById('m-struct-single').onclick = () => {
+            if (!isSplit) return;
+            const sum = resolveEarningsCalculations(draftEarnings).results.get(draft.id)?.value ?? 0;
+            if (draft.calcMode === 'fixed') draft.amount = round2(sum);
+            isSplit = false;
+            draw('#m-earn-name');
+          };
+
+          document.getElementById('m-struct-split').onclick = () => {
+            if (isSplit) return;
+            isSplit = true;
+            if (draft.subItems.length === 0) {
+              const curVal = resolveEarningsCalculations(draftEarnings).results.get(draft.id)?.value ?? clamp(parseNum(draft.amount), 0, 1e6);
+              if (curVal > 0.005) {
+                const first = defaultEarningSubItem({ id: uid('esub'), name: 'Salario base', calcMode: 'fixed', amount: curVal });
+                draft.subItems.push(first);
+                editingSubId = first.id;
+              } else {
+                const first = defaultEarningSubItem({ id: uid('esub'), name: '', calcMode: 'fixed', amount: 0 });
+                draft.subItems.push(first);
+                editingSubId = first.id;
+              }
+            } else if (!editingSubId || !draft.subItems.some(s => s.id === editingSubId)) {
+              editingSubId = draft.subItems[0].id;
+            }
+            draw(editingSubId ? `[data-earn-subname="${editingSubId}"]` : null);
+          };
+
+          if (!isSplit) {
+            bindCalcWidgetEvents(draft, draft.id, 'single');
+          } else {
+            root.querySelectorAll('[data-earn-sub-head]').forEach(head => {
+              head.onclick = e => {
+                if (e.target.closest('[data-earn-sub-del]')) return;
+                const sId = head.dataset.earnSubHead;
+                editingSubId = editingSubId === sId ? null : sId;
+                draw(editingSubId ? `[data-earn-subname="${editingSubId}"]` : null);
+              };
+            });
+
+            root.querySelectorAll('[data-earn-sub-del]').forEach(btn => {
+              btn.onclick = e => {
+                e.stopPropagation();
+                const sIdx = Number(btn.dataset.earnSubDel);
+                const removed = draft.subItems[sIdx];
+                draft.subItems.splice(sIdx, 1);
+                if (removed && editingSubId === removed.id) {
+                  editingSubId = draft.subItems[0]?.id || null;
+                }
+                if (draft.subItems.length === 0) {
+                  draft.amount = 0;
+                  isSplit = false;
+                }
+                draw();
+              };
+            });
+
+            const activeSub = draft.subItems.find(s => s.id === editingSubId);
+            if (activeSub) {
+              const sNameInp = root.querySelector(`[data-earn-subname="${CSS.escape(activeSub.id)}"]`);
+              if (sNameInp) {
+                let prevSubName = String(activeSub.name || '').trim();
+                sNameInp.oninput = e => {
+                  const nextRaw = String(e.target.value || '').slice(0, 60);
+                  const nextTrim = nextRaw.trim();
+                  if (prevSubName && nextTrim && prevSubName.toLowerCase() !== nextTrim.toLowerCase()) {
+                    const escRe = prevSubName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    const rx = new RegExp(`\\[${escRe}\\]`, 'gi');
+                    draft.subItems.forEach(sib => {
+                      if (sib.id !== activeSub.id && sib.calcMode === 'formula' && sib.formula) {
+                        sib.formula = sib.formula.replace(rx, `[${nextTrim}]`).slice(0, 200);
+                      }
+                    });
+                  }
+                  activeSub.name = nextRaw;
+                  if (nextTrim) prevSubName = nextTrim;
+                  syncLiveCalculations();
+                };
+              }
+              root.querySelectorAll('[data-earn-subpreset]').forEach(btn => {
+                btn.onclick = () => {
+                  activeSub.name = btn.dataset.earnSubpreset;
+                  draw(`[data-earn-in-sub]`);
+                };
+              });
+              bindCalcWidgetEvents(activeSub, activeSub.id, 'sub');
+            }
+
+            const addSubItem = (calcMode, presetName = '') => {
+              if (draft.subItems.length >= 40) {
+                showToast('Máximo de 40 ítems alcanzado');
+                return;
+              }
+              const refCandidate = draft.subItems[0]?.id || draftEarnings.find(e => e.id !== draft.id)?.id || '';
+              const nextSub = defaultEarningSubItem({
+                id: uid('esub'),
+                name: presetName,
+                calcMode,
+                amount: 0,
+                refId: calcMode === 'ref_op' ? refCandidate : '',
+                refOp: 'mul',
+                refVal: calcMode === 'ref_op' ? 1 : 0
+              });
+              draft.subItems.push(nextSub);
+              editingSubId = nextSub.id;
+              draw(`[data-earn-subname="${nextSub.id}"]`);
+            };
+
+            const addSubBtn = document.getElementById('m-earn-add-sub');
+            if (addSubBtn) addSubBtn.onclick = () => addSubItem('fixed', '');
+            const addCalcBtn = document.getElementById('m-earn-add-calc');
+            if (addCalcBtn) addCalcBtn.onclick = () => addSubItem('ref_op', '');
+            root.querySelectorAll('[data-earn-quickadd]').forEach(btn => {
+              btn.onclick = () => addSubItem('fixed', btn.dataset.earnQuickadd || '');
+            });
+          }
+
           document.getElementById('m-cancel').onclick = closeModal;
           document.getElementById('m-backdrop').onclick = e => { if (e.target.id === 'm-backdrop') closeModal(); };
-          document.getElementById('m-del').onclick = () => {
-            const itemName = current.name || 'Devengo';
-            showConfirmDialog({
-              title: '¿Eliminar devengo?',
-              message: `Se eliminará «${itemName}» de tus devengos. Si te equivocas, podrás revertirlo con Deshacer.`,
-              confirmLabel: 'Eliminar',
-              onConfirm: () => {
-                commitPendingTypingSnapshot();
-                pushUndoSnapshot(financeState);
-                financeState.earnings.splice(idx, 1);
-                saveFinanceState();
-                renderSalaryTab();
-                showToast(`Devengo "${itemName}" eliminado`);
-              }
-            });
-          };
+
+          const delBtn = document.getElementById('m-del');
+          if (delBtn) {
+            delBtn.onclick = () => {
+              const itemName = financeState.earnings[idx]?.name || 'Devengo';
+              showConfirmDialog({
+                title: '¿Eliminar devengo?',
+                message: `Se eliminará «${itemName}» de tus devengos. Si te equivocas, podrás revertirlo con Deshacer.`,
+                confirmLabel: 'Eliminar',
+                isDestructive: true,
+                onConfirm: () => {
+                  commitPendingTypingSnapshot();
+                  pushUndoSnapshot(financeState);
+                  financeState.earnings.splice(idx, 1);
+                  saveFinanceState();
+                  renderSalaryTab();
+                  showToast(`Devengo "${itemName}" eliminado`);
+                }
+              });
+            };
+          }
+
           document.getElementById('m-ok').onclick = () => {
-            syncDraftFromDom();
-            const name = (String(draftName || '')).trim().slice(0, 60) || 'Devengo';
+            const finalName = (String(draft.name || '')).trim().slice(0, 60) || 'Devengo';
+            draft.name = finalName;
             commitPendingTypingSnapshot();
             pushUndoSnapshot(financeState);
-            if (isFixed) {
-              const amount = clamp(parseNum(draftAmt), 0, 1e6);
-              financeState.earnings[idx] = { ...current, name, type: 'fixed', amount, quantity: 0, rate: 0 };
+
+            if (isSplit && draft.subItems.length > 0) {
+              draft.type = 'fixed';
+              draft.calcMode = 'fixed';
+              draft.quantity = 0;
+              draft.rate = 0;
+              draft.refId = '';
+              draft.formula = '';
+              draft.subItems = draft.subItems.map((s, sIdx) => ({
+                ...defaultEarningSubItem(s),
+                name: (String(s.name || '')).trim().slice(0, 60) || `Ítem ${sIdx + 1}`
+              }));
             } else {
-              const quantity = Math.round(clamp(parseNum(draftQty), 0, 1000));
-              const rate = clamp(parseNum(draftRate), 0, 1e5);
-              financeState.earnings[idx] = { ...current, name, type: 'quantity_rate', amount: 0, quantity, rate };
+              draft.subItems = [];
+              if (draft.calcMode === 'qty_rate') {
+                draft.type = 'quantity_rate';
+                draft.amount = 0;
+                draft.quantity = clamp(parseNum(draft.quantity), 0, 10000);
+                draft.rate = clamp(parseNum(draft.rate), 0, 1e5);
+              } else {
+                draft.type = 'fixed';
+                draft.quantity = 0;
+                draft.rate = 0;
+              }
             }
+
+            if (isCreate) {
+              financeState.earnings.push(draft);
+            } else {
+              financeState.earnings[idx] = draft;
+            }
+            syncEarningsNormalizedValues(financeState.earnings);
+            uiPrefs.earningsExpanded = true;
+            if (draft.subItems.length > 0) {
+              if (!uiPrefs.expandedEarningIds || typeof uiPrefs.expandedEarningIds !== 'object') uiPrefs.expandedEarningIds = {};
+              uiPrefs.expandedEarningIds[draft.id] = true;
+            }
+            saveUiPrefs();
             saveFinanceState();
             closeModal();
             renderSalaryTab();
-            showToast(`Devengo "${name}" actualizado`);
+            showToast(isCreate ? `Devengo "${finalName}" añadido` : `Devengo "${finalName}" actualizado`);
           };
+
+          if (focusSelector) {
+            setTimeout(() => {
+              const el = root.querySelector(focusSelector);
+              if (el) {
+                el.focus();
+                if (typeof el.select === 'function' && el.type === 'text') el.select();
+              }
+            }, 25);
+          }
         }
-        draw();
-        setTimeout(() => document.getElementById('m-earn-name')?.focus(), 40);
+
+        draw(addNewSub || !isSplit ? (editingSubId ? `[data-earn-subname="${editingSubId}"]` : '#m-earn-name') : null);
+      }
+
+      function openEditEarningModal(idx) {
+        openEarningModal({ idx });
       }
 
       function openEditDeductionModal(idx) {
@@ -9813,71 +11389,7 @@
       }
 
       function openAddEarningModal() {
-        let isFixed = true;
-        const root = document.getElementById('modal-root');
-        function draw() {
-          root.innerHTML = `
-            <div class="modal-backdrop" id="m-backdrop">
-              <div class="modal-card">
-                <div class="modal-title">Nuevo devengo</div>
-                <div class="field-group">
-                  <label class="field-label">Nombre</label>
-                  <input class="input" id="m-earn-name" type="text" maxlength="60" placeholder="Ej. Plus transporte" />
-                </div>
-                <div class="pill-row">
-                  <button class="choice-pill ${isFixed ? 'selected' : ''}" id="m-type-fixed">Importe fijo</button>
-                  <button class="choice-pill ${!isFixed ? 'selected' : ''}" id="m-type-qty">Cantidad × Valor</button>
-                </div>
-                ${isFixed ? `
-                  <div class="field-group">
-                    <label class="field-label">Importe (€)</label>
-                    <input class="input tabular" id="m-earn-amt" type="number" step="0.01" min="0" value="0" />
-                  </div>
-                ` : `
-                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-                    <div class="field-group">
-                      <label class="field-label">Cantidad</label>
-                      <input class="input tabular" id="m-earn-qty" type="number" min="0" value="0" />
-                    </div>
-                    <div class="field-group">
-                      <label class="field-label">Valor unitario (€)</label>
-                      <input class="input tabular" id="m-earn-rate" type="number" step="0.01" min="0" value="0" />
-                    </div>
-                  </div>
-                `}
-                <div class="modal-actions">
-                  <button class="btn btn-ghost" id="m-cancel">Cancelar</button>
-                  <button class="btn btn-emerald" id="m-ok">Añadir</button>
-                </div>
-              </div>
-            </div>
-          `;
-          document.getElementById('m-type-fixed').onclick = () => { isFixed = true; draw(); };
-          document.getElementById('m-type-qty').onclick = () => { isFixed = false; draw(); };
-          document.getElementById('m-cancel').onclick = closeModal;
-          document.getElementById('m-backdrop').onclick = e => { if (e.target.id === 'm-backdrop') closeModal(); };
-          document.getElementById('m-ok').onclick = () => {
-            if (financeState.earnings.length >= 30) { showToast('Máximo de 30 devengos alcanzado'); return; }
-            const name = (document.getElementById('m-earn-name').value || '').trim() || 'Devengo';
-            commitPendingTypingSnapshot();
-            pushUndoSnapshot(financeState);
-            if (isFixed) {
-              const amount = clamp(parseNum(document.getElementById('m-earn-amt').value), 0, 1e6);
-              financeState.earnings.push({ id: uid('earn'), name: name.slice(0, 60), type: 'fixed', amount, quantity: 0, rate: 0 });
-            } else {
-              const quantity = Math.round(clamp(parseNum(document.getElementById('m-earn-qty').value), 0, 1000));
-              const rate = clamp(parseNum(document.getElementById('m-earn-rate').value), 0, 1e5);
-              financeState.earnings.push({ id: uid('earn'), name: name.slice(0, 60), type: 'quantity_rate', amount: 0, quantity, rate });
-            }
-            uiPrefs.earningsExpanded = true;
-            saveUiPrefs();
-            saveFinanceState();
-            closeModal();
-            renderSalaryTab();
-            showToast(`Devengo "${name}" añadido`);
-          };
-        }
-        draw();
+        openEarningModal({ idx: null });
       }
 
       function openAddDeductionModal() {
@@ -13799,33 +15311,54 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             return;
           }
           const periods = uiPrefs.annualPeriodsOverride === 14 ? 14 : 12;
-          const activeEarnings = (financeState.earnings || []).filter(e => {
-            const sub = e.type === 'quantity_rate'
-              ? (Number(e.quantity) || 0) * (Number(e.rate) || 0)
-              : (Number(e.amount) || 0);
-            return sub > 0.005;
-          });
-          const hasVariablesOrMulti = activeEarnings.length > 1 || activeEarnings.some(e => e.type === 'quantity_rate');
-          if (hasVariablesOrMulti) {
-            simulatorState.currentItems = activeEarnings.map(e => {
-              if (e.type === 'quantity_rate') {
-                return defaultSimulatorItem({
-                  name: e.name || 'Variable',
+          const simFlatItems = [];
+          m.earningsBreakdown.forEach(({ item, subtotal, subBreakdown }) => {
+            if (subBreakdown && subBreakdown.length > 0) {
+              subBreakdown.forEach(({ sub, subtotal: subAmt }) => {
+                if (subAmt <= 0.005) return;
+                if (sub.calcMode === 'qty_rate') {
+                  simFlatItems.push(defaultSimulatorItem({
+                    name: sub.name || 'Variable',
+                    kind: 'variable',
+                    mode: 'qty_monthly',
+                    quantity: Number(sub.quantity) || 0,
+                    rate: Number(sub.rate) || 0
+                  }));
+                } else {
+                  const isVarName = /incentiv|bonus|extra|comisi|variab|nocturn|festiv|guardi|plus/i.test(sub.name || '');
+                  simFlatItems.push(defaultSimulatorItem({
+                    name: sub.name || 'Concepto',
+                    kind: isVarName ? 'variable' : 'fixed',
+                    mode: 'monthly',
+                    amount: subAmt,
+                    periods
+                  }));
+                }
+              });
+            } else if (subtotal > 0.005) {
+              if (item.type === 'quantity_rate') {
+                simFlatItems.push(defaultSimulatorItem({
+                  name: item.name || 'Variable',
                   kind: 'variable',
                   mode: 'qty_monthly',
-                  quantity: Number(e.quantity) || 0,
-                  rate: Number(e.rate) || 0
-                });
+                  quantity: Number(item.quantity) || 0,
+                  rate: Number(item.rate) || 0
+                }));
+              } else {
+                const isVarName = /incentiv|bonus|extra|comisi|variab|nocturn|festiv|guardi|plus/i.test(item.name || '');
+                simFlatItems.push(defaultSimulatorItem({
+                  name: item.name || 'Concepto',
+                  kind: isVarName ? 'variable' : 'fixed',
+                  mode: 'monthly',
+                  amount: subtotal,
+                  periods
+                }));
               }
-              const isVarName = /incentiv|bonus|extra|comisi|variab|nocturn|festiv|guardi|plus/i.test(e.name || '');
-              return defaultSimulatorItem({
-                name: e.name || 'Concepto',
-                kind: isVarName ? 'variable' : 'fixed',
-                mode: 'monthly',
-                amount: Number(e.amount) || 0,
-                periods
-              });
-            });
+            }
+          });
+          const hasVariablesOrMulti = simFlatItems.length > 1 || simFlatItems.some(it => it.mode === 'qty_monthly');
+          if (hasVariablesOrMulti) {
+            simulatorState.currentItems = simFlatItems;
             simulatorState.currentUseBreakdown = true;
             uiPrefs.simCurBreakdownExpanded = true;
             simulatorState.currentGrossAnnual = computeSimulatorBreakdownTotals(simulatorState.currentItems).total;

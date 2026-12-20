@@ -24,16 +24,41 @@
         "etiquetaNovia", "sueldoNovia"
       ]
     },
-    "EarningItem": {
-      "title": "EarningItem",
-      "description": "Devengo configurable en importe fijo o cantidad por tarifa",
+    "EarningSubItem": {
+      "title": "EarningSubItem",
+      "description": "Sub-ítem desglosado dentro de un devengo fijo con cálculo directo, por referencia o fórmula",
       "type": "object",
       "properties": {
+        "id": { "type": "string", "description": "Identificador único del sub-ítem" },
+        "name": { "type": "string", "description": "Nombre del sub-ítem" },
+        "calcMode": { "type": "string", "enum": ["fixed", "qty_rate", "ref_op", "formula"], "description": "Modo de cálculo del sub-ítem" },
+        "amount": { "type": "number", "description": "Importe fijo o resultante en euros" },
+        "quantity": { "type": "number", "description": "Cantidad en modo cantidad × valor" },
+        "rate": { "type": "number", "description": "Valor unitario en euros" },
+        "refId": { "type": "string", "description": "ID del ítem de referencia en modo ref_op" },
+        "refOp": { "type": "string", "enum": ["mul", "div", "pct", "add", "sub"], "description": "Operación sobre el ítem referenciado" },
+        "refVal": { "type": "number", "description": "Factor, porcentaje o importe de la operación" },
+        "formula": { "type": "string", "description": "Expresión o fórmula de calculadora" }
+      },
+      "required": ["id", "name", "calcMode", "amount", "quantity", "rate", "refId", "refOp", "refVal", "formula"]
+    },
+    "EarningItem": {
+      "title": "EarningItem",
+      "description": "Devengo configurable en importe fijo, cantidad por tarifa, cálculo por fórmula o desglose en sub-ítems",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Identificador único opcional del devengo" },
         "name": { "type": "string", "description": "Nombre del devengo" },
         "type": { "type": "string", "enum": ["fixed", "quantity_rate"], "description": "Tipo de cálculo: importe fijo o cantidad por tarifa" },
         "amount": { "type": "number", "description": "Importe bruto fijo en euros" },
-        "quantity": { "type": "integer", "description": "Cantidad (días, horas o unidades)" },
-        "rate": { "type": "number", "description": "Tarifa por unidad en euros" }
+        "quantity": { "type": "number", "description": "Cantidad (días, horas o unidades)" },
+        "rate": { "type": "number", "description": "Tarifa por unidad en euros" },
+        "calcMode": { "type": "string", "enum": ["fixed", "qty_rate", "ref_op", "formula"], "description": "Modo de cálculo cuando no tiene sub-ítems" },
+        "refId": { "type": "string", "description": "ID del ítem de referencia" },
+        "refOp": { "type": "string", "enum": ["mul", "div", "pct", "add", "sub"], "description": "Operación sobre el ítem referenciado" },
+        "refVal": { "type": "number", "description": "Factor o porcentaje de cálculo" },
+        "formula": { "type": "string", "description": "Fórmula personalizada" },
+        "subItems": { "type": "array", "description": "Lista opcional de sub-ítems desglosados dentro del devengo" }
       },
       "required": ["name", "type", "amount", "quantity", "rate"]
     },

@@ -772,4 +772,150 @@ test("Household heavy payload: update with partnerSalaries, earnings, deductions
   );
 });
 
+test("Earnings subItems and calculation formulas: allowed with strict validation", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const created = new Date(Date.now() - 10000);
+  const currentRef = aliceDb
+    .collection("users")
+    .doc(ALICE_UID)
+    .collection("financeConfigs")
+    .doc("current");
+
+  const payload = validConfigPayload(ALICE_UID, created);
+  payload.earnings = [
+    {
+      id: "earn_1",
+      name: "Monto fijo",
+      type: "fixed",
+      amount: 1680.0,
+      quantity: 0,
+      rate: 0,
+      subItems: [
+        {
+          id: "esub_base",
+          name: "Salario base",
+          calcMode: "fixed",
+          amount: 1200.0,
+          quantity: 0,
+          rate: 0,
+          refId: "",
+          refOp: "mul",
+          refVal: 0,
+          formula: "",
+        },
+        {
+          id: "esub_ant",
+          name: "Antigüedad",
+          calcMode: "ref_op",
+          amount: 180.0,
+          quantity: 0,
+          rate: 0,
+          refId: "esub_base",
+          refOp: "mul",
+          refVal: 0.15,
+          formula: "",
+        },
+        {
+          id: "esub_form",
+          name: "Complemento",
+          calcMode: "formula",
+          amount: 300.0,
+          quantity: 0,
+          rate: 0,
+          refId: "",
+          refOp: "mul",
+          refVal: 0,
+          formula: "[Salario base] * 0.25",
+        },
+      ],
+    },
+    {
+      id: "earn_calc",
+      name: "Plus objetivo",
+      type: "fixed",
+      amount: 168.0,
+      quantity: 0,
+      rate: 0,
+      calcMode: "ref_op",
+      refId: "earn_1",
+      refOp: "pct",
+      refVal: 10,
+    },
+  ];
+
+  await assertSucceeds(currentRef.set(payload));
+
+  // Partial update modifying earnings subItems and formulas also succeeds
+  await assertSucceeds(
+    currentRef.update({
+      earnings: payload.earnings,
+      updatedAt: new Date(Date.now() - 900),
+    })
+  );
+
+  // Reject ghost field inside earning subItem
+  await assertFails(
+    currentRef.update({
+      earnings: [
+        {
+          id: "earn_1",
+          name: "Monto fijo",
+          type: "fixed",
+          amount: 100,
+          quantity: 0,
+          rate: 0,
+          subItems: [
+            {
+              id: "esub_1",
+              name: "Base",
+              calcMode: "fixed",
+              amount: 100,
+              quantity: 0,
+              rate: 0,
+              refId: "",
+              refOp: "mul",
+              refVal: 0,
+              formula: "",
+              ghostField: true,
+            },
+          ],
+        },
+      ],
+      updatedAt: new Date(Date.now() - 800),
+    })
+  );
+
+  // Reject invalid calcMode inside earning subItem
+  await assertFails(
+    currentRef.update({
+      earnings: [
+        {
+          id: "earn_1",
+          name: "Monto fijo",
+          type: "fixed",
+          amount: 100,
+          quantity: 0,
+          rate: 0,
+          subItems: [
+            {
+              id: "esub_1",
+              name: "Base",
+              calcMode: "eval_js",
+              amount: 100,
+              quantity: 0,
+              rate: 0,
+              refId: "",
+              refOp: "mul",
+              refVal: 0,
+              formula: "",
+            },
+          ],
+        },
+      ],
+      updatedAt: new Date(Date.now() - 700),
+    })
+  );
+});
+
+
 

@@ -44,20 +44,8 @@ service cloud.firestore {
     }
 
     function isValidSalary(s) {
-      let k = s.keys();
       return s is map &&
-             k.hasAll([
-               'etiquetaAdicional', 'conceptoAdicional', 'montoFijo',
-               'diasNocturnidad', 'valorNocturnidad', 'diasFestivos',
-               'valorFestivos', 'incentivos', 'pctIrpf',
-               'etiquetaNovia', 'sueldoNovia'
-             ]) &&
-             k.hasOnly([
-               'etiquetaAdicional', 'conceptoAdicional', 'montoFijo',
-               'diasNocturnidad', 'valorNocturnidad', 'diasFestivos',
-               'valorFestivos', 'incentivos', 'pctIrpf',
-               'etiquetaNovia', 'sueldoNovia'
-             ]) &&
+             s.keys().size() == 11 &&
              s.etiquetaAdicional is string && s.etiquetaAdicional.size() <= 60 &&
              s.conceptoAdicional is number && s.conceptoAdicional >= 0 && s.conceptoAdicional <= 1000000 &&
              s.montoFijo is number && s.montoFijo >= 0 && s.montoFijo <= 1000000 &&
@@ -71,16 +59,45 @@ service cloud.firestore {
              s.sueldoNovia is number && s.sueldoNovia >= 0 && s.sueldoNovia <= 1000000;
     }
 
+    function isValidEarningSubItem(sub) {
+      return sub is map &&
+             sub.keys().size() == 10 &&
+             sub.id is string && sub.id.size() >= 1 && sub.id.size() <= 80 &&
+             sub.name is string && sub.name.size() <= 60 &&
+             sub.calcMode in ['fixed', 'qty_rate', 'ref_op', 'formula'] &&
+             sub.amount is number && sub.amount >= 0 && sub.amount <= 1000000 &&
+             sub.quantity is number && sub.quantity >= 0 && sub.quantity <= 10000 &&
+             sub.rate is number && sub.rate >= 0 && sub.rate <= 100000 &&
+             sub.refId is string && sub.refId.size() <= 80 &&
+             sub.refOp in ['mul', 'div', 'pct', 'add', 'sub'] &&
+             sub.refVal is number && sub.refVal >= -1000000 && sub.refVal <= 1000000 &&
+             sub.formula is string && sub.formula.size() <= 200;
+    }
+
+    function isValidEarningSubItemsList(list) {
+      return list is list &&
+             list.size() <= 40 &&
+             (list.size() == 0 || isValidEarningSubItem(list[0]));
+    }
+
     function isValidEarningItem(item) {
-      let k = item.keys();
       return item is map &&
-             k.hasAll(['name', 'type', 'amount', 'quantity', 'rate']) &&
-             k.hasOnly(['name', 'type', 'amount', 'quantity', 'rate']) &&
+             item.keys().hasOnly([
+               'id', 'name', 'type', 'amount', 'quantity', 'rate',
+               'calcMode', 'refId', 'refOp', 'refVal', 'formula', 'subItems'
+             ]) &&
              item.name is string && item.name.size() <= 60 &&
-             item.type is string && item.type in ['fixed', 'quantity_rate'] &&
+             item.type in ['fixed', 'quantity_rate'] &&
              item.amount is number && item.amount >= 0 && item.amount <= 1000000 &&
-             item.quantity is int && item.quantity >= 0 && item.quantity <= 1000 &&
-             item.rate is number && item.rate >= 0 && item.rate <= 100000;
+             item.quantity is number && item.quantity >= 0 && item.quantity <= 10000 &&
+             item.rate is number && item.rate >= 0 && item.rate <= 100000 &&
+             (!('id' in item) || (item.id is string && item.id.size() >= 1 && item.id.size() <= 80)) &&
+             (!('calcMode' in item) || item.calcMode in ['fixed', 'qty_rate', 'ref_op', 'formula']) &&
+             (!('refId' in item) || (item.refId is string && item.refId.size() <= 80)) &&
+             (!('refOp' in item) || item.refOp in ['mul', 'div', 'pct', 'add', 'sub']) &&
+             (!('refVal' in item) || (item.refVal is number && item.refVal >= -1000000 && item.refVal <= 1000000)) &&
+             (!('formula' in item) || (item.formula is string && item.formula.size() <= 200)) &&
+             (!('subItems' in item) || isValidEarningSubItemsList(item.subItems));
     }
 
     function isValidEarningsList(list) {
@@ -90,12 +107,10 @@ service cloud.firestore {
     }
 
     function isValidDeductionItem(item) {
-      let k = item.keys();
       return item is map &&
-             k.hasAll(['name', 'type', 'value']) &&
-             k.hasOnly(['name', 'type', 'value']) &&
+             item.keys().size() == 3 &&
              item.name is string && item.name.size() <= 60 &&
-             item.type is string && item.type in ['percentage', 'fixed'] &&
+             item.type in ['percentage', 'fixed'] &&
              item.value is number && item.value >= 0 &&
              (item.type == 'fixed' ? item.value <= 1000000 : item.value <= 100);
     }
@@ -107,10 +122,8 @@ service cloud.firestore {
     }
 
     function isValidPartnerItem(item) {
-      let k = item.keys();
       return item is map &&
-             k.hasAll(['name', 'amount']) &&
-             k.hasOnly(['name', 'amount']) &&
+             item.keys().size() == 2 &&
              item.name is string && item.name.size() <= 60 &&
              item.amount is number && item.amount >= 0 && item.amount <= 1000000;
     }
@@ -122,10 +135,8 @@ service cloud.firestore {
     }
 
     function isValidCategorySubItem(item) {
-      let k = item.keys();
       return item is map &&
-             k.hasAll(['name', 'values']) &&
-             k.hasOnly(['name', 'values']) &&
+             item.keys().size() == 2 &&
              item.name is string && item.name.size() <= 60 &&
              item.values is list && item.values.size() <= 24;
     }
@@ -137,17 +148,15 @@ service cloud.firestore {
     }
 
     function isValidCategoryItem(cat) {
-      let k = cat.keys();
       return cat is map &&
-             k.hasAll(['name', 'values']) &&
-             k.hasOnly(['name', 'values', 'subItems']) &&
+             cat.keys().size() == ('subItems' in cat ? 3 : 2) &&
              cat.name is string && cat.name.size() <= 60 &&
              cat.values is list && cat.values.size() <= 24 &&
              (!('subItems' in cat) || isValidCategorySubItemsList(cat.subItems));
     }
 
     function isValidFinanceConfigBody(data) {
-      return data.incomeMode is string && data.incomeMode in ['conjunto', 'solo'] &&
+      return data.incomeMode in ['conjunto', 'solo'] &&
              isValidSalary(data.salary) &&
              (!('earnings' in data) || isValidEarningsList(data.earnings)) &&
              (!('deductions' in data) || isValidDeductionsList(data.deductions)) &&
@@ -309,11 +318,11 @@ service cloud.firestore {
       let cur = existing();
       return isOwner(userId) &&
              configId in ['current', 'base'] &&
-             isValidFinanceConfig(req, userId) &&
              req.userId == cur.userId &&
              req.createdAt == cur.createdAt &&
              req.updatedAt is timestamp && req.updatedAt <= request.time &&
-             req.diff(cur).affectedKeys().hasOnly(['incomeMode', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'updatedAt']);
+             req.diff(cur).affectedKeys().hasOnly(['incomeMode', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'updatedAt']) &&
+             isValidFinanceConfig(req, userId);
     }
 
     match /users/{userId}/financeConfigs/{configId} {
@@ -432,11 +441,11 @@ service cloud.firestore {
       let cur = existing();
       return isHouseholdMember(householdId) &&
              configId in ['current', 'base'] &&
-             isValidHouseholdFinanceConfig(req) &&
              req.userId == cur.userId &&
              req.createdAt == cur.createdAt &&
              req.updatedAt is timestamp && req.updatedAt <= request.time &&
-             req.diff(cur).affectedKeys().hasOnly(['incomeMode', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'updatedAt']);
+             req.diff(cur).affectedKeys().hasOnly(['incomeMode', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'updatedAt']) &&
+             isValidHouseholdFinanceConfig(req);
     }
 
     match /households/{householdId}/financeConfigs/{configId} {
