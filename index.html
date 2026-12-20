@@ -5027,7 +5027,9 @@
       let currentCloudWriteInFlight = false;
       let currentCloudWriteQueued = false;
       let collectionsFlushInFlight = false;
-      let lastCloudErrorToastAt = 0;
+      let lastFinanceCloudErrorAt = 0;
+      let financeCloudErrorPermanent = false;
+      let lastCollectionCloudErrorAt = 0;
 
       // =========================================================
       // NORMALIZATION & MATH
@@ -5489,6 +5491,8 @@
         const savedLocal = saveLocalFinanceState();
         if (cloudState.user && cloudState.user.uid) {
           latestFinanceSaveRev++;
+          financeCloudErrorPermanent = false;
+          lastFinanceCloudErrorAt = 0;
           markPendingFinanceSync(cloudState.user.uid, cloudState.householdCode, latestFinanceSaveRev);
           scheduleCloudFinanceSave(immediateCloud);
         }
@@ -6303,6 +6307,8 @@
           suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 1200);
           if (configId === 'current' && scopeOverride === null) {
             cloudState.currentExists = true;
+            financeCloudErrorPermanent = false;
+            lastFinanceCloudErrorAt = 0;
             if (typeof targetRev === 'number') {
               syncedFinanceSaveRev = Math.max(syncedFinanceSaveRev, targetRev);
               if (targetRev >= latestFinanceSaveRev) {
@@ -6315,19 +6321,20 @@
           if (configId === 'base' && scopeOverride === null) cloudState.baseExists = true;
           if (!currentCloudWriteQueued && latestFinanceSaveRev <= syncedFinanceSaveRev) {
             cloudState.status = 'synced';
+            cloudState.error = '';
           }
           renderAuthAndSyncUI();
           return true;
         } catch (err) {
-          console.error('Error guardando en Firestore:', err);
-          cloudState.status = 'error';
-          cloudState.error = err?.message || 'Error al sincronizar en la nube';
-          renderAuthAndSyncUI();
-          const now = Date.now();
-          if (now - lastCloudErrorToastAt > 4000) {
-            lastCloudErrorToastAt = now;
-            showToast('Guardado en el dispositivo. Error al sincronizar en la nube.');
+          const code = String(err?.code || '');
+          console.error('Error guardando en Firestore:', code, err);
+          if (configId === 'current' && scopeOverride === null) {
+            lastFinanceCloudErrorAt = Date.now();
+            financeCloudErrorPermanent = (code === 'permission-denied' || code === 'invalid-argument' || code === 'unauthenticated');
           }
+          cloudState.status = 'error';
+          cloudState.error = code ? `${code}: ${err?.message || 'Error al sincronizar en la nube'}` : (err?.message || 'Error al sincronizar en la nube');
+          renderAuthAndSyncUI();
           return false;
         }
       }
@@ -6408,11 +6415,7 @@
           return true;
         } catch (err) {
           console.error('Error subiendo nómina a Firestore:', err);
-          const now = Date.now();
-          if (now - lastCloudErrorToastAt > 4000) {
-            lastCloudErrorToastAt = now;
-            showToast('Guardada localmente (error al subir nómina a la nube)');
-          }
+          lastCollectionCloudErrorAt = Date.now();
           return false;
         }
       }
@@ -6528,11 +6531,7 @@
           return true;
         } catch (err) {
           console.error('Error guardando deuda en Firestore:', err);
-          const now = Date.now();
-          if (now - lastCloudErrorToastAt > 4000) {
-            lastCloudErrorToastAt = now;
-            showToast('Guardada localmente (error al sincronizar deuda)');
-          }
+          lastCollectionCloudErrorAt = Date.now();
           return false;
         }
       }
@@ -6688,11 +6687,7 @@
           return true;
         } catch (err) {
           console.error('Error guardando simulación de préstamo en Firestore:', err);
-          const now = Date.now();
-          if (now - lastCloudErrorToastAt > 4000) {
-            lastCloudErrorToastAt = now;
-            showToast('Guardada localmente (error al sincronizar préstamo)');
-          }
+          lastCollectionCloudErrorAt = Date.now();
           return false;
         }
       }
@@ -6746,11 +6741,17 @@
         }
       }
 
-      async function flushAllPendingCloudOps() {
+      async function flushAllPendingCloudOps(forceRetry = false) {
         if (!fb.ready || !cloudState.user || !fb.db) return;
         const userId = cloudState.user.uid;
         const activeHousehold = cloudState.householdCode;
-        if (cloudSyncTimer || hasPendingFinanceSyncForScope(userId, activeHousehold) || latestFinanceSaveRev > syncedFinanceSaveRev) {
+        if (forceRetry) {
+          financeCloudErrorPermanent = false;
+          lastFinanceCloudErrorAt = 0;
+          lastCollectionCloudErrorAt = 0;
+        }
+        const canRetryFinance = !financeCloudErrorPermanent && (forceRetry || Date.now() - lastFinanceCloudErrorAt > 15000);
+        if (canRetryFinance && (cloudSyncTimer || hasPendingFinanceSyncForScope(userId, activeHousehold) || latestFinanceSaveRev > syncedFinanceSaveRev)) {
           await flushCurrentFinanceToCloud();
         }
         // Flush any debounced debt saves right away
@@ -6760,6 +6761,7 @@
           queueCollectionOp('debts', id, 'upsert', userId, activeHousehold);
         });
         if (collectionsFlushInFlight) return;
+        if (!forceRetry && Date.now() - lastCollectionCloudErrorAt <= 15000) return;
         collectionsFlushInFlight = true;
         try {
           await flushPendingCollectionOps('payslips', activeHousehold);
@@ -6830,8 +6832,11 @@
             cloudState.currentExists = true;
             if (hasPendingLocal) {
               firstCurrent = false;
-              if (!currentCloudWriteInFlight) {
+              const canAutoRetry = !currentCloudWriteInFlight && !financeCloudErrorPermanent && (Date.now() - lastFinanceCloudErrorAt > 15000);
+              if (canAutoRetry) {
                 flushCurrentFinanceToCloud();
+              } else if (!currentCloudWriteInFlight && cloudState.status !== 'error') {
+                renderAuthAndSyncUI();
               }
               return;
             }
@@ -14826,7 +14831,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         });
         window.addEventListener('online', () => {
           if (cloudState.user && fb.ready) {
-            flushAllPendingCloudOps();
+            flushAllPendingCloudOps(true);
           }
         });
         window.addEventListener('beforeinstallprompt', e => {
@@ -14933,7 +14938,23 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         };
         const syncPillEl = document.getElementById('cloud-sync-pill');
         if (syncPillEl) {
-          syncPillEl.onclick = () => showToast(syncPillEl.title || 'Guardado localmente');
+          syncPillEl.onclick = async () => {
+            if (cloudState.user && fb.ready && (
+              cloudState.status === 'error' ||
+              hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode) ||
+              hasAnyPendingCollectionOps(cloudState.user.uid, cloudState.householdCode)
+            )) {
+              const prevErr = cloudState.error;
+              await flushAllPendingCloudOps(true);
+              if (cloudState.status === 'synced') {
+                showToast('Sincronizado con la nube');
+              } else {
+                showToast(cloudState.error || prevErr || syncPillEl.title || 'Guardado localmente');
+              }
+            } else {
+              showToast(syncPillEl.title || 'Guardado localmente');
+            }
+          };
         }
 
         moreBtn.onclick = e => {
