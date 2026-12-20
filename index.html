@@ -4053,6 +4053,131 @@
       color: var(--on-primary);
     }
 
+    .baremo-general-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      padding: 0.45rem 0.65rem;
+      margin-bottom: 0.35rem;
+      border-radius: var(--radius-sm);
+      background: color-mix(in srgb, var(--bg-subtle) 85%, var(--bg-card));
+      border: 1px solid var(--border);
+    }
+
+    .baremo-general-info {
+      display: flex;
+      flex-direction: column;
+      gap: 0.08rem;
+      min-width: 0;
+    }
+
+    .baremo-general-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .baremo-general-tag {
+      font-size: 0.64rem;
+      font-weight: 700;
+      padding: 0.08rem 0.38rem;
+      border-radius: 999px;
+      background: var(--primary-tint);
+      color: var(--primary);
+      border: 1px solid var(--primary-border);
+      white-space: nowrap;
+    }
+
+    .baremo-general-hint {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .baremo-general-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-shrink: 0;
+    }
+
+    .baremo-general-input {
+      width: 96px;
+      min-height: 40px;
+      text-align: right;
+      font-weight: 700;
+      font-size: 0.86rem;
+      padding: 0.32rem 0.52rem;
+    }
+
+    .earn-baremo-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.2rem;
+      padding: 0.08rem 0.42rem;
+      border-radius: 999px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      background: var(--primary-tint);
+      color: var(--primary);
+      border: 1px solid var(--primary-border);
+      white-space: nowrap;
+    }
+
+    .earn-baremo-box {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      padding: 0.48rem 0.55rem;
+      border-radius: var(--radius-sm);
+      background: color-mix(in srgb, var(--primary) 5%, var(--bg-card));
+      border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border));
+    }
+
+    .earn-baremo-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .earn-baremo-seg {
+      display: inline-grid;
+      grid-template-columns: repeat(3, auto);
+      gap: 2px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+    }
+
+    .earn-baremo-seg button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 0.24rem 0.46rem;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.12s ease;
+    }
+
+    .earn-baremo-seg button.active {
+      background: var(--bg-card);
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+
     @media (max-width: 520px) {
       .earn-sub-list {
         margin-left: 0.35rem;
@@ -4061,6 +4186,9 @@
       .earn-calc-tabs button {
         font-size: 0.66rem;
         padding: 0.34rem 0.15rem;
+      }
+      .baremo-general-input {
+        width: 84px;
       }
     }
 
@@ -9619,10 +9747,23 @@
                 <div class="accordion-body ${uiPrefs.earningsExpanded ? '' : 'is-collapsed'}" id="earnings-collapse">
                   <div class="accordion-inner">
                     <div class="card-body" id="earnings-body">
+                      <div class="baremo-general-bar">
+                        <div class="baremo-general-info">
+                          <div class="baremo-general-title">
+                            <span>Baremo general</span>
+                            <span class="baremo-general-tag">[Baremo general]</span>
+                          </div>
+                          <div class="baremo-general-hint">Valor base usado en cuentas y fórmulas</div>
+                        </div>
+                        <div class="baremo-general-input-wrap">
+                          <input class="input tabular baremo-general-input" id="baremo-general-input" type="number" step="any" min="0" max="1000000" value="${m.baremoGeneral > 0 ? m.baremoGeneral : ''}" placeholder="0" aria-label="Baremo general" />
+                        </div>
+                      </div>
                       ${m.earningsBreakdown.length === 0 ? `<div class="empty-box">No hay devengos activos.</div>` : m.earningsBreakdown.map(({ item, subtotal, subBreakdown, meta }, idx) => {
                         const itemName = (item.name || '').trim() || 'Devengo';
                         const hasSubs = subBreakdown && subBreakdown.length > 0;
                         const isOpen = hasSubs && Boolean(uiPrefs.expandedEarningIds && uiPrefs.expandedEarningIds[item.id]);
+                        const hasBaremoPill = hasSubs && item.baremoMode && item.baremoMode !== 'none';
                         return `
                         <div class="earn-row-group ${isOpen ? 'is-open' : ''}">
                           <div class="item-row">
@@ -9633,19 +9774,23 @@
                                     <svg class="earn-row-chevron" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.29 6.71a.996.996 0 0 0 0 1.41L13.17 12l-3.88 3.88a.996.996 0 1 0 1.41 1.41l4.59-4.59a.996.996 0 0 0 0-1.41L10.7 6.7c-.38-.38-1.02-.38-1.41.01z"/></svg>
                                     <span class="item-row-name">${esc(itemName)}</span>
                                     <span class="earn-sub-badge tabular">${subBreakdown.length} ${subBreakdown.length === 1 ? 'ítem' : 'ítems'}</span>
+                                    ${hasBaremoPill ? `<span class="earn-baremo-pill tabular">${item.baremoMode === 'mul' ? '× ' : ''}Baremo ${esc(formatBaremo(item.baremo))}</span>` : ''}
                                   </div>
                                   <div class="item-row-meta tabular">${esc(subBreakdown.slice(0, 3).map(s => (s.sub.name || '').trim() || 'Ítem').join(' · '))}${subBreakdown.length > 3 ? ` +${subBreakdown.length - 3}` : ''}</div>
                                 </button>
                               ` : `
-                                <div class="item-row-name">${esc(itemName)}</div>
+                                <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
+                                  <div class="item-row-name">${esc(itemName)}</div>
+                                  ${item.baremoMode && item.baremoMode !== 'none' ? `<span class="earn-baremo-pill tabular">${item.baremoMode === 'mul' ? '× ' : ''}Baremo ${esc(formatBaremo(item.baremo))}</span>` : ''}
+                                </div>
                                 <div style="display:flex;align-items:center;gap:0.42rem;flex-wrap:wrap">
-                                  <span class="item-row-meta tabular">${esc(meta)}</span>
+                                  <span class="item-row-meta tabular" data-earn-row-meta="${idx}">${esc(meta)}</span>
                                   ${item.type === 'fixed' ? `<button class="earn-split-link" type="button" data-earn-split="${idx}" title="Dividir ${esc(itemName)} en ítems">Dividir en ítems</button>` : ''}
                                 </div>
                               `}
                             </div>
                             <div class="item-row-right">
-                              <span class="item-row-amount emerald tabular">${formatEuro(subtotal)}</span>
+                              <span class="item-row-amount emerald tabular" data-earn-row-amt="${idx}">${formatEuro(subtotal)}</span>
                               <div class="row-action-btns">
                                 <button class="pencil-edit-btn" type="button" data-earn-edit="${idx}" title="Editar devengo" aria-label="Editar ${esc(itemName)}">
                                   ${PENCIL_ICON_SVG}
@@ -9668,10 +9813,10 @@
                                           <span class="earn-mode-dot ${dotCls}"></span>
                                           <div class="earn-sub-text">
                                             <span class="earn-sub-name">${esc((sub.name || '').trim() || 'Ítem')}</span>
-                                            <span class="earn-sub-meta tabular"${error ? ' style="color:var(--rose)"' : ''}>${esc(error || subMeta)}</span>
+                                            <span class="earn-sub-meta tabular" data-earn-sub-row-meta="${esc(sub.id)}"${error ? ' style="color:var(--rose)"' : ''}>${esc(error || subMeta)}</span>
                                           </div>
                                         </div>
-                                        <span class="earn-sub-amt tabular">${formatEuro(subAmt)}</span>
+                                        <span class="earn-sub-amt tabular" data-earn-sub-row-amt="${esc(sub.id)}">${formatEuro(subAmt)}</span>
                                       </button>
                                     `;
                                   }).join('')}
@@ -9926,21 +10071,25 @@
         lines.push(`Fecha de cierre: ${new Date().toLocaleDateString('es-ES')}`);
         lines.push('------------------------------');
         lines.push('DEVENGOS (INGRESOS BRUTOS)');
+        if (m.baremoGeneral > 0) {
+          lines.push(`Baremo general: ${formatBaremo(m.baremoGeneral)}`);
+        }
         if (m.earningsBreakdown.length === 0) {
           lines.push('• Sin devengos');
         } else {
           m.earningsBreakdown.forEach(({ item, subtotal, subBreakdown, meta }) => {
             const n = (item.name || '').trim() || 'Devengo';
             if (subBreakdown && subBreakdown.length > 0) {
-              lines.push(`• ${n}: ${formatEuro(subtotal)}`);
+              const parentTag = item.baremoMode && item.baremoMode !== 'none' ? ` (${meta})` : '';
+              lines.push(`• ${n}${parentTag}: ${formatEuro(subtotal)}`);
               subBreakdown.forEach(({ sub, subtotal: subAmt, meta: subMeta }) => {
                 const sn = (sub.name || '').trim() || 'Ítem';
-                lines.push(`   - ${sn}${sub.calcMode !== 'fixed' ? ` (${subMeta})` : ''}: ${formatEuro(subAmt)}`);
+                const hasNote = sub.calcMode !== 'fixed' || (sub.baremoMode && sub.baremoMode !== 'none');
+                lines.push(`   - ${sn}${hasNote ? ` (${subMeta})` : ''}: ${formatEuro(subAmt)}`);
               });
             } else {
-              lines.push(item.type === 'fixed' && (!item.calcMode || item.calcMode === 'fixed')
-                ? `• ${n}: ${formatEuro(subtotal)}`
-                : `• ${n} (${meta}): ${formatEuro(subtotal)}`);
+              const plainFixed = item.type === 'fixed' && (!item.calcMode || item.calcMode === 'fixed') && (!item.baremoMode || item.baremoMode === 'none');
+              lines.push(plainFixed ? `• ${n}: ${formatEuro(subtotal)}` : `• ${n} (${meta}): ${formatEuro(subtotal)}`);
             }
           });
         }
@@ -10006,22 +10155,26 @@
         const fontFamily = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
         const earnRows = m.earningsBreakdown.length
-          ? m.earningsBreakdown.flatMap(({ item, subtotal, subBreakdown, meta }) => {
-              const name = (item.name || '').trim() || 'Devengo';
-              if (subBreakdown && subBreakdown.length > 0) {
-                return [
-                  { label: name, val: formatEuro(subtotal) },
-                  ...subBreakdown.map(({ sub, subtotal: subAmt }) => ({
-                    label: `   · ${(sub.name || '').trim() || 'Ítem'}`,
-                    val: formatEuro(subAmt)
-                  }))
-                ];
-              }
-              return [{
-                label: item.type === 'fixed' && (!item.calcMode || item.calcMode === 'fixed') ? name : `${name} (${meta})`,
-                val: formatEuro(subtotal)
-              }];
-            })
+          ? [
+              ...(m.baremoGeneral > 0 ? [{ label: `Baremo general (referencia)`, val: formatBaremo(m.baremoGeneral) }] : []),
+              ...m.earningsBreakdown.flatMap(({ item, subtotal, subBreakdown, meta }) => {
+                const name = (item.name || '').trim() || 'Devengo';
+                if (subBreakdown && subBreakdown.length > 0) {
+                  return [
+                    { label: item.baremoMode && item.baremoMode !== 'none' ? `${name} (${meta})` : name, val: formatEuro(subtotal) },
+                    ...subBreakdown.map(({ sub, subtotal: subAmt }) => ({
+                      label: `   · ${(sub.name || '').trim() || 'Ítem'}`,
+                      val: formatEuro(subAmt)
+                    }))
+                  ];
+                }
+                const plainFixed = item.type === 'fixed' && (!item.calcMode || item.calcMode === 'fixed') && (!item.baremoMode || item.baremoMode === 'none');
+                return [{
+                  label: plainFixed ? name : `${name} (${meta})`,
+                  val: formatEuro(subtotal)
+                }];
+              })
+            ]
           : [{ label: 'Sin devengos registrados', val: formatEuro(0) }];
 
         const dedRows = m.deductionBreakdown.length
@@ -10236,20 +10389,21 @@
           return;
         }
         const earnRowsHtml = m.earningsBreakdown.length
-          ? m.earningsBreakdown.map(({ item, subtotal, subBreakdown, meta }) => {
+          ? (m.baremoGeneral > 0 ? `<tr><td style="color:#475569;font-size:12.5px">Baremo general</td><td class="num" style="color:#475569;font-size:12.5px">${esc(formatBaremo(m.baremoGeneral))}</td></tr>` : '') +
+            m.earningsBreakdown.map(({ item, subtotal, subBreakdown, meta }) => {
               const name = (item.name || '').trim() || 'Devengo';
               if (subBreakdown && subBreakdown.length > 0) {
-                const head = `<tr><td><strong>${esc(name)}</strong></td><td class="num">${formatEuro(subtotal)}</td></tr>`;
+                const head = `<tr><td><strong>${esc(name)}</strong>${item.baremoMode && item.baremoMode !== 'none' ? ` <span style="color:#475569;font-size:12px">(${esc(meta)})</span>` : ''}</td><td class="num">${formatEuro(subtotal)}</td></tr>`;
                 const subsHtml = subBreakdown.map(({ sub, subtotal: subAmt, meta: subMeta }) => {
                   const sn = (sub.name || '').trim() || 'Ítem';
-                  const lbl = sub.calcMode !== 'fixed' ? `${sn} (${subMeta})` : sn;
+                  const hasNote = sub.calcMode !== 'fixed' || (sub.baremoMode && sub.baremoMode !== 'none');
+                  const lbl = hasNote ? `${sn} (${subMeta})` : sn;
                   return `<tr><td style="padding-left:18px;color:#475569;font-size:12.5px">· ${esc(lbl)}</td><td class="num" style="color:#475569;font-size:12.5px">${formatEuro(subAmt)}</td></tr>`;
                 }).join('');
                 return head + subsHtml;
               }
-              const label = item.type === 'fixed' && (!item.calcMode || item.calcMode === 'fixed')
-                ? name
-                : `${name} (${meta})`;
+              const plainFixed = item.type === 'fixed' && (!item.calcMode || item.calcMode === 'fixed') && (!item.baremoMode || item.baremoMode === 'none');
+              const label = plainFixed ? name : `${name} (${meta})`;
               return `<tr><td>${esc(label)}</td><td class="num">${formatEuro(subtotal)}</td></tr>`;
             }).join('')
           : `<tr><td>Sin devengos registrados</td><td class="num">${formatEuro(0)}</td></tr>`;
@@ -10429,6 +10583,40 @@
       }
 
       function bindSalaryEvents() {
+        const baremoGenInput = document.getElementById('baremo-general-input');
+        if (baremoGenInput) {
+          baremoGenInput.oninput = () => {
+            beginTypingSnapshot(financeState);
+            financeState.baremoGeneral = clamp(round4(parseNum(baremoGenInput.value)), 0, 1e6);
+            syncEarningsNormalizedValues(financeState.earnings, financeState.baremoGeneral);
+            const m = computeSalaryMetrics(financeState);
+            m.earningsBreakdown.forEach(({ subtotal, subBreakdown, meta }, idx) => {
+              const amtEl = document.querySelector(`[data-earn-row-amt="${idx}"]`);
+              if (amtEl) amtEl.textContent = formatEuro(subtotal);
+              const metaEl = document.querySelector(`[data-earn-row-meta="${idx}"]`);
+              if (metaEl) metaEl.textContent = meta;
+              (subBreakdown || []).forEach(({ sub, subtotal: subAmt, error, meta: subMeta }) => {
+                const sAmtEl = document.querySelector(`[data-earn-sub-row-amt="${CSS.escape(sub.id)}"]`);
+                if (sAmtEl) sAmtEl.textContent = formatEuro(subAmt);
+                const sMetaEl = document.querySelector(`[data-earn-sub-row-meta="${CSS.escape(sub.id)}"]`);
+                if (sMetaEl) {
+                  sMetaEl.textContent = error || subMeta;
+                  sMetaEl.style.color = error ? 'var(--rose)' : '';
+                }
+              });
+            });
+            refreshSalaryLiveTotals();
+            saveFinanceState();
+          };
+          baremoGenInput.onchange = () => {
+            commitPendingTypingSnapshot();
+            saveFinanceState();
+          };
+          baremoGenInput.onblur = () => {
+            commitPendingTypingSnapshot();
+          };
+        }
+
         document.getElementById('toggle-earnings').onclick = () => {
           uiPrefs.earningsExpanded = !uiPrefs.earningsExpanded;
           saveUiPrefs();
@@ -10552,6 +10740,7 @@
           showToast('Máximo de 30 devengos alcanzado');
           return;
         }
+        const curBaremoGen = clamp(round4(parseNum(financeState.baremoGeneral ?? 0)), 0, 1e6);
         const draftEarnings = JSON.parse(JSON.stringify(financeState.earnings || []));
         let workingIdx = idx;
         if (isCreate) {
@@ -10567,6 +10756,8 @@
             refOp: 'mul',
             refVal: 1,
             formula: '',
+            baremo: 0,
+            baremoMode: 'none',
             subItems: []
           };
           draftEarnings.push(fresh);
@@ -10574,6 +10765,9 @@
         }
         const draft = draftEarnings[workingIdx];
         if (!Array.isArray(draft.subItems)) draft.subItems = [];
+        if (!VALID_EARN_BAREMO_MODES.includes(draft.baremoMode)) draft.baremoMode = 'none';
+        draft.baremo = clamp(round4(parseNum(draft.baremo ?? 0)), 0, 1e6);
+
         let isSplit = draft.type !== 'quantity_rate' && (startSplit || addNewSub || draft.subItems.length > 0);
         if (!isSplit && draft.type === 'quantity_rate') {
           draft.calcMode = 'qty_rate';
@@ -10584,7 +10778,7 @@
         let editingSubId = null;
         if (isSplit) {
           if (draft.subItems.length === 0) {
-            const curVal = resolveEarningsCalculations(draftEarnings).results.get(draft.id)?.value || clamp(parseNum(draft.amount), 0, 1e6);
+            const curVal = resolveEarningsCalculations(draftEarnings, curBaremoGen).results.get(draft.id)?.value || clamp(parseNum(draft.amount), 0, 1e6);
             if (curVal > 0.005) {
               const first = defaultEarningSubItem({ id: uid('esub'), name: 'Salario base', calcMode: 'fixed', amount: curVal });
               draft.subItems.push(first);
@@ -10614,27 +10808,66 @@
         const root = document.getElementById('modal-root');
 
         const getRefCandidates = (excludeId) => {
-          const resolved = resolveEarningsCalculations(draftEarnings);
+          const resolved = resolveEarningsCalculations(draftEarnings, curBaremoGen);
           const list = [];
-          // 1. Other sub-items inside the same devengo
+          // 1. Baremo general + item baremos
+          list.push({
+            id: BAREMO_GENERAL_REF_ID,
+            name: 'Baremo general',
+            refToken: 'Baremo general',
+            group: 'Baremo',
+            value: curBaremoGen,
+            isBaremo: true
+          });
+          // 2. Other sub-items inside the same devengo
           draft.subItems.forEach((s, sIdx) => {
             if (s.id === excludeId) return;
             const val = resolved.results.get(s.id)?.value ?? 0;
             const label = (s.name || '').trim() || `Ítem ${sIdx + 1}`;
             list.push({ id: s.id, name: label, group: 'En este devengo', value: val });
+            if (s.baremoMode && s.baremoMode !== 'none') {
+              list.push({
+                id: `${s.id}${BAREMO_ITEM_REF_SUFFIX}`,
+                name: `${label} · Baremo`,
+                refToken: `${label} · Baremo`,
+                group: 'Baremo',
+                value: clamp(round4(parseNum(s.baremo ?? 0)), 0, 1e6),
+                isBaremo: true
+              });
+            }
           });
-          // 2. Other devengos and their sub-items
+          // 3. Other devengos and their sub-items
           draftEarnings.forEach((e, eIdx) => {
             if (e.id === draft.id || e.id === excludeId) return;
             const eName = (e.name || '').trim() || `Devengo ${eIdx + 1}`;
             const eVal = resolved.results.get(e.id)?.value ?? 0;
             list.push({ id: e.id, name: eName, group: 'Otros devengos', value: eVal });
+            if (e.baremoMode && e.baremoMode !== 'none') {
+              list.push({
+                id: `${e.id}${BAREMO_ITEM_REF_SUFFIX}`,
+                name: `${eName} · Baremo`,
+                refToken: `${eName} · Baremo`,
+                group: 'Baremo',
+                value: clamp(round4(parseNum(e.baremo ?? 0)), 0, 1e6),
+                isBaremo: true
+              });
+            }
             if (e.type !== 'quantity_rate' && Array.isArray(e.subItems)) {
               e.subItems.forEach(s => {
                 if (s.id === excludeId) return;
                 const sv = resolved.results.get(s.id)?.value ?? 0;
                 const sn = (s.name || '').trim() || 'Ítem';
                 list.push({ id: s.id, name: `${eName} · ${sn}`, refToken: sn, group: 'Otros devengos', value: sv });
+                if (s.baremoMode && s.baremoMode !== 'none') {
+                  list.push({
+                    id: `${s.id}${BAREMO_ITEM_REF_SUFFIX}`,
+                    name: `${sn} · Baremo`,
+                    refToken: `${sn} · Baremo`,
+                    group: 'Baremo',
+                    value: clamp(round4(parseNum(s.baremo ?? 0)), 0, 1e6),
+                    isBaremo: true
+                  });
+                }
               });
             }
           });
@@ -10680,20 +10913,47 @@
           ]
         };
 
+        const renderBaremoEditorHtml = (target, scopeAttr, titleText = 'Baremo del ítem') => {
+          const bMode = VALID_EARN_BAREMO_MODES.includes(target.baremoMode) ? target.baremoMode : 'none';
+          return `
+            <div class="earn-baremo-box">
+              <div class="earn-baremo-head">
+                <span class="field-label" style="font-size:0.71rem;margin:0">${esc(titleText)}</span>
+                <div class="earn-baremo-seg">
+                  <button type="button" class="${bMode === 'none' ? 'active' : ''}" data-earn-baremo-mode-${scopeAttr}="none">No</button>
+                  <button type="button" class="${bMode === 'mul' ? 'active' : ''}" data-earn-baremo-mode-${scopeAttr}="mul" title="Multiplica el resultado de este ítem por su baremo">× Multiplica</button>
+                  <button type="button" class="${bMode === 'ref' ? 'active' : ''}" data-earn-baremo-mode-${scopeAttr}="ref" title="Guarda un baremo propio para usarlo en fórmulas con [Baremo]">En fórmula</button>
+                </div>
+              </div>
+              ${bMode !== 'none' ? `
+                <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+                  <input class="input tabular" type="number" step="any" min="0" max="1000000" value="${target.baremo ?? 0}" data-earn-in-${scopeAttr}="baremo" placeholder="Ej. 1,05" style="min-height:36px;flex:1 1 110px" />
+                  ${curBaremoGen > 0 ? `<button type="button" class="sim-bd-quick-chip" data-earn-use-gbar-${scopeAttr}="${curBaremoGen}">Usar general (${formatBaremo(curBaremoGen)})</button>` : ''}
+                </div>
+                <div style="font-size:0.68rem;color:var(--text-muted)">${bMode === 'mul' ? 'El importe calculado se multiplica por este baremo.' : 'Disponible en la Calculadora como [Baremo] y desde otros ítems.'}</div>
+              ` : ''}
+            </div>
+          `;
+        };
+
         const renderCalcEditorHtml = (target, targetId, scopeAttr) => {
           const mode = VALID_EARN_CALC_MODES.includes(target.calcMode) ? target.calcMode : 'fixed';
           const cands = getRefCandidates(targetId);
           if (mode === 'ref_op' && (!target.refId || !cands.some(c => c.id === target.refId)) && cands.length > 0) {
             target.refId = cands[0].id;
           }
-          const resolved = resolveEarningsCalculations(draftEarnings);
+          const resolved = resolveEarningsCalculations(draftEarnings, curBaremoGen);
           const res = resolved.results.get(targetId) || { ok: true, value: 0, error: '' };
           const curOp = VALID_EARN_REF_OPS.includes(target.refOp) ? target.refOp : 'mul';
           const curOpInfo = opMeta[curOp] || opMeta.mul;
           const chips = quickOpChips[curOp] || [];
 
           const sameCands = cands.filter(c => c.group === 'En este devengo');
-          const otherCands = cands.filter(c => c.group !== 'En este devengo');
+          const otherCands = cands.filter(c => c.group === 'Otros devengos');
+          const baremoCands = cands.filter(c => c.group === 'Baremo');
+          const formulaRefChips = cands.filter(c => c.id !== BAREMO_GENERAL_REF_ID).slice(0, 7);
+          const bMode = VALID_EARN_BAREMO_MODES.includes(target.baremoMode) ? target.baremoMode : 'none';
+          const showPreview = mode !== 'fixed' || bMode === 'mul';
 
           return `
             <div class="earn-calc-tabs" role="tablist">
@@ -10722,16 +10982,11 @@
               <div style="display:flex;flex-direction:column;gap:0.45rem">
                 <div class="field-group" style="gap:0.2rem">
                   <label class="field-label" style="font-size:0.71rem">Tomar valor de</label>
-                  ${cands.length === 0 ? `
-                    <div style="font-size:0.75rem;color:var(--text-muted);padding:0.4rem 0.55rem;border:1px dashed var(--border);border-radius:var(--radius-sm)">
-                      Añade primero otro ítem (ej. Salario base) para calcular desde él.
-                    </div>
-                  ` : `
-                    <select class="input" data-earn-in-${scopeAttr}="refId" style="min-height:38px;padding:0.35rem 0.55rem;font-size:0.82rem">
-                      ${sameCands.length ? `<optgroup label="En este devengo">${sameCands.map(c => `<option value="${esc(c.id)}" ${target.refId === c.id ? 'selected' : ''}>${esc(c.name)} (${formatEuro(c.value)})</option>`).join('')}</optgroup>` : ''}
-                      ${otherCands.length ? `<optgroup label="Otros devengos">${otherCands.map(c => `<option value="${esc(c.id)}" ${target.refId === c.id ? 'selected' : ''}>${esc(c.name)} (${formatEuro(c.value)})</option>`).join('')}</optgroup>` : ''}
-                    </select>
-                  `}
+                  <select class="input" data-earn-in-${scopeAttr}="refId" style="min-height:38px;padding:0.35rem 0.55rem;font-size:0.82rem">
+                    ${sameCands.length ? `<optgroup label="En este devengo">${sameCands.map(c => `<option value="${esc(c.id)}" ${target.refId === c.id ? 'selected' : ''}>${esc(c.name)} (${formatEuro(c.value)})</option>`).join('')}</optgroup>` : ''}
+                    ${otherCands.length ? `<optgroup label="Otros devengos">${otherCands.map(c => `<option value="${esc(c.id)}" ${target.refId === c.id ? 'selected' : ''}>${esc(c.name)} (${formatEuro(c.value)})</option>`).join('')}</optgroup>` : ''}
+                    ${baremoCands.length ? `<optgroup label="Baremo">${baremoCands.map(c => `<option value="${esc(c.id)}" ${target.refId === c.id ? 'selected' : ''}>${esc(c.name)} (${formatBaremo(c.value)})</option>`).join('')}</optgroup>` : ''}
+                  </select>
                 </div>
                 <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:0.45rem;align-items:end">
                   <div class="field-group" style="gap:0.2rem">
@@ -10755,23 +11010,24 @@
               <div style="display:flex;flex-direction:column;gap:0.42rem">
                 <div class="field-group" style="gap:0.2rem">
                   <label class="field-label" style="font-size:0.71rem">Fórmula o cálculo rápido</label>
-                  <input class="input" type="text" maxlength="200" value="${esc(target.formula || '')}" data-earn-in-${scopeAttr}="formula" placeholder="Ej: [Salario base] * 0.15 + 50  o  1800 / 30 * 5" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.81rem" />
+                  <input class="input" type="text" maxlength="200" value="${esc(target.formula || '')}" data-earn-in-${scopeAttr}="formula" placeholder="Ej: [Salario base] * [Baremo general]  o  1800 / 30 * 5" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.81rem" />
                 </div>
                 <div class="earn-kbd-strip">
                   ${['+', '−', '×', '÷', '(', ')', '%'].map(sym => `<button type="button" class="earn-kbd-btn" data-earn-sym-${scopeAttr}="${sym === '−' ? '-' : sym === '×' ? '*' : sym === '÷' ? '/' : sym}">${sym}</button>`).join('')}
                   <button type="button" class="earn-kbd-btn" data-earn-sym-${scopeAttr}="CLEAR" style="color:var(--text-muted);font-size:0.7rem">Limpiar</button>
                 </div>
-                ${cands.length ? `
-                  <div class="sim-bd-quick-chips">
-                    <span style="font-size:0.68rem;color:var(--text-muted);font-weight:700">Usar ítem:</span>
-                    ${cands.slice(0, 8).map(c => `<button type="button" class="earn-ref-chip" data-earn-reftok-${scopeAttr}="${esc(c.refToken || c.name)}">+ ${esc(c.refToken || c.name)}</button>`).join('')}
-                  </div>
-                ` : ''}
+                <div class="sim-bd-quick-chips">
+                  <span style="font-size:0.68rem;color:var(--text-muted);font-weight:700">Insertar:</span>
+                  <button type="button" class="earn-ref-chip" data-earn-reftok-${scopeAttr}="Baremo general">+ Baremo general (${formatBaremo(curBaremoGen)})</button>
+                  ${bMode !== 'none' ? `<button type="button" class="earn-ref-chip" data-earn-reftok-${scopeAttr}="Baremo">+ Baremo (${formatBaremo(target.baremo)})</button>` : ''}
+                  ${formulaRefChips.map(c => `<button type="button" class="earn-ref-chip" data-earn-reftok-${scopeAttr}="${esc(c.refToken || c.name)}">+ ${esc(c.refToken || c.name)}</button>`).join('')}
+                </div>
               </div>
             `}
-            ${mode !== 'fixed' ? `
+            ${renderBaremoEditorHtml(target, scopeAttr, 'Baremo del ítem')}
+            ${showPreview ? `
               <div class="earn-calc-preview ${res.ok ? '' : 'is-error'}" data-earn-preview-box="${esc(targetId)}">
-                <span data-earn-ed-msg="${esc(targetId)}">${esc(res.ok ? formatEarningCalcMeta(target, res, resolved.nodeById) : res.error)}</span>
+                <span data-earn-ed-msg="${esc(targetId)}">${esc(res.ok ? formatEarningCalcMeta(target, res, resolved.nodeById, curBaremoGen) : res.error)}</span>
                 <span class="earn-calc-preview-val tabular" data-earn-ed-res="${esc(targetId)}">${formatEuro(res.value)}</span>
               </div>
             ` : ''}
@@ -10786,7 +11042,7 @@
             draft.subItems = [];
             if (draft.calcMode === 'qty_rate') draft.type = 'quantity_rate';
           }
-          const resolved = resolveEarningsCalculations(draftEarnings);
+          const resolved = resolveEarningsCalculations(draftEarnings, curBaremoGen);
           const total = resolved.results.get(draft.id)?.value ?? 0;
           const totalEl = root.querySelector('#earn-modal-total');
           if (totalEl) totalEl.textContent = formatEuro(total);
@@ -10798,7 +11054,7 @@
               if (amtEl) amtEl.textContent = formatEuro(sRes.value);
               const metaEl = root.querySelector(`[data-earn-sub-meta="${CSS.escape(s.id)}"]`);
               if (metaEl) {
-                metaEl.textContent = sRes.error || formatEarningCalcMeta(s, sRes, resolved.nodeById);
+                metaEl.textContent = sRes.error || formatEarningCalcMeta(s, sRes, resolved.nodeById, curBaremoGen);
                 metaEl.style.color = sRes.error ? 'var(--rose)' : '';
               }
               const nameEl = root.querySelector(`[data-earn-sub-name="${CSS.escape(s.id)}"]`);
@@ -10807,7 +11063,7 @@
               const prevBox = root.querySelector(`[data-earn-preview-box="${CSS.escape(s.id)}"]`);
               if (prevBox) prevBox.classList.toggle('is-error', !sRes.ok);
               const edMsg = root.querySelector(`[data-earn-ed-msg="${CSS.escape(s.id)}"]`);
-              if (edMsg) edMsg.textContent = sRes.ok ? formatEarningCalcMeta(s, sRes, resolved.nodeById) : sRes.error;
+              if (edMsg) edMsg.textContent = sRes.ok ? formatEarningCalcMeta(s, sRes, resolved.nodeById, curBaremoGen) : sRes.error;
               const edRes = root.querySelector(`[data-earn-ed-res="${CSS.escape(s.id)}"]`);
               if (edRes) edRes.textContent = formatEuro(sRes.value);
             });
@@ -10816,7 +11072,7 @@
             const prevBox = root.querySelector(`[data-earn-preview-box="${CSS.escape(draft.id)}"]`);
             if (prevBox) prevBox.classList.toggle('is-error', !dRes.ok);
             const edMsg = root.querySelector(`[data-earn-ed-msg="${CSS.escape(draft.id)}"]`);
-            if (edMsg) edMsg.textContent = dRes.ok ? formatEarningCalcMeta(draft, dRes, resolved.nodeById) : dRes.error;
+            if (edMsg) edMsg.textContent = dRes.ok ? formatEarningCalcMeta(draft, dRes, resolved.nodeById, curBaremoGen) : dRes.error;
             const edRes = root.querySelector(`[data-earn-ed-res="${CSS.escape(draft.id)}"]`);
             if (edRes) edRes.textContent = formatEuro(dRes.value);
           }
@@ -10825,10 +11081,42 @@
           draft.subItems = tempSubBackup;
         };
 
+        const bindBaremoEvents = (target, scopeAttr) => {
+          const cap = scopeAttr.charAt(0).toUpperCase() + scopeAttr.slice(1);
+          root.querySelectorAll(`[data-earn-baremo-mode-${scopeAttr}]`).forEach(btn => {
+            btn.onclick = () => {
+              const nextMode = btn.dataset[`earnBaremoMode${cap}`];
+              if (!VALID_EARN_BAREMO_MODES.includes(nextMode)) return;
+              target.baremoMode = nextMode;
+              if (nextMode !== 'none' && (!target.baremo || target.baremo <= 0)) {
+                target.baremo = curBaremoGen > 0 ? curBaremoGen : 1;
+              }
+              draw(nextMode !== 'none' ? `[data-earn-in-${scopeAttr}="baremo"]` : null);
+            };
+          });
+          root.querySelectorAll(`[data-earn-use-gbar-${scopeAttr}]`).forEach(btn => {
+            btn.onclick = () => {
+              const val = clamp(round4(parseNum(btn.dataset[`earnUseGbar${cap}`])), 0, 1e6);
+              target.baremo = val;
+              const inp = root.querySelector(`[data-earn-in-${scopeAttr}="baremo"]`);
+              if (inp) inp.value = val;
+              syncLiveCalculations();
+            };
+          });
+          const bInp = root.querySelector(`[data-earn-in-${scopeAttr}="baremo"]`);
+          if (bInp) {
+            bInp.oninput = () => {
+              target.baremo = clamp(round4(parseNum(bInp.value)), 0, 1e6);
+              syncLiveCalculations();
+            };
+          }
+        };
+
         const bindCalcWidgetEvents = (target, targetId, scopeAttr) => {
+          const cap = scopeAttr.charAt(0).toUpperCase() + scopeAttr.slice(1);
           root.querySelectorAll(`[data-earn-mode-${scopeAttr}]`).forEach(btn => {
             btn.onclick = () => {
-              const nextMode = btn.dataset[scopeAttr === 'single' ? 'earnModeSingle' : 'earnModeSub'];
+              const nextMode = btn.dataset[`earnMode${cap}`];
               if (!VALID_EARN_CALC_MODES.includes(nextMode)) return;
               target.calcMode = nextMode;
               if (nextMode === 'ref_op' && !target.refVal) target.refVal = 1;
@@ -10837,13 +11125,13 @@
           });
           root.querySelectorAll(`[data-earn-op-${scopeAttr}]`).forEach(btn => {
             btn.onclick = () => {
-              target.refOp = btn.dataset[scopeAttr === 'single' ? 'earnOpSingle' : 'earnOpSub'] || 'mul';
+              target.refOp = btn.dataset[`earnOp${cap}`] || 'mul';
               draw(`[data-earn-in-${scopeAttr}="refVal"]`);
             };
           });
           root.querySelectorAll(`[data-earn-qval-${scopeAttr}]`).forEach(btn => {
             btn.onclick = () => {
-              target.refVal = parseNum(btn.dataset[scopeAttr === 'single' ? 'earnQvalSingle' : 'earnQvalSub']);
+              target.refVal = parseNum(btn.dataset[`earnQval${cap}`]);
               const inp = root.querySelector(`[data-earn-in-${scopeAttr}="refVal"]`);
               if (inp) inp.value = target.refVal;
               syncLiveCalculations();
@@ -10851,7 +11139,7 @@
           });
           root.querySelectorAll(`[data-earn-sym-${scopeAttr}]`).forEach(btn => {
             btn.onclick = () => {
-              const sym = btn.dataset[scopeAttr === 'single' ? 'earnSymSingle' : 'earnSymSub'];
+              const sym = btn.dataset[`earnSym${cap}`];
               const inp = root.querySelector(`[data-earn-in-${scopeAttr}="formula"]`);
               if (!inp) return;
               if (sym === 'CLEAR') {
@@ -10874,7 +11162,7 @@
           });
           root.querySelectorAll(`[data-earn-reftok-${scopeAttr}]`).forEach(btn => {
             btn.onclick = () => {
-              const tok = `[${btn.dataset[scopeAttr === 'single' ? 'earnReftokSingle' : 'earnReftokSub']}]`;
+              const tok = `[${btn.dataset[`earnReftok${cap}`]}]`;
               const inp = root.querySelector(`[data-earn-in-${scopeAttr}="formula"]`);
               if (!inp) return;
               const start = Number.isInteger(inp.selectionStart) ? inp.selectionStart : inp.value.length;
@@ -10890,7 +11178,8 @@
             };
           });
           root.querySelectorAll(`[data-earn-in-${scopeAttr}]`).forEach(el => {
-            const field = el.dataset[scopeAttr === 'single' ? 'earnInSingle' : 'earnInSub'];
+            const field = el.dataset[`earnIn${cap}`];
+            if (field === 'baremo') return;
             const handler = () => {
               if (field === 'amount') target.amount = clamp(parseNum(el.value), 0, 1e6);
               else if (field === 'quantity') target.quantity = clamp(parseNum(el.value), 0, 10000);
@@ -10903,6 +11192,7 @@
             el.oninput = handler;
             if (el.tagName === 'SELECT') el.onchange = handler;
           });
+          bindBaremoEvents(target, scopeAttr);
         };
 
         const modeTagMeta = {
@@ -10923,7 +11213,7 @@
             draft.subItems = [];
             if (draft.calcMode === 'qty_rate') draft.type = 'quantity_rate';
           }
-          const resolved = resolveEarningsCalculations(draftEarnings);
+          const resolved = resolveEarningsCalculations(draftEarnings, curBaremoGen);
           const totalVal = resolved.results.get(draft.id)?.value ?? 0;
           draft.type = 'fixed';
           draft.subItems = tempBackup;
@@ -10962,6 +11252,7 @@
                     </div>
                   ` : `
                     <div style="display:flex;flex-direction:column;gap:0.5rem">
+                      ${renderBaremoEditorHtml(draft, 'parent', 'Baremo sobre el devengo')}
                       ${draft.subItems.map((sub, sIdx) => {
                         const isEd = editingSubId === sub.id;
                         const sRes = resolved.results.get(sub.id) || { ok: true, value: 0, error: '' };
@@ -10975,7 +11266,7 @@
                                 <span class="earn-mode-tag ${tag.cls}">${tag.label}</span>
                                 <div class="earn-sub-text">
                                   <span class="earn-sub-name" data-earn-sub-name="${esc(sub.id)}">${esc(sName)}</span>
-                                  <span class="earn-sub-meta tabular" data-earn-sub-meta="${esc(sub.id)}"${sRes.error ? ' style="color:var(--rose)"' : ''}>${esc(sRes.error || formatEarningCalcMeta(sub, sRes, resolved.nodeById))}</span>
+                                  <span class="earn-sub-meta tabular" data-earn-sub-meta="${esc(sub.id)}"${sRes.error ? ' style="color:var(--rose)"' : ''}>${esc(sRes.error || formatEarningCalcMeta(sub, sRes, resolved.nodeById, curBaremoGen))}</span>
                                 </div>
                               </div>
                               <div style="display:flex;align-items:center;gap:0.2rem;flex-shrink:0">
@@ -11045,7 +11336,7 @@
 
           document.getElementById('m-struct-single').onclick = () => {
             if (!isSplit) return;
-            const sum = resolveEarningsCalculations(draftEarnings).results.get(draft.id)?.value ?? 0;
+            const sum = resolveEarningsCalculations(draftEarnings, curBaremoGen).results.get(draft.id)?.value ?? 0;
             if (draft.calcMode === 'fixed') draft.amount = round2(sum);
             isSplit = false;
             draw('#m-earn-name');
@@ -11055,7 +11346,7 @@
             if (isSplit) return;
             isSplit = true;
             if (draft.subItems.length === 0) {
-              const curVal = resolveEarningsCalculations(draftEarnings).results.get(draft.id)?.value ?? clamp(parseNum(draft.amount), 0, 1e6);
+              const curVal = resolveEarningsCalculations(draftEarnings, curBaremoGen).results.get(draft.id)?.value ?? clamp(parseNum(draft.amount), 0, 1e6);
               if (curVal > 0.005) {
                 const first = defaultEarningSubItem({ id: uid('esub'), name: 'Salario base', calcMode: 'fixed', amount: curVal });
                 draft.subItems.push(first);
@@ -11074,6 +11365,7 @@
           if (!isSplit) {
             bindCalcWidgetEvents(draft, draft.id, 'single');
           } else {
+            bindBaremoEvents(draft, 'parent');
             root.querySelectorAll('[data-earn-sub-head]').forEach(head => {
               head.onclick = e => {
                 if (e.target.closest('[data-earn-sub-del]')) return;
@@ -11136,7 +11428,7 @@
                 showToast('Máximo de 40 ítems alcanzado');
                 return;
               }
-              const refCandidate = draft.subItems[0]?.id || draftEarnings.find(e => e.id !== draft.id)?.id || '';
+              const refCandidate = draft.subItems[0]?.id || draftEarnings.find(e => e.id !== draft.id)?.id || BAREMO_GENERAL_REF_ID;
               const nextSub = defaultEarningSubItem({
                 id: uid('esub'),
                 name: presetName,
@@ -11187,6 +11479,8 @@
           document.getElementById('m-ok').onclick = () => {
             const finalName = (String(draft.name || '')).trim().slice(0, 60) || 'Devengo';
             draft.name = finalName;
+            draft.baremoMode = VALID_EARN_BAREMO_MODES.includes(draft.baremoMode) ? draft.baremoMode : 'none';
+            draft.baremo = draft.baremoMode === 'none' ? 0 : clamp(round4(parseNum(draft.baremo ?? 0)), 0, 1e6);
             commitPendingTypingSnapshot();
             pushUndoSnapshot(financeState);
 
@@ -11220,7 +11514,7 @@
             } else {
               financeState.earnings[idx] = draft;
             }
-            syncEarningsNormalizedValues(financeState.earnings);
+            syncEarningsNormalizedValues(financeState.earnings, financeState.baremoGeneral);
             uiPrefs.earningsExpanded = true;
             if (draft.subItems.length > 0) {
               if (!uiPrefs.expandedEarningIds || typeof uiPrefs.expandedEarningIds !== 'object') uiPrefs.expandedEarningIds = {};

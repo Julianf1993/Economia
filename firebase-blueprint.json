@@ -38,7 +38,9 @@
         "refId": { "type": "string", "description": "ID del ítem de referencia en modo ref_op" },
         "refOp": { "type": "string", "enum": ["mul", "div", "pct", "add", "sub"], "description": "Operación sobre el ítem referenciado" },
         "refVal": { "type": "number", "description": "Factor, porcentaje o importe de la operación" },
-        "formula": { "type": "string", "description": "Expresión o fórmula de calculadora" }
+        "formula": { "type": "string", "description": "Expresión o fórmula de calculadora" },
+        "baremo": { "type": "number", "description": "Valor de baremo asociado al sub-ítem" },
+        "baremoMode": { "type": "string", "enum": ["none", "mul", "ref"], "description": "Uso del baremo: sin baremo, multiplicador directo o referencia en fórmula" }
       },
       "required": ["id", "name", "calcMode", "amount", "quantity", "rate", "refId", "refOp", "refVal", "formula"]
     },
@@ -58,6 +60,8 @@
         "refOp": { "type": "string", "enum": ["mul", "div", "pct", "add", "sub"], "description": "Operación sobre el ítem referenciado" },
         "refVal": { "type": "number", "description": "Factor o porcentaje de cálculo" },
         "formula": { "type": "string", "description": "Fórmula personalizada" },
+        "baremo": { "type": "number", "description": "Valor de baremo asociado al devengo" },
+        "baremoMode": { "type": "string", "enum": ["none", "mul", "ref"], "description": "Uso del baremo: sin baremo, multiplicador directo o referencia en fórmula" },
         "subItems": { "type": "array", "description": "Lista opcional de sub-ítems desglosados dentro del devengo" }
       },
       "required": ["name", "type", "amount", "quantity", "rate"]
@@ -101,6 +105,7 @@
       "properties": {
         "userId": { "type": "string", "description": "UID del usuario autenticado propietario" },
         "incomeMode": { "type": "string", "enum": ["conjunto", "solo"], "description": "Modo de ingreso sincronizado al presupuesto" },
+        "baremoGeneral": { "type": "number", "description": "Baremo general de referencia para cálculos de devengos" },
         "salary": { "$ref": "#/entities/SalaryConfig", "description": "Datos de compatibilidad e ingreso conjunto" },
         "earnings": { "type": "array", "description": "Lista editable de devengos brutos (fijos o cantidad × tarifa)" },
         "deductions": { "type": "array", "description": "Lista editable de deducciones porcentuales o fijas" },

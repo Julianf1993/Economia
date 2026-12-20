@@ -917,5 +917,164 @@ test("Earnings subItems and calculation formulas: allowed with strict validation
   );
 });
 
+test("Baremo general and per-item/sub-item baremo: allowed with strict validation", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const created = new Date(Date.now() - 10000);
+  const currentRef = aliceDb
+    .collection("users")
+    .doc(ALICE_UID)
+    .collection("financeConfigs")
+    .doc("current");
+
+  const payload = validConfigPayload(ALICE_UID, created);
+  payload.baremoGeneral = 1.25;
+  payload.earnings = [
+    {
+      id: "earn_1",
+      name: "Monto fijo",
+      type: "fixed",
+      amount: 1680.0,
+      quantity: 0,
+      rate: 0,
+      baremo: 1.1,
+      baremoMode: "ref",
+      subItems: [
+        {
+          id: "esub_base",
+          name: "Salario base",
+          calcMode: "fixed",
+          amount: 1200.0,
+          quantity: 0,
+          rate: 0,
+          refId: "",
+          refOp: "mul",
+          refVal: 0,
+          formula: "",
+          baremo: 1.25,
+          baremoMode: "mul",
+        },
+        {
+          id: "esub_form",
+          name: "Plus baremo",
+          calcMode: "formula",
+          amount: 250.0,
+          quantity: 0,
+          rate: 0,
+          refId: "",
+          refOp: "mul",
+          refVal: 0,
+          formula: "200 * [Baremo general]",
+          baremo: 1.15,
+          baremoMode: "ref",
+        },
+      ],
+    },
+    {
+      id: "earn_bar",
+      name: "Complemento",
+      type: "fixed",
+      amount: 125.0,
+      quantity: 0,
+      rate: 0,
+      calcMode: "ref_op",
+      refId: "__baremo_general__",
+      refOp: "mul",
+      refVal: 100,
+      baremo: 1.5,
+      baremoMode: "mul",
+    },
+  ];
+
+  await assertSucceeds(currentRef.set(payload));
+
+  // Partial update resetting baremoGeneral to 0 and updating baremo items succeeds
+  await assertSucceeds(
+    currentRef.update({
+      baremoGeneral: 0,
+      earnings: payload.earnings,
+      updatedAt: new Date(Date.now() - 900),
+    })
+  );
+
+  // Reject negative baremoGeneral
+  await assertFails(
+    currentRef.update({
+      baremoGeneral: -0.5,
+      updatedAt: new Date(Date.now() - 800),
+    })
+  );
+
+  // Reject invalid baremoMode on EarningItem
+  await assertFails(
+    currentRef.update({
+      earnings: [
+        {
+          id: "earn_bad",
+          name: "Plus",
+          type: "fixed",
+          amount: 100,
+          quantity: 0,
+          rate: 0,
+          baremo: 1.2,
+          baremoMode: "divide",
+        },
+      ],
+      updatedAt: new Date(Date.now() - 750),
+    })
+  );
+
+  // Reject baremoMode without baremo on EarningSubItem
+  await assertFails(
+    currentRef.update({
+      earnings: [
+        {
+          id: "earn_1",
+          name: "Monto fijo",
+          type: "fixed",
+          amount: 100,
+          quantity: 0,
+          rate: 0,
+          subItems: [
+            {
+              id: "esub_1",
+              name: "Base",
+              calcMode: "fixed",
+              amount: 100,
+              quantity: 0,
+              rate: 0,
+              refId: "",
+              refOp: "mul",
+              refVal: 0,
+              formula: "",
+              baremoMode: "mul",
+            },
+          ],
+        },
+      ],
+      updatedAt: new Date(Date.now() - 700),
+    })
+  );
+
+  // Also verify household financeConfigs create + update with baremoGeneral & subItems succeeds
+  const HH_CODE = "HOGAR-BAR1";
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("profile").doc("settings").set({
+      userId: ALICE_UID,
+      householdCode: HH_CODE,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  const hhCfgRef = aliceDb.collection("households").doc(HH_CODE).collection("financeConfigs").doc("current");
+  await assertSucceeds(hhCfgRef.set(payload));
+  await assertSucceeds(
+    hhCfgRef.update({
+      baremoGeneral: 1.5,
+      earnings: payload.earnings,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+});
+
 
 
