@@ -8148,6 +8148,7 @@
           deductionsExpanded: false,
           partnersExpanded: false,
           payslipsExpanded: false,
+          payslipAveragesExpanded: true,
           expandedPayslipIds: {},
           showBrackets: false,
           payersMode: 'ONE_PAYER',
@@ -9678,6 +9679,7 @@
           deductionsExpanded: Boolean(src.deductionsExpanded),
           partnersExpanded: Boolean(src.partnersExpanded),
           payslipsExpanded: Boolean(src.payslipsExpanded),
+          payslipAveragesExpanded: src.payslipAveragesExpanded !== false,
           showBrackets: Boolean(src.showBrackets),
           debtsExpanded: src.debtsExpanded !== false,
           debtSortMode: String(src.debtSortMode || def.debtSortMode).slice(0, 24),
@@ -15752,6 +15754,7 @@
       function renderPayslipsTab() {
         const container = document.getElementById('tab-nominas');
         const rec = calculateIrpfRecommendation(payslips, uiPrefs.payersMode, uiPrefs.annualPeriodsOverride, taxRules);
+        const avgSummary = computePayslipAveragesSummary(payslips, payslipBreakdowns);
         const isAnalyzing = payslipAnalysisState.status === 'analyzing';
         const isAuditing = aiAuditState.status === 'loading';
 
@@ -15818,6 +15821,8 @@
                 ${aiAuditState.report ? buildAiAuditReportHtml(aiAuditState.report) : ''}
               </div>
             </div>
+
+            ${avgSummary ? buildPayslipAveragesHtml(avgSummary) : ''}
 
             <!-- REGISTERED PAYSLIPS LIST (COLLAPSIBLE) -->
             <div class="card">
@@ -15901,7 +15906,470 @@
           </div>
         `;
 
-        bindPayslipsEvents(rec);
+        bindPayslipsEvents(rec, avgSummary);
+      }
+
+      function computePayslipAveragesSummary(payslipsList, breakdownsMap) {
+        const list = Array.isArray(payslipsList) ? payslipsList : [];
+        if (list.length === 0) return null;
+
+        let allGrossSum = 0;
+        let allNetSum = 0;
+        let allIrpfAmtSum = 0;
+        let allSsSum = 0;
+        let allIrpfRateSum = 0;
+        let count12 = 0;
+        let count14 = 0;
+
+        let analyzedCount = 0;
+        let sumBase = 0;
+        let sumComp = 0;
+        let sumInc = 0;
+        let sumNoct = 0;
+        let sumDiasNoct = 0;
+        let sumRateNoct = 0;
+        let rateNoctSamples = 0;
+        let sumFest = 0;
+        let sumDiasFest = 0;
+        let sumRateFest = 0;
+        let rateFestSamples = 0;
+        let sumOtros = 0;
+        let sumGrossA = 0;
+        let sumNetA = 0;
+        let sumIrpfAmtA = 0;
+        let sumSsA = 0;
+        let sumIrpfRateA = 0;
+
+        const monthsWith = { base: 0, complementos: 0, incentivos: 0, nocturnidad: 0, festivos: 0, otros: 0 };
+
+        list.forEach(p => {
+          const gross = clamp(Number(p.grossSalary) || 0, 0, 1e6);
+          const net = clamp(Number(p.netSalary) || 0, 0, 1e6);
+          const irpfAmt = clamp(Number(p.irpfWithheldAmount) || 0, 0, 1e6);
+          const ssAmt = clamp(Number(p.socialSecurityAmount) || 0, 0, 1e6);
+          const irpfRate = clamp(Number(p.irpfRateApplied) || 0, 0, 100);
+          const per = Number(p.payPeriodsPerYear) === 14 ? 14 : 12;
+          if (per === 14) count14++;
+          else count12++;
+
+          allGrossSum += gross;
+          allNetSum += net;
+          allIrpfAmtSum += irpfAmt;
+          allSsSum += ssAmt;
+          allIrpfRateSum += irpfRate;
+
+          const bd = (breakdownsMap && p.id && breakdownsMap[p.id] && typeof breakdownsMap[p.id] === 'object')
+            ? breakdownsMap[p.id]
+            : null;
+          if (!bd) return;
+
+          const base = clamp(round2(Number(bd.salarioBase) || 0), 0, 1e6);
+          const comp = clamp(round2(Number(bd.complementos) || 0), 0, 1e6);
+          const inc = clamp(round2(Number(bd.incentivos) || 0), 0, 1e6);
+          const diasNoct = clamp(round2(Number(bd.diasNocturnidad) || 0), 0, 365);
+          const rateNoctRaw = clamp(round2(Number(bd.valorNocturnidad) || 0), 0, 1e5);
+          let totalNoct = clamp(round2(Number(bd.totalNocturnidad) || 0), 0, 1e6);
+          if (totalNoct <= 0 && diasNoct > 0 && rateNoctRaw > 0) totalNoct = round2(diasNoct * rateNoctRaw);
+          const diasFest = clamp(round2(Number(bd.diasFestivos) || 0), 0, 365);
+          const rateFestRaw = clamp(round2(Number(bd.valorFestivos) || 0), 0, 1e5);
+          let totalFest = clamp(round2(Number(bd.totalFestivos) || 0), 0, 1e6);
+          if (totalFest <= 0 && diasFest > 0 && rateFestRaw > 0) totalFest = round2(diasFest * rateFestRaw);
+
+          const itemsSum = round2(base + comp + inc + totalNoct + totalFest);
+          if (itemsSum <= 0 && gross > 0) return;
+
+          const otros = gross - itemsSum > 1 ? round2(gross - itemsSum) : 0;
+
+          analyzedCount++;
+          sumBase += base;
+          sumComp += comp;
+          sumInc += inc;
+          sumNoct += totalNoct;
+          sumDiasNoct += diasNoct;
+          if (rateNoctRaw > 0) { sumRateNoct += rateNoctRaw; rateNoctSamples++; }
+          sumFest += totalFest;
+          sumDiasFest += diasFest;
+          if (rateFestRaw > 0) { sumRateFest += rateFestRaw; rateFestSamples++; }
+          sumOtros += otros;
+          sumGrossA += gross;
+          sumNetA += net;
+          sumIrpfAmtA += irpfAmt;
+          sumSsA += ssAmt;
+          sumIrpfRateA += irpfRate;
+
+          if (base > 0.005) monthsWith.base++;
+          if (comp > 0.005) monthsWith.complementos++;
+          if (inc > 0.005) monthsWith.incentivos++;
+          if (totalNoct > 0.005) monthsWith.nocturnidad++;
+          if (totalFest > 0.005) monthsWith.festivos++;
+          if (otros > 0.005) monthsWith.otros++;
+        });
+
+        const totalCount = list.length;
+        const periods = uiPrefs.annualPeriodsOverride === 14
+          ? 14
+          : (uiPrefs.annualPeriodsOverride === 12 ? 12 : (count14 > count12 ? 14 : 12));
+
+        const allAvgGross = round2(allGrossSum / totalCount);
+        const allAvgNet = round2(allNetSum / totalCount);
+        const allAvgIrpfAmt = round2(allIrpfAmtSum / totalCount);
+        const allAvgSsAmt = round2(allSsSum / totalCount);
+        const allAvgIrpfPct = allGrossSum > 0 ? round2((allIrpfAmtSum / allGrossSum) * 100) : round2(allIrpfRateSum / totalCount);
+        const allAvgSsPct = allGrossSum > 0 ? round2((allSsSum / allGrossSum) * 100) : 0;
+
+        if (analyzedCount === 0) {
+          return {
+            totalCount,
+            analyzedCount: 0,
+            missingBreakdownCount: totalCount,
+            periods,
+            allAvgGross,
+            allAvgNet,
+            allAvgIrpfAmt,
+            allAvgSsAmt,
+            allAvgIrpfPct,
+            allAvgSsPct
+          };
+        }
+
+        const avgBase = round2(sumBase / analyzedCount);
+        const avgComplementos = round2(sumComp / analyzedCount);
+        const avgFixedTotal = round2(avgBase + avgComplementos);
+        const avgIncentivos = round2(sumInc / analyzedCount);
+        const avgTotalNoct = round2(sumNoct / analyzedCount);
+        const avgDiasNoct = round2(sumDiasNoct / analyzedCount);
+        const avgRateNoct = sumDiasNoct > 0
+          ? round2(sumNoct / sumDiasNoct)
+          : (rateNoctSamples > 0 ? round2(sumRateNoct / rateNoctSamples) : 0);
+        const avgTotalFest = round2(sumFest / analyzedCount);
+        const avgDiasFest = round2(sumDiasFest / analyzedCount);
+        const avgRateFest = sumDiasFest > 0
+          ? round2(sumFest / sumDiasFest)
+          : (rateFestSamples > 0 ? round2(sumRateFest / rateFestSamples) : 0);
+        const avgOtros = round2(sumOtros / analyzedCount);
+        const avgVariableTotal = round2(avgIncentivos + avgTotalNoct + avgTotalFest + avgOtros);
+        const avgItemsTotal = round2(avgFixedTotal + avgVariableTotal);
+        const avgGrossAnalyzed = round2(sumGrossA / analyzedCount);
+        const avgNetAnalyzed = round2(sumNetA / analyzedCount);
+        const avgIrpfPct = sumGrossA > 0 ? round2((sumIrpfAmtA / sumGrossA) * 100) : round2(sumIrpfRateA / analyzedCount);
+        const avgSsPct = sumGrossA > 0 ? round2((sumSsA / sumGrossA) * 100) : allAvgSsPct;
+
+        const fixedPct = avgItemsTotal > 0 ? Math.round((avgFixedTotal / avgItemsTotal) * 100) : 0;
+        const varPct = avgItemsTotal > 0 ? Math.max(0, 100 - fixedPct) : 0;
+
+        // Annual projection mirrors Simulator formula: fixed × periods (12/14), variable monthly avg × 12
+        const annBase = round2(avgBase * periods);
+        const annComp = round2(avgComplementos * periods);
+        const annFixed = round2(annBase + annComp);
+        const annInc = round2(avgIncentivos * 12);
+        const annNoct = avgDiasNoct > 0 && avgRateNoct > 0 ? round2(avgDiasNoct * avgRateNoct * 12) : round2(avgTotalNoct * 12);
+        const annFest = avgDiasFest > 0 && avgRateFest > 0 ? round2(avgDiasFest * avgRateFest * 12) : round2(avgTotalFest * 12);
+        const annOtros = round2(avgOtros * 12);
+        const annVariable = round2(annInc + annNoct + annFest + annOtros);
+
+        return {
+          totalCount,
+          analyzedCount,
+          missingBreakdownCount: totalCount - analyzedCount,
+          periods,
+          allAvgGross,
+          allAvgNet,
+          allAvgIrpfAmt,
+          allAvgSsAmt,
+          allAvgIrpfPct,
+          allAvgSsPct,
+          avgBase,
+          avgComplementos,
+          avgFixedTotal,
+          avgIncentivos,
+          avgTotalNoct,
+          avgDiasNoct,
+          avgRateNoct,
+          avgTotalFest,
+          avgDiasFest,
+          avgRateFest,
+          avgOtros,
+          avgVariableTotal,
+          avgItemsTotal,
+          avgGrossAnalyzed,
+          avgNetAnalyzed,
+          avgIrpfPct,
+          avgSsPct,
+          fixedPct,
+          varPct,
+          monthsWith,
+          annualProjection: {
+            base: annBase,
+            complementos: annComp,
+            fixed: annFixed,
+            incentivos: annInc,
+            nocturnidad: annNoct,
+            festivos: annFest,
+            otros: annOtros,
+            variable: annVariable,
+            total: round2(annFixed + annVariable)
+          }
+        };
+      }
+
+      function buildPayslipAveragesHtml(avg) {
+        if (!avg) return '';
+        const isOpen = uiPrefs.payslipAveragesExpanded !== false;
+        const headerVal = avg.analyzedCount > 0 ? `${formatEuro(avg.avgGrossAnalyzed)}/mes` : `${formatEuro(avg.allAvgGross)}/mes`;
+        const fmtUnits = n => (Number(n) || 0).toLocaleString('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+        let bodyHtml = '';
+        if (avg.analyzedCount > 0) {
+          bodyHtml = `
+            <div style="font-size:0.78rem;color:var(--text-muted);line-height:1.4">
+              Promedio mensual basado en <strong>${avg.analyzedCount}</strong> ${avg.analyzedCount === 1 ? 'nómina con desglose' : 'nóminas con desglose'}${avg.missingBreakdownCount > 0 ? ` (de ${avg.totalCount} guardadas)` : ''} · Proyección anual con <strong>${avg.periods} pagas</strong> en fijos y 12 meses en variables.
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--text-muted);gap:8px;flex-wrap:wrap">
+                <span>Fijo <strong class="tabular" style="color:var(--primary)">${avg.fixedPct}%</strong> · ${formatEuro(avg.avgFixedTotal)}/mes</span>
+                <span>Variable <strong class="tabular" style="color:var(--violet)">${avg.varPct}%</strong> · ${formatEuro(avg.avgVariableTotal)}/mes</span>
+              </div>
+              <div style="height:8px;border-radius:999px;overflow:hidden;display:flex;background:var(--bg-subtle);border:1px solid var(--border)">
+                <div style="width:${avg.fixedPct}%;background:var(--primary);transition:width 0.25s"></div>
+                <div style="width:${avg.varPct}%;background:var(--violet);transition:width 0.25s"></div>
+              </div>
+            </div>
+
+            <div class="ai-extract-grid">
+              <div class="ai-stat-tile" style="border-color:color-mix(in srgb, var(--primary) 35%, var(--border))">
+                <div class="stat-label">Montos fijos</div>
+                <div class="stat-value tabular" style="color:var(--primary)">${formatEuro(avg.avgFixedTotal)}</div>
+                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">Base + Compl. · ${formatEuro(avg.annualProjection.fixed)}/año</div>
+              </div>
+              <div class="ai-stat-tile">
+                <div class="stat-label">Salario base</div>
+                <div class="stat-value tabular">${formatEuro(avg.avgBase)}</div>
+                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${formatEuro(avg.annualProjection.base)}/año (${avg.periods}p)</div>
+              </div>
+              <div class="ai-stat-tile">
+                <div class="stat-label">Complementos fijos</div>
+                <div class="stat-value tabular">${formatEuro(avg.avgComplementos)}</div>
+                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${formatEuro(avg.annualProjection.complementos)}/año (${avg.periods}p)</div>
+              </div>
+              <div class="ai-stat-tile">
+                <div class="stat-label">Incentivos / Otros</div>
+                <div class="stat-value tabular">${formatEuro(avg.avgIncentivos)}</div>
+                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${formatEuro(avg.annualProjection.incentivos)}/año · ${avg.monthsWith.incentivos}/${avg.analyzedCount} nóm.</div>
+              </div>
+              <div class="ai-stat-tile">
+                <div class="stat-label">Nocturnidad</div>
+                <div class="stat-value tabular">${formatEuro(avg.avgTotalNoct)}</div>
+                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${avg.avgDiasNoct > 0 ? `${fmtUnits(avg.avgDiasNoct)} u/mes · ${formatEuro(avg.avgRateNoct)}/u` : `${avg.monthsWith.nocturnidad}/${avg.analyzedCount} nóm.`}</div>
+              </div>
+              <div class="ai-stat-tile">
+                <div class="stat-label">Festivos</div>
+                <div class="stat-value tabular">${formatEuro(avg.avgTotalFest)}</div>
+                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${avg.avgDiasFest > 0 ? `${fmtUnits(avg.avgDiasFest)} u/mes · ${formatEuro(avg.avgRateFest)}/u` : `${avg.monthsWith.festivos}/${avg.analyzedCount} nóm.`}</div>
+              </div>
+              ${avg.avgOtros > 0.005 ? `
+                <div class="ai-stat-tile">
+                  <div class="stat-label">Otros devengos</div>
+                  <div class="stat-value tabular">${formatEuro(avg.avgOtros)}</div>
+                  <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${formatEuro(avg.annualProjection.otros)}/año · ${avg.monthsWith.otros}/${avg.analyzedCount} nóm.</div>
+                </div>
+              ` : ''}
+              <div class="ai-stat-tile">
+                <div class="stat-label">Bruto medio</div>
+                <div class="stat-value tabular">${formatEuro(avg.avgGrossAnalyzed)}</div>
+                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${formatEuro(avg.annualProjection.total)}/año est.</div>
+              </div>
+              <div class="ai-stat-tile">
+                <div class="stat-label">Neto medio</div>
+                <div class="stat-value tabular" style="color:var(--secondary)">${formatEuro(avg.avgNetAnalyzed)}</div>
+                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">IRPF ${formatPercent(avg.avgIrpfPct)}% · SS ${formatPercent(avg.avgSsPct)}%</div>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-emerald" id="btn-apply-avg-to-sim" type="button" style="flex:1;min-width:200px;min-height:48px">
+                <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+                Usar promedios en Simulador
+              </button>
+              <button class="btn btn-tonal" id="btn-copy-avg-summary" type="button" style="min-height:48px">
+                Copiar resumen
+              </button>
+            </div>
+
+            ${avg.missingBreakdownCount > 0 ? `
+              <div style="font-size:0.74rem;color:var(--text-muted);line-height:1.4;background:var(--bg-subtle);border:1px solid var(--border);border-radius:10px;padding:8px 10px">
+                ${avg.missingBreakdownCount} ${avg.missingBreakdownCount === 1 ? 'nómina guardada no tiene' : 'nóminas guardadas no tienen'} desglose por concepto (manual sin detalle). Edítala o súbela en PDF/foto para incluirla en estos promedios.
+              </div>
+            ` : ''}
+          `;
+        } else {
+          bodyHtml = `
+            <div style="font-size:0.8rem;color:var(--text-muted);line-height:1.4">
+              Promedio general de <strong>${avg.totalCount}</strong> ${avg.totalCount === 1 ? 'nómina guardada' : 'nóminas guardadas'}. Sube PDF/foto o pulsa <strong>Editar</strong> en una nómina para añadir su desglose (salario base, complementos fijos, incentivos, nocturnidad y festivos).
+            </div>
+            <div class="ai-extract-grid">
+              <div class="ai-stat-tile"><div class="stat-label">Bruto medio</div><div class="stat-value tabular">${formatEuro(avg.allAvgGross)}</div></div>
+              <div class="ai-stat-tile"><div class="stat-label">IRPF (${formatPercent(avg.allAvgIrpfPct)}%)</div><div class="stat-value tabular" style="color:var(--rose)">${formatEuro(avg.allAvgIrpfAmt)}</div></div>
+              <div class="ai-stat-tile"><div class="stat-label">Seg. Social (${formatPercent(avg.allAvgSsPct)}%)</div><div class="stat-value tabular" style="color:var(--text-muted)">${formatEuro(avg.allAvgSsAmt)}</div></div>
+              <div class="ai-stat-tile"><div class="stat-label">Neto medio</div><div class="stat-value tabular" style="color:var(--secondary)">${formatEuro(avg.allAvgNet)}</div></div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="card">
+            <div class="card-header collapsible ${isOpen ? 'open' : ''}" id="toggle-payslip-averages">
+              <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
+                <div class="card-header-title">Promedios por concepto</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="header-inline-total muted tabular">${esc(headerVal)}</span>
+                <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
+                  <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
+                </svg>
+              </div>
+            </div>
+            <div class="accordion-body ${isOpen ? '' : 'is-collapsed'}" id="payslip-averages-collapse">
+              <div class="accordion-inner">
+                <div class="card-body">
+                  ${bodyHtml}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function applyPayslipAveragesToSimulator(avg) {
+        if (!avg || avg.analyzedCount === 0) {
+          showToast('Necesitas al menos una nómina con desglose por concepto');
+          return false;
+        }
+        const periods = avg.periods === 14 ? 14 : 12;
+        const items = [];
+        if (avg.avgBase > 0.005) {
+          items.push(defaultSimulatorItem({
+            name: 'Salario base (promedio)',
+            kind: 'fixed',
+            mode: 'monthly',
+            amount: avg.avgBase,
+            periods
+          }));
+        }
+        if (avg.avgComplementos > 0.005) {
+          items.push(defaultSimulatorItem({
+            name: 'Complementos fijos (promedio)',
+            kind: 'fixed',
+            mode: 'monthly',
+            amount: avg.avgComplementos,
+            periods
+          }));
+        }
+        if (avg.avgIncentivos > 0.005) {
+          items.push(defaultSimulatorItem({
+            name: 'Incentivos / Otros (promedio)',
+            kind: 'variable',
+            mode: 'monthly',
+            amount: avg.avgIncentivos,
+            periods: 12
+          }));
+        }
+        if (avg.avgTotalNoct > 0.005) {
+          if (avg.avgDiasNoct > 0 && avg.avgRateNoct > 0) {
+            items.push(defaultSimulatorItem({
+              name: 'Nocturnidad (promedio)',
+              kind: 'variable',
+              mode: 'qty_monthly',
+              quantity: avg.avgDiasNoct,
+              rate: avg.avgRateNoct
+            }));
+          } else {
+            items.push(defaultSimulatorItem({
+              name: 'Nocturnidad (promedio)',
+              kind: 'variable',
+              mode: 'monthly',
+              amount: avg.avgTotalNoct,
+              periods: 12
+            }));
+          }
+        }
+        if (avg.avgTotalFest > 0.005) {
+          if (avg.avgDiasFest > 0 && avg.avgRateFest > 0) {
+            items.push(defaultSimulatorItem({
+              name: 'Festivos (promedio)',
+              kind: 'variable',
+              mode: 'qty_monthly',
+              quantity: avg.avgDiasFest,
+              rate: avg.avgRateFest
+            }));
+          } else {
+            items.push(defaultSimulatorItem({
+              name: 'Festivos (promedio)',
+              kind: 'variable',
+              mode: 'monthly',
+              amount: avg.avgTotalFest,
+              periods: 12
+            }));
+          }
+        }
+        if (avg.avgOtros > 0.005) {
+          items.push(defaultSimulatorItem({
+            name: 'Otros devengos (promedio)',
+            kind: 'variable',
+            mode: 'monthly',
+            amount: avg.avgOtros,
+            periods: 12
+          }));
+        }
+        if (items.length === 0) {
+          showToast('No se encontraron importes mayores a 0 € en el desglose');
+          return false;
+        }
+
+        simulatorState.currentItems = items;
+        simulatorState.currentUseBreakdown = true;
+        simulatorState.currentPeriods = periods;
+        simulatorState.currentGrossAnnual = computeSimulatorBreakdownTotals(items).total;
+        if (avg.avgSsPct > 0) {
+          simulatorState.currentSsPct = round2(clamp(avg.avgSsPct, 0, 40));
+          simulatorState.offerSsPct = simulatorState.currentSsPct;
+        }
+        if (simulatorState.offerGrossAnnual <= 0) {
+          simulatorState.offerGrossAnnual = simulatorState.currentGrossAnnual;
+        }
+        editingSimItemKey = null;
+        uiPrefs.simCurBreakdownExpanded = true;
+        saveUiPrefs();
+        saveSimulatorState();
+
+        const simVisible = getVisibleTabs().some(t => t.key === 'SIMULADOR');
+        if (simVisible) {
+          switchTab('SIMULADOR');
+          showToast(`Promedios de ${avg.analyzedCount} nómina(s) cargados en Simulador (${items.length} ítems)`);
+        } else {
+          showToast(`Promedios cargados en Simulador (${formatEuro(simulatorState.currentGrossAnnual)}/año)`);
+        }
+        return true;
+      }
+
+      function buildPayslipAveragesCopyText(avg) {
+        if (!avg || avg.analyzedCount === 0) return '';
+        const fmtU = n => (Number(n) || 0).toLocaleString('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        const lines = [
+          `Promedios de nóminas (${avg.analyzedCount} con desglose):`,
+          `- Montos fijos: ${formatEuro(avg.avgFixedTotal)}/mes (${formatEuro(avg.annualProjection.fixed)}/año, ${avg.periods} pagas)`,
+          `  · Salario base: ${formatEuro(avg.avgBase)}/mes`,
+          `  · Complementos fijos: ${formatEuro(avg.avgComplementos)}/mes`,
+          `- Incentivos / Otros: ${formatEuro(avg.avgIncentivos)}/mes (${formatEuro(avg.annualProjection.incentivos)}/año)`,
+          `- Nocturnidad: ${formatEuro(avg.avgTotalNoct)}/mes${avg.avgDiasNoct > 0 ? ` (${fmtU(avg.avgDiasNoct)} u/mes · ${formatEuro(avg.avgRateNoct)}/u)` : ''}`,
+          `- Festivos: ${formatEuro(avg.avgTotalFest)}/mes${avg.avgDiasFest > 0 ? ` (${fmtU(avg.avgDiasFest)} u/mes · ${formatEuro(avg.avgRateFest)}/u)` : ''}`
+        ];
+        if (avg.avgOtros > 0.005) {
+          lines.push(`- Otros devengos: ${formatEuro(avg.avgOtros)}/mes (${formatEuro(avg.annualProjection.otros)}/año)`);
+        }
+        lines.push(`- Bruto medio: ${formatEuro(avg.avgGrossAnalyzed)}/mes · Proyección anual: ${formatEuro(avg.annualProjection.total)}`);
+        lines.push(`- Neto medio: ${formatEuro(avg.avgNetAnalyzed)}/mes · IRPF ${formatPercent(avg.avgIrpfPct)}% · SS ${formatPercent(avg.avgSsPct)}%`);
+        return lines.join('\n');
       }
 
       function buildAiExtractionHtml(ext) {
@@ -16170,7 +16638,36 @@
         `;
       }
 
-      function bindPayslipsEvents(rec) {
+      function bindPayslipsEvents(rec, avgSummary = null) {
+        const toggleAvgBtn = document.getElementById('toggle-payslip-averages');
+        if (toggleAvgBtn) {
+          toggleAvgBtn.onclick = () => {
+            uiPrefs.payslipAveragesExpanded = !(uiPrefs.payslipAveragesExpanded !== false);
+            saveUiPrefs();
+            toggleAvgBtn.classList.toggle('open', uiPrefs.payslipAveragesExpanded);
+            document.getElementById('payslip-averages-collapse')?.classList.toggle('is-collapsed', !uiPrefs.payslipAveragesExpanded);
+          };
+        }
+
+        const applyAvgSimBtn = document.getElementById('btn-apply-avg-to-sim');
+        if (applyAvgSimBtn && avgSummary) {
+          applyAvgSimBtn.onclick = () => applyPayslipAveragesToSimulator(avgSummary);
+        }
+
+        const copyAvgBtn = document.getElementById('btn-copy-avg-summary');
+        if (copyAvgBtn && avgSummary) {
+          copyAvgBtn.onclick = async () => {
+            const text = buildPayslipAveragesCopyText(avgSummary);
+            if (!text) return;
+            try {
+              await navigator.clipboard.writeText(text);
+              showToast('Resumen de promedios copiado al portapapeles');
+            } catch (_) {
+              showToast('No se pudo copiar automáticamente');
+            }
+          };
+        }
+
         document.getElementById('btn-upload-payslip').onclick = () => {
           if (!(customization.geminiApiKey || '').trim()) {
             showToast('Configura tu API Key de Google AI Studio en Ajustes y personalización (menú ⋮)');
@@ -16388,6 +16885,17 @@
         let draftNet = existing ? String(existing.netSalary ?? '') : '';
         let draftNotes = existing ? (existing.notes || '') : '';
         let netManuallyEdited = isEdit;
+        const existingBd = (existing?.id && payslipBreakdowns[existing.id]) ? payslipBreakdowns[existing.id] : null;
+        let draftBdBase = existingBd ? String(existingBd.salarioBase ?? '') : '';
+        let draftBdComp = existingBd ? String(existingBd.complementos ?? '') : '';
+        let draftBdInc = existingBd ? String(existingBd.incentivos ?? '') : '';
+        let draftBdNoctDays = existingBd ? String(existingBd.diasNocturnidad ?? '') : '';
+        let draftBdNoctRate = existingBd ? String(existingBd.valorNocturnidad ?? '') : '';
+        let draftBdNoctTotal = existingBd ? String(existingBd.totalNocturnidad ?? '') : '';
+        let draftBdFestDays = existingBd ? String(existingBd.diasFestivos ?? '') : '';
+        let draftBdFestRate = existingBd ? String(existingBd.valorFestivos ?? '') : '';
+        let draftBdFestTotal = existingBd ? String(existingBd.totalFestivos ?? '') : '';
+        let bdEdited = false;
 
         const root = document.getElementById('modal-root');
 
@@ -16463,6 +16971,56 @@
                   <input class="input" id="manual-pay-notes" type="text" maxlength="500" value="${esc(draftNotes)}" placeholder="Ej. Paga normal, bonus, empresa..." />
                 </div>
 
+                <details ${existingBd ? 'open' : ''} style="border:1px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg-subtle)">
+                  <summary style="cursor:pointer;font-size:0.82rem;font-weight:700;color:var(--text-main);min-height:32px;display:flex;align-items:center">
+                    Desglose por concepto (opcional · para promedios)
+                  </summary>
+                  <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                      <div class="field-group">
+                        <label class="field-label" for="manual-bd-base">Salario base (€)</label>
+                        <input class="input tabular" id="manual-bd-base" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(draftBdBase)}" placeholder="0,00" />
+                      </div>
+                      <div class="field-group">
+                        <label class="field-label" for="manual-bd-comp">Complementos fijos (€)</label>
+                        <input class="input tabular" id="manual-bd-comp" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(draftBdComp)}" placeholder="0,00" />
+                      </div>
+                    </div>
+                    <div class="field-group">
+                      <label class="field-label" for="manual-bd-inc">Incentivos / Otros (€)</label>
+                      <input class="input tabular" id="manual-bd-inc" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(draftBdInc)}" placeholder="0,00" />
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+                      <div class="field-group">
+                        <label class="field-label" for="manual-bd-noct-d">Noct. (d/h)</label>
+                        <input class="input tabular" id="manual-bd-noct-d" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(draftBdNoctDays)}" placeholder="0" />
+                      </div>
+                      <div class="field-group">
+                        <label class="field-label" for="manual-bd-noct-r">€/u</label>
+                        <input class="input tabular" id="manual-bd-noct-r" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(draftBdNoctRate)}" placeholder="0,00" />
+                      </div>
+                      <div class="field-group">
+                        <label class="field-label" for="manual-bd-noct-t">Total (€)</label>
+                        <input class="input tabular" id="manual-bd-noct-t" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(draftBdNoctTotal)}" placeholder="0,00" />
+                      </div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+                      <div class="field-group">
+                        <label class="field-label" for="manual-bd-fest-d">Fest. (d/h)</label>
+                        <input class="input tabular" id="manual-bd-fest-d" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(draftBdFestDays)}" placeholder="0" />
+                      </div>
+                      <div class="field-group">
+                        <label class="field-label" for="manual-bd-fest-r">€/u</label>
+                        <input class="input tabular" id="manual-bd-fest-r" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(draftBdFestRate)}" placeholder="0,00" />
+                      </div>
+                      <div class="field-group">
+                        <label class="field-label" for="manual-bd-fest-t">Total (€)</label>
+                        <input class="input tabular" id="manual-bd-fest-t" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(draftBdFestTotal)}" placeholder="0,00" />
+                      </div>
+                    </div>
+                  </div>
+                </details>
+
                 <div class="modal-actions">
                   <button class="btn btn-ghost" type="button" id="m-cancel" style="min-height:44px">Cancelar</button>
                   <button class="btn btn-primary" type="button" id="m-ok" style="min-height:44px">${isEdit ? 'Guardar cambios' : 'Guardar nómina'}</button>
@@ -16481,6 +17039,60 @@
 
           periodInput.oninput = () => { draftPeriod = periodInput.value; };
           notesInput.oninput = () => { draftNotes = notesInput.value; };
+
+          const bindBdInput = (id, setter) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.oninput = () => {
+              bdEdited = true;
+              setter(el.value);
+            };
+          };
+          bindBdInput('manual-bd-base', v => { draftBdBase = v; });
+          bindBdInput('manual-bd-comp', v => { draftBdComp = v; });
+          bindBdInput('manual-bd-inc', v => { draftBdInc = v; });
+          bindBdInput('manual-bd-noct-d', v => {
+            draftBdNoctDays = v;
+            const d = clamp(parseNum(v), 0, 365);
+            const r = clamp(parseNum(draftBdNoctRate), 0, 1e5);
+            if (d > 0 && r > 0) {
+              draftBdNoctTotal = String(round2(d * r));
+              const tEl = document.getElementById('manual-bd-noct-t');
+              if (tEl) tEl.value = draftBdNoctTotal;
+            }
+          });
+          bindBdInput('manual-bd-noct-r', v => {
+            draftBdNoctRate = v;
+            const d = clamp(parseNum(draftBdNoctDays), 0, 365);
+            const r = clamp(parseNum(v), 0, 1e5);
+            if (d > 0 && r > 0) {
+              draftBdNoctTotal = String(round2(d * r));
+              const tEl = document.getElementById('manual-bd-noct-t');
+              if (tEl) tEl.value = draftBdNoctTotal;
+            }
+          });
+          bindBdInput('manual-bd-noct-t', v => { draftBdNoctTotal = v; });
+          bindBdInput('manual-bd-fest-d', v => {
+            draftBdFestDays = v;
+            const d = clamp(parseNum(v), 0, 365);
+            const r = clamp(parseNum(draftBdFestRate), 0, 1e5);
+            if (d > 0 && r > 0) {
+              draftBdFestTotal = String(round2(d * r));
+              const tEl = document.getElementById('manual-bd-fest-t');
+              if (tEl) tEl.value = draftBdFestTotal;
+            }
+          });
+          bindBdInput('manual-bd-fest-r', v => {
+            draftBdFestRate = v;
+            const d = clamp(parseNum(draftBdFestDays), 0, 365);
+            const r = clamp(parseNum(v), 0, 1e5);
+            if (d > 0 && r > 0) {
+              draftBdFestTotal = String(round2(d * r));
+              const tEl = document.getElementById('manual-bd-fest-t');
+              if (tEl) tEl.value = draftBdFestTotal;
+            }
+          });
+          bindBdInput('manual-bd-fest-t', v => { draftBdFestTotal = v; });
 
           document.querySelectorAll('[data-manual-periods]').forEach(btn => {
             btn.onclick = () => {
@@ -16621,6 +17233,38 @@
             } else {
               payslips.unshift(record);
             }
+            if (bdEdited) {
+              const bdBase = clamp(round2(parseNum(draftBdBase)), 0, 1e6);
+              const bdComp = clamp(round2(parseNum(draftBdComp)), 0, 1e6);
+              const bdInc = clamp(round2(parseNum(draftBdInc)), 0, 1e6);
+              const bdND = clamp(round2(parseNum(draftBdNoctDays)), 0, 365);
+              let bdNR = clamp(round2(parseNum(draftBdNoctRate)), 0, 1e5);
+              let bdNT = clamp(round2(parseNum(draftBdNoctTotal)), 0, 1e6);
+              if (bdNT <= 0 && bdND > 0 && bdNR > 0) bdNT = round2(bdND * bdNR);
+              else if (bdNR <= 0 && bdND > 0 && bdNT > 0) bdNR = round2(bdNT / bdND);
+              const bdFD = clamp(round2(parseNum(draftBdFestDays)), 0, 365);
+              let bdFR = clamp(round2(parseNum(draftBdFestRate)), 0, 1e5);
+              let bdFT = clamp(round2(parseNum(draftBdFestTotal)), 0, 1e6);
+              if (bdFT <= 0 && bdFD > 0 && bdFR > 0) bdFT = round2(bdFD * bdFR);
+              else if (bdFR <= 0 && bdFD > 0 && bdFT > 0) bdFR = round2(bdFT / bdFD);
+              if (bdBase + bdComp + bdInc + bdNT + bdFT > 0) {
+                payslipBreakdowns[record.id] = {
+                  salarioBase: bdBase,
+                  complementos: bdComp,
+                  diasNocturnidad: bdND,
+                  valorNocturnidad: bdNR,
+                  totalNocturnidad: bdNT,
+                  diasFestivos: bdFD,
+                  valorFestivos: bdFR,
+                  totalFestivos: bdFT,
+                  incentivos: bdInc,
+                  baseCotizacion: existingBd?.baseCotizacion || 0
+                };
+              } else if (payslipBreakdowns[record.id]) {
+                delete payslipBreakdowns[record.id];
+              }
+              savePayslipBreakdowns();
+            }
             uiPrefs.payslipsExpanded = true;
             if (!uiPrefs.expandedPayslipIds || typeof uiPrefs.expandedPayslipIds !== 'object') uiPrefs.expandedPayslipIds = {};
             uiPrefs.expandedPayslipIds[record.id] = true;
@@ -16742,15 +17386,27 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con estos campos exactos:
               createdAtMillis: Date.now()
             };
 
+            const diasNoct = clamp(round2(Number(parsed.diasNocturnidad) || 0), 0, 365);
+            let valNoct = clamp(round2(Number(parsed.valorNocturnidad) || 0), 0, 1e5);
+            let totNoct = clamp(round2(Number(parsed.totalNocturnidad) || 0), 0, 1e6);
+            if (totNoct <= 0 && diasNoct > 0 && valNoct > 0) totNoct = round2(diasNoct * valNoct);
+            else if (valNoct <= 0 && diasNoct > 0 && totNoct > 0) valNoct = round2(totNoct / diasNoct);
+
+            const diasFest = clamp(round2(Number(parsed.diasFestivos) || 0), 0, 365);
+            let valFest = clamp(round2(Number(parsed.valorFestivos) || 0), 0, 1e5);
+            let totFest = clamp(round2(Number(parsed.totalFestivos) || 0), 0, 1e6);
+            if (totFest <= 0 && diasFest > 0 && valFest > 0) totFest = round2(diasFest * valFest);
+            else if (valFest <= 0 && diasFest > 0 && totFest > 0) valFest = round2(totFest / diasFest);
+
             const breakdown = {
               salarioBase: clamp(round2(Number(parsed.salarioBase) || 0), 0, 1e6),
               complementos: clamp(round2(Number(parsed.complementos) || 0), 0, 1e6),
-              diasNocturnidad: Math.round(clamp(Number(parsed.diasNocturnidad) || 0, 0, 365)),
-              valorNocturnidad: clamp(round2(Number(parsed.valorNocturnidad) || 0), 0, 1e5),
-              totalNocturnidad: clamp(round2(Number(parsed.totalNocturnidad) || 0), 0, 1e6),
-              diasFestivos: Math.round(clamp(Number(parsed.diasFestivos) || 0, 0, 365)),
-              valorFestivos: clamp(round2(Number(parsed.valorFestivos) || 0), 0, 1e5),
-              totalFestivos: clamp(round2(Number(parsed.totalFestivos) || 0), 0, 1e6),
+              diasNocturnidad: diasNoct,
+              valorNocturnidad: valNoct,
+              totalNocturnidad: totNoct,
+              diasFestivos: diasFest,
+              valorFestivos: valFest,
+              totalFestivos: totFest,
               incentivos: clamp(round2(Number(parsed.incentivos) || 0), 0, 1e6),
               baseCotizacion: clamp(round2(Number(parsed.baseCotizacion) || 0), 0, 1e6)
             };
@@ -16787,6 +17443,7 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con estos campos exactos:
           }
           payslipAnalysisState = { status: 'idle', completed: 0, total: 0, error: '' };
           uiPrefs.payslipsExpanded = true;
+          uiPrefs.payslipAveragesExpanded = true;
           saveUiPrefs();
           renderPayslipsTab();
           showToast(files.length === 1 ? 'Nómina extraída y auditada con IA' : `${files.length} nóminas analizadas y auditadas`);
@@ -16879,6 +17536,8 @@ Devuelve EXCLUSIVAMENTE JSON válido con:
           };
 
           aiAuditState = { status: 'done', error: '', report };
+          uiPrefs.payslipAveragesExpanded = true;
+          saveUiPrefs();
           saveAiAuditReport(report);
           renderPayslipsTab();
           showToast('Auditoría IRPF con IA completada');
