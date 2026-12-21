@@ -3642,6 +3642,206 @@
       background: var(--primary-tint);
     }
 
+    .sim-baremo-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.48rem 0.6rem;
+      border-radius: var(--radius-sm);
+      background: color-mix(in srgb, var(--primary) 6%, var(--bg-subtle));
+      border: 1px solid color-mix(in srgb, var(--primary) 20%, var(--border));
+      flex-wrap: wrap;
+    }
+
+    .sim-baremo-bar-label {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 120px;
+      flex: 1 1 130px;
+    }
+
+    .sim-baremo-bar-title {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .sim-baremo-bar-hint {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
+    .sim-baremo-bar-input {
+      width: 112px;
+      min-height: 36px;
+      padding: 0.28rem 0.5rem;
+      font-size: 0.82rem;
+    }
+
+    .sim-baremo-offer-box {
+      margin-top: 0.6rem;
+      padding: 0.6rem 0.68rem;
+      border-radius: var(--radius-sm);
+      background: color-mix(in srgb, var(--violet) 6%, var(--bg-subtle));
+      border: 1px solid color-mix(in srgb, var(--violet) 22%, var(--border));
+      display: flex;
+      flex-direction: column;
+      gap: 0.48rem;
+    }
+
+    .sim-baremo-offer-row {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .sim-baremo-field {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      flex: 1 1 105px;
+      min-width: 96px;
+    }
+
+    .sim-baremo-field label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .sim-baremo-field .input {
+      min-height: 38px;
+      padding: 0.3rem 0.5rem;
+      font-size: 0.83rem;
+    }
+
+    .sim-baremo-scale-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.73rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .sim-baremo-scale-check input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .sim-role-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      background: color-mix(in srgb, var(--primary) 13%, transparent);
+      color: var(--primary);
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+
+    .sim-role-pill.is-comp {
+      background: color-mix(in srgb, var(--secondary) 14%, transparent);
+      color: var(--secondary);
+    }
+
+    .sim-role-pill.is-formula {
+      background: color-mix(in srgb, var(--violet) 14%, transparent);
+      color: var(--violet);
+    }
+
+    .sim-bd-seg.wrap {
+      flex-wrap: wrap;
+      max-width: 100%;
+    }
+
+    .pay-avg-group {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--bg-card);
+    }
+
+    .pay-avg-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0.5rem 0.7rem;
+      background: color-mix(in srgb, var(--bg-subtle) 65%, var(--bg-card));
+      border-bottom: 1px solid var(--border);
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    .pay-avg-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pay-avg-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0.46rem 0.7rem;
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+    }
+
+    .pay-avg-row:last-child {
+      border-bottom: none;
+    }
+
+    .pay-avg-row-main {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .pay-avg-row-name {
+      font-size: 0.81rem;
+      font-weight: 600;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pay-avg-row-meta {
+      font-size: 0.69rem;
+      color: var(--text-muted);
+    }
+
+    .pay-avg-row-val {
+      text-align: right;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 1px;
+    }
+
+    .pay-avg-row-amt {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .pay-avg-row-ann {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
     /* Devengos sub-items & formula calculator */
     .earn-row-group + .earn-row-group {
       border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
@@ -8004,22 +8204,104 @@
         };
       }
 
+      const VALID_SIM_ITEM_MODES = ['annual', 'monthly', 'qty_monthly', 'qty_annual', 'baremo_ratio', 'extra_prorrateada'];
+      const VALID_SIM_ITEM_ROLES = ['none', 'anticipo', 'complemento'];
+
       function defaultSimulatorItem(partial = {}) {
-        const mode = ['annual', 'monthly', 'qty_monthly', 'qty_annual'].includes(partial.mode) ? partial.mode : 'annual';
+        const mode = VALID_SIM_ITEM_MODES.includes(partial.mode) ? partial.mode : 'annual';
+        const simRole = VALID_SIM_ITEM_ROLES.includes(partial.simRole) ? partial.simRole : 'none';
         return {
           id: String(partial.id || uid('simi')).slice(0, 80),
           name: String(partial.name || 'Concepto').slice(0, 60),
           kind: partial.kind === 'variable' ? 'variable' : 'fixed',
           mode,
+          simRole,
           amount: clamp(round2(Number(partial.amount) || 0), 0, 1e7),
           periods: Number(partial.periods) === 14 ? 14 : 12,
           quantity: clamp(round2(Number(partial.quantity) || 0), 0, 10000),
-          rate: clamp(round2(Number(partial.rate) || 0), 0, 1e6)
+          rate: clamp(round2(Number(partial.rate) || 0), 0, 1e6),
+          baremo: clamp(round4(Number(partial.baremo) || 0), 0, 1e6)
         };
       }
 
-      function computeSimulatorItemAnnual(item) {
+      function inferSimItemRoleByName(name, mode = '') {
+        const s = String(name || '').trim();
+        if (!s || mode === 'extra_prorrateada') return 'none';
+        if (/extra\s*prorrat|paga\s*extra\s*prorrat|prorrat.*extra/i.test(s)) return 'none';
+        if (/anticipo\s*laboral|\banticipo\b|salario\s*base|sueldo\s*base|\bbase\b/i.test(s)) return 'anticipo';
+        if (/complemento|plus\s*fijo|antig[uü]edad/i.test(s)) return 'complemento';
+        return 'none';
+      }
+
+      function getSimulatorItemMonthlyBase(item) {
         if (!item) return 0;
+        if (item.mode === 'monthly') return round2(Number(item.amount) || 0);
+        if (item.mode === 'qty_monthly') return round2((Number(item.quantity) || 0) * (Number(item.rate) || 0));
+        if (item.mode === 'qty_annual') return round2(((Number(item.quantity) || 0) * (Number(item.rate) || 0)) / 12);
+        if (item.mode === 'annual') {
+          const p = item.periods === 14 ? 14 : 12;
+          return round2((Number(item.amount) || 0) / p);
+        }
+        return 0;
+      }
+
+      function resolveSimulatorSideContext(items, baremoGeneralRaw = 0) {
+        const list = Array.isArray(items) ? items : [];
+        const baremoGeneral = clamp(round4(Number(baremoGeneralRaw) || 0), 0, 1e6);
+
+        const explicitAnticipo = list.filter(it => it && it.simRole === 'anticipo' && it.mode !== 'extra_prorrateada' && it.mode !== 'baremo_ratio');
+        const anticipoItems = explicitAnticipo.length > 0
+          ? explicitAnticipo
+          : list.filter(it => it && it.kind !== 'variable' && it.mode !== 'extra_prorrateada' && it.mode !== 'baremo_ratio' && inferSimItemRoleByName(it.name, it.mode) === 'anticipo');
+
+        const anticipoIds = new Set(anticipoItems.map(it => it.id));
+        const anticipo = round2(anticipoItems.reduce((sum, it) => sum + getSimulatorItemMonthlyBase(it), 0));
+
+        const explicitComp = list.filter(it => it && it.simRole === 'complemento' && it.mode !== 'extra_prorrateada' && !anticipoIds.has(it.id));
+        const compItems = explicitComp.length > 0
+          ? explicitComp
+          : list.filter(it => it && it.kind !== 'variable' && it.mode !== 'extra_prorrateada' && !anticipoIds.has(it.id) && inferSimItemRoleByName(it.name, it.mode) === 'complemento');
+
+        const compIds = new Set(compItems.map(it => it.id));
+        const complementos = round2(compItems.reduce((sum, it) => {
+          if (it.mode === 'baremo_ratio') {
+            return sum + (baremoGeneral > 0 && (Number(it.baremo) || 0) > 0 ? round2(anticipo * ((Number(it.baremo) || 0) / baremoGeneral)) : 0);
+          }
+          return sum + getSimulatorItemMonthlyBase(it);
+        }, 0));
+
+        return {
+          baremoGeneral,
+          anticipo,
+          complementos,
+          anticipoIds,
+          compIds,
+          anticipoCount: anticipoItems.length,
+          complementosCount: compItems.length
+        };
+      }
+
+      function computeSimulatorItemMonthly(item, ctx = null) {
+        if (!item) return 0;
+        if (item.mode === 'baremo_ratio') {
+          if (!ctx || ctx.baremoGeneral <= 0 || (Number(item.baremo) || 0) <= 0 || ctx.anticipo <= 0) return 0;
+          return round2(ctx.anticipo * ((Number(item.baremo) || 0) / ctx.baremoGeneral));
+        }
+        if (item.mode === 'extra_prorrateada') {
+          if (!ctx) return 0;
+          return round2((ctx.anticipo + ctx.complementos) / 4);
+        }
+        return getSimulatorItemMonthlyBase(item);
+      }
+
+      function computeSimulatorItemAnnual(item, ctx = null) {
+        if (!item) return 0;
+        if (item.mode === 'baremo_ratio') {
+          return round2(computeSimulatorItemMonthly(item, ctx) * (item.periods === 14 ? 14 : 12));
+        }
+        if (item.mode === 'extra_prorrateada') {
+          return round2(computeSimulatorItemMonthly(item, ctx) * 12);
+        }
         if (item.mode === 'monthly') {
           return round2((Number(item.amount) || 0) * (item.periods === 14 ? 14 : 12));
         }
@@ -8032,18 +8314,21 @@
         return round2(Number(item.amount) || 0);
       }
 
-      function computeSimulatorBreakdownTotals(items) {
+      function computeSimulatorBreakdownTotals(items, baremoGeneral = 0) {
+        const list = Array.isArray(items) ? items : [];
+        const ctx = resolveSimulatorSideContext(list, baremoGeneral);
         let fixed = 0;
         let variable = 0;
-        (Array.isArray(items) ? items : []).forEach(it => {
-          const val = computeSimulatorItemAnnual(it);
+        list.forEach(it => {
+          const val = computeSimulatorItemAnnual(it, ctx);
           if (it.kind === 'variable') variable = round2(variable + val);
           else fixed = round2(fixed + val);
         });
         return {
           fixed,
           variable,
-          total: round2(fixed + variable)
+          total: round2(fixed + variable),
+          ctx
         };
       }
 
@@ -8055,6 +8340,7 @@
           currentIrpfMode: 'auto',
           currentIrpfManualPct: 0,
           currentUseBreakdown: false,
+          currentBaremoGeneral: 0,
           currentItems: [],
           offerGrossAnnual: 0,
           offerBonusAnnual: 0,
@@ -8063,6 +8349,8 @@
           offerIrpfMode: 'auto',
           offerIrpfManualPct: 0,
           offerUseBreakdown: false,
+          offerBaremoGeneral: 0,
+          offerScaleBaseWithBaremo: true,
           offerItems: []
         };
       }
@@ -8070,6 +8358,9 @@
       function normalizeSimulatorState(raw) {
         const base = defaultSimulatorState();
         const merged = raw && typeof raw === 'object' ? { ...base, ...raw } : base;
+        merged.currentBaremoGeneral = clamp(round4(Number(merged.currentBaremoGeneral) || 0), 0, 1e6);
+        merged.offerBaremoGeneral = clamp(round4(Number(merged.offerBaremoGeneral) || 0), 0, 1e6);
+        merged.offerScaleBaseWithBaremo = merged.offerScaleBaseWithBaremo !== false;
         merged.currentItems = Array.isArray(merged.currentItems)
           ? merged.currentItems.map(it => defaultSimulatorItem(it))
           : [];
@@ -8079,10 +8370,10 @@
         merged.currentUseBreakdown = Boolean(merged.currentUseBreakdown && merged.currentItems.length >= 0);
         merged.offerUseBreakdown = Boolean(merged.offerUseBreakdown && merged.offerItems.length >= 0);
         if (merged.currentUseBreakdown) {
-          merged.currentGrossAnnual = computeSimulatorBreakdownTotals(merged.currentItems).total;
+          merged.currentGrossAnnual = computeSimulatorBreakdownTotals(merged.currentItems, merged.currentBaremoGeneral).total;
         }
         if (merged.offerUseBreakdown) {
-          merged.offerGrossAnnual = computeSimulatorBreakdownTotals(merged.offerItems).total;
+          merged.offerGrossAnnual = computeSimulatorBreakdownTotals(merged.offerItems, merged.offerBaremoGeneral).total;
         }
         return merged;
       }
@@ -15909,6 +16200,80 @@
         bindPayslipsEvents(rec, avgSummary);
       }
 
+      function normalizeConceptKey(name) {
+        return String(name || '')
+          .trim()
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/\s+/g, ' ')
+          .slice(0, 60);
+      }
+
+      function classifyPayslipConceptKind(name, rawKind = '') {
+        const k = String(rawKind || '').toLowerCase();
+        if (k === 'fixed' || k === 'fijo') return 'fixed';
+        if (k === 'variable' || k === 'var') return 'variable';
+        const s = String(name || '');
+        if (/nocturn|festiv|incentiv|comisi|hora\s*extra|horas\s*extra|bonus|prima|productiv|guardia|domingo|s[aá]bado|plus\s*turno|variable|otro/i.test(s)) {
+          return 'variable';
+        }
+        return 'fixed';
+      }
+
+      function isExtraProrrateadaName(name) {
+        return /extra\s*prorrat|paga\s*extra\s*prorrat|prorrat.*extra|p\.?\s*p\.?\s*extra/i.test(String(name || ''));
+      }
+
+      function normalizePayslipLineItem(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        const name = String(raw.name || '').trim().slice(0, 60);
+        if (!name) return null;
+        const quantity = clamp(round2(Number(raw.quantity) || 0), 0, 10000);
+        let rate = clamp(round4(Number(raw.rate) || 0), 0, 1e6);
+        let amount = clamp(round2(Number(raw.amount) || 0), 0, 1e6);
+        if (amount <= 0 && quantity > 0 && rate > 0) amount = round2(quantity * rate);
+        else if (rate <= 0 && quantity > 0 && amount > 0) rate = round4(amount / quantity);
+        if (amount <= 0.005) return null;
+        const baremo = clamp(round4(Number(raw.baremo) || 0), 0, 1e6);
+        const kind = classifyPayslipConceptKind(name, raw.kind);
+        return { name, kind, amount, quantity, rate, baremo };
+      }
+
+      function extractNormalizedPayslipItems(bd, gross = 0) {
+        if (!bd || typeof bd !== 'object') return [];
+        const rawItems = Array.isArray(bd.items) ? bd.items : [];
+        let items = rawItems.map(normalizePayslipLineItem).filter(Boolean);
+
+        if (items.length === 0) {
+          const base = clamp(round2(Number(bd.salarioBase) || 0), 0, 1e6);
+          const comp = clamp(round2(Number(bd.complementos) || 0), 0, 1e6);
+          const inc = clamp(round2(Number(bd.incentivos) || 0), 0, 1e6);
+          const diasNoct = clamp(round2(Number(bd.diasNocturnidad) || 0), 0, 365);
+          let rateNoct = clamp(round4(Number(bd.valorNocturnidad) || 0), 0, 1e5);
+          let totNoct = clamp(round2(Number(bd.totalNocturnidad) || 0), 0, 1e6);
+          if (totNoct <= 0 && diasNoct > 0 && rateNoct > 0) totNoct = round2(diasNoct * rateNoct);
+          else if (rateNoct <= 0 && diasNoct > 0 && totNoct > 0) rateNoct = round4(totNoct / diasNoct);
+          const diasFest = clamp(round2(Number(bd.diasFestivos) || 0), 0, 365);
+          let rateFest = clamp(round4(Number(bd.valorFestivos) || 0), 0, 1e5);
+          let totFest = clamp(round2(Number(bd.totalFestivos) || 0), 0, 1e6);
+          if (totFest <= 0 && diasFest > 0 && rateFest > 0) totFest = round2(diasFest * rateFest);
+          else if (rateFest <= 0 && diasFest > 0 && totFest > 0) rateFest = round4(totFest / diasFest);
+
+          if (base > 0.005) items.push({ name: 'Salario base', kind: 'fixed', amount: base, quantity: 0, rate: 0, baremo: 0 });
+          if (comp > 0.005) items.push({ name: 'Complementos fijos', kind: 'fixed', amount: comp, quantity: 0, rate: 0, baremo: 0 });
+          if (inc > 0.005) items.push({ name: 'Incentivos / Otros', kind: 'variable', amount: inc, quantity: 0, rate: 0, baremo: 0 });
+          if (totNoct > 0.005) items.push({ name: 'Nocturnidad', kind: 'variable', amount: totNoct, quantity: diasNoct, rate: rateNoct, baremo: 0 });
+          if (totFest > 0.005) items.push({ name: 'Festivos', kind: 'variable', amount: totFest, quantity: diasFest, rate: rateFest, baremo: 0 });
+        }
+
+        const sumItems = round2(items.reduce((s, it) => s + it.amount, 0));
+        if (items.length > 0 && gross > 0 && gross - sumItems > 1) {
+          items.push({ name: 'Otros devengos', kind: 'variable', amount: round2(gross - sumItems), quantity: 0, rate: 0, baremo: 0 });
+        }
+        return items;
+      }
+
       function computePayslipAveragesSummary(payslipsList, breakdownsMap) {
         const list = Array.isArray(payslipsList) ? payslipsList : [];
         if (list.length === 0) return null;
@@ -15939,8 +16304,11 @@
         let sumIrpfAmtA = 0;
         let sumSsA = 0;
         let sumIrpfRateA = 0;
+        let sumBaremoGeneral = 0;
+        let baremoGeneralSamples = 0;
 
         const monthsWith = { base: 0, complementos: 0, incentivos: 0, nocturnidad: 0, festivos: 0, otros: 0 };
+        const conceptBuckets = new Map();
 
         list.forEach(p => {
           const gross = clamp(Number(p.grossSalary) || 0, 0, 1e6);
@@ -15963,6 +16331,71 @@
             : null;
           if (!bd) return;
 
+          const normalizedItems = extractNormalizedPayslipItems(bd, gross);
+          if (normalizedItems.length === 0 && gross > 0) return;
+
+          analyzedCount++;
+          sumGrossA += gross;
+          sumNetA += net;
+          sumIrpfAmtA += irpfAmt;
+          sumSsA += ssAmt;
+          sumIrpfRateA += irpfRate;
+
+          const bg = clamp(round4(Number(bd.baremoGeneral) || 0), 0, 1e6);
+          if (bg > 0) { sumBaremoGeneral += bg; baremoGeneralSamples++; }
+
+          // Deduplicate within the same payslip by normalized concept key so repeated lines merge cleanly
+          const perSlipSeen = new Map();
+          normalizedItems.forEach(it => {
+            const key = `${it.kind}:${normalizeConceptKey(it.name)}`;
+            const existing = perSlipSeen.get(key);
+            if (existing) {
+              existing.amount = round2(existing.amount + it.amount);
+              existing.quantity = round2(existing.quantity + it.quantity);
+              if (it.rate > 0 && existing.rate <= 0) existing.rate = it.rate;
+              if (it.baremo > 0 && existing.baremo <= 0) existing.baremo = it.baremo;
+            } else {
+              perSlipSeen.set(key, { ...it, key });
+            }
+          });
+
+          perSlipSeen.forEach(it => {
+            let bucket = conceptBuckets.get(it.key);
+            if (!bucket) {
+              bucket = {
+                key: it.key,
+                name: it.name,
+                kind: it.kind,
+                sumAmount: 0,
+                sumQty: 0,
+                sumRateWeightedAmt: 0,
+                sumRateWeightedQty: 0,
+                sumRateSamples: 0,
+                rateSamples: 0,
+                sumBaremo: 0,
+                baremoSamples: 0,
+                count: 0
+              };
+              conceptBuckets.set(it.key, bucket);
+            }
+            bucket.sumAmount = round2(bucket.sumAmount + it.amount);
+            bucket.count += 1;
+            if (it.quantity > 0) {
+              bucket.sumQty = round2(bucket.sumQty + it.quantity);
+              bucket.sumRateWeightedAmt = round2(bucket.sumRateWeightedAmt + it.amount);
+              bucket.sumRateWeightedQty = round2(bucket.sumRateWeightedQty + it.quantity);
+            }
+            if (it.rate > 0) {
+              bucket.sumRateSamples = round4(bucket.sumRateSamples + it.rate);
+              bucket.rateSamples += 1;
+            }
+            if (it.baremo > 0) {
+              bucket.sumBaremo = round4(bucket.sumBaremo + it.baremo);
+              bucket.baremoSamples += 1;
+            }
+          });
+
+          // Maintain legacy summary buckets accurately
           const base = clamp(round2(Number(bd.salarioBase) || 0), 0, 1e6);
           const comp = clamp(round2(Number(bd.complementos) || 0), 0, 1e6);
           const inc = clamp(round2(Number(bd.incentivos) || 0), 0, 1e6);
@@ -15974,13 +16407,9 @@
           const rateFestRaw = clamp(round2(Number(bd.valorFestivos) || 0), 0, 1e5);
           let totalFest = clamp(round2(Number(bd.totalFestivos) || 0), 0, 1e6);
           if (totalFest <= 0 && diasFest > 0 && rateFestRaw > 0) totalFest = round2(diasFest * rateFestRaw);
-
           const itemsSum = round2(base + comp + inc + totalNoct + totalFest);
-          if (itemsSum <= 0 && gross > 0) return;
-
           const otros = gross - itemsSum > 1 ? round2(gross - itemsSum) : 0;
 
-          analyzedCount++;
           sumBase += base;
           sumComp += comp;
           sumInc += inc;
@@ -15991,11 +16420,6 @@
           sumDiasFest += diasFest;
           if (rateFestRaw > 0) { sumRateFest += rateFestRaw; rateFestSamples++; }
           sumOtros += otros;
-          sumGrossA += gross;
-          sumNetA += net;
-          sumIrpfAmtA += irpfAmt;
-          sumSsA += ssAmt;
-          sumIrpfRateA += irpfRate;
 
           if (base > 0.005) monthsWith.base++;
           if (comp > 0.005) monthsWith.complementos++;
@@ -16028,13 +16452,59 @@
             allAvgIrpfAmt,
             allAvgSsAmt,
             allAvgIrpfPct,
-            allAvgSsPct
+            allAvgSsPct,
+            fixedItems: [],
+            variableItems: [],
+            avgBaremoGeneral: 0
           };
         }
 
+        const fixedItems = [];
+        const variableItems = [];
+        conceptBuckets.forEach(b => {
+          const avgMonthly = round2(b.sumAmount / analyzedCount);
+          if (avgMonthly <= 0.005) return;
+          const avgQty = b.sumQty > 0 ? round2(b.sumQty / analyzedCount) : 0;
+          const avgRate = b.sumRateWeightedQty > 0
+            ? round2(b.sumRateWeightedAmt / b.sumRateWeightedQty)
+            : (b.rateSamples > 0 ? round2(b.sumRateSamples / b.rateSamples) : 0);
+          const avgBaremo = b.baremoSamples > 0 ? round4(b.sumBaremo / b.baremoSamples) : 0;
+          const isExtraProrrateada = isExtraProrrateadaName(b.name);
+          const itemPeriods = (b.kind === 'fixed' && !isExtraProrrateada) ? periods : 12;
+          const avgAnnual = (b.kind === 'variable' && avgQty > 0 && avgRate > 0)
+            ? round2(avgQty * avgRate * 12)
+            : round2(avgMonthly * itemPeriods);
+          const inferredRole = inferSimItemRoleByName(b.name, isExtraProrrateada ? 'extra_prorrateada' : '');
+          const entry = {
+            key: b.key,
+            name: b.name,
+            kind: b.kind,
+            avgMonthly,
+            avgAnnual,
+            periods: itemPeriods,
+            count: b.count,
+            totalAnalyzed: analyzedCount,
+            avgQty,
+            avgRate,
+            avgBaremo,
+            isExtraProrrateada,
+            isAnticipo: inferredRole === 'anticipo',
+            isComplemento: inferredRole === 'complemento'
+          };
+          if (b.kind === 'variable') variableItems.push(entry);
+          else fixedItems.push(entry);
+        });
+        fixedItems.sort((a, b) => b.avgMonthly - a.avgMonthly);
+        variableItems.sort((a, b) => b.avgMonthly - a.avgMonthly);
+
+        const avgFixedTotal = round2(fixedItems.reduce((s, it) => s + it.avgMonthly, 0));
+        const avgVariableTotal = round2(variableItems.reduce((s, it) => s + it.avgMonthly, 0));
+        const avgItemsTotal = round2(avgFixedTotal + avgVariableTotal);
+        const annFixed = round2(fixedItems.reduce((s, it) => s + it.avgAnnual, 0));
+        const annVariable = round2(variableItems.reduce((s, it) => s + it.avgAnnual, 0));
+
         const avgBase = round2(sumBase / analyzedCount);
         const avgComplementos = round2(sumComp / analyzedCount);
-        const avgFixedTotal = round2(avgBase + avgComplementos);
         const avgIncentivos = round2(sumInc / analyzedCount);
         const avgTotalNoct = round2(sumNoct / analyzedCount);
         const avgDiasNoct = round2(sumDiasNoct / analyzedCount);
@@ -16047,25 +16517,21 @@
           ? round2(sumFest / sumDiasFest)
           : (rateFestSamples > 0 ? round2(sumRateFest / rateFestSamples) : 0);
         const avgOtros = round2(sumOtros / analyzedCount);
-        const avgVariableTotal = round2(avgIncentivos + avgTotalNoct + avgTotalFest + avgOtros);
-        const avgItemsTotal = round2(avgFixedTotal + avgVariableTotal);
         const avgGrossAnalyzed = round2(sumGrossA / analyzedCount);
         const avgNetAnalyzed = round2(sumNetA / analyzedCount);
         const avgIrpfPct = sumGrossA > 0 ? round2((sumIrpfAmtA / sumGrossA) * 100) : round2(sumIrpfRateA / analyzedCount);
         const avgSsPct = sumGrossA > 0 ? round2((sumSsA / sumGrossA) * 100) : allAvgSsPct;
+        const avgBaremoGeneral = baremoGeneralSamples > 0 ? round4(sumBaremoGeneral / baremoGeneralSamples) : 0;
 
         const fixedPct = avgItemsTotal > 0 ? Math.round((avgFixedTotal / avgItemsTotal) * 100) : 0;
         const varPct = avgItemsTotal > 0 ? Math.max(0, 100 - fixedPct) : 0;
 
-        // Annual projection mirrors Simulator formula: fixed × periods (12/14), variable monthly avg × 12
         const annBase = round2(avgBase * periods);
         const annComp = round2(avgComplementos * periods);
-        const annFixed = round2(annBase + annComp);
         const annInc = round2(avgIncentivos * 12);
         const annNoct = avgDiasNoct > 0 && avgRateNoct > 0 ? round2(avgDiasNoct * avgRateNoct * 12) : round2(avgTotalNoct * 12);
         const annFest = avgDiasFest > 0 && avgRateFest > 0 ? round2(avgDiasFest * avgRateFest * 12) : round2(avgTotalFest * 12);
         const annOtros = round2(avgOtros * 12);
-        const annVariable = round2(annInc + annNoct + annFest + annOtros);
 
         return {
           totalCount,
@@ -16078,6 +16544,9 @@
           allAvgSsAmt,
           allAvgIrpfPct,
           allAvgSsPct,
+          fixedItems,
+          variableItems,
+          avgBaremoGeneral,
           avgBase,
           avgComplementos,
           avgFixedTotal,
@@ -16118,11 +16587,40 @@
         const headerVal = avg.analyzedCount > 0 ? `${formatEuro(avg.avgGrossAnalyzed)}/mes` : `${formatEuro(avg.allAvgGross)}/mes`;
         const fmtUnits = n => (Number(n) || 0).toLocaleString('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
+        const renderGroupList = (items, emptyText, accentColor) => {
+          if (!items || items.length === 0) {
+            return `<div style="padding:0.55rem 0.7rem;font-size:0.76rem;color:var(--text-muted)">${esc(emptyText)}</div>`;
+          }
+          return items.map(it => {
+            const metaParts = [];
+            if (it.avgQty > 0 && it.avgRate > 0) metaParts.push(`${fmtUnits(it.avgQty)} u × ${formatEuro(it.avgRate)}/u`);
+            if (it.avgBaremo > 0) metaParts.push(`Baremo ${formatBaremo(it.avgBaremo)}`);
+            if (it.isExtraProrrateada) metaParts.push('Prorr. 12m');
+            else if (it.kind === 'fixed' && it.periods === 14) metaParts.push('14 pagas');
+            metaParts.push(`${it.count}/${it.totalAnalyzed} nóm.`);
+            const tag = it.isAnticipo
+              ? `<span class="sim-role-pill">Anticipo</span>`
+              : (it.isExtraProrrateada ? `<span class="sim-role-pill is-formula">Extra</span>` : (it.isComplemento ? `<span class="sim-role-pill is-comp">Compl.</span>` : ''));
+            return `
+              <div class="pay-avg-row">
+                <div class="pay-avg-row-main">
+                  <div class="pay-avg-row-name">${esc(it.name)}${tag}</div>
+                  <div class="pay-avg-row-meta tabular">${esc(metaParts.join(' · '))}</div>
+                </div>
+                <div class="pay-avg-row-val tabular">
+                  <span class="pay-avg-row-amt" style="color:${accentColor}">${formatEuro(it.avgMonthly)}</span>
+                  <span class="pay-avg-row-ann">${formatEuro(it.avgAnnual)}/año</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        };
+
         let bodyHtml = '';
         if (avg.analyzedCount > 0) {
           bodyHtml = `
             <div style="font-size:0.78rem;color:var(--text-muted);line-height:1.4">
-              Promedio mensual basado en <strong>${avg.analyzedCount}</strong> ${avg.analyzedCount === 1 ? 'nómina con desglose' : 'nóminas con desglose'}${avg.missingBreakdownCount > 0 ? ` (de ${avg.totalCount} guardadas)` : ''} · Proyección anual con <strong>${avg.periods} pagas</strong> en fijos y 12 meses en variables.
+              Desglose automático por concepto basado en <strong>${avg.analyzedCount}</strong> ${avg.analyzedCount === 1 ? 'nómina analizada' : 'nóminas analizadas'}${avg.missingBreakdownCount > 0 ? ` (de ${avg.totalCount} guardadas)` : ''} · Proyección anual con <strong>${avg.periods} pagas</strong> en fijos y 12 meses en variables${avg.avgBaremoGeneral > 0 ? ` · Baremo general medio: <strong>${esc(formatBaremo(avg.avgBaremoGeneral))}</strong>` : ''}.
             </div>
 
             <div style="display:flex;flex-direction:column;gap:6px">
@@ -16136,44 +16634,27 @@
               </div>
             </div>
 
+            <div class="pay-avg-group">
+              <div class="pay-avg-group-head">
+                <span style="color:var(--primary)">Montos fijos (${avg.fixedItems.length})</span>
+                <span class="tabular" style="color:var(--primary)">${formatEuro(avg.avgFixedTotal)}/mes · ${formatEuro(avg.annualProjection.fixed)}/año</span>
+              </div>
+              <div class="pay-avg-list">
+                ${renderGroupList(avg.fixedItems, 'Sin conceptos fijos detectados.', 'var(--text)')}
+              </div>
+            </div>
+
+            <div class="pay-avg-group">
+              <div class="pay-avg-group-head">
+                <span style="color:var(--violet)">Ítems variables (${avg.variableItems.length})</span>
+                <span class="tabular" style="color:var(--violet)">${formatEuro(avg.avgVariableTotal)}/mes · ${formatEuro(avg.annualProjection.variable)}/año</span>
+              </div>
+              <div class="pay-avg-list">
+                ${renderGroupList(avg.variableItems, 'Sin conceptos variables detectados.', 'var(--text)')}
+              </div>
+            </div>
+
             <div class="ai-extract-grid">
-              <div class="ai-stat-tile" style="border-color:color-mix(in srgb, var(--primary) 35%, var(--border))">
-                <div class="stat-label">Montos fijos</div>
-                <div class="stat-value tabular" style="color:var(--primary)">${formatEuro(avg.avgFixedTotal)}</div>
-                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">Base + Compl. · ${formatEuro(avg.annualProjection.fixed)}/año</div>
-              </div>
-              <div class="ai-stat-tile">
-                <div class="stat-label">Salario base</div>
-                <div class="stat-value tabular">${formatEuro(avg.avgBase)}</div>
-                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${formatEuro(avg.annualProjection.base)}/año (${avg.periods}p)</div>
-              </div>
-              <div class="ai-stat-tile">
-                <div class="stat-label">Complementos fijos</div>
-                <div class="stat-value tabular">${formatEuro(avg.avgComplementos)}</div>
-                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${formatEuro(avg.annualProjection.complementos)}/año (${avg.periods}p)</div>
-              </div>
-              <div class="ai-stat-tile">
-                <div class="stat-label">Incentivos / Otros</div>
-                <div class="stat-value tabular">${formatEuro(avg.avgIncentivos)}</div>
-                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${formatEuro(avg.annualProjection.incentivos)}/año · ${avg.monthsWith.incentivos}/${avg.analyzedCount} nóm.</div>
-              </div>
-              <div class="ai-stat-tile">
-                <div class="stat-label">Nocturnidad</div>
-                <div class="stat-value tabular">${formatEuro(avg.avgTotalNoct)}</div>
-                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${avg.avgDiasNoct > 0 ? `${fmtUnits(avg.avgDiasNoct)} u/mes · ${formatEuro(avg.avgRateNoct)}/u` : `${avg.monthsWith.nocturnidad}/${avg.analyzedCount} nóm.`}</div>
-              </div>
-              <div class="ai-stat-tile">
-                <div class="stat-label">Festivos</div>
-                <div class="stat-value tabular">${formatEuro(avg.avgTotalFest)}</div>
-                <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${avg.avgDiasFest > 0 ? `${fmtUnits(avg.avgDiasFest)} u/mes · ${formatEuro(avg.avgRateFest)}/u` : `${avg.monthsWith.festivos}/${avg.analyzedCount} nóm.`}</div>
-              </div>
-              ${avg.avgOtros > 0.005 ? `
-                <div class="ai-stat-tile">
-                  <div class="stat-label">Otros devengos</div>
-                  <div class="stat-value tabular">${formatEuro(avg.avgOtros)}</div>
-                  <div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${formatEuro(avg.annualProjection.otros)}/año · ${avg.monthsWith.otros}/${avg.analyzedCount} nóm.</div>
-                </div>
-              ` : ''}
               <div class="ai-stat-tile">
                 <div class="stat-label">Bruto medio</div>
                 <div class="stat-value tabular">${formatEuro(avg.avgGrossAnalyzed)}</div>
@@ -16198,14 +16679,14 @@
 
             ${avg.missingBreakdownCount > 0 ? `
               <div style="font-size:0.74rem;color:var(--text-muted);line-height:1.4;background:var(--bg-subtle);border:1px solid var(--border);border-radius:10px;padding:8px 10px">
-                ${avg.missingBreakdownCount} ${avg.missingBreakdownCount === 1 ? 'nómina guardada no tiene' : 'nóminas guardadas no tienen'} desglose por concepto (manual sin detalle). Edítala o súbela en PDF/foto para incluirla en estos promedios.
+                ${avg.missingBreakdownCount} ${avg.missingBreakdownCount === 1 ? 'nómina guardada no tiene' : 'nóminas guardadas no tienen'} desglose automático. Súbela en PDF/foto para que la IA separe todos sus ítems.
               </div>
             ` : ''}
           `;
         } else {
           bodyHtml = `
             <div style="font-size:0.8rem;color:var(--text-muted);line-height:1.4">
-              Promedio general de <strong>${avg.totalCount}</strong> ${avg.totalCount === 1 ? 'nómina guardada' : 'nóminas guardadas'}. Sube PDF/foto o pulsa <strong>Editar</strong> en una nómina para añadir su desglose (salario base, complementos fijos, incentivos, nocturnidad y festivos).
+              Promedio general de <strong>${avg.totalCount}</strong> ${avg.totalCount === 1 ? 'nómina guardada' : 'nóminas guardadas'}. Sube una nómina en PDF/foto para que se desglosen automáticamente todos sus montos fijos y variables.
             </div>
             <div class="ai-extract-grid">
               <div class="ai-stat-tile"><div class="stat-label">Bruto medio</div><div class="stat-value tabular">${formatEuro(avg.allAvgGross)}</div></div>
@@ -16242,85 +16723,59 @@
 
       function applyPayslipAveragesToSimulator(avg) {
         if (!avg || avg.analyzedCount === 0) {
-          showToast('Necesitas al menos una nómina con desglose por concepto');
+          showToast('Necesitas al menos una nómina analizada con desglose');
           return false;
         }
         const periods = avg.periods === 14 ? 14 : 12;
+        const allGroups = [...(avg.fixedItems || []), ...(avg.variableItems || [])];
+        const hasAnticipo = allGroups.some(it => it.isAnticipo && it.avgMonthly > 0.005);
+        const hasBaremoGeneral = (Number(avg.avgBaremoGeneral) || 0) > 0;
         const items = [];
-        if (avg.avgBase > 0.005) {
-          items.push(defaultSimulatorItem({
-            name: 'Salario base (promedio)',
-            kind: 'fixed',
-            mode: 'monthly',
-            amount: avg.avgBase,
-            periods
-          }));
-        }
-        if (avg.avgComplementos > 0.005) {
-          items.push(defaultSimulatorItem({
-            name: 'Complementos fijos (promedio)',
-            kind: 'fixed',
-            mode: 'monthly',
-            amount: avg.avgComplementos,
-            periods
-          }));
-        }
-        if (avg.avgIncentivos > 0.005) {
-          items.push(defaultSimulatorItem({
-            name: 'Incentivos / Otros (promedio)',
-            kind: 'variable',
-            mode: 'monthly',
-            amount: avg.avgIncentivos,
-            periods: 12
-          }));
-        }
-        if (avg.avgTotalNoct > 0.005) {
-          if (avg.avgDiasNoct > 0 && avg.avgRateNoct > 0) {
+
+        allGroups.forEach(it => {
+          if (!it || it.avgMonthly <= 0.005) return;
+          const role = it.isAnticipo ? 'anticipo' : (it.isComplemento ? 'complemento' : 'none');
+
+          if (it.isExtraProrrateada && hasAnticipo) {
             items.push(defaultSimulatorItem({
-              name: 'Nocturnidad (promedio)',
+              name: it.name,
+              kind: 'fixed',
+              mode: 'extra_prorrateada',
+              simRole: 'none',
+              amount: it.avgMonthly,
+              periods: 12
+            }));
+          } else if (hasBaremoGeneral && hasAnticipo && it.avgBaremo > 0 && !it.isAnticipo) {
+            items.push(defaultSimulatorItem({
+              name: it.name,
+              kind: it.kind,
+              mode: 'baremo_ratio',
+              simRole: role,
+              baremo: it.avgBaremo,
+              amount: it.avgMonthly,
+              periods: it.kind === 'fixed' && !it.isExtraProrrateada ? periods : 12
+            }));
+          } else if (it.kind === 'variable' && it.avgQty > 0 && it.avgRate > 0) {
+            items.push(defaultSimulatorItem({
+              name: it.name,
               kind: 'variable',
               mode: 'qty_monthly',
-              quantity: avg.avgDiasNoct,
-              rate: avg.avgRateNoct
+              simRole: 'none',
+              quantity: it.avgQty,
+              rate: it.avgRate
             }));
           } else {
             items.push(defaultSimulatorItem({
-              name: 'Nocturnidad (promedio)',
-              kind: 'variable',
+              name: it.name,
+              kind: it.kind,
               mode: 'monthly',
-              amount: avg.avgTotalNoct,
-              periods: 12
+              simRole: role,
+              amount: it.avgMonthly,
+              periods: it.kind === 'fixed' && !it.isExtraProrrateada ? periods : 12
             }));
           }
-        }
-        if (avg.avgTotalFest > 0.005) {
-          if (avg.avgDiasFest > 0 && avg.avgRateFest > 0) {
-            items.push(defaultSimulatorItem({
-              name: 'Festivos (promedio)',
-              kind: 'variable',
-              mode: 'qty_monthly',
-              quantity: avg.avgDiasFest,
-              rate: avg.avgRateFest
-            }));
-          } else {
-            items.push(defaultSimulatorItem({
-              name: 'Festivos (promedio)',
-              kind: 'variable',
-              mode: 'monthly',
-              amount: avg.avgTotalFest,
-              periods: 12
-            }));
-          }
-        }
-        if (avg.avgOtros > 0.005) {
-          items.push(defaultSimulatorItem({
-            name: 'Otros devengos (promedio)',
-            kind: 'variable',
-            mode: 'monthly',
-            amount: avg.avgOtros,
-            periods: 12
-          }));
-        }
+        });
+
         if (items.length === 0) {
           showToast('No se encontraron importes mayores a 0 € en el desglose');
           return false;
@@ -16329,7 +16784,13 @@
         simulatorState.currentItems = items;
         simulatorState.currentUseBreakdown = true;
         simulatorState.currentPeriods = periods;
-        simulatorState.currentGrossAnnual = computeSimulatorBreakdownTotals(items).total;
+        if (hasBaremoGeneral) {
+          simulatorState.currentBaremoGeneral = round4(avg.avgBaremoGeneral);
+          if (simulatorState.offerBaremoGeneral <= 0) {
+            simulatorState.offerBaremoGeneral = simulatorState.currentBaremoGeneral;
+          }
+        }
+        simulatorState.currentGrossAnnual = computeSimulatorBreakdownTotals(items, simulatorState.currentBaremoGeneral).total;
         if (avg.avgSsPct > 0) {
           simulatorState.currentSsPct = round2(clamp(avg.avgSsPct, 0, 40));
           simulatorState.offerSsPct = simulatorState.currentSsPct;
@@ -16355,41 +16816,75 @@
       function buildPayslipAveragesCopyText(avg) {
         if (!avg || avg.analyzedCount === 0) return '';
         const fmtU = n => (Number(n) || 0).toLocaleString('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-        const lines = [
-          `Promedios de nóminas (${avg.analyzedCount} con desglose):`,
-          `- Montos fijos: ${formatEuro(avg.avgFixedTotal)}/mes (${formatEuro(avg.annualProjection.fixed)}/año, ${avg.periods} pagas)`,
-          `  · Salario base: ${formatEuro(avg.avgBase)}/mes`,
-          `  · Complementos fijos: ${formatEuro(avg.avgComplementos)}/mes`,
-          `- Incentivos / Otros: ${formatEuro(avg.avgIncentivos)}/mes (${formatEuro(avg.annualProjection.incentivos)}/año)`,
-          `- Nocturnidad: ${formatEuro(avg.avgTotalNoct)}/mes${avg.avgDiasNoct > 0 ? ` (${fmtU(avg.avgDiasNoct)} u/mes · ${formatEuro(avg.avgRateNoct)}/u)` : ''}`,
-          `- Festivos: ${formatEuro(avg.avgTotalFest)}/mes${avg.avgDiasFest > 0 ? ` (${fmtU(avg.avgDiasFest)} u/mes · ${formatEuro(avg.avgRateFest)}/u)` : ''}`
-        ];
-        if (avg.avgOtros > 0.005) {
-          lines.push(`- Otros devengos: ${formatEuro(avg.avgOtros)}/mes (${formatEuro(avg.annualProjection.otros)}/año)`);
-        }
+        const lines = [`Promedios de nóminas (${avg.analyzedCount} con desglose automático):`];
+        if (avg.avgBaremoGeneral > 0) lines.push(`- Baremo general medio: ${formatBaremo(avg.avgBaremoGeneral)}`);
+        lines.push(`- Montos fijos (${formatEuro(avg.avgFixedTotal)}/mes · ${formatEuro(avg.annualProjection.fixed)}/año):`);
+        (avg.fixedItems || []).forEach(it => {
+          lines.push(`  · ${it.name}: ${formatEuro(it.avgMonthly)}/mes (${formatEuro(it.avgAnnual)}/año)`);
+        });
+        lines.push(`- Ítems variables (${formatEuro(avg.avgVariableTotal)}/mes · ${formatEuro(avg.annualProjection.variable)}/año):`);
+        (avg.variableItems || []).forEach(it => {
+          const qtyTxt = it.avgQty > 0 && it.avgRate > 0 ? ` (${fmtU(it.avgQty)} u × ${formatEuro(it.avgRate)}/u)` : '';
+          lines.push(`  · ${it.name}: ${formatEuro(it.avgMonthly)}/mes${qtyTxt} [${it.count}/${it.totalAnalyzed}]`);
+        });
         lines.push(`- Bruto medio: ${formatEuro(avg.avgGrossAnalyzed)}/mes · Proyección anual: ${formatEuro(avg.annualProjection.total)}`);
         lines.push(`- Neto medio: ${formatEuro(avg.avgNetAnalyzed)}/mes · IRPF ${formatPercent(avg.avgIrpfPct)}% · SS ${formatPercent(avg.avgSsPct)}%`);
         return lines.join('\n');
       }
 
       function buildAiExtractionHtml(ext) {
+        const items = extractNormalizedPayslipItems(ext, Number(ext.grossSalary) || 0);
+        const fixedList = items.filter(it => it.kind === 'fixed');
+        const varList = items.filter(it => it.kind === 'variable');
+        const fmtU = n => (Number(n) || 0).toLocaleString('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+        const renderMiniList = list => list.map(it => {
+          const sub = [
+            it.quantity > 0 && it.rate > 0 ? `${fmtU(it.quantity)} × ${formatEuro(it.rate)}` : '',
+            it.baremo > 0 ? `baremo ${formatBaremo(it.baremo)}` : ''
+          ].filter(Boolean).join(' · ');
+          return `
+            <div class="pay-avg-row">
+              <div class="pay-avg-row-main">
+                <div class="pay-avg-row-name">${esc(it.name)}</div>
+                ${sub ? `<div class="pay-avg-row-meta tabular">${esc(sub)}</div>` : ''}
+              </div>
+              <div class="pay-avg-row-val tabular"><span class="pay-avg-row-amt">${formatEuro(it.amount)}</span></div>
+            </div>
+          `;
+        }).join('');
+
         return `
           <div style="border-top:1px solid var(--border);padding-top:0.8rem;display:flex;flex-direction:column;gap:0.6rem">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
               <div>
                 <div style="font-weight:700;font-size:0.9rem">Desglose extraído: ${esc(ext.periodLabel)}</div>
-                <div style="font-size:0.75rem;color:var(--text-muted)">${esc(ext.fileName)} · Listo para cargar en 1. Sueldo</div>
+                <div style="font-size:0.75rem;color:var(--text-muted)">${esc(ext.fileName)} · ${items.length} conceptos detectados automáticamente${Number(ext.baremoGeneral) > 0 ? ` · Baremo ${esc(formatBaremo(ext.baremoGeneral))}` : ''}</div>
               </div>
               <button class="btn btn-emerald" id="btn-load-extracted-to-salary" type="button">
                 <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
                 Cargar importes en 1. Sueldo
               </button>
             </div>
+            ${fixedList.length > 0 ? `
+              <div class="pay-avg-group">
+                <div class="pay-avg-group-head">
+                  <span style="color:var(--primary)">Montos fijos (${fixedList.length})</span>
+                  <span class="tabular" style="color:var(--primary)">${formatEuro(fixedList.reduce((s, x) => s + x.amount, 0))}</span>
+                </div>
+                <div class="pay-avg-list">${renderMiniList(fixedList)}</div>
+              </div>
+            ` : ''}
+            ${varList.length > 0 ? `
+              <div class="pay-avg-group">
+                <div class="pay-avg-group-head">
+                  <span style="color:var(--violet)">Ítems variables (${varList.length})</span>
+                  <span class="tabular" style="color:var(--violet)">${formatEuro(varList.reduce((s, x) => s + x.amount, 0))}</span>
+                </div>
+                <div class="pay-avg-list">${renderMiniList(varList)}</div>
+              </div>
+            ` : ''}
             <div class="ai-extract-grid">
-              <div class="ai-stat-tile"><div class="stat-label">Salario base</div><div class="stat-value tabular">${formatEuro(ext.salarioBase)}</div></div>
-              <div class="ai-stat-tile"><div class="stat-label">Complementos</div><div class="stat-value tabular">${formatEuro(ext.complementos)}</div></div>
-              <div class="ai-stat-tile"><div class="stat-label">Nocturnidad (${ext.diasNocturnidad}d)</div><div class="stat-value tabular">${formatEuro(ext.totalNocturnidad)}</div></div>
-              <div class="ai-stat-tile"><div class="stat-label">Festivos (${ext.diasFestivos}d)</div><div class="stat-value tabular">${formatEuro(ext.totalFestivos)}</div></div>
               <div class="ai-stat-tile"><div class="stat-label">Base cotización</div><div class="stat-value tabular">${formatEuro(ext.baseCotizacion)}</div></div>
               <div class="ai-stat-tile"><div class="stat-label">Retención IRPF (${formatPercent(ext.irpfRateApplied)}%)</div><div class="stat-value tabular" style="color:var(--rose)">${formatEuro(ext.irpfWithheldAmount)}</div></div>
               <div class="ai-stat-tile"><div class="stat-label">Seguridad Social</div><div class="stat-value tabular">${formatEuro(ext.socialSecurityAmount)}</div></div>
@@ -17315,15 +17810,18 @@ Usa los tramos generales vigentes del IRPF en España (${taxRules.taxYear}, paga
 Devuelve EXCLUSIVAMENTE un objeto JSON válido con estos campos exactos:
 - isPayslip (boolean)
 - periodLabel (string, ej. "Marzo 2026")
-- salarioBase (number, salario base bruto en €)
-- complementos (number, suma de complementos salariales fijos/pluses en € excluyendo nocturnidad, festivos e incentivos)
+- baremoGeneral (number, baremo/valor general de referencia si aparece en la nómina, 0 si no aparece)
+- items (array con TODOS los conceptos/devengos individuales impresos en la nómina, SIN agruparlos ni omitir ninguno: fijos como anticipo laboral, salario base, antigüedad, complementos fijos, extra prorrateada; y variables como incentivos, nocturnidad, festivos, pluses, horas extra, etc.). Cada elemento debe tener:
+  { "name": string, "kind": "fixed" | "variable", "amount": number (importe total en €), "quantity": number (días/horas/unidades si aparecen, 0 si no), "rate": number (importe unitario €/u si aparece, 0 si no), "baremo": number (baremo específico si aparece para ese ítem, 0 si no) }
+- salarioBase (number, salario base o anticipo laboral bruto en €)
+- complementos (number, suma de complementos salariales fijos/pluses en € excluyendo nocturnidad, festivos, extra prorrateada e incentivos)
 - diasNocturnidad (integer, cantidad de días/horas de nocturnidad, 0 si no aparece)
 - valorNocturnidad (number, importe unitario nocturnidad si aparece, 0 si no)
 - totalNocturnidad (number, total percibido por nocturnidad en €)
 - diasFestivos (integer, cantidad de días/horas festivos, 0 si no aparece)
 - valorFestivos (number, importe unitario festivos si aparece, 0 si no)
 - totalFestivos (number, total percibido por festivos en €)
-- incentivos (number, incentivos, comisiones o resto de devengos en €)
+- incentivos (number, incentivos, comisiones o resto de devengos variables en €)
 - baseCotizacion (number, base de cotización de contingencias comunes/profesionales en €)
 - grossSalary (number, total devengado bruto en €)
 - irpfRateApplied (number, % retención IRPF aplicada)
@@ -17398,17 +17896,45 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con estos campos exactos:
             if (totFest <= 0 && diasFest > 0 && valFest > 0) totFest = round2(diasFest * valFest);
             else if (valFest <= 0 && diasFest > 0 && totFest > 0) valFest = round2(totFest / diasFest);
 
+            const rawItems = Array.isArray(parsed.items)
+              ? parsed.items.map(normalizePayslipLineItem).filter(Boolean)
+              : [];
+            const baremoGeneralVal = clamp(round4(Number(parsed.baremoGeneral) || 0), 0, 1e6);
+
+            let parsedSalarioBase = clamp(round2(Number(parsed.salarioBase) || 0), 0, 1e6);
+            let parsedComplementos = clamp(round2(Number(parsed.complementos) || 0), 0, 1e6);
+            let parsedIncentivos = clamp(round2(Number(parsed.incentivos) || 0), 0, 1e6);
+
+            if (rawItems.length > 0 && parsedSalarioBase <= 0) {
+              const baseItem = rawItems.find(it => it.kind === 'fixed' && inferSimItemRoleByName(it.name) === 'anticipo');
+              if (baseItem) parsedSalarioBase = baseItem.amount;
+            }
+            if (rawItems.length > 0 && parsedComplementos <= 0) {
+              const compSum = rawItems
+                .filter(it => it.kind === 'fixed' && inferSimItemRoleByName(it.name) === 'complemento')
+                .reduce((s, it) => s + it.amount, 0);
+              if (compSum > 0) parsedComplementos = round2(compSum);
+            }
+            if (rawItems.length > 0 && parsedIncentivos <= 0) {
+              const incSum = rawItems
+                .filter(it => it.kind === 'variable' && !/nocturn|festiv/i.test(it.name))
+                .reduce((s, it) => s + it.amount, 0);
+              if (incSum > 0) parsedIncentivos = round2(incSum);
+            }
+
             const breakdown = {
-              salarioBase: clamp(round2(Number(parsed.salarioBase) || 0), 0, 1e6),
-              complementos: clamp(round2(Number(parsed.complementos) || 0), 0, 1e6),
+              salarioBase: parsedSalarioBase,
+              complementos: parsedComplementos,
               diasNocturnidad: diasNoct,
               valorNocturnidad: valNoct,
               totalNocturnidad: totNoct,
               diasFestivos: diasFest,
               valorFestivos: valFest,
               totalFestivos: totFest,
-              incentivos: clamp(round2(Number(parsed.incentivos) || 0), 0, 1e6),
-              baseCotizacion: clamp(round2(Number(parsed.baseCotizacion) || 0), 0, 1e6)
+              incentivos: parsedIncentivos,
+              baseCotizacion: clamp(round2(Number(parsed.baseCotizacion) || 0), 0, 1e6),
+              baremoGeneral: baremoGeneralVal,
+              items: rawItems
             };
 
             payslips.unshift(newRec);
@@ -18501,8 +19027,22 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         };
       }
 
-      function formatSimItemFormula(item) {
+      function formatSimItemFormula(item, ctx = null) {
         if (!item) return '';
+        if (item.mode === 'baremo_ratio') {
+          const p = item.periods === 14 ? 14 : 12;
+          if (!ctx || ctx.baremoGeneral <= 0) return `Baremo · Falta baremo general`;
+          if ((Number(item.baremo) || 0) <= 0) return `Baremo · Falta baremo del ítem`;
+          if (ctx.anticipo <= 0) return `Baremo · Falta anticipo laboral`;
+          const m = computeSimulatorItemMonthly(item, ctx);
+          return `Ant ${formatEuro(ctx.anticipo)} × (${formatBaremo(item.baremo)}/${formatBaremo(ctx.baremoGeneral)}) = ${formatEuro(m)} × ${p}`;
+        }
+        if (item.mode === 'extra_prorrateada') {
+          const a = ctx ? ctx.anticipo : 0;
+          const c = ctx ? ctx.complementos : 0;
+          const m = computeSimulatorItemMonthly(item, ctx);
+          return `(${formatEuro(a)} + ${formatEuro(c)}) ÷ 4 = ${formatEuro(m)} × 12`;
+        }
         if (item.mode === 'monthly') {
           return `Mensual · ${formatEuro(item.amount)} × ${item.periods === 14 ? 14 : 12} pagas`;
         }
@@ -18521,10 +19061,12 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         const items = isCur ? simulatorState.currentItems : simulatorState.offerItems;
         const isOpen = isCur ? Boolean(uiPrefs.simCurBreakdownExpanded) : Boolean(uiPrefs.simOffBreakdownExpanded);
         const sidePeriods = isCur ? simulatorState.currentPeriods : simulatorState.offerPeriods;
+        const sideBaremo = isCur ? simulatorState.currentBaremoGeneral : simulatorState.offerBaremoGeneral;
 
         if (!useBd) return '';
 
-        const totals = computeSimulatorBreakdownTotals(items);
+        const totals = computeSimulatorBreakdownTotals(items, sideBaremo);
+        const ctx = totals.ctx;
         const fixedPct = totals.total > 0 ? Math.round((totals.fixed / totals.total) * 100) : 0;
         const varPct = totals.total > 0 ? Math.max(0, 100 - fixedPct) : 0;
         const splitLabel = items.length === 0
@@ -18534,20 +19076,37 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
               : `${items.length} ${items.length === 1 ? 'ítem fijo' : 'ítems fijos'}`);
 
         const itemsHtml = items.length === 0
-          ? `<div style="font-size:0.76rem;color:var(--text-muted);padding:0.2rem 0.1rem">Añade los conceptos que forman tu bruto (base, nocturnidad, festivos, incentivos...):</div>`
+          ? `<div style="font-size:0.76rem;color:var(--text-muted);padding:0.2rem 0.1rem">Añade los conceptos que forman tu bruto (anticipo laboral, complementos, extra prorrateada, baremo, nocturnidad, festivos...):</div>`
           : items.map(it => {
-              const ann = computeSimulatorItemAnnual(it);
+              const ann = computeSimulatorItemAnnual(it, ctx);
+              const monthlyVal = computeSimulatorItemMonthly(it, ctx);
               const isEditing = editingSimItemKey === `${side}:${it.id}`;
               const isVar = it.kind === 'variable';
-              const modeGroup = it.mode === 'annual' ? 'annual' : (it.mode === 'monthly' ? 'monthly' : 'qty');
+              const modeGroup = it.mode === 'annual'
+                ? 'annual'
+                : (it.mode === 'monthly'
+                    ? 'monthly'
+                    : (it.mode === 'baremo_ratio'
+                        ? 'baremo_ratio'
+                        : (it.mode === 'extra_prorrateada' ? 'extra_prorrateada' : 'qty')));
+              const effectiveRole = it.simRole && it.simRole !== 'none'
+                ? it.simRole
+                : (ctx.anticipoIds.has(it.id) ? 'anticipo' : (ctx.compIds.has(it.id) ? 'complemento' : 'none'));
+              const roleBadge = it.mode === 'baremo_ratio'
+                ? `<span class="sim-role-pill is-formula">Baremo</span>`
+                : (it.mode === 'extra_prorrateada'
+                    ? `<span class="sim-role-pill is-formula">Extra/4</span>`
+                    : (effectiveRole === 'anticipo'
+                        ? `<span class="sim-role-pill">Anticipo</span>`
+                        : (effectiveRole === 'complemento' ? `<span class="sim-role-pill is-comp">Compl.</span>` : '')));
               return `
                 <div class="sim-bd-item ${isEditing ? 'is-editing' : ''}" data-sim-item-box="${side}:${esc(it.id)}">
                   <div class="sim-bd-item-row" data-sim-item-toggle="${side}:${esc(it.id)}" role="button" tabindex="0" aria-expanded="${isEditing ? 'true' : 'false'}">
                     <div class="sim-bd-item-main">
                       <span class="sim-item-dot ${isVar ? 'is-var' : ''}" data-sim-item-dot="${side}:${esc(it.id)}"></span>
                       <div class="sim-item-text">
-                        <span class="sim-item-name" data-sim-item-name="${side}:${esc(it.id)}">${esc(it.name || 'Concepto')}</span>
-                        <span class="sim-item-meta tabular" data-sim-item-meta="${side}:${esc(it.id)}">${esc(formatSimItemFormula(it))}</span>
+                        <span class="sim-item-name" data-sim-item-name="${side}:${esc(it.id)}">${esc(it.name || 'Concepto')}${roleBadge}</span>
+                        <span class="sim-item-meta tabular" data-sim-item-meta="${side}:${esc(it.id)}">${esc(formatSimItemFormula(it, ctx))}</span>
                       </div>
                     </div>
                     <div class="sim-bd-item-right">
@@ -18560,19 +19119,31 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                   ${isEditing ? `
                     <div class="sim-bd-editor">
                       <div class="sim-bd-ed-row">
-                        <input class="input" type="text" maxlength="60" value="${esc(it.name)}" placeholder="Nombre (ej. Nocturnidad)" data-sim-item-field="name" data-sim-item-target="${side}:${esc(it.id)}" aria-label="Nombre del concepto" />
+                        <input class="input" type="text" maxlength="60" value="${esc(it.name)}" placeholder="Nombre (ej. Anticipo laboral)" data-sim-item-field="name" data-sim-item-target="${side}:${esc(it.id)}" aria-label="Nombre del concepto" />
                         <div class="sim-bd-seg" role="group" aria-label="Tipo de concepto">
                           <button type="button" class="${!isVar ? 'active' : ''}" data-sim-item-kind="${side}:${esc(it.id)}:fixed">Fijo</button>
                           <button type="button" class="${isVar ? 'active is-var' : ''}" data-sim-item-kind="${side}:${esc(it.id)}:variable">Variable</button>
                         </div>
                       </div>
                       <div class="sim-bd-ed-row">
-                        <div class="sim-bd-seg" role="group" aria-label="Frecuencia de cálculo">
+                        <div class="sim-bd-seg wrap" role="group" aria-label="Fórmula de cálculo">
                           <button type="button" class="${modeGroup === 'annual' ? 'active' : ''}" data-sim-item-mode="${side}:${esc(it.id)}:annual">Anual</button>
                           <button type="button" class="${modeGroup === 'monthly' ? 'active' : ''}" data-sim-item-mode="${side}:${esc(it.id)}:monthly">Mensual</button>
-                          <button type="button" class="${modeGroup === 'qty' ? 'active' : ''}" data-sim-item-mode="${side}:${esc(it.id)}:qty">Cantidad × €</button>
+                          <button type="button" class="${modeGroup === 'qty' ? 'active' : ''}" data-sim-item-mode="${side}:${esc(it.id)}:qty">Cant. × €</button>
+                          <button type="button" class="${modeGroup === 'baremo_ratio' ? 'active' : ''}" data-sim-item-mode="${side}:${esc(it.id)}:baremo_ratio">Baremo (b/B)</button>
+                          <button type="button" class="${modeGroup === 'extra_prorrateada' ? 'active' : ''}" data-sim-item-mode="${side}:${esc(it.id)}:extra_prorrateada">Extra (÷4)</button>
                         </div>
                       </div>
+                      ${modeGroup !== 'extra_prorrateada' ? `
+                        <div class="sim-bd-ed-row">
+                          <span style="font-size:0.7rem;font-weight:700;color:var(--text-muted)">Rol en fórmulas:</span>
+                          <div class="sim-bd-seg" role="group" aria-label="Rol del concepto en fórmulas">
+                            <button type="button" class="${it.simRole === 'none' || !it.simRole ? 'active' : ''}" data-sim-item-role="${side}:${esc(it.id)}:none">Auto</button>
+                            ${modeGroup !== 'baremo_ratio' ? `<button type="button" class="${it.simRole === 'anticipo' ? 'active' : ''}" data-sim-item-role="${side}:${esc(it.id)}:anticipo">Anticipo</button>` : ''}
+                            <button type="button" class="${it.simRole === 'complemento' ? 'active' : ''}" data-sim-item-role="${side}:${esc(it.id)}:complemento">Complemento</button>
+                          </div>
+                        </div>
+                      ` : ''}
                       ${modeGroup === 'annual' ? `
                         <div class="sim-bd-ed-row">
                           <input class="input tabular" type="number" step="50" min="0" value="${it.amount || ''}" placeholder="Importe anual (€)" data-sim-item-field="amount" data-sim-item-target="${side}:${esc(it.id)}" aria-label="Importe anual en euros" />
@@ -18585,6 +19156,21 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                             <button type="button" class="${it.periods === 14 ? 'active' : ''}" data-sim-item-periods="${side}:${esc(it.id)}:14">× 14</button>
                           </div>
                         </div>
+                      ` : (modeGroup === 'baremo_ratio' ? `
+                        <div class="sim-bd-ed-row">
+                          <input class="input tabular" type="number" step="any" min="0" value="${it.baremo || ''}" placeholder="Baremo específico del ítem" data-sim-item-field="baremo" data-sim-item-target="${side}:${esc(it.id)}" aria-label="Baremo específico del ítem" />
+                          <div class="sim-bd-seg" role="group" aria-label="Pagas al año">
+                            <button type="button" class="${it.periods !== 14 ? 'active' : ''}" data-sim-item-periods="${side}:${esc(it.id)}:12">× 12</button>
+                            <button type="button" class="${it.periods === 14 ? 'active' : ''}" data-sim-item-periods="${side}:${esc(it.id)}:14">× 14</button>
+                          </div>
+                        </div>
+                        <div style="font-size:0.72rem;color:var(--text-muted);line-height:1.35" data-sim-item-formula-hint="${side}:${esc(it.id)}">
+                          Fórmula: <strong>Anticipo (${formatEuro(ctx.anticipo)}) × (${esc(formatBaremo(it.baremo))} / ${esc(formatBaremo(ctx.baremoGeneral))})</strong> = <strong class="tabular">${formatEuro(monthlyVal)}/mes</strong>
+                        </div>
+                      ` : (modeGroup === 'extra_prorrateada' ? `
+                        <div style="font-size:0.73rem;color:var(--text-muted);line-height:1.4;padding:0.35rem 0.5rem;border-radius:var(--radius-sm);background:var(--bg-subtle);border:1px solid var(--border)" data-sim-item-formula-hint="${side}:${esc(it.id)}">
+                          Se calcula automáticamente: <strong>(Anticipo ${formatEuro(ctx.anticipo)} + Complementos ${formatEuro(ctx.complementos)}) ÷ 4</strong> = <strong class="tabular" style="color:var(--primary)">${formatEuro(monthlyVal)}/mes</strong> (× 12 = ${formatEuro(ann)}/año).
+                        </div>
                       ` : `
                         <div class="sim-bd-ed-row">
                           <input class="input tabular" type="number" step="1" min="0" value="${it.quantity || ''}" placeholder="Cant." data-sim-item-field="quantity" data-sim-item-target="${side}:${esc(it.id)}" aria-label="Cantidad" />
@@ -18595,7 +19181,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                             <button type="button" class="${it.mode === 'qty_annual' ? 'active' : ''}" data-sim-item-qmode="${side}:${esc(it.id)}:qty_annual">Al año</button>
                           </div>
                         </div>
-                      `)}
+                      `)))}
                       <div class="sim-bd-ed-foot">
                         <span class="sim-bd-editor-sub tabular" data-sim-ed-sub="${side}:${esc(it.id)}">Aporta ${formatEuro(ann)} / año</span>
                         <button class="btn btn-tonal" type="button" data-sim-item-done="${side}:${esc(it.id)}" style="min-height:34px;padding:0.25rem 0.72rem;font-size:0.76rem">Listo</button>
@@ -18623,15 +19209,23 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             <div class="sim-bd-body">
               <div class="sim-bd-inner">
                 <div class="sim-bd-content">
+                  <div class="sim-baremo-bar">
+                    <div class="sim-baremo-bar-label">
+                      <span class="sim-baremo-bar-title">Baremo general (${isCur ? 'actual' : 'oferta'})</span>
+                      <span class="sim-baremo-bar-hint tabular" data-sim-ctx-hint="${side}">Anticipo: ${formatEuro(ctx.anticipo)}/m · Compl.: ${formatEuro(ctx.complementos)}/m</span>
+                    </div>
+                    <input class="input tabular sim-baremo-bar-input" type="number" step="any" min="0" value="${sideBaremo > 0 ? sideBaremo : ''}" placeholder="0" data-sim-baremo-general="${side}" aria-label="Baremo general ${isCur ? 'actual' : 'de la oferta'}" />
+                  </div>
                   ${itemsHtml}
                   <div class="sim-bd-footer">
                     <div class="sim-bd-quick-chips">
                       <button type="button" class="sim-bd-quick-chip" data-sim-quick-item="${side}:custom" style="color:var(--primary);border-color:var(--primary-border);background:var(--primary-tint)">+ Ítem</button>
-                      <button type="button" class="sim-bd-quick-chip" data-sim-quick-item="${side}:base">+ Base (${sidePeriods}p)</button>
+                      <button type="button" class="sim-bd-quick-chip" data-sim-quick-item="${side}:anticipo">+ Anticipo (${sidePeriods}p)</button>
+                      <button type="button" class="sim-bd-quick-chip" data-sim-quick-item="${side}:baremo">+ Ítem baremo</button>
+                      <button type="button" class="sim-bd-quick-chip" data-sim-quick-item="${side}:extra">+ Extra prorr.</button>
                       <button type="button" class="sim-bd-quick-chip" data-sim-quick-item="${side}:nocturnidad">+ Nocturnidad</button>
                       <button type="button" class="sim-bd-quick-chip" data-sim-quick-item="${side}:festivos">+ Festivos</button>
                       <button type="button" class="sim-bd-quick-chip" data-sim-quick-item="${side}:incentivos">+ Variable</button>
-                      <button type="button" class="sim-bd-quick-chip" data-sim-quick-item="${side}:horas">+ Horas extra</button>
                     </div>
                     ${!isCur && simulatorState.currentItems.length > 0 ? `
                       <button type="button" class="sim-bd-quick-chip" id="btn-sim-copy-bd-from-cur" style="color:var(--secondary);border-color:var(--secondary-border)">Copiar de Actual</button>
@@ -18651,10 +19245,10 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         const diffPctNet = cur.annualNet > 0 ? round2((diffAnnualNet / cur.annualNet) * 100) : (off.annualNet > 0 ? 100 : 0);
 
         const curSplit = simulatorState.currentUseBreakdown && simulatorState.currentItems.length > 0
-          ? computeSimulatorBreakdownTotals(simulatorState.currentItems)
+          ? computeSimulatorBreakdownTotals(simulatorState.currentItems, simulatorState.currentBaremoGeneral)
           : null;
         const offSplit = simulatorState.offerUseBreakdown && simulatorState.offerItems.length > 0
-          ? computeSimulatorBreakdownTotals(simulatorState.offerItems)
+          ? computeSimulatorBreakdownTotals(simulatorState.offerItems, simulatorState.offerBaremoGeneral)
           : null;
 
         const isGain = diffAnnualNet > 0.005;
@@ -18717,6 +19311,13 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                     <td>↳ Fijo / Variable</td>
                     <td>${curSplit ? `${formatEuro(curSplit.fixed)} / ${formatEuro(curSplit.variable)}` : 'Importe único'}</td>
                     <td>${offSplit ? `${formatEuro(offSplit.fixed)} / ${formatEuro(offSplit.variable)}` : 'Importe único'}</td>
+                  </tr>
+                  ` : ''}
+                  ${(simulatorState.currentBaremoGeneral > 0 || simulatorState.offerBaremoGeneral > 0) ? `
+                  <tr style="font-size:0.72rem;opacity:0.86">
+                    <td>↳ Baremo general</td>
+                    <td>${simulatorState.currentBaremoGeneral > 0 ? esc(formatBaremo(simulatorState.currentBaremoGeneral)) : '—'}</td>
+                    <td>${simulatorState.offerBaremoGeneral > 0 ? esc(formatBaremo(simulatorState.offerBaremoGeneral)) : '—'}${simulatorState.currentBaremoGeneral > 0 && simulatorState.offerBaremoGeneral > 0 && simulatorState.offerBaremoGeneral !== simulatorState.currentBaremoGeneral ? ` (${simulatorState.offerBaremoGeneral > simulatorState.currentBaremoGeneral ? '+' : ''}${formatPercent(round2(((simulatorState.offerBaremoGeneral - simulatorState.currentBaremoGeneral) / simulatorState.currentBaremoGeneral) * 100))}%)` : ''}</td>
                   </tr>
                   ` : ''}
                   <tr>
@@ -18818,15 +19419,18 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         const container = document.getElementById('tab-simulador');
         if (!container) return;
         if (simulatorState.currentUseBreakdown) {
-          simulatorState.currentGrossAnnual = computeSimulatorBreakdownTotals(simulatorState.currentItems).total;
+          simulatorState.currentGrossAnnual = computeSimulatorBreakdownTotals(simulatorState.currentItems, simulatorState.currentBaremoGeneral).total;
         }
         if (simulatorState.offerUseBreakdown) {
-          simulatorState.offerGrossAnnual = computeSimulatorBreakdownTotals(simulatorState.offerItems).total;
+          simulatorState.offerGrossAnnual = computeSimulatorBreakdownTotals(simulatorState.offerItems, simulatorState.offerBaremoGeneral).total;
         }
         const { cur, off } = getCurrentSimScenarios();
 
         const curHasBd = Boolean(simulatorState.currentUseBreakdown);
         const offHasBd = Boolean(simulatorState.offerUseBreakdown);
+        const baremoDeltaPct = simulatorState.currentBaremoGeneral > 0 && simulatorState.offerBaremoGeneral > 0
+          ? round2(((simulatorState.offerBaremoGeneral - simulatorState.currentBaremoGeneral) / simulatorState.currentBaremoGeneral) * 100)
+          : '';
 
         container.innerHTML = `
           <div class="salary-grid">
@@ -18919,6 +19523,37 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                       </div>
                       <button class="btn btn-tonal" id="btn-sim-apply-raise-pct" type="button" style="min-height:38px;padding:0.35rem 0.78rem;font-size:0.8rem">Aplicar</button>
                     </div>
+
+                    <div class="sim-baremo-offer-box">
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                        <span style="font-size:0.75rem;font-weight:700;color:var(--violet)">Suba de baremo</span>
+                        <div class="sim-bd-quick-chips">
+                          <button type="button" class="sim-bd-quick-chip" data-sim-baremo-preset="2">+2%</button>
+                          <button type="button" class="sim-bd-quick-chip" data-sim-baremo-preset="3">+3%</button>
+                          <button type="button" class="sim-bd-quick-chip" data-sim-baremo-preset="4">+4%</button>
+                          <button type="button" class="sim-bd-quick-chip" data-sim-baremo-preset="5">+5%</button>
+                        </div>
+                      </div>
+                      <div class="sim-baremo-offer-row">
+                        <div class="sim-baremo-field">
+                          <label for="sim-baremo-cur-quick">Baremo actual</label>
+                          <input class="input tabular" id="sim-baremo-cur-quick" type="number" step="any" min="0" value="${simulatorState.currentBaremoGeneral > 0 ? simulatorState.currentBaremoGeneral : ''}" placeholder="Ej. 1250" />
+                        </div>
+                        <div class="sim-baremo-field">
+                          <label for="sim-baremo-off-quick">Baremo oferta</label>
+                          <input class="input tabular" id="sim-baremo-off-quick" type="number" step="any" min="0" value="${simulatorState.offerBaremoGeneral > 0 ? simulatorState.offerBaremoGeneral : ''}" placeholder="Ej. 1300" />
+                        </div>
+                        <div class="sim-baremo-field" style="flex:0 1 92px;min-width:78px">
+                          <label for="sim-baremo-raise-pct">Suba (%)</label>
+                          <input class="input tabular" id="sim-baremo-raise-pct" type="number" step="0.1" min="-90" max="500" value="${baremoDeltaPct !== '' ? baremoDeltaPct : ''}" placeholder="Ej. 4" />
+                        </div>
+                        <button class="btn btn-tonal" id="btn-sim-apply-baremo" type="button" style="min-height:40px;padding:0.35rem 0.78rem;font-size:0.78rem;align-self:flex-end">Aplicar baremo</button>
+                      </div>
+                      <label class="sim-baremo-scale-check">
+                        <input type="checkbox" id="sim-baremo-scale-base" ${simulatorState.offerScaleBaseWithBaremo !== false ? 'checked' : ''} />
+                        <span>Escalar anticipo y fijos por la suba del baremo y recalcular fórmulas</span>
+                      </label>
+                    </div>
                   </div>
 
                   <div class="field-group">
@@ -19003,10 +19638,14 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
           }
         };
 
-        const syncSideBreakdownLive = (side, editedItem) => {
+        const getSideBaremo = side => side === 'off' ? simulatorState.offerBaremoGeneral : simulatorState.currentBaremoGeneral;
+
+        const syncSideBreakdownLive = (side) => {
           const isCur = side === 'cur';
           const items = isCur ? simulatorState.currentItems : simulatorState.offerItems;
-          const totals = computeSimulatorBreakdownTotals(items);
+          const sideBaremo = getSideBaremo(side);
+          const totals = computeSimulatorBreakdownTotals(items, sideBaremo);
+          const ctx = totals.ctx;
           if (isCur) simulatorState.currentGrossAnnual = totals.total;
           else simulatorState.offerGrossAnnual = totals.total;
 
@@ -19030,22 +19669,103 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
           if (barFixed) barFixed.style.width = `${fixedPct}%`;
           const barVar = document.querySelector(`[data-sim-bd-bar-var="${side}"]`);
           if (barVar) barVar.style.width = `${varPct}%`;
+          const ctxHint = document.querySelector(`[data-sim-ctx-hint="${side}"]`);
+          if (ctxHint) ctxHint.textContent = `Anticipo: ${formatEuro(ctx.anticipo)}/m · Compl.: ${formatEuro(ctx.complementos)}/m`;
 
-          if (editedItem) {
-            const key = `${side}:${editedItem.id}`;
-            const itemAnnual = computeSimulatorItemAnnual(editedItem);
+          // Refresh every item row live so derived formulas (baremo_ratio, extra_prorrateada) update instantly
+          items.forEach(it => {
+            const key = `${side}:${it.id}`;
+            const itemAnnual = computeSimulatorItemAnnual(it, ctx);
+            const itemMonthly = computeSimulatorItemMonthly(it, ctx);
             const itTotEl = document.querySelector(`[data-sim-item-total="${key}"]`);
             if (itTotEl) itTotEl.textContent = formatEuro(itemAnnual);
             const itMetaEl = document.querySelector(`[data-sim-item-meta="${key}"]`);
-            if (itMetaEl) itMetaEl.textContent = formatSimItemFormula(editedItem);
+            if (itMetaEl) itMetaEl.textContent = formatSimItemFormula(it, ctx);
             const itNameEl = document.querySelector(`[data-sim-item-name="${key}"]`);
-            if (itNameEl) itNameEl.textContent = editedItem.name || 'Concepto';
+            if (itNameEl) {
+              const effRole = it.simRole && it.simRole !== 'none'
+                ? it.simRole
+                : (ctx.anticipoIds.has(it.id) ? 'anticipo' : (ctx.compIds.has(it.id) ? 'complemento' : 'none'));
+              const roleBadge = it.mode === 'baremo_ratio'
+                ? `<span class="sim-role-pill is-formula">Baremo</span>`
+                : (it.mode === 'extra_prorrateada'
+                    ? `<span class="sim-role-pill is-formula">Extra/4</span>`
+                    : (effRole === 'anticipo'
+                        ? `<span class="sim-role-pill">Anticipo</span>`
+                        : (effRole === 'complemento' ? `<span class="sim-role-pill is-comp">Compl.</span>` : '')));
+              itNameEl.innerHTML = `${esc(it.name || 'Concepto')}${roleBadge}`;
+            }
             const edSubEl = document.querySelector(`[data-sim-ed-sub="${key}"]`);
             if (edSubEl) edSubEl.textContent = `Aporta ${formatEuro(itemAnnual)} / año`;
-          }
+            const fHint = document.querySelector(`[data-sim-item-formula-hint="${key}"]`);
+            if (fHint) {
+              if (it.mode === 'baremo_ratio') {
+                fHint.innerHTML = `Fórmula: <strong>Anticipo (${formatEuro(ctx.anticipo)}) × (${esc(formatBaremo(it.baremo))} / ${esc(formatBaremo(ctx.baremoGeneral))})</strong> = <strong class="tabular">${formatEuro(itemMonthly)}/mes</strong>`;
+              } else if (it.mode === 'extra_prorrateada') {
+                fHint.innerHTML = `Se calcula automáticamente: <strong>(Anticipo ${formatEuro(ctx.anticipo)} + Complementos ${formatEuro(ctx.complementos)}) ÷ 4</strong> = <strong class="tabular" style="color:var(--primary)">${formatEuro(itemMonthly)}/mes</strong> (× 12 = ${formatEuro(itemAnnual)}/año).`;
+              }
+            }
+          });
 
           saveSimulatorState();
           refreshSimulatorLiveTotals();
+        };
+
+        const applyOfferBaremoRaise = (newBaremoRaw, notifyIfMissing = false) => {
+          const curB = clamp(round4(simulatorState.currentBaremoGeneral || 0), 0, 1e6);
+          const newB = clamp(round4(parseNum(newBaremoRaw)), 0, 1e6);
+          if (curB <= 0) {
+            if (notifyIfMissing) {
+              showToast('Introduce primero el Baremo actual para calcular la suba');
+              document.getElementById('sim-baremo-cur-quick')?.focus();
+            }
+            return false;
+          }
+          if (newB <= 0) {
+            if (notifyIfMissing) {
+              showToast('Introduce un Baremo de oferta mayor que 0');
+              document.getElementById('sim-baremo-off-quick')?.focus();
+            }
+            return false;
+          }
+          const ratio = newB / curB;
+          const pctDelta = round2((ratio - 1) * 100);
+          simulatorState.offerBaremoGeneral = newB;
+
+          const scaleBase = simulatorState.offerScaleBaseWithBaremo !== false;
+          if (simulatorState.currentUseBreakdown && simulatorState.currentItems.length > 0) {
+            simulatorState.offerItems = simulatorState.currentItems.map(it => {
+              const cloned = defaultSimulatorItem({ ...it, id: uid('simi') });
+              if (scaleBase && cloned.kind === 'fixed' && (cloned.mode === 'monthly' || cloned.mode === 'annual')) {
+                cloned.amount = round2(cloned.amount * ratio);
+              }
+              return cloned;
+            });
+            simulatorState.offerUseBreakdown = true;
+            uiPrefs.simOffBreakdownExpanded = true;
+            simulatorState.offerPeriods = simulatorState.currentPeriods;
+            simulatorState.offerGrossAnnual = computeSimulatorBreakdownTotals(simulatorState.offerItems, newB).total;
+            editingSimItemKey = null;
+            saveUiPrefs();
+          } else if (simulatorState.offerUseBreakdown && simulatorState.offerItems.length > 0) {
+            if (scaleBase) {
+              simulatorState.offerItems.forEach(it => {
+                if (it.kind === 'fixed' && (it.mode === 'monthly' || it.mode === 'annual')) {
+                  it.amount = round2(it.amount * ratio);
+                }
+              });
+            }
+            simulatorState.offerGrossAnnual = computeSimulatorBreakdownTotals(simulatorState.offerItems, newB).total;
+          } else if (simulatorState.currentGrossAnnual > 0) {
+            simulatorState.offerUseBreakdown = false;
+            simulatorState.offerGrossAnnual = round2(simulatorState.currentGrossAnnual * ratio);
+          }
+
+          saveSimulatorState();
+          renderSimulatorTab();
+          const sign = pctDelta > 0 ? '+' : '';
+          showToast(`Baremo aplicado: ${formatBaremo(curB)} → ${formatBaremo(newB)} (${sign}${formatPercent(pctDelta)}%)`);
+          return true;
         };
 
         const curAdvBtn = document.getElementById('btn-sim-cur-adv');
@@ -19149,6 +19869,29 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
           };
         });
 
+        document.querySelectorAll('[data-sim-baremo-general]').forEach(inp => {
+          inp.oninput = e => {
+            const side = inp.dataset.simBaremoGeneral === 'off' ? 'off' : 'cur';
+            const val = clamp(round4(parseNum(e.target.value)), 0, 1e6);
+            if (side === 'cur') {
+              simulatorState.currentBaremoGeneral = val;
+              const q = document.getElementById('sim-baremo-cur-quick');
+              if (q && document.activeElement !== q) q.value = val > 0 ? String(val) : '';
+            } else {
+              simulatorState.offerBaremoGeneral = val;
+              const q = document.getElementById('sim-baremo-off-quick');
+              if (q && document.activeElement !== q) q.value = val > 0 ? String(val) : '';
+            }
+            const pctQuick = document.getElementById('sim-baremo-raise-pct');
+            if (pctQuick && document.activeElement !== pctQuick) {
+              pctQuick.value = (simulatorState.currentBaremoGeneral > 0 && simulatorState.offerBaremoGeneral > 0)
+                ? String(round2(((simulatorState.offerBaremoGeneral - simulatorState.currentBaremoGeneral) / simulatorState.currentBaremoGeneral) * 100))
+                : '';
+            }
+            syncSideBreakdownLive(side);
+          };
+        });
+
         document.querySelectorAll('[data-sim-item-del]').forEach(btn => {
           btn.onclick = e => {
             e.stopPropagation();
@@ -19159,7 +19902,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             if (idx < 0) return;
             list.splice(idx, 1);
             if (editingSimItemKey === btn.dataset.simItemDel) editingSimItemKey = null;
-            const total = computeSimulatorBreakdownTotals(list).total;
+            const total = computeSimulatorBreakdownTotals(list, getSideBaremo(parsed.side)).total;
             if (parsed.side === 'cur') simulatorState.currentGrossAnnual = total;
             else simulatorState.offerGrossAnnual = total;
             saveSimulatorState();
@@ -19187,26 +19930,58 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
           };
         });
 
+        document.querySelectorAll('[data-sim-item-role]').forEach(btn => {
+          btn.onclick = () => {
+            const parts = String(btn.dataset.simItemRole || '').split(':');
+            if (parts.length !== 3) return;
+            const [side, itemId, role] = parts;
+            const item = getSideItems(side).find(x => x.id === itemId);
+            if (!item) return;
+            item.simRole = VALID_SIM_ITEM_ROLES.includes(role) ? role : 'none';
+            const total = computeSimulatorBreakdownTotals(getSideItems(side), getSideBaremo(side)).total;
+            if (side === 'cur') simulatorState.currentGrossAnnual = total;
+            else simulatorState.offerGrossAnnual = total;
+            saveSimulatorState();
+            renderSimulatorTab();
+          };
+        });
+
         document.querySelectorAll('[data-sim-item-mode]').forEach(btn => {
           btn.onclick = () => {
             const parts = String(btn.dataset.simItemMode || '').split(':');
             if (parts.length !== 3) return;
             const [side, itemId, modeGrp] = parts;
-            const item = getSideItems(side).find(x => x.id === itemId);
+            const list = getSideItems(side);
+            const item = list.find(x => x.id === itemId);
             if (!item) return;
-            const prevAnnual = computeSimulatorItemAnnual(item);
+            const sideBaremo = getSideBaremo(side);
+            const prevCtx = resolveSimulatorSideContext(list, sideBaremo);
+            const prevAnnual = computeSimulatorItemAnnual(item, prevCtx);
+            const p = side === 'off' ? simulatorState.offerPeriods : simulatorState.currentPeriods;
             if (modeGrp === 'annual') {
               item.mode = 'annual';
               if (prevAnnual > 0) item.amount = prevAnnual;
             } else if (modeGrp === 'monthly') {
-              const p = side === 'off' ? simulatorState.offerPeriods : simulatorState.currentPeriods;
               item.periods = p === 14 ? 14 : 12;
               item.mode = 'monthly';
               if (prevAnnual > 0) item.amount = round2(prevAnnual / item.periods);
+            } else if (modeGrp === 'baremo_ratio') {
+              item.mode = 'baremo_ratio';
+              if (item.simRole === 'anticipo') item.simRole = 'none';
+              item.periods = p === 14 ? 14 : 12;
+              if (item.baremo <= 0 && sideBaremo > 0 && prevCtx.anticipo > 0 && prevAnnual > 0) {
+                const prevMonthly = prevAnnual / item.periods;
+                item.baremo = round4((prevMonthly / prevCtx.anticipo) * sideBaremo);
+              }
+            } else if (modeGrp === 'extra_prorrateada') {
+              item.mode = 'extra_prorrateada';
+              item.simRole = 'none';
+              item.kind = 'fixed';
+              item.periods = 12;
             } else {
               item.mode = item.mode === 'qty_annual' ? 'qty_annual' : 'qty_monthly';
             }
-            const total = computeSimulatorBreakdownTotals(getSideItems(side)).total;
+            const total = computeSimulatorBreakdownTotals(list, sideBaremo).total;
             if (side === 'cur') simulatorState.currentGrossAnnual = total;
             else simulatorState.offerGrossAnnual = total;
             saveSimulatorState();
@@ -19222,7 +19997,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             const item = getSideItems(side).find(x => x.id === itemId);
             if (!item) return;
             item.periods = Number(pStr) === 14 ? 14 : 12;
-            const total = computeSimulatorBreakdownTotals(getSideItems(side)).total;
+            const total = computeSimulatorBreakdownTotals(getSideItems(side), getSideBaremo(side)).total;
             if (side === 'cur') simulatorState.currentGrossAnnual = total;
             else simulatorState.offerGrossAnnual = total;
             saveSimulatorState();
@@ -19238,7 +20013,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             const item = getSideItems(side).find(x => x.id === itemId);
             if (!item) return;
             item.mode = qMode === 'qty_annual' ? 'qty_annual' : 'qty_monthly';
-            const total = computeSimulatorBreakdownTotals(getSideItems(side)).total;
+            const total = computeSimulatorBreakdownTotals(getSideItems(side), getSideBaremo(side)).total;
             if (side === 'cur') simulatorState.currentGrossAnnual = total;
             else simulatorState.offerGrossAnnual = total;
             saveSimulatorState();
@@ -19261,8 +20036,10 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
               item.quantity = clamp(parseNum(e.target.value), 0, 10000);
             } else if (field === 'rate') {
               item.rate = clamp(parseNum(e.target.value), 0, 1e6);
+            } else if (field === 'baremo') {
+              item.baremo = clamp(round4(parseNum(e.target.value)), 0, 1e6);
             }
-            syncSideBreakdownLive(parsed.side, item);
+            syncSideBreakdownLive(parsed.side);
           };
         });
 
@@ -19273,8 +20050,12 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             const list = getSideItems(side);
             const sidePeriods = side === 'off' ? simulatorState.offerPeriods : simulatorState.currentPeriods;
             let newItem = null;
-            if (preset === 'base') {
-              newItem = defaultSimulatorItem({ name: 'Salario base', kind: 'fixed', mode: 'monthly', amount: 0, periods: sidePeriods });
+            if (preset === 'anticipo' || preset === 'base') {
+              newItem = defaultSimulatorItem({ name: 'Anticipo laboral', kind: 'fixed', mode: 'monthly', simRole: 'anticipo', amount: 0, periods: sidePeriods });
+            } else if (preset === 'baremo') {
+              newItem = defaultSimulatorItem({ name: 'Concepto baremo', kind: 'fixed', mode: 'baremo_ratio', simRole: 'complemento', baremo: 0, periods: sidePeriods });
+            } else if (preset === 'extra') {
+              newItem = defaultSimulatorItem({ name: 'Extra prorrateada', kind: 'fixed', mode: 'extra_prorrateada', simRole: 'none', periods: 12 });
             } else if (preset === 'nocturnidad') {
               newItem = defaultSimulatorItem({ name: 'Nocturnidad', kind: 'variable', mode: 'qty_monthly', quantity: 0, rate: 0 });
             } else if (preset === 'festivos') {
@@ -19295,6 +20076,9 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
               uiPrefs.simOffBreakdownExpanded = true;
             }
             editingSimItemKey = `${side}:${newItem.id}`;
+            const total = computeSimulatorBreakdownTotals(list, getSideBaremo(side)).total;
+            if (side === 'cur') simulatorState.currentGrossAnnual = total;
+            else simulatorState.offerGrossAnnual = total;
             saveUiPrefs();
             saveSimulatorState();
             renderSimulatorTab();
@@ -19302,7 +20086,9 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
               const box = document.querySelector(`[data-sim-item-box="${side}:${newItem.id}"]`);
               const focusSel = preset === 'custom'
                 ? '[data-sim-item-field="name"]'
-                : (newItem.mode === 'qty_monthly' ? '[data-sim-item-field="quantity"]' : '[data-sim-item-field="amount"]');
+                : (preset === 'baremo'
+                    ? '[data-sim-item-field="baremo"]'
+                    : (newItem.mode === 'qty_monthly' ? '[data-sim-item-field="quantity"]' : '[data-sim-item-field="amount"]'));
               box?.querySelector(focusSel)?.focus();
             }, 20);
           };
@@ -19314,8 +20100,9 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             if (simulatorState.currentItems.length === 0) return;
             simulatorState.offerItems = simulatorState.currentItems.map(it => defaultSimulatorItem({ ...it, id: uid('simi') }));
             simulatorState.offerUseBreakdown = true;
+            simulatorState.offerBaremoGeneral = simulatorState.currentBaremoGeneral;
             uiPrefs.simOffBreakdownExpanded = true;
-            simulatorState.offerGrossAnnual = computeSimulatorBreakdownTotals(simulatorState.offerItems).total;
+            simulatorState.offerGrossAnnual = computeSimulatorBreakdownTotals(simulatorState.offerItems, simulatorState.offerBaremoGeneral).total;
             editingSimItemKey = null;
             saveUiPrefs();
             saveSimulatorState();
@@ -19331,57 +20118,74 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             return;
           }
           const periods = uiPrefs.annualPeriodsOverride === 14 ? 14 : 12;
+          const salBaremo = clamp(round4(Number(m.baremoGeneral || financeState.baremoGeneral) || 0), 0, 1e6);
           const simFlatItems = [];
           m.earningsBreakdown.forEach(({ item, subtotal, subBreakdown }) => {
             if (subBreakdown && subBreakdown.length > 0) {
               subBreakdown.forEach(({ sub, subtotal: subAmt }) => {
                 if (subAmt <= 0.005) return;
+                const subName = sub.name || 'Concepto';
+                const subBaremo = (sub.baremoMode && sub.baremoMode !== 'none') ? clamp(round4(Number(sub.baremo) || 0), 0, 1e6) : 0;
                 if (sub.calcMode === 'qty_rate') {
                   simFlatItems.push(defaultSimulatorItem({
-                    name: sub.name || 'Variable',
+                    name: subName,
                     kind: 'variable',
                     mode: 'qty_monthly',
                     quantity: Number(sub.quantity) || 0,
-                    rate: Number(sub.rate) || 0
+                    rate: Number(sub.rate) || 0,
+                    baremo: subBaremo
                   }));
                 } else {
-                  const isVarName = /incentiv|bonus|extra|comisi|variab|nocturn|festiv|guardi|plus/i.test(sub.name || '');
+                  const isVarName = /incentiv|bonus|comisi|variab|nocturn|festiv|guardi|hora\s*extra/i.test(subName);
+                  const isExtra = isExtraProrrateadaName(subName);
                   simFlatItems.push(defaultSimulatorItem({
-                    name: sub.name || 'Concepto',
+                    name: subName,
                     kind: isVarName ? 'variable' : 'fixed',
                     mode: 'monthly',
+                    simRole: inferSimItemRoleByName(subName),
                     amount: subAmt,
-                    periods
+                    periods: isExtra ? 12 : periods,
+                    baremo: subBaremo
                   }));
                 }
               });
             } else if (subtotal > 0.005) {
+              const itemName = item.name || 'Concepto';
+              const itemBaremo = (item.baremoMode && item.baremoMode !== 'none') ? clamp(round4(Number(item.baremo) || 0), 0, 1e6) : 0;
               if (item.type === 'quantity_rate') {
                 simFlatItems.push(defaultSimulatorItem({
-                  name: item.name || 'Variable',
+                  name: itemName,
                   kind: 'variable',
                   mode: 'qty_monthly',
                   quantity: Number(item.quantity) || 0,
-                  rate: Number(item.rate) || 0
+                  rate: Number(item.rate) || 0,
+                  baremo: itemBaremo
                 }));
               } else {
-                const isVarName = /incentiv|bonus|extra|comisi|variab|nocturn|festiv|guardi|plus/i.test(item.name || '');
+                const isVarName = /incentiv|bonus|comisi|variab|nocturn|festiv|guardi|hora\s*extra/i.test(itemName);
+                const isExtra = isExtraProrrateadaName(itemName);
                 simFlatItems.push(defaultSimulatorItem({
-                  name: item.name || 'Concepto',
+                  name: itemName,
                   kind: isVarName ? 'variable' : 'fixed',
                   mode: 'monthly',
+                  simRole: inferSimItemRoleByName(itemName),
                   amount: subtotal,
-                  periods
+                  periods: isExtra ? 12 : periods,
+                  baremo: itemBaremo
                 }));
               }
             }
           });
+          if (salBaremo > 0) {
+            simulatorState.currentBaremoGeneral = salBaremo;
+            if (simulatorState.offerBaremoGeneral <= 0) simulatorState.offerBaremoGeneral = salBaremo;
+          }
           const hasVariablesOrMulti = simFlatItems.length > 1 || simFlatItems.some(it => it.mode === 'qty_monthly');
           if (hasVariablesOrMulti) {
             simulatorState.currentItems = simFlatItems;
             simulatorState.currentUseBreakdown = true;
             uiPrefs.simCurBreakdownExpanded = true;
-            simulatorState.currentGrossAnnual = computeSimulatorBreakdownTotals(simulatorState.currentItems).total;
+            simulatorState.currentGrossAnnual = computeSimulatorBreakdownTotals(simulatorState.currentItems, simulatorState.currentBaremoGeneral).total;
             editingSimItemKey = null;
           } else {
             simulatorState.currentUseBreakdown = false;
@@ -19473,6 +20277,82 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             applyRaisePct(true);
           };
         }
+
+        const baremoCurQuickEl = document.getElementById('sim-baremo-cur-quick');
+        const baremoOffQuickEl = document.getElementById('sim-baremo-off-quick');
+        const baremoPctQuickEl = document.getElementById('sim-baremo-raise-pct');
+        const baremoScaleCheckEl = document.getElementById('sim-baremo-scale-base');
+
+        if (baremoScaleCheckEl) {
+          baremoScaleCheckEl.onchange = () => {
+            simulatorState.offerScaleBaseWithBaremo = Boolean(baremoScaleCheckEl.checked);
+            saveSimulatorState();
+          };
+        }
+        if (baremoCurQuickEl) {
+          baremoCurQuickEl.oninput = e => {
+            const val = clamp(round4(parseNum(e.target.value)), 0, 1e6);
+            simulatorState.currentBaremoGeneral = val;
+            const inner = document.querySelector('[data-sim-baremo-general="cur"]');
+            if (inner && document.activeElement !== inner) inner.value = val > 0 ? String(val) : '';
+            if (baremoPctQuickEl && document.activeElement !== baremoPctQuickEl) {
+              baremoPctQuickEl.value = (val > 0 && simulatorState.offerBaremoGeneral > 0)
+                ? String(round2(((simulatorState.offerBaremoGeneral - val) / val) * 100))
+                : '';
+            }
+            if (simulatorState.currentUseBreakdown) syncSideBreakdownLive('cur');
+            else { saveSimulatorState(); refreshSimulatorLiveTotals(); }
+          };
+        }
+        if (baremoOffQuickEl) {
+          baremoOffQuickEl.oninput = e => {
+            const val = clamp(round4(parseNum(e.target.value)), 0, 1e6);
+            simulatorState.offerBaremoGeneral = val;
+            const inner = document.querySelector('[data-sim-baremo-general="off"]');
+            if (inner && document.activeElement !== inner) inner.value = val > 0 ? String(val) : '';
+            if (baremoPctQuickEl && document.activeElement !== baremoPctQuickEl) {
+              baremoPctQuickEl.value = (simulatorState.currentBaremoGeneral > 0 && val > 0)
+                ? String(round2(((val - simulatorState.currentBaremoGeneral) / simulatorState.currentBaremoGeneral) * 100))
+                : '';
+            }
+            if (simulatorState.offerUseBreakdown) syncSideBreakdownLive('off');
+            else { saveSimulatorState(); refreshSimulatorLiveTotals(); }
+          };
+        }
+        if (baremoPctQuickEl) {
+          baremoPctQuickEl.oninput = e => {
+            const raw = String(e.target.value || '').trim();
+            if (raw === '' || raw === '-' || raw === '+') return;
+            const curB = simulatorState.currentBaremoGeneral;
+            if (curB <= 0) return;
+            const pct = clamp(parseNum(raw), -90, 500);
+            const targetB = round4(Math.max(0, curB * (1 + pct / 100)));
+            simulatorState.offerBaremoGeneral = targetB;
+            if (baremoOffQuickEl && document.activeElement !== baremoOffQuickEl) baremoOffQuickEl.value = String(targetB);
+            const inner = document.querySelector('[data-sim-baremo-general="off"]');
+            if (inner && document.activeElement !== inner) inner.value = String(targetB);
+            saveSimulatorState();
+          };
+        }
+        const applyBaremoBtn = document.getElementById('btn-sim-apply-baremo');
+        if (applyBaremoBtn) {
+          applyBaremoBtn.onclick = () => {
+            const targetVal = baremoOffQuickEl ? baremoOffQuickEl.value : simulatorState.offerBaremoGeneral;
+            applyOfferBaremoRaise(targetVal, true);
+          };
+        }
+        document.querySelectorAll('[data-sim-baremo-preset]').forEach(btn => {
+          btn.onclick = () => {
+            const pct = Number(btn.dataset.simBaremoPreset) || 0;
+            if (simulatorState.currentBaremoGeneral <= 0) {
+              showToast('Introduce primero el Baremo actual para aplicar una suba %');
+              document.getElementById('sim-baremo-cur-quick')?.focus();
+              return;
+            }
+            const targetB = round4(simulatorState.currentBaremoGeneral * (1 + pct / 100));
+            applyOfferBaremoRaise(targetB, true);
+          };
+        });
 
         document.querySelectorAll('[data-sim-cur-periods]').forEach(btn => {
           btn.onclick = () => {
