@@ -6895,6 +6895,430 @@
       color: var(--text-main);
       line-height: 1.4;
     }
+
+    /* =========================================================
+       CALENDAR TAB
+       ========================================================= */
+    .cal-hero-card,
+    .cal-grid-card,
+    .cal-stats-card,
+    .cal-list-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .cal-hero-card {
+      padding: 1rem 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .cal-top-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .cal-month-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 0.35rem 0.45rem;
+    }
+
+    .cal-month-nav {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      min-width: 0;
+    }
+
+    .cal-month-title-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-main);
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      padding: 0.35rem 0.6rem;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      min-height: 40px;
+      text-transform: capitalize;
+    }
+
+    .cal-month-title-btn:hover {
+      background: color-mix(in srgb, var(--primary) 10%, transparent);
+    }
+
+    .cal-paint-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .cal-paint-hint {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .cal-paint-strip {
+      display: flex;
+      align-items: center;
+      gap: 0.42rem;
+      overflow-x: auto;
+      padding: 2px 2px 4px;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .cal-paint-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .cal-paint-chip {
+      appearance: none;
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.38rem;
+      min-height: 36px;
+      padding: 0.32rem 0.7rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .cal-paint-chip:active {
+      transform: scale(0.97);
+    }
+
+    .cal-paint-chip.active {
+      border-color: var(--chip-color, var(--primary));
+      background: color-mix(in srgb, var(--chip-color, var(--primary)) 16%, var(--bg-card));
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--chip-color, var(--primary)) 28%, transparent);
+    }
+
+    .cal-tag-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+
+    .cal-grid-card {
+      padding: 0.85rem 0.85rem 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 0.3rem;
+      text-align: center;
+    }
+
+    .cal-weekday {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 0.25rem 0;
+    }
+
+    .cal-days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 0.32rem;
+    }
+
+    .cal-day-spacer {
+      min-height: 54px;
+      border-radius: var(--radius-sm);
+    }
+
+    .cal-day-cell {
+      appearance: none;
+      position: relative;
+      min-height: 56px;
+      padding: 0.32rem 0.28rem 0.35rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.22rem;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.14s ease, background 0.14s ease, opacity 0.14s ease;
+      overflow: hidden;
+      text-align: center;
+    }
+
+    .cal-day-cell:hover {
+      border-color: var(--primary);
+    }
+
+    .cal-day-cell:active {
+      transform: scale(0.96);
+    }
+
+    .cal-day-cell.is-today {
+      box-shadow: inset 0 0 0 2px var(--primary);
+    }
+
+    .cal-day-cell.is-weekend:not(.is-marked) {
+      background: color-mix(in srgb, var(--bg-subtle) 65%, var(--bg-card));
+    }
+
+    .cal-day-cell.is-marked {
+      background: color-mix(in srgb, var(--day-color, var(--primary)) 16%, var(--bg-card));
+      border-color: color-mix(in srgb, var(--day-color, var(--primary)) 52%, var(--border));
+    }
+
+    .cal-day-cell.is-dimmed {
+      opacity: 0.32;
+    }
+
+    .cal-day-num-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .cal-day-cell.is-today .cal-day-num {
+      color: var(--primary);
+    }
+
+    .cal-note-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      opacity: 0.75;
+      flex-shrink: 0;
+    }
+
+    .cal-day-badges {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      min-height: 18px;
+      justify-content: flex-end;
+    }
+
+    .cal-day-emoji-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 0.76rem;
+      line-height: 1;
+      flex-wrap: nowrap;
+      max-width: 100%;
+      overflow: hidden;
+    }
+
+    .cal-day-bars {
+      width: 100%;
+      display: flex;
+      gap: 2px;
+      height: 4px;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .cal-day-bar-seg {
+      flex: 1;
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .cal-stats-card,
+    .cal-list-card {
+      padding: 0.95rem 1.05rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .cal-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 0.55rem;
+    }
+
+    .cal-stat-tile {
+      appearance: none;
+      text-align: left;
+      padding: 0.65rem 0.75rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      transition: all 0.14s ease;
+    }
+
+    .cal-stat-tile.active {
+      border-color: var(--tile-color, var(--primary));
+      background: color-mix(in srgb, var(--tile-color, var(--primary)) 14%, var(--bg-card));
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--tile-color, var(--primary)) 22%, transparent);
+    }
+
+    .cal-stat-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .cal-stat-count {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .cal-stat-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .cal-marked-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .cal-marked-row {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      padding: 0.6rem 0.75rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      cursor: pointer;
+    }
+
+    .cal-marked-row:hover {
+      border-color: var(--primary);
+    }
+
+    .cal-tag-chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .cal-day-tag-toggle {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-height: 40px;
+      padding: 0.38rem 0.75rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .cal-day-tag-toggle.selected {
+      border-color: var(--tag-color, var(--primary));
+      background: color-mix(in srgb, var(--tag-color, var(--primary)) 18%, var(--bg-card));
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--tag-color, var(--primary)) 25%, transparent);
+    }
+
+    .cal-tag-manage-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .cal-tag-manage-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      padding: 0.55rem 0.7rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+    }
+
+    body.has-wallpaper .cal-hero-card,
+    body.has-wallpaper .cal-grid-card,
+    body.has-wallpaper .cal-stats-card,
+    body.has-wallpaper .cal-list-card {
+      background: color-mix(in srgb, var(--bg-card) 78%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    body.has-wallpaper .cal-day-cell:not(.is-marked),
+    body.has-wallpaper .cal-stat-tile:not(.active),
+    body.has-wallpaper .cal-marked-row {
+      background: color-mix(in srgb, var(--bg-subtle) 72%, transparent);
+    }
+
+    @media (min-width: 640px) {
+      .cal-day-cell,
+      .cal-day-spacer {
+        min-height: 68px;
+      }
+      .cal-day-num-row {
+        font-size: 0.86rem;
+      }
+    }
   </style>
 </head>
 <body class="app-gated">
@@ -7029,6 +7453,11 @@
         <span class="tab-label-full">Simulador</span>
         <span class="tab-label-short">Simul.</span>
       </button>
+      <button class="tab-btn" data-tab="CALENDARIO" role="tab">
+        <svg class="tab-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2zM7 12h5v5H7z"/></svg>
+        <span class="tab-label-full">Calendario</span>
+        <span class="tab-label-short">Calend.</span>
+      </button>
     </div>
   </nav>
 
@@ -7054,6 +7483,9 @@
 
     <!-- TAB 6: SIMULADOR -->
     <section id="tab-simulador" class="hidden"></section>
+
+    <!-- TAB 7: CALENDARIO -->
+    <section id="tab-calendario" class="hidden"></section>
   </main>
 
   <!-- Hidden file inputs -->
@@ -7086,10 +7518,13 @@
         IRPF_RULES: 'finanzas_irpf_rules_v2',
         CUSTOMIZATION: 'finanzas_customization_v2',
         UI_PREFS: 'finanzas_ui_prefs_v2',
+        APPEARANCE_PENDING: 'finanzas_appearance_pending_v1',
         SIMULATOR: 'finanzas_simulator_v1',
         DEBTS: 'finanzas_debts_v1',
         SAVINGS: 'finanzas_savings_v1',
         LOANS: 'finanzas_loans_v1',
+        CALENDAR: 'finanzas_calendar_v1',
+        CALENDAR_PENDING: 'finanzas_calendar_pending_v1',
         AUTH_HINT: 'finanzas_auth_hint_v1',
         GUEST_CURRENT: 'finanzas_guest_state_v1',
         GUEST_DEBTS: 'finanzas_guest_debts_v1',
@@ -7099,6 +7534,7 @@
         GUEST_SIMULATOR: 'finanzas_guest_simulator_v1',
         GUEST_AI_AUDIT: 'finanzas_guest_ai_audit_v1',
         GUEST_LOANS: 'finanzas_guest_loans_v1',
+        GUEST_CALENDAR: 'finanzas_guest_calendar_v1',
         LEGACY_CURRENT: 'finanzas_personales_current_v1',
         LEGACY_BASE: 'finanzas_personales_base_v1'
       };
@@ -7211,7 +7647,8 @@
         { key: 'AHORROS', label: 'Ahorros', desc: 'Metas, huchas y fondo de emergencia' },
         { key: 'DEUDAS', label: 'Deudas', desc: 'Seguimiento de préstamos y cuotas' },
         { key: 'NOMINAS', label: 'Nóminas', desc: 'Historial de recibos y análisis IA' },
-        { key: 'SIMULADOR', label: 'Simulador', desc: 'Comparar subidas u ofertas' }
+        { key: 'SIMULADOR', label: 'Simulador', desc: 'Comparar subidas u ofertas' },
+        { key: 'CALENDARIO', label: 'Calendario', desc: 'Días trabajados, vacaciones, festivos y notas' }
       ];
 
       const COMPACT_COLOR_SWATCHES = [
@@ -7444,6 +7881,99 @@
         };
       }
 
+      function defaultCalendarTags() {
+        return [
+          { id: 'tag_worked', name: 'Trabajado', color: '#059669', emoji: '💼' },
+          { id: 'tag_vacation', name: 'Vacaciones', color: '#0284C7', emoji: '🏖️' },
+          { id: 'tag_holiday', name: 'Festivo', color: '#E11D48', emoji: '🎉' },
+          { id: 'tag_off', name: 'Libre / Descanso', color: '#0D9488', emoji: '🛋️' },
+          { id: 'tag_medical', name: 'Médico / Baja', color: '#D97706', emoji: '🩺' },
+          { id: 'tag_overtime', name: 'Horas extra', color: '#7C3AED', emoji: '⚡' }
+        ];
+      }
+
+      function defaultCalendarState() {
+        return {
+          tags: defaultCalendarTags(),
+          days: {}
+        };
+      }
+
+      function normalizeHex6(raw, fallback = '#4F46E5') {
+        const s = String(raw || '').trim().toUpperCase();
+        if (/^#[0-9A-F]{6}$/.test(s)) return s;
+        if (/^[0-9A-F]{6}$/.test(s)) return `#${s}`;
+        return fallback;
+      }
+
+      function normalizeCalendarTag(raw, idx = 0) {
+        if (!raw || typeof raw !== 'object') return null;
+        const safeId = String(raw.id || `tag_${idx}_${uid('t')}`).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40);
+        const safeName = String(raw.name || '').trim().slice(0, 40);
+        if (!safeId || !safeName) return null;
+        return {
+          id: safeId,
+          name: safeName,
+          color: normalizeHex6(raw.color, '#4F46E5'),
+          emoji: String(raw.emoji || '').trim().slice(0, 12)
+        };
+      }
+
+      function normalizeCalendarDay(raw, validTagIds = null) {
+        if (!raw || typeof raw !== 'object') return null;
+        let tagIds = Array.isArray(raw.tagIds)
+          ? raw.tagIds.map(x => String(x || '').trim().slice(0, 40)).filter(Boolean)
+          : [];
+        tagIds = Array.from(new Set(tagIds));
+        if (validTagIds instanceof Set) {
+          tagIds = tagIds.filter(id => validTagIds.has(id));
+        }
+        tagIds = tagIds.slice(0, 12);
+        const colorRaw = String(raw.color || '').trim();
+        const color = /^#[0-9A-Fa-f]{6}$/.test(colorRaw) ? colorRaw.toUpperCase() : '';
+        const note = String(raw.note || '').trim().slice(0, 280);
+        if (tagIds.length === 0 && !color && !note) return null;
+        const out = { tagIds };
+        if (color) out.color = color;
+        if (note) out.note = note;
+        return out;
+      }
+
+      function normalizeCalendarState(raw) {
+        if (!raw || typeof raw !== 'object') return defaultCalendarState();
+        const rawTags = Array.isArray(raw.tags) ? raw.tags : [];
+        const seenTagIds = new Set();
+        const tags = [];
+        rawTags.slice(0, 40).forEach((t, idx) => {
+          const norm = normalizeCalendarTag(t, idx);
+          if (norm && !seenTagIds.has(norm.id)) {
+            seenTagIds.add(norm.id);
+            tags.push(norm);
+          }
+        });
+        const finalTags = tags.length > 0 ? tags : (Array.isArray(raw.tags) && raw.tags.length === 0 && raw.days && Object.keys(raw.days).length === 0 ? defaultCalendarTags() : (tags.length === 0 && raw.tags === undefined ? defaultCalendarTags() : []));
+        const validTagIds = new Set(finalTags.map(t => t.id));
+        const days = {};
+        if (raw.days && typeof raw.days === 'object' && !Array.isArray(raw.days)) {
+          const entries = Object.entries(raw.days).filter(([k]) => /^\d{4}-\d{2}-\d{2}$/.test(String(k)));
+          entries.sort((a, b) => a[0].localeCompare(b[0]));
+          for (const [dateKey, dayVal] of entries.slice(-2000)) {
+            const normDay = normalizeCalendarDay(dayVal, validTagIds);
+            if (normDay) days[dateKey] = normDay;
+          }
+        }
+        return { tags: finalTags, days };
+      }
+
+      function formatIsoDateLocal(year, monthIdx, dayNum) {
+        return `${String(year).padStart(4, '0')}-${String(monthIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+      }
+
+      function todayIsoLocal() {
+        const d = new Date();
+        return formatIsoDateLocal(d.getFullYear(), d.getMonth(), d.getDate());
+      }
+
       // =========================================================
       // STATE
       // =========================================================
@@ -7453,6 +7983,14 @@
       let taxRules = defaultIrpfTaxRules();
       let customization = defaultCustomization();
       let uiPrefs = defaultUiPrefs();
+      let calendarState = defaultCalendarState();
+      let calendarUiState = {
+        year: new Date().getFullYear(),
+        month: new Date().getMonth(),
+        brushMode: 'EDIT', // 'EDIT' | 'TAG' | 'ERASE'
+        brushTagId: null,
+        filterTagId: null
+      };
       let simulatorState = defaultSimulatorState();
       let editingSimItemKey = null;
       let debts = [];
@@ -7511,6 +8049,16 @@
         pendingTransitionMode: 'initial'
       };
       let profileUnsub = null;
+      let appearanceUnsub = null;
+      let calendarUnsub = null;
+      let appearanceCloudTimer = null;
+      let appearanceCloudExists = false;
+      let appearanceCloudInFlight = false;
+      let appearanceCloudErrorAt = 0;
+      let calendarCloudTimer = null;
+      let calendarCloudExists = false;
+      let calendarCloudInFlight = false;
+      let calendarCloudErrorAt = 0;
       let cloudUnsubs = [];
       let cloudSyncTimer = null;
       let suppressCloudPushUntil = 0;
@@ -8726,15 +9274,333 @@
         try { localStorage.setItem(KEYS.IRPF_RULES, JSON.stringify(taxRules)); } catch (_) {}
       }
 
-      function saveCustomization() {
-        try { localStorage.setItem(KEYS.CUSTOMIZATION, JSON.stringify(customization)); } catch (_) {}
+      const CLOUD_CUSTOMIZATION_COLOR_KEYS = [
+        'customButtonColorHex', 'customPositiveColorHex', 'customNegativeColorHex',
+        'customNumberColorHex', 'customTextColorHex', 'customCardColorHex',
+        'customPageBgColorHex', 'customAccentColorHex'
+      ];
+
+      function sanitizeCloudCustomization(raw) {
+        const def = defaultCustomization();
+        const src = raw && typeof raw === 'object' ? raw : {};
+        const out = {
+          themeMode: ['SYSTEM', 'LIGHT', 'DARK'].includes(src.themeMode) ? src.themeMode : def.themeMode,
+          palette: PALETTES[src.palette] ? src.palette : def.palette,
+          backgroundMode: ['SOLID', 'GRADIENT', 'IMAGE'].includes(src.backgroundMode) ? src.backgroundMode : def.backgroundMode,
+          wallpaperDataUrl: (typeof src.wallpaperDataUrl === 'string' && src.wallpaperDataUrl.length > 0 && src.wallpaperDataUrl.length <= 740000) ? src.wallpaperDataUrl : null,
+          wallpaperSourceUrl: String(src.wallpaperSourceUrl || '').slice(0, 1024),
+          wallpaperOverlayAlpha: clamp(Number(src.wallpaperOverlayAlpha ?? def.wallpaperOverlayAlpha), 0, 1),
+          appIconMode: ['EURO_MONOGRAM', 'VECTOR_ICON', 'CUSTOM_IMAGE'].includes(src.appIconMode) ? src.appIconMode : def.appIconMode,
+          vectorIcon: VECTOR_ICONS[src.vectorIcon] ? src.vectorIcon : def.vectorIcon,
+          iconShape: ['ROUNDED', 'CIRCLE', 'SQUARE'].includes(src.iconShape) ? src.iconShape : def.iconShape,
+          customIconDataUrl: (typeof src.customIconDataUrl === 'string' && src.customIconDataUrl.length > 0 && src.customIconDataUrl.length <= 175000) ? src.customIconDataUrl : null,
+          customIconSourceUrl: String(src.customIconSourceUrl || '').slice(0, 1024)
+        };
+        CLOUD_CUSTOMIZATION_COLOR_KEYS.forEach(k => {
+          out[k] = parseHexColor(src[k]) || null;
+        });
+        if (out.backgroundMode === 'IMAGE' && !out.wallpaperDataUrl && !out.wallpaperSourceUrl) {
+          out.backgroundMode = 'SOLID';
+        }
+        if (out.appIconMode === 'CUSTOM_IMAGE' && !out.customIconDataUrl && !out.customIconSourceUrl) {
+          out.appIconMode = 'EURO_MONOGRAM';
+        }
+        return out;
       }
 
-      function saveUiPrefs() {
-        try { localStorage.setItem(KEYS.UI_PREFS, JSON.stringify(uiPrefs)); } catch (_) {}
+      function sanitizeCloudUiPrefs(raw) {
+        const def = defaultUiPrefs();
+        const src = raw && typeof raw === 'object' ? raw : {};
+        const validTabKeys = new Set(ALL_TABS.map(t => t.key));
+        const hiddenTabs = {};
+        if (src.hiddenTabs && typeof src.hiddenTabs === 'object') {
+          ALL_TABS.forEach(t => {
+            if (src.hiddenTabs[t.key]) hiddenTabs[t.key] = true;
+          });
+          if (Object.keys(hiddenTabs).length >= ALL_TABS.length) {
+            delete hiddenTabs[ALL_TABS[0].key];
+          }
+        }
+        const rawPeriods = src.annualPeriodsOverride;
+        const annualPeriodsOverride = (rawPeriods !== null && rawPeriods !== undefined && Number.isFinite(Number(rawPeriods)))
+          ? Math.round(clamp(Number(rawPeriods), 1, 24))
+          : null;
+        return {
+          startupTab: validTabKeys.has(src.startupTab) ? src.startupTab : def.startupTab,
+          hiddenTabs,
+          privacyMode: Boolean(src.privacyMode),
+          payersMode: src.payersMode === 'MULTIPLE_PAYERS' ? 'MULTIPLE_PAYERS' : 'ONE_PAYER',
+          annualPeriodsOverride,
+          earningsExpanded: Boolean(src.earningsExpanded),
+          deductionsExpanded: Boolean(src.deductionsExpanded),
+          partnersExpanded: Boolean(src.partnersExpanded),
+          payslipsExpanded: Boolean(src.payslipsExpanded),
+          showBrackets: Boolean(src.showBrackets),
+          debtsExpanded: src.debtsExpanded !== false,
+          debtSortMode: String(src.debtSortMode || def.debtSortMode).slice(0, 24),
+          savingsFilter: String(src.savingsFilter || def.savingsFilter).slice(0, 24),
+          savingsSortMode: String(src.savingsSortMode || def.savingsSortMode).slice(0, 24),
+          savingsGoalsExpanded: src.savingsGoalsExpanded !== false,
+          summaryStripCollapsed: Boolean(src.summaryStripCollapsed),
+          budgetViewMode: String(src.budgetViewMode || def.budgetViewMode).slice(0, 24),
+          simCurAdvExpanded: Boolean(src.simCurAdvExpanded),
+          simOffAdvExpanded: Boolean(src.simOffAdvExpanded),
+          simCurBreakdownExpanded: Boolean(src.simCurBreakdownExpanded),
+          simOffBreakdownExpanded: Boolean(src.simOffBreakdownExpanded)
+        };
       }
 
-      function loadPreferencesFromStorage() {
+      function sanitizeCalendarForCloud(state) {
+        const norm = normalizeCalendarState(state);
+        const safeTags = norm.tags.slice(0, 40).map((t, i) => ({
+          id: String(t.id || `tag_${i}`).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40),
+          name: String(t.name || 'Etiqueta').trim().slice(0, 40) || 'Etiqueta',
+          color: normalizeHex6(t.color, '#4F46E5'),
+          emoji: String(t.emoji || '').slice(0, 12)
+        }));
+        const safeDays = {};
+        Object.entries(norm.days || {}).slice(-2000).forEach(([k, v]) => {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(k) && v && typeof v === 'object') {
+            const entry = { tagIds: Array.isArray(v.tagIds) ? v.tagIds.slice(0, 12) : [] };
+            if (v.color && /^#[0-9A-Fa-f]{6}$/.test(v.color)) entry.color = v.color.toUpperCase();
+            if (v.note) entry.note = String(v.note).slice(0, 280);
+            if (entry.tagIds.length > 0 || entry.color || entry.note) {
+              safeDays[k] = entry;
+            }
+          }
+        });
+        return { tags: safeTags, days: safeDays };
+      }
+
+      function hasPendingAppearanceSync(userId) {
+        if (!userId) return false;
+        try { return localStorage.getItem(getUserStorageKey(KEYS.APPEARANCE_PENDING, userId)) === '1'; } catch (_) { return false; }
+      }
+
+      function setPendingAppearanceSync(userId, flag) {
+        if (!userId) return;
+        try {
+          const k = getUserStorageKey(KEYS.APPEARANCE_PENDING, userId);
+          if (flag) localStorage.setItem(k, '1');
+          else localStorage.removeItem(k);
+        } catch (_) {}
+      }
+
+      function hasPendingCalendarSync(userId) {
+        if (!userId) return false;
+        try { return localStorage.getItem(getUserStorageKey(KEYS.CALENDAR_PENDING, userId)) === '1'; } catch (_) { return false; }
+      }
+
+      function setPendingCalendarSync(userId, flag) {
+        if (!userId) return;
+        try {
+          const k = getUserStorageKey(KEYS.CALENDAR_PENDING, userId);
+          if (flag) localStorage.setItem(k, '1');
+          else localStorage.removeItem(k);
+        } catch (_) {}
+      }
+
+      async function flushAppearanceToCloud() {
+        if (!fb.ready || !fb.db || !cloudState.user || !cloudState.user.uid) return false;
+        if (appearanceCloudInFlight) return false;
+        if (appearanceCloudTimer) {
+          clearTimeout(appearanceCloudTimer);
+          appearanceCloudTimer = null;
+        }
+        const userId = cloudState.user.uid;
+        const fns = fb.fns;
+        const docRef = fns.doc(fb.db, 'users', userId, 'profile', 'appearance');
+        const cloudCustom = sanitizeCloudCustomization(customization);
+        const cloudPrefs = sanitizeCloudUiPrefs(uiPrefs);
+        appearanceCloudInFlight = true;
+        try {
+          let exists = appearanceCloudExists;
+          if (!exists) {
+            const snap = await fns.getDoc(docRef);
+            exists = snap.exists();
+            appearanceCloudExists = exists;
+          }
+          if (exists) {
+            try {
+              await fns.updateDoc(docRef, {
+                customization: cloudCustom,
+                uiPrefs: cloudPrefs,
+                updatedAt: fns.serverTimestamp()
+              });
+            } catch (updErr) {
+              const code = String(updErr?.code || '');
+              const msg = String(updErr?.message || '').toLowerCase();
+              if (code === 'not-found' || msg.includes('no document to update')) {
+                await fns.setDoc(docRef, {
+                  userId,
+                  customization: cloudCustom,
+                  uiPrefs: cloudPrefs,
+                  createdAt: fns.serverTimestamp(),
+                  updatedAt: fns.serverTimestamp()
+                });
+                appearanceCloudExists = true;
+              } else {
+                throw updErr;
+              }
+            }
+          } else {
+            await fns.setDoc(docRef, {
+              userId,
+              customization: cloudCustom,
+              uiPrefs: cloudPrefs,
+              createdAt: fns.serverTimestamp(),
+              updatedAt: fns.serverTimestamp()
+            });
+            appearanceCloudExists = true;
+          }
+          setPendingAppearanceSync(userId, false);
+          appearanceCloudErrorAt = 0;
+          if (window._redrawCustomSheet && document.getElementById('sheet-backdrop')) {
+            window._redrawCustomSheet();
+          }
+          return true;
+        } catch (err) {
+          console.error('Error guardando apariencia en Firestore:', err);
+          appearanceCloudErrorAt = Date.now();
+          return false;
+        } finally {
+          appearanceCloudInFlight = false;
+        }
+      }
+
+      function scheduleAppearanceCloudSave(immediate = false) {
+        if (!cloudState.user || !cloudState.user.uid) return;
+        clearTimeout(appearanceCloudTimer);
+        appearanceCloudTimer = setTimeout(() => {
+          appearanceCloudTimer = null;
+          flushAppearanceToCloud();
+        }, immediate ? 80 : 650);
+      }
+
+      async function flushCalendarToCloud() {
+        if (!fb.ready || !fb.db || !cloudState.user || !cloudState.user.uid) return false;
+        if (calendarCloudInFlight) return false;
+        if (calendarCloudTimer) {
+          clearTimeout(calendarCloudTimer);
+          calendarCloudTimer = null;
+        }
+        const userId = cloudState.user.uid;
+        const fns = fb.fns;
+        const docRef = fns.doc(fb.db, 'users', userId, 'calendar', 'main');
+        const payload = sanitizeCalendarForCloud(calendarState);
+        calendarCloudInFlight = true;
+        try {
+          let exists = calendarCloudExists;
+          if (!exists) {
+            const snap = await fns.getDoc(docRef);
+            exists = snap.exists();
+            calendarCloudExists = exists;
+          }
+          if (exists) {
+            try {
+              await fns.updateDoc(docRef, {
+                tags: payload.tags,
+                days: payload.days,
+                updatedAt: fns.serverTimestamp()
+              });
+            } catch (updErr) {
+              const code = String(updErr?.code || '');
+              const msg = String(updErr?.message || '').toLowerCase();
+              if (code === 'not-found' || msg.includes('no document to update')) {
+                await fns.setDoc(docRef, {
+                  userId,
+                  tags: payload.tags,
+                  days: payload.days,
+                  createdAt: fns.serverTimestamp(),
+                  updatedAt: fns.serverTimestamp()
+                });
+                calendarCloudExists = true;
+              } else {
+                throw updErr;
+              }
+            }
+          } else {
+            await fns.setDoc(docRef, {
+              userId,
+              tags: payload.tags,
+              days: payload.days,
+              createdAt: fns.serverTimestamp(),
+              updatedAt: fns.serverTimestamp()
+            });
+            calendarCloudExists = true;
+          }
+          setPendingCalendarSync(userId, false);
+          calendarCloudErrorAt = 0;
+          return true;
+        } catch (err) {
+          console.error('Error guardando calendario en Firestore:', err);
+          calendarCloudErrorAt = Date.now();
+          return false;
+        } finally {
+          calendarCloudInFlight = false;
+        }
+      }
+
+      function scheduleCalendarCloudSave(immediate = false) {
+        if (!cloudState.user || !cloudState.user.uid) return;
+        clearTimeout(calendarCloudTimer);
+        calendarCloudTimer = setTimeout(() => {
+          calendarCloudTimer = null;
+          flushCalendarToCloud();
+        }, immediate ? 80 : 600);
+      }
+
+      function saveCustomization(skipCloud = false) {
+        try {
+          const serialized = JSON.stringify(customization);
+          if (cloudState.user && cloudState.user.uid) {
+            localStorage.setItem(getUserStorageKey(KEYS.CUSTOMIZATION, cloudState.user.uid), serialized);
+          }
+          localStorage.setItem(KEYS.CUSTOMIZATION, serialized);
+        } catch (_) {}
+        if (!skipCloud && cloudState.user && cloudState.user.uid) {
+          setPendingAppearanceSync(cloudState.user.uid, true);
+          appearanceCloudErrorAt = 0;
+          scheduleAppearanceCloudSave(false);
+        }
+      }
+
+      function saveUiPrefs(skipCloud = false) {
+        try {
+          const serialized = JSON.stringify(uiPrefs);
+          if (cloudState.user && cloudState.user.uid) {
+            localStorage.setItem(getUserStorageKey(KEYS.UI_PREFS, cloudState.user.uid), serialized);
+          }
+          localStorage.setItem(KEYS.UI_PREFS, serialized);
+        } catch (_) {}
+        if (!skipCloud && cloudState.user && cloudState.user.uid) {
+          setPendingAppearanceSync(cloudState.user.uid, true);
+          appearanceCloudErrorAt = 0;
+          scheduleAppearanceCloudSave(false);
+        }
+      }
+
+      function saveCalendarState(immediateCloud = false, skipCloud = false) {
+        try {
+          const serialized = JSON.stringify(calendarState);
+          if (cloudState.user && cloudState.user.uid) {
+            localStorage.setItem(getUserStorageKey(KEYS.CALENDAR, cloudState.user.uid), serialized);
+            localStorage.setItem(KEYS.CALENDAR, serialized);
+          } else {
+            localStorage.setItem(KEYS.GUEST_CALENDAR, serialized);
+          }
+        } catch (err) {
+          console.error('Error guardando calendario localmente:', err);
+          showToast('No se pudo guardar el calendario en este dispositivo');
+        }
+        if (!skipCloud && cloudState.user && cloudState.user.uid) {
+          setPendingCalendarSync(cloudState.user.uid, true);
+          calendarCloudErrorAt = 0;
+          scheduleCalendarCloudSave(immediateCloud);
+        }
+      }
+
+      function loadPreferencesFromStorage(uidOverride = null) {
         try {
           const rawRules = localStorage.getItem(KEYS.IRPF_RULES);
           if (rawRules) {
@@ -8743,16 +9609,26 @@
           }
         } catch (_) { taxRules = defaultIrpfTaxRules(); }
 
-        try {
-          const rawCust = localStorage.getItem(KEYS.CUSTOMIZATION);
-          if (rawCust) {
-            customization = { ...defaultCustomization(), ...JSON.parse(rawCust) };
-            if (!PALETTES[customization.palette]) customization.palette = 'INDIGO_EMERALD';
-          }
-        } catch (_) { customization = defaultCustomization(); }
+        const activeUid = uidOverride || (cloudState.user && cloudState.user.uid) || null;
+        const localApiKey = String(customization?.geminiApiKey || '');
 
         try {
-          const rawUi = localStorage.getItem(KEYS.UI_PREFS);
+          const rawCust = (activeUid && localStorage.getItem(getUserStorageKey(KEYS.CUSTOMIZATION, activeUid)))
+            || localStorage.getItem(KEYS.CUSTOMIZATION);
+          if (rawCust) {
+            const parsedCust = JSON.parse(rawCust);
+            customization = {
+              ...defaultCustomization(),
+              ...parsedCust,
+              geminiApiKey: parsedCust?.geminiApiKey || localApiKey
+            };
+            if (!PALETTES[customization.palette]) customization.palette = 'INDIGO_EMERALD';
+          }
+        } catch (_) { customization = { ...defaultCustomization(), geminiApiKey: localApiKey }; }
+
+        try {
+          const rawUi = (activeUid && localStorage.getItem(getUserStorageKey(KEYS.UI_PREFS, activeUid)))
+            || localStorage.getItem(KEYS.UI_PREFS);
           if (rawUi) uiPrefs = { ...defaultUiPrefs(), ...JSON.parse(rawUi) };
         } catch (_) { uiPrefs = defaultUiPrefs(); }
       }
@@ -8768,6 +9644,7 @@
             localStorage.removeItem(KEYS.GUEST_SIMULATOR);
             localStorage.removeItem(KEYS.GUEST_AI_AUDIT);
             localStorage.removeItem(KEYS.GUEST_LOANS);
+            localStorage.removeItem(KEYS.GUEST_CALENDAR);
           } catch (_) {}
           loanDraftState = {
             isComparing: false,
@@ -8842,6 +9719,12 @@
           }
         } catch (_) { loanSimulations = []; }
 
+        try {
+          const rawCal = localStorage.getItem(KEYS.GUEST_CALENDAR);
+          if (rawCal) calendarState = normalizeCalendarState(JSON.parse(rawCal));
+          else calendarState = defaultCalendarState();
+        } catch (_) { calendarState = defaultCalendarState(); }
+
         purgeSettledDebts(false);
         undoHistory = [];
         pendingTypingSnapshot = null;
@@ -8850,6 +9733,7 @@
 
       function loadUserSessionData(user) {
         if (!user || !user.uid) return;
+        loadPreferencesFromStorage(user.uid);
         const uCurrent = getUserStorageKey(KEYS.CURRENT, user.uid);
         const uDebts = getUserStorageKey(KEYS.DEBTS, user.uid);
         const uSavings = getUserStorageKey(KEYS.SAVINGS, user.uid);
@@ -8858,6 +9742,7 @@
         const uAudit = getUserStorageKey(KEYS.AI_AUDIT, user.uid);
         const uSim = getUserStorageKey(KEYS.SIMULATOR, user.uid);
         const uLoans = getUserStorageKey(KEYS.LOANS, user.uid);
+        const uCalendar = getUserStorageKey(KEYS.CALENDAR, user.uid);
 
         try {
           const raw = localStorage.getItem(uCurrent) || localStorage.getItem(KEYS.CURRENT);
@@ -8912,6 +9797,12 @@
             loanSimulations = [];
           }
         } catch (_) { loanSimulations = []; }
+
+        try {
+          const rawCal = localStorage.getItem(uCalendar) || localStorage.getItem(KEYS.CALENDAR);
+          if (rawCal) calendarState = normalizeCalendarState(JSON.parse(rawCal));
+          else calendarState = defaultCalendarState();
+        } catch (_) { calendarState = defaultCalendarState(); }
 
         purgeSettledDebts(false);
         const pendingSync = readPendingFinanceSync(user.uid);
@@ -10027,11 +10918,23 @@
           financeCloudErrorPermanent = false;
           lastFinanceCloudErrorAt = 0;
           lastCollectionCloudErrorAt = 0;
+          appearanceCloudErrorAt = 0;
+          calendarCloudErrorAt = 0;
         }
         const canRetryFinance = !financeCloudErrorPermanent && (forceRetry || Date.now() - lastFinanceCloudErrorAt > 15000);
         const hasPendingFinance = cloudSyncTimer || hasPendingFinanceSyncForScope(userId, activeHousehold) || latestFinanceSaveRev > syncedFinanceSaveRev;
         if (canRetryFinance && (hasPendingFinance || (forceRetry && cloudState.status === 'error'))) {
           await flushCurrentFinanceToCloud();
+        }
+        if ((appearanceCloudTimer || hasPendingAppearanceSync(userId)) && (forceRetry || Date.now() - appearanceCloudErrorAt > 15000)) {
+          clearTimeout(appearanceCloudTimer);
+          appearanceCloudTimer = null;
+          await flushAppearanceToCloud();
+        }
+        if ((calendarCloudTimer || hasPendingCalendarSync(userId)) && (forceRetry || Date.now() - calendarCloudErrorAt > 15000)) {
+          clearTimeout(calendarCloudTimer);
+          calendarCloudTimer = null;
+          await flushCalendarToCloud();
         }
         // Flush any debounced debt saves right away
         Object.keys(debtCloudTimers).forEach(id => {
@@ -10075,6 +10978,20 @@
           try { profileUnsub(); } catch (_) {}
           profileUnsub = null;
         }
+        if (appearanceUnsub) {
+          try { appearanceUnsub(); } catch (_) {}
+          appearanceUnsub = null;
+        }
+        if (calendarUnsub) {
+          try { calendarUnsub(); } catch (_) {}
+          calendarUnsub = null;
+        }
+        clearTimeout(appearanceCloudTimer);
+        appearanceCloudTimer = null;
+        appearanceCloudExists = false;
+        clearTimeout(calendarCloudTimer);
+        calendarCloudTimer = null;
+        calendarCloudExists = false;
         clearDataListeners();
       }
 
@@ -10391,6 +11308,101 @@
             attachDataListeners(user, '', 'initial');
           }
         });
+
+        let firstAppearance = true;
+        const appearanceRef = fns.doc(fb.db, 'users', userId, 'profile', 'appearance');
+        appearanceUnsub = fns.onSnapshot(appearanceRef, snap => {
+          if (!cloudState.user || cloudState.user.uid !== userId) return;
+          if (snap.exists()) {
+            appearanceCloudExists = true;
+            if (hasPendingAppearanceSync(userId) || appearanceCloudTimer) {
+              firstAppearance = false;
+              if (!appearanceCloudInFlight && (Date.now() - appearanceCloudErrorAt > 15000)) {
+                flushAppearanceToCloud();
+              }
+              return;
+            }
+            if (!snap.metadata.hasPendingWrites) {
+              const data = snap.data() || {};
+              const keepKey = customization.geminiApiKey;
+              if (data.customization && typeof data.customization === 'object') {
+                const incomingCust = sanitizeCloudCustomization(data.customization);
+                customization = {
+                  ...defaultCustomization(),
+                  ...incomingCust,
+                  geminiApiKey: keepKey
+                };
+              }
+              if (data.uiPrefs && typeof data.uiPrefs === 'object') {
+                const keepActiveTab = uiPrefs.activeTab;
+                const keepFocusMonth = uiPrefs.budgetFocusMonthIdx;
+                const keepExpandedEarning = uiPrefs.expandedEarningIds;
+                const keepExpandedDebt = uiPrefs.expandedDebtIds;
+                const keepExpandedSavings = uiPrefs.expandedSavingsIds;
+                const keepExpandedPayslip = uiPrefs.expandedPayslipIds;
+                const keepMobileLedgers = uiPrefs.mobileLedgersExpanded;
+                const cleanPrefs = sanitizeCloudUiPrefs(data.uiPrefs);
+                uiPrefs = {
+                  ...defaultUiPrefs(),
+                  ...cleanPrefs,
+                  activeTab: keepActiveTab,
+                  budgetFocusMonthIdx: keepFocusMonth,
+                  expandedEarningIds: keepExpandedEarning,
+                  expandedDebtIds: keepExpandedDebt,
+                  expandedSavingsIds: keepExpandedSavings,
+                  expandedPayslipIds: keepExpandedPayslip,
+                  mobileLedgersExpanded: keepMobileLedgers
+                };
+              }
+              saveCustomization(true);
+              saveUiPrefs(true);
+              applyCustomizationStyles();
+              applyPrivacyModeUi();
+              applyTabVisibility();
+              renderActiveTab();
+              if (window._redrawCustomSheet && document.getElementById('sheet-backdrop')) {
+                window._redrawCustomSheet();
+              }
+            }
+          } else if (firstAppearance) {
+            appearanceCloudExists = false;
+            flushAppearanceToCloud();
+          }
+          firstAppearance = false;
+        }, err => {
+          console.warn('Snapshot profile/appearance error:', err);
+        });
+
+        let firstCalendar = true;
+        const calendarRef = fns.doc(fb.db, 'users', userId, 'calendar', 'main');
+        calendarUnsub = fns.onSnapshot(calendarRef, snap => {
+          if (!cloudState.user || cloudState.user.uid !== userId) return;
+          if (snap.exists()) {
+            calendarCloudExists = true;
+            if (hasPendingCalendarSync(userId) || calendarCloudTimer) {
+              firstCalendar = false;
+              if (!calendarCloudInFlight && (Date.now() - calendarCloudErrorAt > 15000)) {
+                flushCalendarToCloud();
+              }
+              return;
+            }
+            if (!snap.metadata.hasPendingWrites) {
+              const data = snap.data() || {};
+              calendarState = normalizeCalendarState(data);
+              saveCalendarState(false, true);
+              const activeTag = document.activeElement?.tagName;
+              if (uiPrefs.activeTab === 'CALENDARIO' && (firstCalendar || (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA'))) {
+                renderCalendarTab();
+              }
+            }
+          } else if (firstCalendar) {
+            calendarCloudExists = false;
+            flushCalendarToCloud();
+          }
+          firstCalendar = false;
+        }, err => {
+          console.warn('Snapshot calendar/main error:', err);
+        });
       }
 
       function setAuthHint(isSignedIn) {
@@ -10435,6 +11447,8 @@
         const gate = document.getElementById('entry-gate');
         if (gate) gate.classList.add('hidden');
 
+        applyCustomizationStyles();
+        applyPrivacyModeUi();
         applyTabVisibility();
         if (!hasEnteredAppOnce) {
           hasEnteredAppOnce = true;
@@ -10448,6 +11462,7 @@
           if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
           else if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
           else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
+          else if (uiPrefs.activeTab === 'CALENDARIO') renderCalendarTab();
         }
       }
 
@@ -10588,10 +11603,13 @@
           isDestructive: false,
           onConfirm: async () => {
             try {
+              const uid = cloudState.user?.uid;
               if (cloudState.user && fb.ready && navigator.onLine !== false && (
                 cloudSyncTimer || currentCloudWriteInFlight ||
-                hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode) ||
-                hasAnyPendingCollectionOps(cloudState.user.uid, cloudState.householdCode) ||
+                appearanceCloudTimer || calendarCloudTimer ||
+                hasPendingAppearanceSync(uid) || hasPendingCalendarSync(uid) ||
+                hasPendingFinanceSyncForScope(uid, cloudState.householdCode) ||
+                hasAnyPendingCollectionOps(uid, cloudState.householdCode) ||
                 Object.keys(debtCloudTimers).length > 0
               )) {
                 await flushAllPendingCloudOps();
@@ -10608,11 +11626,16 @@
               clearCloudListeners();
               if (fb.ready && fb.auth) await fb.fns.signOut(fb.auth);
               cloudState.user = null;
+              loadPreferencesFromStorage(null);
               loadGuestSessionData(true);
+              applyCustomizationStyles();
+              applyPrivacyModeUi();
+              applyTabVisibility();
               renderActiveTab();
               if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
               else if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
               else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
+              else if (uiPrefs.activeTab === 'CALENDARIO') renderCalendarTab();
               showEntryGate('choose');
               showToast('Sesión cerrada.');
             } catch (err) {
@@ -15699,12 +16722,25 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             `;
           }
 
+          const appearanceSyncBadgeHtml = (() => {
+            if (!cloudState.user) {
+              return `<span class="pill-badge" style="font-size:0.68rem;background:var(--bg-subtle);color:var(--text-muted);border:1px solid var(--border)">Solo local · Invitado</span>`;
+            }
+            const isPending = Boolean(appearanceCloudTimer || appearanceCloudInFlight || hasPendingAppearanceSync(cloudState.user.uid));
+            return isPending
+              ? `<span class="pill-badge badge-violet" style="font-size:0.68rem">Sincronizando ajustes...</span>`
+              : `<span class="pill-badge badge-emerald" style="font-size:0.68rem">Sincronizado con Google</span>`;
+          })();
+
           root.innerHTML = `
             <div class="modal-backdrop sheet-backdrop" id="sheet-backdrop">
               <div class="sheet-card" role="dialog" aria-modal="true">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
                   <div>
-                    <div class="modal-title">Ajustes y personalización</div>
+                    <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
+                      <div class="modal-title">Ajustes y personalización</div>
+                      ${appearanceSyncBadgeHtml}
+                    </div>
                     <div style="font-size:0.78rem;color:var(--text-muted)">Colores, pestañas, IA y copia de seguridad</div>
                   </div>
                   <button class="icon-btn" id="sheet-close" title="Cerrar ajustes">
@@ -15898,7 +16934,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             document.getElementById('btn-save-gemini-key').onclick = () => {
               const val = document.getElementById('gemini-key-input').value.trim();
               customization.geminiApiKey = val;
-              saveCustomization();
+              saveCustomization(true);
               drawSheet();
               showToast(val ? 'API Key de Gemini guardada en tu navegador' : 'API Key eliminada');
             };
@@ -15918,7 +16954,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
       function buildBackupPayload() {
         return {
           app: 'Finanzas Personales',
-          version: 4,
+          version: 5,
           exportedAt: new Date().toISOString(),
           mode: cloudState.user ? 'google' : 'guest',
           financeState: clone(financeState),
@@ -15932,6 +16968,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
           savingsGoals: clone(savingsGoals),
           loanSimulations: clone(loanSimulations),
           simulatorState: clone(simulatorState),
+          calendarState: clone(calendarState),
           taxRules: clone(taxRules),
           uiPrefs: clone(uiPrefs),
           customization: { ...clone(customization), geminiApiKey: '' }
@@ -15974,6 +17011,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         const hasPayslips = Array.isArray(parsed.payslips);
         const hasLoans = Array.isArray(parsed.loanSimulations);
         const hasSimulator = Boolean(parsed.simulatorState && typeof parsed.simulatorState === 'object' && !Array.isArray(parsed.simulatorState));
+        const hasCalendar = Boolean(parsed.calendarState && typeof parsed.calendarState === 'object' && !Array.isArray(parsed.calendarState));
         const hasTaxRules = Boolean(parsed.taxRules && typeof parsed.taxRules === 'object' && !Array.isArray(parsed.taxRules) && sanitizeIrpfTaxRules(parsed.taxRules));
         const hasCustomization = Boolean(parsed.customization && typeof parsed.customization === 'object' && !Array.isArray(parsed.customization));
         const hasUiPrefs = Boolean(parsed.uiPrefs && typeof parsed.uiPrefs === 'object' && !Array.isArray(parsed.uiPrefs));
@@ -15988,10 +17026,13 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         if (parsed.financeState !== undefined && (typeof parsed.financeState !== 'object' || parsed.financeState === null || Array.isArray(parsed.financeState))) {
           return { ok: false, error: 'Los datos de sueldo y presupuesto del archivo no son válidos.' };
         }
+        if (parsed.calendarState !== undefined && (typeof parsed.calendarState !== 'object' || parsed.calendarState === null || Array.isArray(parsed.calendarState))) {
+          return { ok: false, error: 'Los datos del calendario del archivo no tienen el formato esperado.' };
+        }
 
         const knownCount = [
           hasFinance, hasDebts, hasSavings, hasPayslips,
-          hasLoans, hasSimulator, hasTaxRules, hasCustomization, hasUiPrefs
+          hasLoans, hasSimulator, hasCalendar, hasTaxRules, hasCustomization, hasUiPrefs
         ].filter(Boolean).length;
         const hasKnownAppHeader = parsed.app === 'Finanzas Personales';
 
@@ -16007,6 +17048,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         const normalizedLoans = hasLoans ? parsed.loanSimulations.map(normalizeLoanSimulation).filter(Boolean) : null;
         const normalizedPayslips = hasPayslips ? parsed.payslips.filter(p => p && typeof p === 'object') : null;
         const normalizedSimulator = hasSimulator ? normalizeSimulatorState(parsed.simulatorState) : null;
+        const normalizedCalendar = hasCalendar ? normalizeCalendarState(parsed.calendarState) : null;
         const normalizedTaxRules = hasTaxRules ? sanitizeIrpfTaxRules(parsed.taxRules) : null;
 
         let exportedAtLabel = '';
@@ -16047,6 +17089,14 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             value: `${normalizedSavings.length} meta${normalizedSavings.length === 1 ? '' : 's'} (${formatEuro(savedSum)} ahorrado)`
           });
         }
+        if (normalizedCalendar) {
+          const markedDaysCount = Object.keys(normalizedCalendar.days || {}).length;
+          const tagCount = Array.isArray(normalizedCalendar.tags) ? normalizedCalendar.tags.length : 0;
+          summaryRows.push({
+            label: 'Calendario',
+            value: `${markedDaysCount} día${markedDaysCount === 1 ? '' : 's'} marcado${markedDaysCount === 1 ? '' : 's'} · ${tagCount} etiqueta${tagCount === 1 ? '' : 's'}`
+          });
+        }
         if (normalizedPayslips || normalizedLoans || normalizedSimulator) {
           const extraParts = [];
           if (normalizedPayslips) extraParts.push(`${normalizedPayslips.length} nómina${normalizedPayslips.length === 1 ? '' : 's'}`);
@@ -16079,6 +17129,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
           normalizedLoans,
           normalizedPayslips,
           normalizedSimulator,
+          normalizedCalendar,
           normalizedTaxRules,
           hasBase,
           hasCustomization,
@@ -16172,6 +17223,11 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         if (v.normalizedSimulator) {
           simulatorState = clone(v.normalizedSimulator);
           saveSimulatorState();
+        }
+
+        if (v.normalizedCalendar) {
+          calendarState = clone(v.normalizedCalendar);
+          saveCalendarState(true);
         }
 
         if (v.normalizedTaxRules) {
@@ -20868,6 +21924,852 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
 
 
       // =========================================================
+      // TAB 7: CALENDARIO (DIAS, COLORES, ETIQUETAS Y NOTAS)
+      // =========================================================
+      const CALENDAR_MONTH_NAMES = [
+        'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+        'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
+      ];
+      const CALENDAR_WEEKDAY_HEADERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+      const CALENDAR_TAG_EMOJI_SUGGESTIONS = ['💼', '🏖️', '🎉', '🛋️', '🩺', '⚡', '🏠', '🎓', '✈️', '💶', '🚗', '⭐'];
+
+      function getCalendarTagMap() {
+        const map = new Map();
+        (calendarState.tags || []).forEach(t => map.set(t.id, t));
+        return map;
+      }
+
+      function computeCalendarStats(year, monthIdx) {
+        const monthPrefix = `${String(year).padStart(4, '0')}-${String(monthIdx + 1).padStart(2, '0')}-`;
+        const yearPrefix = `${String(year).padStart(4, '0')}-`;
+        const monthCounts = new Map();
+        const yearCounts = new Map();
+        let totalMarkedMonth = 0;
+        let totalMarkedYear = 0;
+        let totalNotesMonth = 0;
+
+        Object.entries(calendarState.days || {}).forEach(([iso, day]) => {
+          if (!day || typeof day !== 'object') return;
+          const inYear = iso.startsWith(yearPrefix);
+          const inMonth = iso.startsWith(monthPrefix);
+          if (!inYear) return;
+          const tagIds = Array.isArray(day.tagIds) ? day.tagIds : [];
+          const hasMark = tagIds.length > 0 || Boolean(day.color);
+          if (hasMark) totalMarkedYear++;
+          if (inMonth) {
+            if (hasMark) totalMarkedMonth++;
+            if (day.note) totalNotesMonth++;
+          }
+          tagIds.forEach(tid => {
+            yearCounts.set(tid, (yearCounts.get(tid) || 0) + 1);
+            if (inMonth) monthCounts.set(tid, (monthCounts.get(tid) || 0) + 1);
+          });
+        });
+
+        return { monthPrefix, yearPrefix, monthCounts, yearCounts, totalMarkedMonth, totalMarkedYear, totalNotesMonth };
+      }
+
+      function formatSpanishLongDate(isoDate) {
+        const parts = String(isoDate || '').split('-').map(Number);
+        if (parts.length !== 3 || parts.some(Number.isNaN)) return isoDate;
+        const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+        try {
+          return dt.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        } catch (_) {
+          return `${parts[2]} de ${CALENDAR_MONTH_NAMES[parts[1] - 1] || ''} de ${parts[0]}`;
+        }
+      }
+
+      function handleCalendarDayTap(isoDate) {
+        const mode = calendarUiState.brushMode || 'EDIT';
+        const tagsMap = getCalendarTagMap();
+
+        if (mode === 'TAG' && calendarUiState.brushTagId && tagsMap.has(calendarUiState.brushTagId)) {
+          const tagId = calendarUiState.brushTagId;
+          const cur = calendarState.days[isoDate] ? clone(calendarState.days[isoDate]) : { tagIds: [] };
+          const idx = cur.tagIds.indexOf(tagId);
+          if (idx >= 0) cur.tagIds.splice(idx, 1);
+          else cur.tagIds.push(tagId);
+          const norm = normalizeCalendarDay(cur, new Set(tagsMap.keys()));
+          if (norm) calendarState.days[isoDate] = norm;
+          else delete calendarState.days[isoDate];
+          saveCalendarState();
+          renderCalendarTab();
+          return;
+        }
+
+        if (mode === 'ERASE') {
+          if (calendarState.days[isoDate]) {
+            delete calendarState.days[isoDate];
+            saveCalendarState();
+            renderCalendarTab();
+            showToast('Marca borrada');
+          }
+          return;
+        }
+
+        openCalendarDayModal(isoDate);
+      }
+
+      function openCalendarMonthPickerModal() {
+        const root = document.getElementById('modal-root');
+        let tempYear = calendarUiState.year;
+
+        function draw() {
+          root.innerHTML = `
+            <div class="modal-backdrop" id="cal-month-backdrop">
+              <div class="modal-card" role="dialog" aria-modal="true" style="max-width:380px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                  <div class="modal-title">Ir a mes y año</div>
+                  <button class="icon-btn" id="cal-mp-close" type="button" aria-label="Cerrar">
+                    <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                  </button>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;background:var(--bg-subtle);border:1px solid var(--border);border-radius:var(--radius-md);padding:0.35rem 0.5rem">
+                  <button class="icon-btn" id="cal-mp-prev-y" type="button" aria-label="Año anterior">
+                    <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+                  </button>
+                  <strong class="tabular" style="font-size:1.05rem">${tempYear}</strong>
+                  <button class="icon-btn" id="cal-mp-next-y" type="button" aria-label="Año siguiente">
+                    <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+                  </button>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.45rem">
+                  ${CALENDAR_MONTH_NAMES.map((mName, mIdx) => {
+                    const active = tempYear === calendarUiState.year && mIdx === calendarUiState.month;
+                    return `<button type="button" class="choice-pill ${active ? 'selected' : ''}" data-cal-pick-m="${mIdx}" style="text-transform:capitalize;min-height:44px;justify-content:center">${esc(mName.slice(0, 3))}</button>`;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+          `;
+          document.getElementById('cal-mp-close').onclick = closeModal;
+          document.getElementById('cal-month-backdrop').onclick = e => { if (e.target.id === 'cal-month-backdrop') closeModal(); };
+          document.getElementById('cal-mp-prev-y').onclick = () => { tempYear = Math.max(1970, tempYear - 1); draw(); };
+          document.getElementById('cal-mp-next-y').onclick = () => { tempYear = Math.min(2100, tempYear + 1); draw(); };
+          root.querySelectorAll('[data-cal-pick-m]').forEach(btn => {
+            btn.onclick = () => {
+              calendarUiState.year = tempYear;
+              calendarUiState.month = Number(btn.dataset.calPickM);
+              closeModal();
+              renderCalendarTab();
+            };
+          });
+        }
+
+        draw();
+      }
+
+      function openCalendarDayModal(isoDate) {
+        const root = document.getElementById('modal-root');
+        const tags = calendarState.tags || [];
+        const existing = calendarState.days[isoDate] || { tagIds: [], color: '', note: '' };
+        let selectedTagIds = Array.isArray(existing.tagIds) ? existing.tagIds.slice() : [];
+        let customColor = existing.color || '';
+        let noteText = existing.note || '';
+
+        function draw() {
+          const validColors = COMPACT_COLOR_SWATCHES.filter(c => c.hex !== '#FFFFFF');
+          root.innerHTML = `
+            <div class="modal-backdrop" id="cal-day-backdrop">
+              <div class="modal-card" role="dialog" aria-modal="true" style="max-width:460px">
+                <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
+                  <div>
+                    <div class="modal-title" style="text-transform:capitalize">${esc(formatSpanishLongDate(isoDate))}</div>
+                    <div style="font-size:0.78rem;color:var(--text-muted)">Asigna etiquetas, color propio o nota para este día</div>
+                  </div>
+                  <button class="icon-btn" id="cal-day-close" type="button" aria-label="Cerrar">
+                    <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                  </button>
+                </div>
+
+                <div class="field-group">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                    <span class="field-label" style="color:var(--text-main);font-size:0.84rem">Etiquetas del día</span>
+                    <button type="button" class="btn-ghost" id="cal-day-manage-tags" style="border:none;background:transparent;color:var(--primary);font-size:0.75rem;font-weight:700;cursor:pointer;padding:2px 4px">Gestionar etiquetas</button>
+                  </div>
+                  ${tags.length === 0 ? `
+                    <div style="font-size:0.8rem;color:var(--text-muted)">No tienes etiquetas creadas todavía. Pulsa «Gestionar etiquetas» para crear una.</div>
+                  ` : `
+                    <div class="cal-tag-chip-row">
+                      ${tags.map(t => {
+                        const isSel = selectedTagIds.includes(t.id);
+                        return `
+                          <button type="button"
+                            class="cal-day-tag-toggle ${isSel ? 'selected' : ''}"
+                            data-cal-day-tag="${esc(t.id)}"
+                            style="--tag-color:${esc(t.color)}">
+                            <span class="cal-tag-dot" style="background:${esc(t.color)}"></span>
+                            ${t.emoji ? `<span>${esc(t.emoji)}</span>` : ''}
+                            <span>${esc(t.name)}</span>
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  `}
+                </div>
+
+                <div class="field-group">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                    <span class="field-label" style="color:var(--text-main);font-size:0.84rem">Color propio del día</span>
+                    ${customColor ? `<button type="button" class="btn-ghost" id="cal-day-clear-color" style="border:none;background:transparent;color:var(--primary);font-size:0.75rem;font-weight:700;cursor:pointer;padding:2px 4px">Usar color de etiqueta</button>` : ''}
+                  </div>
+                  <div class="color-dots-compact">
+                    ${validColors.map(c => {
+                      const sel = customColor.toUpperCase() === c.hex.toUpperCase();
+                      return `<button type="button" class="color-dot ${sel ? 'selected' : ''}" title="${esc(c.name)}" style="background:${c.hex};color:${isColorLight(c.hex) ? '#0F172A' : '#FFF'}" data-cal-day-color="${c.hex}">
+                        ${sel ? '<svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>' : ''}
+                      </button>`;
+                    }).join('')}
+                    <label class="color-wheel-label" title="Elegir cualquier color">
+                      <input type="color" id="cal-day-color-wheel" value="${customColor || '#4F46E5'}" aria-label="Selector libre de color del día" />
+                    </label>
+                  </div>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="cal-day-note-input" style="color:var(--text-main);font-size:0.84rem">Nota opcional</label>
+                  <textarea class="input" id="cal-day-note-input" rows="2" maxlength="280" placeholder="Ej. Turno de noche, festivo local, 2 h extra...">${esc(noteText)}</textarea>
+                </div>
+
+                <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap">
+                  ${(existing.tagIds?.length || existing.color || existing.note) ? `
+                    <button class="btn" id="cal-day-delete" type="button" style="color:var(--rose)">Quitar marca</button>
+                  ` : '<span></span>'}
+                  <div style="display:flex;gap:0.5rem">
+                    <button class="btn" id="cal-day-cancel" type="button">Cancelar</button>
+                    <button class="btn btn-primary" id="cal-day-save" type="button">Guardar</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('cal-day-close').onclick = closeModal;
+          document.getElementById('cal-day-cancel').onclick = closeModal;
+          document.getElementById('cal-day-backdrop').onclick = e => { if (e.target.id === 'cal-day-backdrop') closeModal(); };
+
+          const noteEl = document.getElementById('cal-day-note-input');
+          if (noteEl) noteEl.oninput = e => { noteText = e.target.value; };
+
+          root.querySelectorAll('[data-cal-day-tag]').forEach(btn => {
+            btn.onclick = () => {
+              const tid = btn.dataset.calDayTag;
+              const idx = selectedTagIds.indexOf(tid);
+              if (idx >= 0) selectedTagIds.splice(idx, 1);
+              else selectedTagIds.push(tid);
+              draw();
+            };
+          });
+
+          root.querySelectorAll('[data-cal-day-color]').forEach(btn => {
+            btn.onclick = () => {
+              customColor = btn.dataset.calDayColor;
+              draw();
+            };
+          });
+
+          const wheel = document.getElementById('cal-day-color-wheel');
+          if (wheel) {
+            wheel.onchange = e => {
+              customColor = normalizeHex6(e.target.value, '#4F46E5');
+              draw();
+            };
+          }
+
+          const clrColor = document.getElementById('cal-day-clear-color');
+          if (clrColor) {
+            clrColor.onclick = () => {
+              customColor = '';
+              draw();
+            };
+          }
+
+          const manageBtn = document.getElementById('cal-day-manage-tags');
+          if (manageBtn) {
+            manageBtn.onclick = () => openCalendarTagsManagerModal(() => openCalendarDayModal(isoDate));
+          }
+
+          const delBtn = document.getElementById('cal-day-delete');
+          if (delBtn) {
+            delBtn.onclick = () => {
+              delete calendarState.days[isoDate];
+              saveCalendarState(true);
+              closeModal();
+              renderCalendarTab();
+              showToast('Día limpiado');
+            };
+          }
+
+          document.getElementById('cal-day-save').onclick = () => {
+            const validIds = new Set((calendarState.tags || []).map(t => t.id));
+            const norm = normalizeCalendarDay({
+              tagIds: selectedTagIds,
+              color: customColor,
+              note: noteText
+            }, validIds);
+            if (norm) calendarState.days[isoDate] = norm;
+            else delete calendarState.days[isoDate];
+            saveCalendarState(true);
+            closeModal();
+            renderCalendarTab();
+            showToast('Día guardado');
+          };
+        }
+
+        draw();
+      }
+
+      function openCalendarTagEditModal(existingTag = null, onDone = null) {
+        const root = document.getElementById('modal-root');
+        const isEdit = Boolean(existingTag);
+        let name = existingTag ? existingTag.name : '';
+        let color = existingTag ? existingTag.color : '#4F46E5';
+        let emoji = existingTag ? existingTag.emoji : '⭐';
+        const validColors = COMPACT_COLOR_SWATCHES.filter(c => c.hex !== '#FFFFFF');
+
+        function draw() {
+          root.innerHTML = `
+            <div class="modal-backdrop" id="cal-tag-edit-backdrop">
+              <div class="modal-card" role="dialog" aria-modal="true" style="max-width:440px">
+                <div class="modal-title">${isEdit ? 'Editar etiqueta' : 'Nueva etiqueta'}</div>
+
+                <div class="field-group">
+                  <label class="field-label" for="cal-tag-name-input">Nombre</label>
+                  <input class="input" id="cal-tag-name-input" type="text" maxlength="40" placeholder="Ej. Turno tarde, Teletrabajo, Viaje..." value="${esc(name)}" />
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="cal-tag-emoji-input">Emoji opcional</label>
+                  <div style="display:flex;gap:0.45rem;align-items:center">
+                    <input class="input" id="cal-tag-emoji-input" type="text" maxlength="12" value="${esc(emoji)}" style="width:76px;text-align:center;font-size:1.1rem" />
+                    <div style="display:flex;flex-wrap:wrap;gap:0.3rem">
+                      ${CALENDAR_TAG_EMOJI_SUGGESTIONS.map(em => `
+                        <button type="button" class="choice-pill ${emoji === em ? 'selected' : ''}" data-cal-emoji-pick="${esc(em)}" style="min-height:36px;padding:0.2rem 0.48rem;font-size:0.95rem">${esc(em)}</button>
+                      `).join('')}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="field-group">
+                  <span class="field-label">Color de la etiqueta</span>
+                  <div class="color-dots-compact">
+                    ${validColors.map(c => {
+                      const sel = color.toUpperCase() === c.hex.toUpperCase();
+                      return `<button type="button" class="color-dot ${sel ? 'selected' : ''}" title="${esc(c.name)}" style="background:${c.hex};color:${isColorLight(c.hex) ? '#0F172A' : '#FFF'}" data-cal-tag-color="${c.hex}">
+                        ${sel ? '<svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>' : ''}
+                      </button>`;
+                    }).join('')}
+                    <label class="color-wheel-label" title="Elegir cualquier color">
+                      <input type="color" id="cal-tag-color-wheel" value="${color}" aria-label="Color libre para etiqueta" />
+                    </label>
+                  </div>
+                </div>
+
+                <div class="modal-actions">
+                  <button class="btn" id="cal-tag-edit-cancel" type="button">Cancelar</button>
+                  <button class="btn btn-primary" id="cal-tag-edit-save" type="button">Guardar</button>
+                </div>
+              </div>
+            </div>
+          `;
+
+          const nameEl = document.getElementById('cal-tag-name-input');
+          const emojiEl = document.getElementById('cal-tag-emoji-input');
+          if (nameEl) nameEl.oninput = e => { name = e.target.value; };
+          if (emojiEl) emojiEl.oninput = e => { emoji = e.target.value; };
+
+          document.getElementById('cal-tag-edit-cancel').onclick = () => {
+            if (typeof onDone === 'function') onDone();
+            else closeModal();
+          };
+          document.getElementById('cal-tag-edit-backdrop').onclick = e => {
+            if (e.target.id === 'cal-tag-edit-backdrop') {
+              if (typeof onDone === 'function') onDone();
+              else closeModal();
+            }
+          };
+
+          root.querySelectorAll('[data-cal-emoji-pick]').forEach(btn => {
+            btn.onclick = () => {
+              emoji = emoji === btn.dataset.calEmojiPick ? '' : btn.dataset.calEmojiPick;
+              draw();
+            };
+          });
+
+          root.querySelectorAll('[data-cal-tag-color]').forEach(btn => {
+            btn.onclick = () => {
+              color = btn.dataset.calTagColor;
+              draw();
+            };
+          });
+
+          const wheel = document.getElementById('cal-tag-color-wheel');
+          if (wheel) {
+            wheel.onchange = e => {
+              color = normalizeHex6(e.target.value, '#4F46E5');
+              draw();
+            };
+          }
+
+          document.getElementById('cal-tag-edit-save').onclick = () => {
+            const cleanName = String(name || '').trim().slice(0, 40);
+            if (!cleanName) {
+              showToast('Escribe un nombre para la etiqueta');
+              nameEl?.focus();
+              return;
+            }
+            const cleanEmoji = String(emoji || '').trim().slice(0, 12);
+            const cleanColor = normalizeHex6(color, '#4F46E5');
+
+            if (isEdit) {
+              calendarState.tags = calendarState.tags.map(t =>
+                t.id === existingTag.id ? { ...t, name: cleanName, color: cleanColor, emoji: cleanEmoji } : t
+              );
+            } else {
+              if (calendarState.tags.length >= 40) {
+                showToast('Máximo 40 etiquetas permitidas');
+                return;
+              }
+              const newTag = {
+                id: `tag_${uid('cal').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 32)}`,
+                name: cleanName,
+                color: cleanColor,
+                emoji: cleanEmoji
+              };
+              calendarState.tags.push(newTag);
+            }
+
+            calendarState = normalizeCalendarState(calendarState);
+            saveCalendarState(true);
+            renderCalendarTab();
+            if (typeof onDone === 'function') onDone();
+            else closeModal();
+            showToast(isEdit ? 'Etiqueta actualizada' : 'Etiqueta creada');
+          };
+        }
+
+        draw();
+      }
+
+      function openCalendarTagsManagerModal(onCloseBack = null) {
+        const root = document.getElementById('modal-root');
+
+        function draw() {
+          const tags = calendarState.tags || [];
+          root.innerHTML = `
+            <div class="modal-backdrop" id="cal-tags-backdrop">
+              <div class="modal-card" role="dialog" aria-modal="true" style="max-width:480px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+                  <div>
+                    <div class="modal-title">Etiquetas del calendario</div>
+                    <div style="font-size:0.78rem;color:var(--text-muted)">Personaliza colores y nombres para marcar tus días</div>
+                  </div>
+                  <button class="icon-btn" id="cal-tags-close" type="button" aria-label="Cerrar">
+                    <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                  </button>
+                </div>
+
+                <div class="cal-tag-manage-list">
+                  ${tags.length === 0 ? `
+                    <div style="font-size:0.84rem;color:var(--text-muted);text-align:center;padding:0.75rem 0">No hay etiquetas todavía. Crea la primera.</div>
+                  ` : tags.map(t => `
+                    <div class="cal-tag-manage-row">
+                      <div style="display:flex;align-items:center;gap:0.55rem;min-width:0">
+                        <span class="cal-tag-dot" style="width:14px;height:14px;background:${esc(t.color)}"></span>
+                        ${t.emoji ? `<span>${esc(t.emoji)}</span>` : ''}
+                        <span style="font-weight:700;font-size:0.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.name)}</span>
+                      </div>
+                      <div style="display:flex;align-items:center;gap:0.25rem;flex-shrink:0">
+                        <button type="button" class="icon-btn" data-cal-edit-tag="${esc(t.id)}" title="Editar etiqueta" aria-label="Editar ${esc(t.name)}">
+                          ${PENCIL_ICON_SVG}
+                        </button>
+                        <button type="button" class="icon-btn" data-cal-del-tag="${esc(t.id)}" title="Eliminar etiqueta" aria-label="Eliminar ${esc(t.name)}" style="color:var(--rose)">
+                          ${TRASH_ICON_SVG}
+                        </button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+
+                <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap">
+                  <button class="btn btn-tonal" id="cal-tags-add-btn" type="button">+ Nueva etiqueta</button>
+                  <button class="btn btn-primary" id="cal-tags-done-btn" type="button">Listo</button>
+                </div>
+              </div>
+            </div>
+          `;
+
+          const finish = () => {
+            if (typeof onCloseBack === 'function') onCloseBack();
+            else closeModal();
+          };
+          document.getElementById('cal-tags-close').onclick = finish;
+          document.getElementById('cal-tags-done-btn').onclick = finish;
+          document.getElementById('cal-tags-backdrop').onclick = e => { if (e.target.id === 'cal-tags-backdrop') finish(); };
+
+          document.getElementById('cal-tags-add-btn').onclick = () => {
+            openCalendarTagEditModal(null, () => openCalendarTagsManagerModal(onCloseBack));
+          };
+
+          root.querySelectorAll('[data-cal-edit-tag]').forEach(btn => {
+            btn.onclick = () => {
+              const target = tags.find(t => t.id === btn.dataset.calEditTag);
+              if (target) openCalendarTagEditModal(target, () => openCalendarTagsManagerModal(onCloseBack));
+            };
+          });
+
+          root.querySelectorAll('[data-cal-del-tag]').forEach(btn => {
+            btn.onclick = () => {
+              const tid = btn.dataset.calDelTag;
+              const target = tags.find(t => t.id === tid);
+              if (!target) return;
+              calendarState.tags = calendarState.tags.filter(t => t.id !== tid);
+              Object.keys(calendarState.days).forEach(k => {
+                const day = calendarState.days[k];
+                if (day && Array.isArray(day.tagIds) && day.tagIds.includes(tid)) {
+                  day.tagIds = day.tagIds.filter(x => x !== tid);
+                  const norm = normalizeCalendarDay(day);
+                  if (norm) calendarState.days[k] = norm;
+                  else delete calendarState.days[k];
+                }
+              });
+              if (calendarUiState.brushTagId === tid) {
+                calendarUiState.brushMode = 'EDIT';
+                calendarUiState.brushTagId = null;
+              }
+              if (calendarUiState.filterTagId === tid) {
+                calendarUiState.filterTagId = null;
+              }
+              saveCalendarState(true);
+              renderCalendarTab();
+              draw();
+              showToast(`Etiqueta «${target.name}» eliminada`);
+            };
+          });
+        }
+
+        draw();
+      }
+
+      function renderCalendarTab() {
+        const container = document.getElementById('tab-calendario');
+        if (!container) return;
+
+        const year = calendarUiState.year;
+        const month = calendarUiState.month;
+        const monthName = CALENDAR_MONTH_NAMES[month] || '';
+        const tags = calendarState.tags || [];
+        const tagsMap = getCalendarTagMap();
+        if (calendarUiState.brushMode === 'TAG' && !tagsMap.has(calendarUiState.brushTagId)) {
+          calendarUiState.brushMode = 'EDIT';
+          calendarUiState.brushTagId = null;
+        }
+        if (calendarUiState.filterTagId && !tagsMap.has(calendarUiState.filterTagId)) {
+          calendarUiState.filterTagId = null;
+        }
+
+        const todayIso = todayIsoLocal();
+        const nowDate = new Date();
+        const isCurrentMonthYear = year === nowDate.getFullYear() && month === nowDate.getMonth();
+        const firstDayDate = new Date(year, month, 1);
+        const startOffset = (firstDayDate.getDay() + 6) % 7; // Monday = 0
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const stats = computeCalendarStats(year, month);
+
+        const cellsHtml = [];
+        for (let i = 0; i < startOffset; i++) {
+          cellsHtml.push('<div class="cal-day-spacer" aria-hidden="true"></div>');
+        }
+        for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+          const iso = formatIsoDateLocal(year, month, dayNum);
+          const dayObj = calendarState.days[iso] || null;
+          const dayTags = dayObj && Array.isArray(dayObj.tagIds)
+            ? dayObj.tagIds.map(id => tagsMap.get(id)).filter(Boolean)
+            : [];
+          const primaryColor = (dayObj && dayObj.color) || (dayTags[0] && dayTags[0].color) || '';
+          const isMarked = Boolean(primaryColor || dayTags.length > 0 || (dayObj && dayObj.note));
+          const isToday = iso === todayIso;
+          const dow = (startOffset + dayNum - 1) % 7;
+          const isWeekend = dow >= 5;
+          const isDimmed = Boolean(calendarUiState.filterTagId && (!dayObj || !dayObj.tagIds?.includes(calendarUiState.filterTagId)));
+          const emojis = dayTags.map(t => t.emoji).filter(Boolean).slice(0, 3);
+          const barColors = [];
+          if (dayTags.length > 0) {
+            dayTags.slice(0, 4).forEach(t => barColors.push(t.color));
+          } else if (dayObj && dayObj.color) {
+            barColors.push(dayObj.color);
+          }
+
+          const titleParts = [formatSpanishLongDate(iso)];
+          if (dayTags.length) titleParts.push(dayTags.map(t => t.name).join(', '));
+          if (dayObj?.note) titleParts.push(dayObj.note);
+
+          cellsHtml.push(`
+            <button type="button"
+              class="cal-day-cell ${isToday ? 'is-today' : ''} ${isWeekend ? 'is-weekend' : ''} ${isMarked ? 'is-marked' : ''} ${isDimmed ? 'is-dimmed' : ''}"
+              data-cal-date="${iso}"
+              ${primaryColor ? `style="--day-color:${esc(primaryColor)}"` : ''}
+              title="${esc(titleParts.join(' · '))}">
+              <div class="cal-day-num-row">
+                <span class="cal-day-num tabular">${dayNum}</span>
+                ${dayObj?.note ? '<span class="cal-note-dot" title="Tiene nota"></span>' : ''}
+              </div>
+              <div class="cal-day-badges">
+                ${emojis.length > 0 ? `<div class="cal-day-emoji-row">${emojis.map(e => `<span>${esc(e)}</span>`).join('')}</div>` : ''}
+                ${barColors.length > 0 ? `
+                  <div class="cal-day-bars">
+                    ${barColors.map(c => `<span class="cal-day-bar-seg" style="background:${esc(c)}"></span>`).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            </button>
+          `);
+        }
+
+        const markedMonthEntries = [];
+        const prefix = stats.monthPrefix;
+        Object.entries(calendarState.days || {}).forEach(([iso, day]) => {
+          if (!iso.startsWith(prefix) || !day) return;
+          if (calendarUiState.filterTagId && !day.tagIds?.includes(calendarUiState.filterTagId)) return;
+          markedMonthEntries.push({ iso, day });
+        });
+        markedMonthEntries.sort((a, b) => a.iso.localeCompare(b.iso));
+
+        const activeBrushTag = calendarUiState.brushMode === 'TAG' ? tagsMap.get(calendarUiState.brushTagId) : null;
+        const brushHintText = calendarUiState.brushMode === 'TAG' && activeBrushTag
+          ? `Pintado rápido activo: toca días para marcar o quitar «${activeBrushTag.name}»`
+          : calendarUiState.brushMode === 'ERASE'
+            ? 'Borrador activo: toca un día marcado para limpiar sus marcas'
+            : 'Toca un día para añadir etiquetas, color o nota';
+
+        container.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:0.95rem">
+            <div class="cal-hero-card">
+              <div class="cal-top-row">
+                <div>
+                  <h2 style="font-size:1.05rem;font-weight:800;margin:0;color:var(--text-main)">Calendario personal</h2>
+                  <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px">
+                    ${stats.totalMarkedMonth} día${stats.totalMarkedMonth === 1 ? '' : 's'} marcado${stats.totalMarkedMonth === 1 ? '' : 's'} este mes · ${stats.totalMarkedYear} en ${year}
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+                  ${!isCurrentMonthYear ? `<button class="btn" type="button" id="btn-cal-today" style="min-height:38px;padding:0.3rem 0.7rem;font-size:0.8rem">Hoy</button>` : ''}
+                  <button class="btn btn-tonal" type="button" id="btn-cal-manage-tags" style="min-height:38px;padding:0.3rem 0.75rem;font-size:0.8rem">Etiquetas</button>
+                </div>
+              </div>
+
+              <div class="cal-month-bar">
+                <button class="icon-btn" type="button" id="btn-cal-prev-month" aria-label="Mes anterior">
+                  <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+                </button>
+                <button class="cal-month-title-btn" type="button" id="btn-cal-month-picker" title="Elegir mes y año">
+                  ${esc(monthName)} ${year}
+                </button>
+                <button class="icon-btn" type="button" id="btn-cal-next-month" aria-label="Mes siguiente">
+                  <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+                </button>
+              </div>
+
+              <div class="cal-paint-wrap">
+                <div class="cal-paint-hint">
+                  <span>${esc(brushHintText)}</span>
+                </div>
+                <div class="cal-paint-strip" role="toolbar" aria-label="Modo de edición del calendario">
+                  <button type="button"
+                    class="cal-paint-chip ${calendarUiState.brushMode === 'EDIT' ? 'active' : ''}"
+                    data-cal-brush="EDIT"
+                    style="--chip-color:var(--primary)">
+                    ✏️ Editar día
+                  </button>
+                  ${tags.map(t => {
+                    const active = calendarUiState.brushMode === 'TAG' && calendarUiState.brushTagId === t.id;
+                    return `
+                      <button type="button"
+                        class="cal-paint-chip ${active ? 'active' : ''}"
+                        data-cal-brush="TAG"
+                        data-cal-tag-id="${esc(t.id)}"
+                        style="--chip-color:${esc(t.color)}">
+                        <span class="cal-tag-dot" style="background:${esc(t.color)}"></span>
+                        ${t.emoji ? `<span>${esc(t.emoji)}</span>` : ''}
+                        <span>${esc(t.name)}</span>
+                      </button>
+                    `;
+                  }).join('')}
+                  <button type="button"
+                    class="cal-paint-chip ${calendarUiState.brushMode === 'ERASE' ? 'active' : ''}"
+                    data-cal-brush="ERASE"
+                    style="--chip-color:var(--rose)">
+                    🧹 Borrar
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="cal-grid-card">
+              <div class="cal-weekdays">
+                ${CALENDAR_WEEKDAY_HEADERS.map(d => `<div class="cal-weekday">${d}</div>`).join('')}
+              </div>
+              <div class="cal-days-grid">
+                ${cellsHtml.join('')}
+              </div>
+            </div>
+
+            <div class="cal-stats-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                <div>
+                  <div style="font-size:0.95rem;font-weight:800;color:var(--text-main)">Resumen por etiqueta</div>
+                  <div style="font-size:0.75rem;color:var(--text-muted)">Toca una tarjeta para resaltar esos días en el calendario</div>
+                </div>
+                ${calendarUiState.filterTagId ? `
+                  <button type="button" class="btn" id="btn-cal-clear-filter" style="min-height:34px;padding:0.25rem 0.65rem;font-size:0.76rem">Ver todos</button>
+                ` : ''}
+              </div>
+              ${tags.length === 0 ? `
+                <div style="font-size:0.84rem;color:var(--text-muted)">Crea etiquetas para ver el recuento mensual y anual.</div>
+              ` : `
+                <div class="cal-stats-grid">
+                  ${tags.map(t => {
+                    const mCount = stats.monthCounts.get(t.id) || 0;
+                    const yCount = stats.yearCounts.get(t.id) || 0;
+                    const isActive = calendarUiState.filterTagId === t.id;
+                    return `
+                      <button type="button"
+                        class="cal-stat-tile ${isActive ? 'active' : ''}"
+                        data-cal-filter-tag="${esc(t.id)}"
+                        style="--tile-color:${esc(t.color)}">
+                        <div class="cal-stat-head">
+                          <span style="display:inline-flex;align-items:center;gap:0.35rem;min-width:0">
+                            <span class="cal-tag-dot" style="background:${esc(t.color)}"></span>
+                            ${t.emoji ? `<span>${esc(t.emoji)}</span>` : ''}
+                            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.name)}</span>
+                          </span>
+                        </div>
+                        <div class="cal-stat-count tabular">${mCount} <span style="font-size:0.75rem;font-weight:600;color:var(--text-muted)">${mCount === 1 ? 'día' : 'días'}</span></div>
+                        <div class="cal-stat-sub tabular">${yCount} en ${year}</div>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+
+            <div class="cal-list-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                <div style="font-size:0.95rem;font-weight:800;color:var(--text-main)">Días anotados · ${esc(monthName)} ${year}</div>
+                <span class="subtle-meta-text tabular">${markedMonthEntries.length} ${markedMonthEntries.length === 1 ? 'registro' : 'registros'}</span>
+              </div>
+              ${markedMonthEntries.length === 0 ? `
+                <div style="font-size:0.84rem;color:var(--text-muted);padding:0.25rem 0">
+                  ${calendarUiState.filterTagId ? 'No hay días marcados con esa etiqueta en este mes.' : 'Aún no has marcado días este mes. Elige una etiqueta arriba o toca cualquier día.'}
+                </div>
+              ` : `
+                <div class="cal-marked-list">
+                  ${markedMonthEntries.map(({ iso, day }) => {
+                    const dTags = (day.tagIds || []).map(id => tagsMap.get(id)).filter(Boolean);
+                    const dotColor = day.color || dTags[0]?.color || 'var(--primary)';
+                    const dayNum = Number(iso.split('-')[2]);
+                    return `
+                      <button type="button" class="cal-marked-row" data-cal-edit-row="${iso}">
+                        <div style="display:flex;align-items:center;gap:0.65rem;min-width:0">
+                          <span class="cal-tag-dot" style="width:12px;height:12px;background:${esc(dotColor)}"></span>
+                          <div style="min-width:0">
+                            <div style="font-size:0.85rem;font-weight:800;color:var(--text-main)">
+                              Día ${dayNum} · ${dTags.length ? dTags.map(t => `${t.emoji ? `${t.emoji} ` : ''}${t.name}`).join(' · ') : 'Color personalizado'}
+                            </div>
+                            ${day.note ? `<div style="font-size:0.77rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(day.note)}</div>` : ''}
+                          </div>
+                        </div>
+                        <span style="font-size:0.75rem;color:var(--primary);font-weight:700;flex-shrink:0">Editar</span>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+
+        document.getElementById('btn-cal-prev-month').onclick = () => {
+          if (calendarUiState.month === 0) {
+            calendarUiState.month = 11;
+            calendarUiState.year = Math.max(1970, calendarUiState.year - 1);
+          } else {
+            calendarUiState.month--;
+          }
+          renderCalendarTab();
+        };
+
+        document.getElementById('btn-cal-next-month').onclick = () => {
+          if (calendarUiState.month === 11) {
+            calendarUiState.month = 0;
+            calendarUiState.year = Math.min(2100, calendarUiState.year + 1);
+          } else {
+            calendarUiState.month++;
+          }
+          renderCalendarTab();
+        };
+
+        const todayBtn = document.getElementById('btn-cal-today');
+        if (todayBtn) {
+          todayBtn.onclick = () => {
+            const n = new Date();
+            calendarUiState.year = n.getFullYear();
+            calendarUiState.month = n.getMonth();
+            renderCalendarTab();
+          };
+        }
+
+        document.getElementById('btn-cal-month-picker').onclick = openCalendarMonthPickerModal;
+        document.getElementById('btn-cal-manage-tags').onclick = () => openCalendarTagsManagerModal();
+
+        const clearFilterBtn = document.getElementById('btn-cal-clear-filter');
+        if (clearFilterBtn) {
+          clearFilterBtn.onclick = () => {
+            calendarUiState.filterTagId = null;
+            renderCalendarTab();
+          };
+        }
+
+        container.querySelectorAll('[data-cal-brush]').forEach(btn => {
+          btn.onclick = () => {
+            const mode = btn.dataset.calBrush;
+            if (mode === 'TAG') {
+              const tid = btn.dataset.calTagId;
+              if (calendarUiState.brushMode === 'TAG' && calendarUiState.brushTagId === tid) {
+                calendarUiState.brushMode = 'EDIT';
+                calendarUiState.brushTagId = null;
+              } else {
+                calendarUiState.brushMode = 'TAG';
+                calendarUiState.brushTagId = tid;
+              }
+            } else {
+              calendarUiState.brushMode = mode;
+              calendarUiState.brushTagId = null;
+            }
+            renderCalendarTab();
+          };
+        });
+
+        container.querySelectorAll('[data-cal-date]').forEach(btn => {
+          btn.onclick = () => handleCalendarDayTap(btn.dataset.calDate);
+        });
+
+        container.querySelectorAll('[data-cal-filter-tag]').forEach(btn => {
+          btn.onclick = () => {
+            const tid = btn.dataset.calFilterTag;
+            calendarUiState.filterTagId = calendarUiState.filterTagId === tid ? null : tid;
+            renderCalendarTab();
+          };
+        });
+
+        container.querySelectorAll('[data-cal-edit-row]').forEach(btn => {
+          btn.onclick = () => openCalendarDayModal(btn.dataset.calEditRow);
+        });
+      }
+
+
+      // =========================================================
       // NAVIGATION & GLOBAL EVENTS
       // =========================================================
       function getVisibleTabs() {
@@ -20905,7 +22807,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         const visible = getVisibleTabs();
         const targetTab = visible.some(t => t.key === tab) ? tab : visible[0].key;
         uiPrefs.activeTab = targetTab;
-        saveUiPrefs();
+        saveUiPrefs(true);
         let activeTabBtn = null;
         document.querySelectorAll('.tab-btn').forEach(b => {
           const isMatch = b.dataset.tab === targetTab;
@@ -20918,6 +22820,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         document.getElementById('tab-deudas').classList.toggle('hidden', targetTab !== 'DEUDAS');
         document.getElementById('tab-nominas').classList.toggle('hidden', targetTab !== 'NOMINAS');
         document.getElementById('tab-simulador').classList.toggle('hidden', targetTab !== 'SIMULADOR');
+        document.getElementById('tab-calendario').classList.toggle('hidden', targetTab !== 'CALENDARIO');
         renderActiveTab();
 
         if (activeTabBtn) {
@@ -20985,6 +22888,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         else if (uiPrefs.activeTab === 'AHORROS') renderSavingsTab();
         else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
         else if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
+        else if (uiPrefs.activeTab === 'CALENDARIO') renderCalendarTab();
         else renderPayslipsTab();
       }
 
@@ -21224,10 +23128,12 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                 savePayslipBreakdowns();
                 saveSimulatorState();
                 saveLoanSimulations();
+                saveCalendarState(false, true);
                 renderActiveTab();
                 if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
                 else if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
                 else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
+                else if (uiPrefs.activeTab === 'CALENDARIO') renderCalendarTab();
                 showToast('Datos de invitado restablecidos a 0');
               }
             });
@@ -21273,6 +23179,8 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
           syncPillEl.onclick = async () => {
             if (cloudState.user && fb.ready && (
               cloudState.status === 'error' ||
+              hasPendingAppearanceSync(cloudState.user.uid) ||
+              hasPendingCalendarSync(cloudState.user.uid) ||
               hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode) ||
               hasAnyPendingCollectionOps(cloudState.user.uid, cloudState.householdCode)
             )) {
