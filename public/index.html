@@ -69,10 +69,15 @@
     html {
       min-height: 100%;
       background-color: var(--bg-page);
+      max-width: 100%;
+      overflow-x: clip;
+      overscroll-behavior-x: none;
     }
 
     body {
       min-height: 100%;
+      max-width: 100%;
+      overflow-x: clip;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background-color: transparent;
       color: var(--text-main);
@@ -653,6 +658,9 @@
         left: 0;
         right: 0;
         bottom: -2px;
+        width: 100%;
+        max-width: 100%;
+        overflow: hidden;
         z-index: 45;
         border-bottom: none;
         border-top: 1px solid var(--border);
@@ -660,25 +668,36 @@
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
         box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.08);
-        padding: 0.3rem 0.3rem calc(max(0.45rem, env(safe-area-inset-bottom, 0px)) + 2px);
+        padding: 0.3rem 0.35rem calc(max(0.45rem, env(safe-area-inset-bottom, 0px)) + 2px);
       }
 
       .main-tabs {
         display: flex;
         align-items: stretch;
-        gap: 0.12rem;
+        gap: 0.22rem;
+        width: 100%;
+        max-width: 100%;
         background: transparent;
         border: none;
-        padding: 0;
-        overflow: visible;
+        padding: 0 0.12rem;
+        overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        touch-action: pan-x;
+        scrollbar-width: none;
+      }
+
+      .main-tabs::-webkit-scrollbar {
+        display: none;
       }
 
       .tab-btn {
-        flex: 1 1 0;
-        min-width: 0;
+        flex: 1 0 auto;
+        min-width: 68px;
         flex-direction: column;
         gap: 0.16rem;
-        padding: 0.38rem 0.15rem;
+        padding: 0.38rem 0.48rem;
         font-size: 0.65rem;
         font-weight: 700;
         border-radius: 10px;
@@ -710,6 +729,7 @@
        ========================================= */
     .container {
       max-width: 1200px;
+      min-width: 0;
       margin: 1.25rem auto 0;
       padding: 0 1rem 2.25rem;
       position: relative;
@@ -6015,8 +6035,9 @@
 
     @media (max-width: 420px) {
       .tab-btn {
-        font-size: 0.6rem;
-        padding: 0.36rem 0.06rem;
+        min-width: 64px;
+        font-size: 0.64rem;
+        padding: 0.36rem 0.44rem;
       }
       .loan-offer-card,
       .loan-amortization-card,
@@ -6032,8 +6053,9 @@
     .savings-shell {
       display: flex;
       flex-direction: column;
-      gap: 1.25rem;
+      gap: 1.15rem;
       padding-bottom: 2rem;
+      min-width: 0;
     }
 
     .savings-header-card {
@@ -6282,12 +6304,18 @@
       color: var(--rose);
     }
 
-    .savings-filter-bar {
+    .savings-group-card {
+      overflow: hidden;
+    }
+
+    .savings-group-toolbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 0.75rem;
+      gap: 0.65rem;
       flex-wrap: wrap;
+      padding: 0.85rem 1.15rem;
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
     }
 
     .savings-filter-pills {
@@ -6302,9 +6330,9 @@
       border: 1px solid var(--border);
       background: var(--bg-card);
       color: var(--text-muted);
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 600;
-      padding: 0.32rem 0.75rem;
+      padding: 0.3rem 0.7rem;
       border-radius: 999px;
       cursor: pointer;
       transition: all 0.15s ease;
@@ -6322,40 +6350,159 @@
       box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 35%, transparent);
     }
 
-    .savings-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-      gap: 1rem;
-    }
-
-    .savings-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 1.15rem;
-      box-shadow: var(--shadow-sm);
+    .savings-goals-list {
       display: flex;
       flex-direction: column;
-      gap: 0.8rem;
-      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-      position: relative;
+      gap: 0.7rem;
+      padding: 0.9rem 1.15rem 1.15rem;
     }
 
-    .savings-card:hover {
-      border-color: color-mix(in srgb, var(--primary) 40%, var(--border));
-      box-shadow: var(--shadow-md);
-    }
-
-    .savings-card.is-completed {
-      border-color: color-mix(in srgb, var(--secondary) 45%, var(--border));
-      background: color-mix(in srgb, var(--secondary) 3%, var(--bg-card));
-    }
-
-    .savings-card-head {
+    .savings-goal-item {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 0.85rem 1rem;
       display: flex;
-      align-items: flex-start;
+      flex-direction: column;
+      gap: 0.55rem;
+      transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .savings-goal-item.is-expanded {
+      background: var(--bg-card);
+      border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+      box-shadow: var(--shadow-sm);
+    }
+
+    .savings-goal-item.is-completed {
+      border-color: color-mix(in srgb, var(--secondary) 42%, var(--border));
+      background: color-mix(in srgb, var(--secondary) 4%, var(--bg-card));
+    }
+
+    .savings-goal-summary {
+      appearance: none;
+      border: none;
+      background: transparent;
+      width: 100%;
+      padding: 0;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
+      color: inherit;
+    }
+
+    .savings-goal-summary-left {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .savings-goal-summary-text {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      min-width: 0;
+    }
+
+    .savings-goal-summary-sub {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .savings-goal-summary-right {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      flex-shrink: 0;
+    }
+
+    .savings-goal-amounts-compact {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.1rem;
+    }
+
+    .savings-goal-cur-compact {
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: var(--text-main);
+      line-height: 1.15;
+    }
+
+    .savings-goal-target-compact {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .savings-collapse-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.2s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .savings-collapse-btn svg {
+      width: 16px;
+      height: 16px;
+      transition: transform 0.2s ease;
+    }
+
+    .savings-goal-item.is-expanded .savings-collapse-btn svg {
+      transform: rotate(180deg);
+    }
+
+    .savings-goal-body {
+      display: grid;
+      grid-template-rows: 1fr;
+      opacity: 1;
+      transition: grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+    }
+
+    .savings-goal-item.is-collapsed .savings-goal-body {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .savings-goal-body-inner {
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      padding-top: 0.65rem;
+      border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+    }
+
+    .savings-goal-item.is-collapsed .savings-goal-body-inner {
+      padding-top: 0;
+      border-top-color: transparent;
+    }
+
+    .savings-goal-detail-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
     }
 
     .savings-card-head-left {
@@ -6659,17 +6806,22 @@
     body.has-wallpaper .savings-header-card,
     body.has-wallpaper .savings-kpi-card,
     body.has-wallpaper .savings-advice-card,
-    body.has-wallpaper .savings-card,
     body.has-wallpaper .savings-empty-state {
       background: color-mix(in srgb, var(--bg-card) 76%, transparent);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
     }
 
+    body.has-wallpaper .savings-goal-item.is-expanded {
+      background: color-mix(in srgb, var(--bg-card) 68%, transparent);
+    }
+
+    body.has-wallpaper .savings-goal-item:not(.is-expanded),
     body.has-wallpaper .savings-template-card,
     body.has-wallpaper .savings-pace-pill:not(.is-suggested),
     body.has-wallpaper .savings-filter-pill:not(.active),
-    body.has-wallpaper .savings-sort-select {
+    body.has-wallpaper .savings-sort-select,
+    body.has-wallpaper .savings-collapse-btn {
       background: color-mix(in srgb, var(--bg-subtle) 72%, transparent);
     }
 
@@ -6679,9 +6831,16 @@
       }
       .savings-advice-paces {
         flex: 1 1 100%;
+        min-width: 0;
       }
-      .savings-grid {
-        grid-template-columns: 1fr;
+      .savings-group-toolbar {
+        padding: 0.75rem 0.9rem;
+      }
+      .savings-goals-list {
+        padding: 0.75rem 0.9rem 0.95rem;
+      }
+      .savings-goal-item {
+        padding: 0.75rem 0.85rem;
       }
     }
   </style>
@@ -7219,6 +7378,8 @@
           debtSortMode: 'FINISH',
           savingsFilter: 'ALL',
           savingsSortMode: 'PRIORITY',
+          savingsGoalsExpanded: true,
+          expandedSavingsIds: {},
           summaryStripCollapsed: false,
           simCurAdvExpanded: false,
           simOffAdvExpanded: false,
@@ -19125,6 +19286,10 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             if (idx >= 0) savingsGoals[idx] = record;
           } else {
             savingsGoals.unshift(record);
+            uiPrefs.savingsGoalsExpanded = true;
+            if (!uiPrefs.expandedSavingsIds || typeof uiPrefs.expandedSavingsIds !== 'object') uiPrefs.expandedSavingsIds = {};
+            uiPrefs.expandedSavingsIds[record.id] = true;
+            saveUiPrefs();
           }
 
           saveSavingsGoals();
@@ -19153,7 +19318,101 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         });
         const sortedGoals = sortSavingsGoalsList(filteredGoals, sortMode);
 
-        const cardsHtml = savingsGoals.length === 0
+        const goalsGroupOpen = uiPrefs.savingsGoalsExpanded !== false;
+        const expandedMap = uiPrefs.expandedSavingsIds && typeof uiPrefs.expandedSavingsIds === 'object' ? uiPrefs.expandedSavingsIds : {};
+
+        const goalItemsHtml = sortedGoals.length === 0
+          ? `
+            <div style="text-align:center;padding:1.65rem 1rem;display:flex;flex-direction:column;align-items:center;gap:0.65rem">
+              <div style="font-size:0.95rem;font-weight:700;color:var(--text-main)">No hay metas en esta vista</div>
+              <p style="font-size:0.82rem;color:var(--text-muted);margin:0">Cambia el filtro superior o añade una nueva meta de ahorro.</p>
+              <button class="btn btn-tonal" id="btn-reset-sav-filter" type="button">Ver todas (${savingsGoals.length})</button>
+            </div>
+          `
+          : sortedGoals.map(raw => {
+              const g = normalizeSavingsGoal(raw);
+              const st = computeSavingsGoalStats(g);
+              const catMeta = SAVINGS_CATEGORY_META[g.category] || SAVINGS_CATEGORY_META.otro;
+              const prioLabels = { high: 'Alta', medium: 'Media', low: 'Baja' };
+              const canQuickStep = g.monthlyContribution > 0 && !st.isCompleted;
+              const stepAmount = canQuickStep
+                ? (st.hasTarget ? round2(Math.min(g.monthlyContribution, st.remaining)) : g.monthlyContribution)
+                : 0;
+              const isExpanded = Boolean(expandedMap[g.id]);
+
+              return `
+                <article class="savings-goal-item ${isExpanded ? 'is-expanded' : 'is-collapsed'} ${st.isCompleted ? 'is-completed' : ''}" data-sav-id="${esc(g.id)}">
+                  <button class="savings-goal-summary" type="button" data-sav-toggle="${esc(g.id)}" aria-expanded="${isExpanded ? 'true' : 'false'}">
+                    <div class="savings-goal-summary-left">
+                      <div class="savings-card-icon" aria-hidden="true">${esc(g.icon)}</div>
+                      <div class="savings-goal-summary-text">
+                        <div class="savings-card-name" title="${esc(g.name)}">${esc(g.name)}</div>
+                        <div class="savings-goal-summary-sub tabular">
+                          ${st.isCompleted ? '✓ Completada' : esc(st.etaLabel)}
+                        </div>
+                      </div>
+                    </div>
+                    <div class="savings-goal-summary-right">
+                      <div class="savings-goal-amounts-compact">
+                        <div class="savings-goal-cur-compact tabular">${formatEuro(g.currentAmount)}</div>
+                        <div class="savings-goal-target-compact tabular">
+                          ${st.hasTarget
+                            ? `<span>de ${formatEuro(g.targetAmount)}</span><span class="savings-pct-pill">${formatPercent(st.pct)}%</span>`
+                            : `<span class="savings-pct-pill">Abierta</span>`}
+                        </div>
+                      </div>
+                      <span class="savings-collapse-btn" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+                      </span>
+                    </div>
+                  </button>
+
+                  <div class="savings-progress-bar" style="height:6px">
+                    <div class="savings-progress-fill" style="width:${st.pct}%"></div>
+                  </div>
+
+                  <div class="savings-goal-body">
+                    <div class="savings-goal-body-inner">
+                      <div class="savings-goal-detail-top">
+                        <div class="savings-card-badges">
+                          <span class="savings-cat-badge">${esc(catMeta.label)}</span>
+                          ${st.isCompleted
+                            ? `<span class="savings-status-pill" style="background:color-mix(in srgb,var(--secondary) 15%,transparent);color:var(--secondary)">✓ Meta alcanzada</span>`
+                            : `<span class="savings-prio-badge prio-${g.priority}">Prioridad ${prioLabels[g.priority] || 'Media'}</span>`}
+                        </div>
+                        <div class="savings-card-actions">
+                          <button class="pencil-edit-btn savings-card-action-btn" type="button" data-sav-edit="${esc(g.id)}" title="Editar meta" aria-label="Editar ${esc(g.name)}">
+                            ${PENCIL_ICON_SVG}
+                          </button>
+                          <button class="trash-del-btn savings-card-action-btn" type="button" data-sav-del="${esc(g.id)}" title="Eliminar meta" aria-label="Eliminar ${esc(g.name)}">
+                            ${TRASH_ICON_SVG}
+                          </button>
+                        </div>
+                      </div>
+
+                      ${g.notes ? `<div class="savings-card-notes">${esc(g.notes)}</div>` : ''}
+
+                      <div class="savings-meta-footer tabular">
+                        <span>${g.monthlyContribution > 0 ? `Tu plan: +${formatEuro(g.monthlyContribution)}/mes` : 'Aporte libre'}</span>
+                        <span>${st.hasTarget && !st.isCompleted ? `Faltan ${formatEuro(st.remaining)}` : esc(st.etaLabel)}</span>
+                      </div>
+
+                      <div class="savings-btn-row">
+                        ${canQuickStep && stepAmount > 0 ? `
+                          <button class="btn btn-tonal tabular" type="button" data-sav-quick="${esc(g.id)}" data-sav-quick-val="${stepAmount}">+ ${formatEuro(stepAmount)}</button>
+                          <button class="btn btn-ghost" type="button" data-sav-move="${esc(g.id)}">± Ajustar</button>
+                        ` : `
+                          <button class="btn btn-tonal" type="button" data-sav-deposit="${esc(g.id)}">+ Aportar</button>
+                          <button class="btn btn-ghost" type="button" data-sav-withdraw="${esc(g.id)}" ${g.currentAmount <= 0 ? 'disabled' : ''}>− Retirar</button>
+                        `}
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              `;
+            }).join('');
+
+        const goalsSectionHtml = savingsGoals.length === 0
           ? `
             <div class="savings-empty-state">
               <div class="savings-empty-icon">🏦</div>
@@ -19172,85 +19431,43 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
               </div>
             </div>
           `
-          : sortedGoals.length === 0
-            ? `
-              <div class="savings-empty-state" style="padding:2rem 1.25rem">
-                <div style="font-size:0.98rem;font-weight:700;color:var(--text-main)">No hay metas en esta vista</div>
-                <p style="font-size:0.84rem;color:var(--text-muted);margin:0">Cambia el filtro superior o añade una nueva meta de ahorro.</p>
-                <button class="btn btn-tonal" id="btn-reset-sav-filter" type="button">Ver todas (${savingsGoals.length})</button>
+          : `
+            <section class="card savings-group-card" aria-label="Metas de ahorro">
+              <div class="card-header collapsible ${goalsGroupOpen ? 'open' : ''}" id="toggle-savings-group" role="button" tabindex="0" aria-expanded="${goalsGroupOpen ? 'true' : 'false'}">
+                <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
+                  <div class="card-header-title">Mis metas</div>
+                  <span class="subtle-meta-text tabular">${savingsGoals.length}</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+                  <span class="header-inline-total tabular" style="color:var(--secondary)">${formatEuro(ov.totalSaved)}</span>
+                  <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
+                    <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
+                  </svg>
+                </div>
               </div>
-            `
-            : `
-              <div class="savings-grid">
-                ${sortedGoals.map(raw => {
-                  const g = normalizeSavingsGoal(raw);
-                  const st = computeSavingsGoalStats(g);
-                  const catMeta = SAVINGS_CATEGORY_META[g.category] || SAVINGS_CATEGORY_META.otro;
-                  const prioLabels = { high: 'Alta', medium: 'Media', low: 'Baja' };
-                  const canQuickStep = g.monthlyContribution > 0 && !st.isCompleted;
-                  const stepAmount = canQuickStep
-                    ? (st.hasTarget ? round2(Math.min(g.monthlyContribution, st.remaining)) : g.monthlyContribution)
-                    : 0;
-
-                  return `
-                    <article class="savings-card ${st.isCompleted ? 'is-completed' : ''}" data-sav-id="${esc(g.id)}">
-                      <div class="savings-card-head">
-                        <div class="savings-card-head-left">
-                          <div class="savings-card-icon" aria-hidden="true">${esc(g.icon)}</div>
-                          <div class="savings-card-title-group">
-                            <div class="savings-card-name" title="${esc(g.name)}">${esc(g.name)}</div>
-                            <div class="savings-card-badges">
-                              <span class="savings-cat-badge">${esc(catMeta.label)}</span>
-                              ${st.isCompleted
-                                ? `<span class="savings-status-pill" style="background:color-mix(in srgb,var(--secondary) 15%,transparent);color:var(--secondary)">✓ Completada</span>`
-                                : `<span class="savings-prio-badge prio-${g.priority}">Prioridad ${prioLabels[g.priority] || 'Media'}</span>`}
-                            </div>
-                          </div>
-                        </div>
-                        <div class="savings-card-actions">
-                          <button class="pencil-edit-btn savings-card-action-btn" type="button" data-sav-edit="${esc(g.id)}" title="Editar meta" aria-label="Editar ${esc(g.name)}">
-                            ${PENCIL_ICON_SVG}
-                          </button>
-                          <button class="trash-del-btn savings-card-action-btn" type="button" data-sav-del="${esc(g.id)}" title="Eliminar meta" aria-label="Eliminar ${esc(g.name)}">
-                            ${TRASH_ICON_SVG}
-                          </button>
-                        </div>
-                      </div>
-
-                      ${g.notes ? `<div class="savings-card-notes">${esc(g.notes)}</div>` : ''}
-
-                      <div class="savings-amount-row">
-                        <div class="savings-cur-amount tabular">${formatEuro(g.currentAmount)}</div>
-                        <div class="savings-target-amount tabular">
-                          ${st.hasTarget
-                            ? `<span>de ${formatEuro(g.targetAmount)}</span><span class="savings-pct-pill">${formatPercent(st.pct)}%</span>`
-                            : `<span class="savings-pct-pill">Hucha abierta</span>`}
-                        </div>
-                      </div>
-
-                      <div class="savings-progress-bar">
-                        <div class="savings-progress-fill" style="width:${st.pct}%"></div>
-                      </div>
-
-                      <div class="savings-meta-footer tabular">
-                        <span>${g.monthlyContribution > 0 ? `Plan: +${formatEuro(g.monthlyContribution)}/mes` : 'Aporte libre'}</span>
-                        <span>${esc(st.etaLabel)}</span>
-                      </div>
-
-                      <div class="savings-btn-row">
-                        ${canQuickStep && stepAmount > 0 ? `
-                          <button class="btn btn-tonal tabular" type="button" data-sav-quick="${esc(g.id)}" data-sav-quick-val="${stepAmount}">+ ${formatEuro(stepAmount)}</button>
-                          <button class="btn btn-ghost" type="button" data-sav-move="${esc(g.id)}">± Ajustar</button>
-                        ` : `
-                          <button class="btn btn-tonal" type="button" data-sav-deposit="${esc(g.id)}">+ Aportar</button>
-                          <button class="btn btn-ghost" type="button" data-sav-withdraw="${esc(g.id)}" ${g.currentAmount <= 0 ? 'disabled' : ''}>− Retirar</button>
-                        `}
-                      </div>
-                    </article>
-                  `;
-                }).join('')}
+              <div class="accordion-body ${goalsGroupOpen ? '' : 'is-collapsed'}" id="savings-group-collapse">
+                <div class="accordion-inner">
+                  <div class="savings-group-toolbar">
+                    <div class="savings-filter-pills" role="group" aria-label="Filtrar metas">
+                      <button class="savings-filter-pill ${activeFilter === 'ALL' ? 'active' : ''}" type="button" data-sav-filter="ALL">Todas (${savingsGoals.length})</button>
+                      <button class="savings-filter-pill ${activeFilter === 'ACTIVE' ? 'active' : ''}" type="button" data-sav-filter="ACTIVE">En curso (${ov.activeCount})</button>
+                      <button class="savings-filter-pill ${activeFilter === 'COMPLETED' ? 'active' : ''}" type="button" data-sav-filter="COMPLETED">Completadas (${ov.completedCount})</button>
+                    </div>
+                    <div class="savings-sort-wrap">
+                      <select class="savings-sort-select" id="savings-sort-select" aria-label="Ordenar metas">
+                        <option value="PRIORITY" ${sortMode === 'PRIORITY' ? 'selected' : ''}>Orden: Prioridad</option>
+                        <option value="PROGRESS" ${sortMode === 'PROGRESS' ? 'selected' : ''}>Orden: Más cerca (%)</option>
+                        <option value="BALANCE" ${sortMode === 'BALANCE' ? 'selected' : ''}>Orden: Mayor saldo</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="savings-goals-list">
+                    ${goalItemsHtml}
+                  </div>
+                </div>
               </div>
-            `;
+            </section>
+          `;
 
         container.innerHTML = `
           <div class="savings-shell">
@@ -19322,26 +19539,43 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
               ` : ''}
             </section>
 
-            ${savingsGoals.length > 0 ? `
-              <div class="savings-filter-bar">
-                <div class="savings-filter-pills" role="group" aria-label="Filtrar metas">
-                  <button class="savings-filter-pill ${activeFilter === 'ALL' ? 'active' : ''}" type="button" data-sav-filter="ALL">Todas (${savingsGoals.length})</button>
-                  <button class="savings-filter-pill ${activeFilter === 'ACTIVE' ? 'active' : ''}" type="button" data-sav-filter="ACTIVE">En curso (${ov.activeCount})</button>
-                  <button class="savings-filter-pill ${activeFilter === 'COMPLETED' ? 'active' : ''}" type="button" data-sav-filter="COMPLETED">Completadas (${ov.completedCount})</button>
-                </div>
-                <div class="savings-sort-wrap">
-                  <select class="savings-sort-select" id="savings-sort-select" aria-label="Ordenar metas">
-                    <option value="PRIORITY" ${sortMode === 'PRIORITY' ? 'selected' : ''}>Orden: Prioridad</option>
-                    <option value="PROGRESS" ${sortMode === 'PROGRESS' ? 'selected' : ''}>Orden: Más cerca (%)</option>
-                    <option value="BALANCE" ${sortMode === 'BALANCE' ? 'selected' : ''}>Orden: Mayor saldo</option>
-                  </select>
-                </div>
-              </div>
-            ` : ''}
-
-            ${cardsHtml}
+            ${goalsSectionHtml}
           </div>
         `;
+
+        const toggleGroupBtn = document.getElementById('toggle-savings-group');
+        if (toggleGroupBtn) {
+          const toggleGroup = () => {
+            const next = !(uiPrefs.savingsGoalsExpanded !== false);
+            uiPrefs.savingsGoalsExpanded = next;
+            saveUiPrefs();
+            toggleGroupBtn.classList.toggle('open', next);
+            toggleGroupBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
+            document.getElementById('savings-group-collapse')?.classList.toggle('is-collapsed', !next);
+          };
+          toggleGroupBtn.onclick = toggleGroup;
+          toggleGroupBtn.onkeydown = e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              toggleGroup();
+            }
+          };
+        }
+
+        container.querySelectorAll('[data-sav-toggle]').forEach(btn => {
+          btn.onclick = () => {
+            const goalId = btn.dataset.savToggle;
+            const item = btn.closest('.savings-goal-item');
+            if (!goalId || !item) return;
+            if (!uiPrefs.expandedSavingsIds || typeof uiPrefs.expandedSavingsIds !== 'object') uiPrefs.expandedSavingsIds = {};
+            const nextOpen = !uiPrefs.expandedSavingsIds[goalId];
+            uiPrefs.expandedSavingsIds[goalId] = nextOpen;
+            saveUiPrefs();
+            item.classList.toggle('is-expanded', nextOpen);
+            item.classList.toggle('is-collapsed', !nextOpen);
+            btn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+          };
+        });
 
         const addBtn = document.getElementById('btn-add-savings');
         if (addBtn) addBtn.onclick = () => openSavingsGoalModal();
@@ -20375,8 +20609,11 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         const targetTab = visible.some(t => t.key === tab) ? tab : visible[0].key;
         uiPrefs.activeTab = targetTab;
         saveUiPrefs();
+        let activeTabBtn = null;
         document.querySelectorAll('.tab-btn').forEach(b => {
-          b.classList.toggle('active', b.dataset.tab === targetTab);
+          const isMatch = b.dataset.tab === targetTab;
+          b.classList.toggle('active', isMatch);
+          if (isMatch) activeTabBtn = b;
         });
         document.getElementById('tab-sueldo').classList.toggle('hidden', targetTab !== 'SUELDO');
         document.getElementById('tab-presupuesto').classList.toggle('hidden', targetTab !== 'PRESUPUESTO');
@@ -20385,6 +20622,18 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         document.getElementById('tab-nominas').classList.toggle('hidden', targetTab !== 'NOMINAS');
         document.getElementById('tab-simulador').classList.toggle('hidden', targetTab !== 'SIMULADOR');
         renderActiveTab();
+
+        if (activeTabBtn) {
+          const tabsScrollEl = activeTabBtn.closest('.main-tabs');
+          if (tabsScrollEl && tabsScrollEl.scrollWidth > tabsScrollEl.clientWidth + 2) {
+            const targetLeft = Math.max(0, activeTabBtn.offsetLeft - (tabsScrollEl.clientWidth - activeTabBtn.offsetWidth) / 2);
+            if (typeof tabsScrollEl.scrollTo === 'function') {
+              tabsScrollEl.scrollTo({ left: targetLeft, behavior: 'smooth' });
+            } else {
+              tabsScrollEl.scrollLeft = targetLeft;
+            }
+          }
+        }
       }
 
       function renderSummaryStrip() {
