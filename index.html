@@ -6024,6 +6024,8 @@
       .loans-toolbar {
         padding: 0.95rem;
       }
+    }
+
     /* =========================================
        SAVINGS TAB (AHORROS Y METAS)
        ========================================= */
@@ -6559,6 +6561,78 @@
       color: var(--text-muted);
     }
 
+    .savings-sort-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .savings-sort-select {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.35rem 1.8rem 0.35rem 0.7rem;
+      border-radius: 999px;
+      cursor: pointer;
+      background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%), linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+      background-position: calc(100% - 14px) 52%, calc(100% - 9px) 52%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
+
+    .savings-quick-chips {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .savings-quick-chip {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 0.34rem 0.65rem;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .savings-quick-chip:hover {
+      border-color: var(--primary);
+      background: var(--primary-tint);
+      color: var(--primary);
+    }
+
+    .savings-card-action-btn {
+      width: 34px;
+      height: 34px;
+      min-width: 34px;
+      min-height: 34px;
+    }
+
+    body.has-wallpaper .savings-header-card,
+    body.has-wallpaper .savings-kpi-card,
+    body.has-wallpaper .savings-cushion-card,
+    body.has-wallpaper .savings-card,
+    body.has-wallpaper .savings-empty-state {
+      background: color-mix(in srgb, var(--bg-card) 76%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    body.has-wallpaper .savings-template-card,
+    body.has-wallpaper .savings-filter-pill:not(.active),
+    body.has-wallpaper .savings-sort-select {
+      background: color-mix(in srgb, var(--bg-subtle) 72%, transparent);
+    }
+
     @media (max-width: 900px) {
       .savings-kpi-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -6571,6 +6645,9 @@
       }
       .savings-cushion-meter {
         flex: 1 1 100%;
+      }
+      .savings-grid {
+        grid-template-columns: 1fr;
       }
     }
   </style>
@@ -6766,10 +6843,12 @@
         UI_PREFS: 'finanzas_ui_prefs_v2',
         SIMULATOR: 'finanzas_simulator_v1',
         DEBTS: 'finanzas_debts_v1',
+        SAVINGS: 'finanzas_savings_v1',
         LOANS: 'finanzas_loans_v1',
         AUTH_HINT: 'finanzas_auth_hint_v1',
         GUEST_CURRENT: 'finanzas_guest_state_v1',
         GUEST_DEBTS: 'finanzas_guest_debts_v1',
+        GUEST_SAVINGS: 'finanzas_guest_savings_v1',
         GUEST_PAYSLIPS: 'finanzas_guest_payslips_v1',
         GUEST_PAYSLIP_BREAKDOWNS: 'finanzas_guest_payslip_breakdowns_v1',
         GUEST_SIMULATOR: 'finanzas_guest_simulator_v1',
@@ -6884,9 +6963,10 @@
       const ALL_TABS = [
         { key: 'SUELDO', label: 'Sueldo', desc: 'Ingresos netos, deducciones e IRPF' },
         { key: 'PRESUPUESTO', label: 'Presupuesto', desc: 'Gastos mensuales por categoría' },
+        { key: 'AHORROS', label: 'Ahorros', desc: 'Metas, huchas y fondo de emergencia' },
+        { key: 'DEUDAS', label: 'Deudas', desc: 'Seguimiento de préstamos y cuotas' },
         { key: 'NOMINAS', label: 'Nóminas', desc: 'Historial de recibos y análisis IA' },
-        { key: 'SIMULADOR', label: 'Simulador', desc: 'Comparar subidas u ofertas' },
-        { key: 'DEUDAS', label: 'Deudas', desc: 'Seguimiento de préstamos y cuotas' }
+        { key: 'SIMULADOR', label: 'Simulador', desc: 'Comparar subidas u ofertas' }
       ];
 
       const COMPACT_COLOR_SWATCHES = [
@@ -7103,6 +7183,8 @@
           expandedDebtIds: {},
           debtsExpanded: true,
           debtSortMode: 'FINISH',
+          savingsFilter: 'ALL',
+          savingsSortMode: 'PRIORITY',
           summaryStripCollapsed: false,
           simCurAdvExpanded: false,
           simOffAdvExpanded: false,
@@ -7130,6 +7212,10 @@
       let debtCloudMeta = {};
       let debtCloudTimers = {};
       let lastDebtActionUndo = null;
+      let savingsGoals = [];
+      let savingsCloudMeta = {};
+      let savingsCloudTimers = {};
+      let lastSavingsUndo = null;
       let loanSimulations = [];
       let loanCloudMeta = {};
       let loanDraftState = {
@@ -8324,6 +8410,23 @@
         }
       }
 
+      function saveSavingsGoals() {
+        try {
+          const serialized = JSON.stringify(savingsGoals);
+          if (cloudState.user && cloudState.user.uid) {
+            localStorage.setItem(getUserStorageKey(KEYS.SAVINGS, cloudState.user.uid), serialized);
+            localStorage.setItem(KEYS.SAVINGS, serialized);
+          } else {
+            localStorage.setItem(KEYS.GUEST_SAVINGS, serialized);
+          }
+          return true;
+        } catch (err) {
+          console.error('Error guardando ahorros localmente:', err);
+          showToast('No se pudieron guardar tus metas de ahorro en este dispositivo');
+          return false;
+        }
+      }
+
       function saveLoanSimulations() {
         try {
           const serialized = JSON.stringify(loanSimulations);
@@ -8412,6 +8515,7 @@
           try {
             localStorage.removeItem(KEYS.GUEST_CURRENT);
             localStorage.removeItem(KEYS.GUEST_DEBTS);
+            localStorage.removeItem(KEYS.GUEST_SAVINGS);
             localStorage.removeItem(KEYS.GUEST_PAYSLIPS);
             localStorage.removeItem(KEYS.GUEST_PAYSLIP_BREAKDOWNS);
             localStorage.removeItem(KEYS.GUEST_SIMULATOR);
@@ -8472,6 +8576,16 @@
         } catch (_) { debts = []; }
 
         try {
+          const rawSavings = localStorage.getItem(KEYS.GUEST_SAVINGS);
+          if (rawSavings) {
+            const arr = JSON.parse(rawSavings);
+            savingsGoals = Array.isArray(arr) ? arr.map(normalizeSavingsGoal) : [];
+          } else {
+            savingsGoals = [];
+          }
+        } catch (_) { savingsGoals = []; }
+
+        try {
           const rawLoans = localStorage.getItem(KEYS.GUEST_LOANS);
           if (rawLoans) {
             const arr = JSON.parse(rawLoans);
@@ -8491,6 +8605,7 @@
         if (!user || !user.uid) return;
         const uCurrent = getUserStorageKey(KEYS.CURRENT, user.uid);
         const uDebts = getUserStorageKey(KEYS.DEBTS, user.uid);
+        const uSavings = getUserStorageKey(KEYS.SAVINGS, user.uid);
         const uPayslips = getUserStorageKey(KEYS.PAYSLIPS, user.uid);
         const uBreakdowns = getUserStorageKey(KEYS.PAYSLIP_BREAKDOWNS, user.uid);
         const uAudit = getUserStorageKey(KEYS.AI_AUDIT, user.uid);
@@ -8507,6 +8622,14 @@
           if (rawDebts) {
             const arr = JSON.parse(rawDebts);
             if (Array.isArray(arr)) debts = arr.map(normalizeDebt);
+          }
+        } catch (_) {}
+
+        try {
+          const rawSavings = localStorage.getItem(uSavings) || localStorage.getItem(KEYS.SAVINGS);
+          if (rawSavings) {
+            const arr = JSON.parse(rawSavings);
+            if (Array.isArray(arr)) savingsGoals = arr.map(normalizeSavingsGoal);
           }
         } catch (_) {}
 
@@ -9321,6 +9444,165 @@
         }
       }
 
+      const VALID_SAVINGS_CATEGORIES = ['emergencia', 'hogar', 'viajes', 'tecnologia', 'inversion', 'otro'];
+      const VALID_SAVINGS_PRIORITIES = ['high', 'medium', 'low'];
+      const SAVINGS_CATEGORY_META = {
+        emergencia: { label: 'Emergencia', icon: '🛡️' },
+        hogar: { label: 'Hogar', icon: '🏠' },
+        viajes: { label: 'Viajes', icon: '✈️' },
+        tecnologia: { label: 'Tecnología', icon: '💻' },
+        inversion: { label: 'Inversión', icon: '📈' },
+        otro: { label: 'Objetivo', icon: '🎯' }
+      };
+
+      function normalizeSavingsGoal(raw) {
+        const src = raw && typeof raw === 'object' ? raw : {};
+        const category = VALID_SAVINGS_CATEGORIES.includes(src.category) ? src.category : 'otro';
+        const defaultIcon = (SAVINGS_CATEGORY_META[category] || SAVINGS_CATEGORY_META.otro).icon;
+        const icon = String(src.icon ?? defaultIcon).trim().slice(0, 12) || defaultIcon;
+        const priority = VALID_SAVINGS_PRIORITIES.includes(src.priority) ? src.priority : 'medium';
+        const rawDate = String(src.targetDate || '').trim();
+        const targetDate = /^\d{4}-\d{2}$/.test(rawDate) ? rawDate : '';
+        return {
+          id: String(src.id || uid('sav')).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120) || `sav_${Date.now()}`,
+          name: String(src.name ?? 'Meta de ahorro').trim().slice(0, 80) || 'Meta de ahorro',
+          category,
+          icon,
+          currentAmount: clamp(round2(Number(src.currentAmount ?? 0)), 0, 1e7),
+          targetAmount: clamp(round2(Number(src.targetAmount ?? 0)), 0, 1e7),
+          monthlyContribution: clamp(round2(Number(src.monthlyContribution ?? 0)), 0, 1e6),
+          priority,
+          targetDate,
+          notes: String(src.notes ?? '').slice(0, 400),
+          createdAtMillis: Number.isFinite(Number(src.createdAtMillis)) ? Number(src.createdAtMillis) : Date.now(),
+          updatedAtMillis: Number.isFinite(Number(src.updatedAtMillis)) ? Number(src.updatedAtMillis) : Date.now()
+        };
+      }
+
+      function buildSavingsGoalMutablePayload(goal) {
+        const g = normalizeSavingsGoal(goal);
+        return {
+          name: clipUtf8(g.name || 'Meta de ahorro', 80) || 'Meta de ahorro',
+          category: g.category,
+          icon: clipUtf8(g.icon || '🎯', 12),
+          currentAmount: g.currentAmount,
+          targetAmount: g.targetAmount,
+          monthlyContribution: g.monthlyContribution,
+          priority: g.priority,
+          targetDate: g.targetDate,
+          notes: clipUtf8(g.notes || '', 400)
+        };
+      }
+
+      async function saveSavingsGoalToCloud(goal, scopeOverride = null) {
+        if (!cloudState.user || !goal) return false;
+        const userId = cloudState.user.uid;
+        const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
+        const safeId = String(goal.id || uid('sav')).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120) || `sav_${Date.now()}`;
+        if (scopeOverride === null) queueCollectionOp('savings', safeId, 'upsert', userId, activeHousehold);
+        if (!fb.ready || !fb.db) return false;
+        const fns = fb.fns;
+        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
+        const mutable = buildSavingsGoalMutablePayload(goal);
+        try {
+          const docRef = fns.doc(fb.db, ...scopeSegs, 'savingsGoals', safeId);
+          const known = scopeOverride === null ? savingsCloudMeta[safeId] : null;
+          let exists = !!known?.exists;
+          suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 1800);
+          if (exists) {
+            try {
+              await fns.updateDoc(docRef, {
+                ...mutable,
+                updatedAt: fns.serverTimestamp()
+              });
+            } catch (updateErr) {
+              const code = String(updateErr?.code || '');
+              const msg = String(updateErr?.message || '').toLowerCase();
+              if (code === 'not-found' || msg.includes('no document to update')) {
+                await fns.setDoc(docRef, {
+                  userId,
+                  ...mutable,
+                  createdAt: fns.serverTimestamp(),
+                  updatedAt: fns.serverTimestamp()
+                });
+              } else {
+                throw updateErr;
+              }
+            }
+          } else {
+            const snap = await fns.getDoc(docRef);
+            exists = snap.exists();
+            if (exists) {
+              await fns.updateDoc(docRef, {
+                ...mutable,
+                updatedAt: fns.serverTimestamp()
+              });
+              if (scopeOverride === null) {
+                savingsCloudMeta[safeId] = { exists: true, userId: snap.data()?.userId || userId };
+              }
+            } else {
+              await fns.setDoc(docRef, {
+                userId,
+                ...mutable,
+                createdAt: fns.serverTimestamp(),
+                updatedAt: fns.serverTimestamp()
+              });
+              if (scopeOverride === null) {
+                savingsCloudMeta[safeId] = { exists: true, userId };
+              }
+            }
+          }
+          suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 900);
+          if (scopeOverride === null) clearCollectionOp('savings', safeId, 'upsert', userId, activeHousehold);
+          return true;
+        } catch (err) {
+          console.error('Error guardando meta de ahorro en Firestore:', err);
+          lastCollectionCloudErrorAt = Date.now();
+          return false;
+        }
+      }
+
+      function scheduleSavingsCloudSave(goal, immediate = false) {
+        if (!goal || !goal.id) return;
+        clearTimeout(savingsCloudTimers[goal.id]);
+        delete savingsCloudTimers[goal.id];
+        if (!cloudState.user) return;
+        queueCollectionOp('savings', goal.id, 'upsert', cloudState.user.uid, cloudState.householdCode);
+        if (!fb.ready || !fb.db) return;
+        if (immediate) {
+          const latest = savingsGoals.find(item => item.id === goal.id) || goal;
+          saveSavingsGoalToCloud(latest);
+        } else {
+          savingsCloudTimers[goal.id] = setTimeout(() => {
+            delete savingsCloudTimers[goal.id];
+            const latest = savingsGoals.find(item => item.id === goal.id);
+            if (latest) saveSavingsGoalToCloud(latest);
+          }, 500);
+        }
+      }
+
+      async function deleteSavingsGoalFromCloud(goalId, scopeOverride = null) {
+        if (!cloudState.user || !goalId) return false;
+        clearTimeout(savingsCloudTimers[goalId]);
+        delete savingsCloudTimers[goalId];
+        delete savingsCloudMeta[goalId];
+        const userId = cloudState.user.uid;
+        const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
+        if (!/^[a-zA-Z0-9_-]+$/.test(goalId)) return false;
+        if (scopeOverride === null) queueCollectionOp('savings', goalId, 'delete', userId, activeHousehold);
+        if (!fb.ready || !fb.db) return false;
+        const fns = fb.fns;
+        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
+        try {
+          await fns.deleteDoc(fns.doc(fb.db, ...scopeSegs, 'savingsGoals', goalId));
+          if (scopeOverride === null) clearCollectionOp('savings', goalId, 'delete', userId, activeHousehold);
+          return true;
+        } catch (err) {
+          console.error('Error borrando meta de ahorro en Firestore:', err);
+          return false;
+        }
+      }
+
       function normalizeLoanOffer(raw) {
         const src = raw && typeof raw === 'object' ? raw : {};
         const amount = Number.isFinite(Number(src.amount)) ? clamp(round2(Number(src.amount)), 0, 1e7) : 0;
@@ -9466,6 +9748,7 @@
         for (const id of bucket.deletes) {
           if (col === 'payslips') await deletePayslipFromCloud(id, activeHousehold);
           else if (col === 'debts') await deleteDebtFromCloud(id, activeHousehold);
+          else if (col === 'savings') await deleteSavingsGoalFromCloud(id, activeHousehold);
           else if (col === 'loans') await deleteLoanSimulationFromCloud(id, activeHousehold);
         }
         for (const id of bucket.upserts) {
@@ -9477,6 +9760,10 @@
             const rec = debts.find(d => String(d.id) === id);
             if (rec) await saveDebtToCloud(rec, activeHousehold);
             else clearCollectionOp('debts', id, 'upsert', userId, activeHousehold);
+          } else if (col === 'savings') {
+            const rec = savingsGoals.find(g => String(g.id) === id);
+            if (rec) await saveSavingsGoalToCloud(rec, activeHousehold);
+            else clearCollectionOp('savings', id, 'upsert', userId, activeHousehold);
           } else if (col === 'loans') {
             const rec = loanSimulations.find(l => String(l.id) === id);
             if (rec) await saveLoanSimulationToCloud(rec, activeHousehold);
@@ -9505,12 +9792,18 @@
           delete debtCloudTimers[id];
           queueCollectionOp('debts', id, 'upsert', userId, activeHousehold);
         });
+        Object.keys(savingsCloudTimers).forEach(id => {
+          clearTimeout(savingsCloudTimers[id]);
+          delete savingsCloudTimers[id];
+          queueCollectionOp('savings', id, 'upsert', userId, activeHousehold);
+        });
         if (collectionsFlushInFlight) return;
         if (!forceRetry && Date.now() - lastCollectionCloudErrorAt <= 15000) return;
         collectionsFlushInFlight = true;
         try {
           await flushPendingCollectionOps('payslips', activeHousehold);
           await flushPendingCollectionOps('debts', activeHousehold);
+          await flushPendingCollectionOps('savings', activeHousehold);
           await flushPendingCollectionOps('loans', activeHousehold);
         } finally {
           collectionsFlushInFlight = false;
@@ -9524,6 +9817,9 @@
         Object.keys(debtCloudTimers).forEach(k => clearTimeout(debtCloudTimers[k]));
         debtCloudTimers = {};
         debtCloudMeta = {};
+        Object.keys(savingsCloudTimers).forEach(k => clearTimeout(savingsCloudTimers[k]));
+        savingsCloudTimers = {};
+        savingsCloudMeta = {};
         loanCloudMeta = {};
       }
 
@@ -9544,6 +9840,7 @@
         const scopeSegs = getCloudScopeSegments(userId, householdCode);
         const seedPayslipsSnapshot = [...payslips];
         const seedDebtsSnapshot = debts.map(d => ({ ...d }));
+        const seedSavingsSnapshot = savingsGoals.map(g => ({ ...g }));
         const seedLoansSnapshot = loanSimulations.map(l => ({ ...l }));
         let shouldSeedIfEmpty = false;
 
@@ -9567,6 +9864,7 @@
         let firstBase = true;
         let firstPayslips = true;
         let firstDebts = true;
+        let firstSavings = true;
         let firstLoans = true;
 
         const currentRef = fns.doc(fb.db, ...scopeSegs, 'financeConfigs', 'current');
@@ -9764,6 +10062,51 @@
           firstLoans = false;
         }, err => {
           console.warn('Snapshot loanSimulations error:', err);
+        }));
+
+        const savingsCol = fns.collection(fb.db, ...scopeSegs, 'savingsGoals');
+        cloudUnsubs.push(fns.onSnapshot(savingsCol, snap => {
+          if (gen !== scopeAttachGen) return;
+          const nextMeta = {};
+          const cloudList = snap.docs.map(d => {
+            const data = d.data();
+            nextMeta[d.id] = { exists: true, userId: data.userId || userId };
+            return normalizeSavingsGoal({
+              id: d.id,
+              name: data.name,
+              category: data.category,
+              icon: data.icon,
+              currentAmount: data.currentAmount,
+              targetAmount: data.targetAmount,
+              monthlyContribution: data.monthlyContribution,
+              priority: data.priority,
+              targetDate: data.targetDate,
+              notes: data.notes,
+              createdAtMillis: data.createdAt?.toMillis ? data.createdAt.toMillis() : Date.now(),
+              updatedAtMillis: data.updatedAt?.toMillis ? data.updatedAt.toMillis() : Date.now()
+            });
+          }).sort((a, b) => (b.createdAtMillis || 0) - (a.createdAtMillis || 0));
+
+          savingsCloudMeta = nextMeta;
+
+          if (firstSavings && cloudList.length === 0 && shouldSeedIfEmpty && seedSavingsSnapshot.length > 0) {
+            seedSavingsSnapshot.forEach(g => saveSavingsGoalToCloud(g, householdCode));
+          } else if (!snap.metadata.hasPendingWrites && (firstSavings || Date.now() > suppressCloudPushUntil)) {
+            const hasPendingSavings = hasPendingCollectionOps('savings', userId, householdCode);
+            savingsGoals = applyPendingCollectionOverlay('savings', cloudList, savingsGoals, userId, householdCode)
+              .sort((a, b) => (b.createdAtMillis || 0) - (a.createdAtMillis || 0));
+            saveSavingsGoals();
+            const activeTag = document.activeElement?.tagName;
+            if (uiPrefs.activeTab === 'AHORROS' && (firstSavings || (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA'))) {
+              renderSavingsTab();
+            }
+            if (hasPendingSavings && !collectionsFlushInFlight) {
+              flushPendingCollectionOps('savings', householdCode);
+            }
+          }
+          firstSavings = false;
+        }, err => {
+          console.warn('Snapshot savingsGoals error:', err);
         }));
       }
 
@@ -15337,6 +15680,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
           payslips,
           payslipBreakdowns,
           debts,
+          savingsGoals,
           loanSimulations,
           simulatorState,
           taxRules,
@@ -15386,6 +15730,11 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
               saveDebts();
               if (cloudState.user) debts.forEach(d => saveDebtToCloud(d));
             }
+            if (Array.isArray(parsed.savingsGoals)) {
+              savingsGoals = parsed.savingsGoals.map(normalizeSavingsGoal);
+              saveSavingsGoals();
+              if (cloudState.user) savingsGoals.forEach(g => saveSavingsGoalToCloud(g));
+            }
             if (Array.isArray(parsed.loanSimulations)) {
               loanSimulations = parsed.loanSimulations.map(normalizeLoanSimulation).filter(Boolean);
               saveLoanSimulations();
@@ -15408,7 +15757,8 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
 
             closeModal();
             renderActiveTab();
-            if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
+            if (uiPrefs.activeTab === 'AHORROS') renderSavingsTab();
+            else if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
             else if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
             else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
             showToast('Copia JSON importada correctamente');
@@ -18126,6 +18476,893 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         });
       }
 
+      // =========================================================
+      // TAB 3: AHORROS Y METAS
+      // =========================================================
+      const SAVINGS_TEMPLATES = [
+        {
+          key: 'emergency',
+          icon: '🛡️',
+          name: 'Fondo de emergencia',
+          category: 'emergencia',
+          priority: 'high',
+          desc: 'Colchón tranquilo para imprevistos (3 a 6 meses)',
+          suggestTargetFromExpenseMonths: 3
+        },
+        {
+          key: 'travel',
+          icon: '✈️',
+          name: 'Vacaciones / Viaje',
+          category: 'viajes',
+          priority: 'medium',
+          desc: 'Escapada o viaje planificado sin tirar de tarjeta',
+          defaultTarget: 1800
+        },
+        {
+          key: 'home',
+          icon: '🏠',
+          name: 'Hogar / Entrada vivienda',
+          category: 'hogar',
+          priority: 'high',
+          desc: 'Reforma, muebles o entrada de casa a medio plazo',
+          defaultTarget: 15000
+        },
+        {
+          key: 'invest',
+          icon: '📈',
+          name: 'Hucha inversión',
+          category: 'inversion',
+          priority: 'medium',
+          desc: 'Capital reservado sin tope fijo para invertir',
+          defaultTarget: 0
+        }
+      ];
+
+      function formatYearMonthLabel(ym) {
+        if (!/^\d{4}-\d{2}$/.test(ym || '')) return '';
+        const [yStr, mStr] = ym.split('-');
+        const mIdx = Number(mStr) - 1;
+        const mName = MONTH_SUGGESTIONS[mIdx] || mStr;
+        return `${mName.slice(0, 3)} ${yStr}`;
+      }
+
+      function computeSavingsGoalStats(goal) {
+        const g = normalizeSavingsGoal(goal);
+        const hasTarget = g.targetAmount > 0.005;
+        const remaining = hasTarget ? round2(Math.max(0, g.targetAmount - g.currentAmount)) : 0;
+        const isCompleted = hasTarget && g.currentAmount >= g.targetAmount - 0.005;
+        const pct = hasTarget ? clamp(round2((g.currentAmount / g.targetAmount) * 100), 0, 100) : 100;
+        let monthsToGoal = null;
+        let etaLabel = '';
+
+        if (isCompleted) {
+          monthsToGoal = 0;
+          etaLabel = 'Meta alcanzada';
+        } else if (!hasTarget) {
+          etaLabel = g.monthlyContribution > 0 ? `+${formatEuro(g.monthlyContribution)}/mes` : 'Hucha abierta';
+        } else if (g.monthlyContribution > 0) {
+          monthsToGoal = Math.ceil(remaining / g.monthlyContribution);
+          const now = new Date();
+          const etaDate = new Date(now.getFullYear(), now.getMonth() + monthsToGoal, 1);
+          const etaYm = `${etaDate.getFullYear()}-${String(etaDate.getMonth() + 1).padStart(2, '0')}`;
+          etaLabel = monthsToGoal === 1 ? `1 mes (${formatYearMonthLabel(etaYm)})` : `~${monthsToGoal} meses (${formatYearMonthLabel(etaYm)})`;
+        } else if (g.targetDate) {
+          const now = new Date();
+          const [ty, tm] = g.targetDate.split('-').map(Number);
+          const diffMonths = (ty - now.getFullYear()) * 12 + (tm - (now.getMonth() + 1));
+          if (diffMonths > 0) {
+            const neededPerMonth = round2(remaining / diffMonths);
+            etaLabel = `Objetivo ${formatYearMonthLabel(g.targetDate)} (${formatEuro(neededPerMonth)}/mes)`;
+          } else {
+            etaLabel = `Objetivo ${formatYearMonthLabel(g.targetDate)}`;
+          }
+        } else {
+          etaLabel = `Faltan ${formatEuro(remaining)}`;
+        }
+
+        return { hasTarget, remaining, isCompleted, pct, monthsToGoal, etaLabel };
+      }
+
+      function computeSavingsOverview() {
+        const sm = computeSalaryMetrics(financeState);
+        const bm = computeMonthlyMetrics(financeState, sm.activeSyncedIncome);
+        const netIncome = round2(sm.activeSyncedIncome);
+        const currentMonthExpense = round2(bm.monthTotals[0] ?? 0);
+        const validMonthExpenses = bm.monthTotals.filter(v => Number.isFinite(v) && v > 0);
+        const avgExpense = validMonthExpenses.length > 0
+          ? round2(validMonthExpenses.reduce((a, b) => a + b, 0) / validMonthExpenses.length)
+          : currentMonthExpense;
+        const monthlyFree = round2(netIncome - currentMonthExpense);
+
+        let totalSaved = 0;
+        let emergencySaved = 0;
+        let withTargetSaved = 0;
+        let withTargetSum = 0;
+        let plannedMonthly = 0;
+        let activeCount = 0;
+        let completedCount = 0;
+        let closestGoal = null;
+        let closestRemaining = Infinity;
+
+        savingsGoals.forEach(raw => {
+          const g = normalizeSavingsGoal(raw);
+          const st = computeSavingsGoalStats(g);
+          totalSaved = round2(totalSaved + g.currentAmount);
+          if (g.category === 'emergencia') emergencySaved = round2(emergencySaved + g.currentAmount);
+          if (st.hasTarget) {
+            withTargetSaved = round2(withTargetSaved + Math.min(g.currentAmount, g.targetAmount));
+            withTargetSum = round2(withTargetSum + g.targetAmount);
+          }
+          if (st.isCompleted) {
+            completedCount++;
+          } else {
+            activeCount++;
+            plannedMonthly = round2(plannedMonthly + g.monthlyContribution);
+            if (st.hasTarget && st.remaining < closestRemaining) {
+              closestRemaining = st.remaining;
+              closestGoal = { goal: g, stats: st };
+            }
+          }
+        });
+
+        const totalRemaining = round2(Math.max(0, withTargetSum - withTargetSaved));
+        const globalPct = withTargetSum > 0 ? clamp(round2((withTargetSaved / withTargetSum) * 100), 0, 100) : (totalSaved > 0 ? 100 : 0);
+
+        const cushionBase = emergencySaved > 0 ? emergencySaved : totalSaved;
+        const monthsCovered = avgExpense > 0 ? round2(cushionBase / avgExpense) : 0;
+
+        return {
+          netIncome,
+          currentMonthExpense,
+          avgExpense,
+          monthlyFree,
+          totalSaved,
+          emergencySaved,
+          cushionBase,
+          monthsCovered,
+          withTargetSum,
+          totalRemaining,
+          globalPct,
+          plannedMonthly,
+          activeCount,
+          completedCount,
+          closestGoal
+        };
+      }
+
+      function sortSavingsGoalsList(list, sortMode) {
+        const prioWeight = { high: 0, medium: 1, low: 2 };
+        return [...list].sort((a, b) => {
+          const sa = computeSavingsGoalStats(a);
+          const sb = computeSavingsGoalStats(b);
+          if (sa.isCompleted !== sb.isCompleted) return sa.isCompleted ? 1 : -1;
+          if (sortMode === 'PROGRESS') {
+            if (Math.abs(sb.pct - sa.pct) > 0.01) return sb.pct - sa.pct;
+            return sa.remaining - sb.remaining;
+          }
+          if (sortMode === 'BALANCE') {
+            if (Math.abs(b.currentAmount - a.currentAmount) > 0.01) return b.currentAmount - a.currentAmount;
+            return (prioWeight[a.priority] ?? 1) - (prioWeight[b.priority] ?? 1);
+          }
+          const pa = prioWeight[a.priority] ?? 1;
+          const pb = prioWeight[b.priority] ?? 1;
+          if (pa !== pb) return pa - pb;
+          return (b.updatedAtMillis || 0) - (a.updatedAtMillis || 0);
+        });
+      }
+
+      function pushSavingsUndo(label, goalId, prevGoalSnapshot) {
+        lastSavingsUndo = {
+          label,
+          goalId,
+          snapshot: prevGoalSnapshot ? clone(prevGoalSnapshot) : null,
+          at: Date.now()
+        };
+      }
+
+      function undoLastSavingsAction() {
+        if (!lastSavingsUndo) return;
+        const u = lastSavingsUndo;
+        lastSavingsUndo = null;
+        if (u.snapshot) {
+          const idx = savingsGoals.findIndex(g => g.id === u.goalId);
+          const restored = normalizeSavingsGoal({ ...u.snapshot, updatedAtMillis: Date.now() });
+          if (idx >= 0) savingsGoals[idx] = restored;
+          else savingsGoals.unshift(restored);
+          saveSavingsGoals();
+          if (cloudState.user) scheduleSavingsCloudSave(restored, true);
+        }
+        renderSavingsTab();
+        showToast('Último movimiento deshecho');
+      }
+
+      function applySavingsMovement(goalId, delta) {
+        const idx = savingsGoals.findIndex(g => g.id === goalId);
+        if (idx < 0) return;
+        const cur = normalizeSavingsGoal(savingsGoals[idx]);
+        const amount = round2(Number(delta));
+        if (!Number.isFinite(amount) || amount === 0) return;
+
+        const nextAmount = clamp(round2(cur.currentAmount + amount), 0, 1e7);
+        if (Math.abs(nextAmount - cur.currentAmount) < 0.005) {
+          showToast(amount < 0 ? 'La hucha ya está en 0,00 €' : 'Sin cambios');
+          return;
+        }
+
+        pushSavingsUndo(`${amount > 0 ? '+' : '−'}${formatEuro(Math.abs(amount))} en ${cur.name}`, cur.id, cur);
+        const updated = normalizeSavingsGoal({
+          ...cur,
+          currentAmount: nextAmount,
+          updatedAtMillis: Date.now()
+        });
+        savingsGoals[idx] = updated;
+        saveSavingsGoals();
+        if (cloudState.user) scheduleSavingsCloudSave(updated, true);
+        renderSavingsTab();
+
+        const st = computeSavingsGoalStats(updated);
+        if (amount > 0 && st.isCompleted && cur.currentAmount < cur.targetAmount - 0.005) {
+          showToast(`🎉 ¡Objetivo "${updated.name}" completado!`);
+        } else {
+          showToast(amount > 0
+            ? `+${formatEuro(round2(nextAmount - cur.currentAmount))} añadidos a "${updated.name}"`
+            : `−${formatEuro(round2(cur.currentAmount - nextAmount))} retirados de "${updated.name}"`);
+        }
+      }
+
+      function openSavingsMovementModal(goalId, initialMode = 'deposit') {
+        const goal = savingsGoals.find(g => g.id === goalId);
+        if (!goal) return;
+        const g = normalizeSavingsGoal(goal);
+        const st = computeSavingsGoalStats(g);
+        let mode = initialMode === 'withdraw' ? 'withdraw' : 'deposit';
+
+        const root = document.getElementById('modal-root');
+        function draw() {
+          const isDeposit = mode === 'deposit';
+          const quickPresets = isDeposit
+            ? [
+                { label: '+25 €', val: 25 },
+                { label: '+50 €', val: 50 },
+                { label: '+100 €', val: 100 },
+                ...(g.monthlyContribution > 0 ? [{ label: `Aporte (${formatEuro(g.monthlyContribution)})`, val: g.monthlyContribution }] : []),
+                ...(st.hasTarget && st.remaining > 0 ? [{ label: `Completar (${formatEuro(st.remaining)})`, val: st.remaining }] : [])
+              ]
+            : [
+                { label: '−25 €', val: 25 },
+                { label: '−50 €', val: 50 },
+                { label: '−100 €', val: 100 },
+                ...(g.currentAmount > 0 ? [{ label: `Todo (${formatEuro(g.currentAmount)})`, val: g.currentAmount }] : [])
+              ];
+
+          root.innerHTML = `
+            <div class="modal-backdrop" id="sav-move-backdrop">
+              <div class="modal-card" role="dialog" aria-modal="true" style="max-width:420px">
+                <div class="modal-title">${esc(g.icon)} ${esc(g.name)}</div>
+                <div style="font-size:0.84rem;color:var(--text-muted);display:flex;justify-content:space-between;gap:0.5rem;flex-wrap:wrap">
+                  <span>Saldo actual: <strong class="tabular" style="color:var(--text-main)">${formatEuro(g.currentAmount)}</strong></span>
+                  ${st.hasTarget ? `<span>Meta: <strong class="tabular">${formatEuro(g.targetAmount)}</strong></span>` : '<span>Hucha abierta</span>'}
+                </div>
+
+                <div class="pill-row">
+                  <button class="choice-pill ${isDeposit ? 'selected' : ''}" type="button" data-sav-move-mode="deposit">+ Aportar</button>
+                  <button class="choice-pill ${!isDeposit ? 'selected' : ''}" type="button" data-sav-move-mode="withdraw" ${g.currentAmount <= 0 ? 'disabled' : ''}>− Retirar</button>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="sav-move-amount">${isDeposit ? 'Importe a aportar (€)' : 'Importe a retirar (€)'}</label>
+                  <input class="input tabular" id="sav-move-amount" type="number" step="0.01" min="0" placeholder="0,00" value="${isDeposit && g.monthlyContribution > 0 ? g.monthlyContribution : ''}" />
+                </div>
+
+                <div class="savings-quick-chips">
+                  ${quickPresets.map(p => `<button class="savings-quick-chip tabular" type="button" data-sav-preset="${p.val}">${esc(p.label)}</button>`).join('')}
+                </div>
+
+                <div class="modal-actions">
+                  <button class="btn btn-ghost" id="sav-move-cancel" type="button">Cancelar</button>
+                  <button class="btn btn-primary" id="sav-move-confirm" type="button">${isDeposit ? 'Añadir a la hucha' : 'Retirar saldo'}</button>
+                </div>
+              </div>
+            </div>
+          `;
+
+          const backdrop = document.getElementById('sav-move-backdrop');
+          const inp = document.getElementById('sav-move-amount');
+          backdrop.onclick = e => { if (e.target === backdrop) closeModal(); };
+          document.getElementById('sav-move-cancel').onclick = closeModal;
+
+          root.querySelectorAll('[data-sav-move-mode]').forEach(btn => {
+            btn.onclick = () => {
+              mode = btn.dataset.savMoveMode === 'withdraw' ? 'withdraw' : 'deposit';
+              draw();
+            };
+          });
+
+          root.querySelectorAll('[data-sav-preset]').forEach(btn => {
+            btn.onclick = () => {
+              const val = round2(Number(btn.dataset.savPreset));
+              if (val > 0) {
+                closeModal();
+                applySavingsMovement(g.id, isDeposit ? val : -val);
+              }
+            };
+          });
+
+          const submit = () => {
+            const val = clamp(round2(parseNum(inp.value)), 0, 1e7);
+            if (val <= 0) {
+              showToast('Introduce un importe mayor que 0');
+              inp.focus();
+              return;
+            }
+            closeModal();
+            applySavingsMovement(g.id, isDeposit ? val : -val);
+          };
+
+          document.getElementById('sav-move-confirm').onclick = submit;
+          inp.onkeydown = e => { if (e.key === 'Enter') submit(); };
+          setTimeout(() => { inp.focus(); inp.select(); }, 30);
+        }
+        draw();
+      }
+
+      function openSavingsGoalModal({ goalId = null, template = null } = {}) {
+        const isEdit = Boolean(goalId);
+        const existing = isEdit ? savingsGoals.find(g => g.id === goalId) : null;
+        if (isEdit && !existing) return;
+
+        const overview = computeSavingsOverview();
+        let initialData;
+        if (existing) {
+          initialData = normalizeSavingsGoal(existing);
+        } else if (template) {
+          let suggestedTarget = template.defaultTarget ?? 0;
+          if (template.suggestTargetFromExpenseMonths && overview.avgExpense > 0) {
+            suggestedTarget = round2(overview.avgExpense * template.suggestTargetFromExpenseMonths);
+          } else if (template.suggestTargetFromExpenseMonths) {
+            suggestedTarget = 3000;
+          }
+          initialData = normalizeSavingsGoal({
+            name: template.name,
+            category: template.category,
+            icon: template.icon,
+            priority: template.priority,
+            targetAmount: suggestedTarget,
+            currentAmount: 0,
+            monthlyContribution: overview.monthlyFree > 0 ? round2(Math.min(overview.monthlyFree * 0.4, 300)) : 0,
+            notes: ''
+          });
+        } else {
+          initialData = normalizeSavingsGoal({
+            name: '',
+            category: 'otro',
+            icon: '🎯',
+            priority: 'medium',
+            currentAmount: 0,
+            targetAmount: 0,
+            monthlyContribution: 0,
+            targetDate: '',
+            notes: ''
+          });
+        }
+
+        let selCat = initialData.category;
+        let selPrio = initialData.priority;
+        let customIconTouched = isEdit && initialData.icon !== (SAVINGS_CATEGORY_META[selCat]?.icon || '🎯');
+
+        const root = document.getElementById('modal-root');
+        root.innerHTML = `
+          <div class="modal-backdrop" id="sav-goal-backdrop">
+            <div class="modal-card" role="dialog" aria-modal="true" style="max-width:480px">
+              <div class="modal-title">${isEdit ? 'Editar meta de ahorro' : 'Nueva meta o hucha'}</div>
+
+              <div class="debt-fields-grid" style="grid-template-columns:82px minmax(0,1fr)">
+                <div class="field-group">
+                  <label class="field-label" for="sav-goal-icon">Icono</label>
+                  <input class="input" id="sav-goal-icon" type="text" maxlength="12" value="${esc(initialData.icon)}" style="text-align:center;font-size:1.15rem" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="sav-goal-name">Nombre de la meta</label>
+                  <input class="input" id="sav-goal-name" type="text" maxlength="80" placeholder="Ej. Fondo de emergencia, Viaje Japón..." value="${esc(isEdit || template ? initialData.name : '')}" />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <span class="field-label">Categoría</span>
+                <div class="pill-row">
+                  ${VALID_SAVINGS_CATEGORIES.map(catKey => {
+                    const meta = SAVINGS_CATEGORY_META[catKey];
+                    return `<button class="choice-pill ${selCat === catKey ? 'selected' : ''}" type="button" data-sav-cat="${catKey}">${meta.icon} ${esc(meta.label)}</button>`;
+                  }).join('')}
+                </div>
+              </div>
+
+              <div class="debt-fields-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+                <div class="field-group">
+                  <label class="field-label" for="sav-goal-current">Ya ahorrado (€)</label>
+                  <input class="input tabular" id="sav-goal-current" type="number" step="0.01" min="0" placeholder="0" value="${initialData.currentAmount > 0 ? initialData.currentAmount : ''}" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="sav-goal-target">Objetivo (€ · 0 = sin tope)</label>
+                  <input class="input tabular" id="sav-goal-target" type="number" step="0.01" min="0" placeholder="Ej. 5000" value="${initialData.targetAmount > 0 ? initialData.targetAmount : ''}" />
+                </div>
+              </div>
+
+              <div class="debt-fields-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+                <div class="field-group">
+                  <label class="field-label" for="sav-goal-monthly">Aporte mensual (€/mes)</label>
+                  <input class="input tabular" id="sav-goal-monthly" type="number" step="0.01" min="0" placeholder="Ej. 200" value="${initialData.monthlyContribution > 0 ? initialData.monthlyContribution : ''}" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="sav-goal-date">Fecha objetivo (opcional)</label>
+                  <input class="input tabular" id="sav-goal-date" type="month" value="${esc(initialData.targetDate)}" />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <span class="field-label">Prioridad</span>
+                <div class="pill-row">
+                  <button class="choice-pill ${selPrio === 'high' ? 'selected' : ''}" type="button" data-sav-prio="high">Alta</button>
+                  <button class="choice-pill ${selPrio === 'medium' ? 'selected' : ''}" type="button" data-sav-prio="medium">Media</button>
+                  <button class="choice-pill ${selPrio === 'low' ? 'selected' : ''}" type="button" data-sav-prio="low">Baja</button>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="sav-goal-notes">Notas (opcional)</label>
+                <input class="input" id="sav-goal-notes" type="text" maxlength="400" placeholder="Ej. Cuenta remunerada al 3%, reserva para imprevistos" value="${esc(initialData.notes)}" />
+              </div>
+
+              <div class="modal-actions">
+                <button class="btn btn-ghost" id="sav-goal-cancel" type="button">Cancelar</button>
+                <button class="btn btn-primary" id="sav-goal-save" type="button">${isEdit ? 'Guardar cambios' : 'Crear meta'}</button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        const backdrop = document.getElementById('sav-goal-backdrop');
+        const iconInp = document.getElementById('sav-goal-icon');
+        const nameInp = document.getElementById('sav-goal-name');
+        backdrop.onclick = e => { if (e.target === backdrop) closeModal(); };
+        document.getElementById('sav-goal-cancel').onclick = closeModal;
+
+        iconInp.oninput = () => { customIconTouched = true; };
+
+        root.querySelectorAll('[data-sav-cat]').forEach(btn => {
+          btn.onclick = () => {
+            selCat = btn.dataset.savCat;
+            root.querySelectorAll('[data-sav-cat]').forEach(b => b.classList.toggle('selected', b.dataset.savCat === selCat));
+            if (!customIconTouched) {
+              iconInp.value = SAVINGS_CATEGORY_META[selCat]?.icon || '🎯';
+            }
+          };
+        });
+
+        root.querySelectorAll('[data-sav-prio]').forEach(btn => {
+          btn.onclick = () => {
+            selPrio = btn.dataset.savPrio;
+            root.querySelectorAll('[data-sav-prio]').forEach(b => b.classList.toggle('selected', b.dataset.savPrio === selPrio));
+          };
+        });
+
+        document.getElementById('sav-goal-save').onclick = () => {
+          const name = String(nameInp.value || '').trim().slice(0, 80);
+          if (!name) {
+            showToast('Escribe un nombre para la meta de ahorro');
+            nameInp.focus();
+            return;
+          }
+          const icon = String(iconInp.value || '').trim().slice(0, 12) || (SAVINGS_CATEGORY_META[selCat]?.icon || '🎯');
+          const currentAmount = clamp(round2(parseNum(document.getElementById('sav-goal-current').value)), 0, 1e7);
+          const targetAmount = clamp(round2(parseNum(document.getElementById('sav-goal-target').value)), 0, 1e7);
+          const monthlyContribution = clamp(round2(parseNum(document.getElementById('sav-goal-monthly').value)), 0, 1e6);
+          const rawDate = String(document.getElementById('sav-goal-date').value || '').trim();
+          const targetDate = /^\d{4}-\d{2}$/.test(rawDate) ? rawDate : '';
+          const notes = String(document.getElementById('sav-goal-notes').value || '').trim().slice(0, 400);
+
+          const now = Date.now();
+          const record = normalizeSavingsGoal({
+            id: isEdit ? existing.id : uid('sav'),
+            name,
+            category: selCat,
+            icon,
+            currentAmount,
+            targetAmount,
+            monthlyContribution,
+            priority: selPrio,
+            targetDate,
+            notes,
+            createdAtMillis: isEdit ? existing.createdAtMillis : now,
+            updatedAtMillis: now
+          });
+
+          if (isEdit) {
+            const idx = savingsGoals.findIndex(g => g.id === existing.id);
+            if (idx >= 0) savingsGoals[idx] = record;
+          } else {
+            savingsGoals.unshift(record);
+          }
+
+          saveSavingsGoals();
+          if (cloudState.user) scheduleSavingsCloudSave(record, true);
+          closeModal();
+          renderSavingsTab();
+          showToast(isEdit ? 'Meta de ahorro actualizada' : 'Meta de ahorro creada');
+        };
+
+        setTimeout(() => nameInp.focus(), 35);
+      }
+
+      function renderSavingsTab() {
+        const container = document.getElementById('tab-ahorros');
+        if (!container) return;
+
+        const ov = computeSavingsOverview();
+        const activeFilter = ['ALL', 'ACTIVE', 'COMPLETED'].includes(uiPrefs.savingsFilter) ? uiPrefs.savingsFilter : 'ALL';
+        const sortMode = ['PRIORITY', 'PROGRESS', 'BALANCE'].includes(uiPrefs.savingsSortMode) ? uiPrefs.savingsSortMode : 'PRIORITY';
+
+        const filteredGoals = savingsGoals.filter(raw => {
+          const st = computeSavingsGoalStats(raw);
+          if (activeFilter === 'ACTIVE') return !st.isCompleted;
+          if (activeFilter === 'COMPLETED') return st.isCompleted;
+          return true;
+        });
+        const sortedGoals = sortSavingsGoalsList(filteredGoals, sortMode);
+
+        // Cushion status text & stage count (1..4)
+        let cushionTitle = 'Aún sin gastos registrados';
+        let cushionDesc = 'Registra tus gastos mensuales en Presupuesto para calcular cuántos meses cubre tu ahorro.';
+        let cushionStage = 0;
+        let cushionBadge = '';
+        if (ov.avgExpense > 0) {
+          const mCov = ov.monthsCovered;
+          const mStr = mCov >= 10 ? `${Math.round(mCov)} meses` : `${formatBaremo(mCov)} meses`;
+          if (mCov >= 6) {
+            cushionStage = 4;
+            cushionTitle = `Colchón sólido · ${mStr} cubiertos`;
+            cushionBadge = 'Nivel óptimo (6m+)';
+          } else if (mCov >= 3) {
+            cushionStage = 3;
+            cushionTitle = `Colchón saludable · ${mStr} cubiertos`;
+            cushionBadge = 'Buen respaldo (3-6m)';
+          } else if (mCov >= 1) {
+            cushionStage = 2;
+            cushionTitle = `En crecimiento · ${mStr} cubiertos`;
+            cushionBadge = 'Base inicial (1-3m)';
+          } else if (ov.cushionBase > 0) {
+            cushionStage = 1;
+            cushionTitle = `Arranque · ${mStr} cubiertos`;
+            cushionBadge = 'Empezando (<1m)';
+          } else {
+            cushionStage = 0;
+            cushionTitle = 'Colchón por construir · 0 meses';
+            cushionBadge = 'Meta recomendada: 3-6m';
+          }
+          const target3m = round2(ov.avgExpense * 3);
+          const sourceLabel = ov.emergencySaved > 0 ? 'tu fondo de emergencia' : 'tu ahorro total';
+          cushionDesc = `Con un gasto medio de ${formatEuro(ov.avgExpense)}/mes, ${sourceLabel} (${formatEuro(ov.cushionBase)}) cubre ${mStr}. Referencia 3 meses: ${formatEuro(target3m)}.`;
+        }
+
+        // Monthly free vs planned savings pill
+        const freeDiff = round2(ov.monthlyFree - ov.plannedMonthly);
+        const monthlyMarginLabel = ov.netIncome <= 0
+          ? 'Configura tu sueldo para comparar'
+          : ov.plannedMonthly <= 0
+            ? `Disponible libre: ${formatSignedEuro(ov.monthlyFree)}`
+            : freeDiff >= 0
+              ? `Sobran ${formatEuro(freeDiff)} tras aportar`
+              : `Supera tu libre en ${formatEuro(Math.abs(freeDiff))}`;
+
+        const closestKpiHtml = ov.closestGoal
+          ? `
+            <div class="savings-kpi-val tabular" style="font-size:1.12rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(ov.closestGoal.goal.icon)} ${esc(ov.closestGoal.goal.name)}</div>
+            <div class="savings-kpi-sub">
+              <span>Faltan <strong class="tabular">${formatEuro(ov.closestGoal.stats.remaining)}</strong></span>
+              <span class="tabular">${formatPercent(ov.closestGoal.stats.pct)}%</span>
+            </div>
+          `
+          : `
+            <div class="savings-kpi-val" style="font-size:1.1rem">${ov.completedCount > 0 ? '¡Todo cumplido!' : 'Sin metas activas'}</div>
+            <div class="savings-kpi-sub">
+              <span>${ov.completedCount > 0 ? `${ov.completedCount} meta${ov.completedCount === 1 ? '' : 's'} lograda${ov.completedCount === 1 ? '' : 's'}` : 'Crea un objetivo para seguirlo'}</span>
+            </div>
+          `;
+
+        const cardsHtml = savingsGoals.length === 0
+          ? `
+            <div class="savings-empty-state">
+              <div class="savings-empty-icon">🏦</div>
+              <div style="font-size:1.08rem;font-weight:800;color:var(--text-main)">Organiza tus ahorros y metas en un solo lugar</div>
+              <p style="font-size:0.86rem;color:var(--text-muted);max-width:460px;line-height:1.45;margin:0">
+                Crea huchas separadas para tu fondo de emergencia, viajes, hogar o inversión. Registra aportes en un toque y comprueba cuántos meses de gastos cubre tu colchón.
+              </p>
+              <button class="btn btn-primary" id="btn-add-savings-empty" type="button">+ Crear mi primera meta</button>
+              <div class="savings-template-grid">
+                ${SAVINGS_TEMPLATES.map(t => `
+                  <button class="savings-template-card" type="button" data-sav-template="${t.key}">
+                    <div class="savings-template-name"><span>${t.icon}</span><span>${esc(t.name)}</span></div>
+                    <div class="savings-template-desc">${esc(t.desc)}</div>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          `
+          : sortedGoals.length === 0
+            ? `
+              <div class="savings-empty-state" style="padding:2rem 1.25rem">
+                <div style="font-size:0.98rem;font-weight:700;color:var(--text-main)">No hay metas en esta vista</div>
+                <p style="font-size:0.84rem;color:var(--text-muted);margin:0">Cambia el filtro superior o añade una nueva meta de ahorro.</p>
+                <button class="btn btn-tonal" id="btn-reset-sav-filter" type="button">Ver todas (${savingsGoals.length})</button>
+              </div>
+            `
+            : `
+              <div class="savings-grid">
+                ${sortedGoals.map(raw => {
+                  const g = normalizeSavingsGoal(raw);
+                  const st = computeSavingsGoalStats(g);
+                  const catMeta = SAVINGS_CATEGORY_META[g.category] || SAVINGS_CATEGORY_META.otro;
+                  const prioLabels = { high: 'Alta', medium: 'Media', low: 'Baja' };
+                  const canQuickStep = g.monthlyContribution > 0 && !st.isCompleted;
+                  const stepAmount = canQuickStep
+                    ? (st.hasTarget ? round2(Math.min(g.monthlyContribution, st.remaining)) : g.monthlyContribution)
+                    : 0;
+
+                  return `
+                    <article class="savings-card ${st.isCompleted ? 'is-completed' : ''}" data-sav-id="${esc(g.id)}">
+                      <div class="savings-card-head">
+                        <div class="savings-card-head-left">
+                          <div class="savings-card-icon" aria-hidden="true">${esc(g.icon)}</div>
+                          <div class="savings-card-title-group">
+                            <div class="savings-card-name" title="${esc(g.name)}">${esc(g.name)}</div>
+                            <div class="savings-card-badges">
+                              <span class="savings-cat-badge">${esc(catMeta.label)}</span>
+                              ${st.isCompleted
+                                ? `<span class="savings-status-pill" style="background:color-mix(in srgb,var(--secondary) 15%,transparent);color:var(--secondary)">✓ Completada</span>`
+                                : `<span class="savings-prio-badge prio-${g.priority}">Prioridad ${prioLabels[g.priority] || 'Media'}</span>`}
+                            </div>
+                          </div>
+                        </div>
+                        <div class="savings-card-actions">
+                          <button class="pencil-edit-btn savings-card-action-btn" type="button" data-sav-edit="${esc(g.id)}" title="Editar meta" aria-label="Editar ${esc(g.name)}">
+                            ${PENCIL_ICON_SVG}
+                          </button>
+                          <button class="trash-del-btn savings-card-action-btn" type="button" data-sav-del="${esc(g.id)}" title="Eliminar meta" aria-label="Eliminar ${esc(g.name)}">
+                            ${TRASH_ICON_SVG}
+                          </button>
+                        </div>
+                      </div>
+
+                      ${g.notes ? `<div class="savings-card-notes">${esc(g.notes)}</div>` : ''}
+
+                      <div class="savings-amount-row">
+                        <div class="savings-cur-amount tabular">${formatEuro(g.currentAmount)}</div>
+                        <div class="savings-target-amount tabular">
+                          ${st.hasTarget
+                            ? `<span>de ${formatEuro(g.targetAmount)}</span><span class="savings-pct-pill">${formatPercent(st.pct)}%</span>`
+                            : `<span class="savings-pct-pill">Hucha abierta</span>`}
+                        </div>
+                      </div>
+
+                      <div class="savings-progress-bar">
+                        <div class="savings-progress-fill" style="width:${st.pct}%"></div>
+                      </div>
+
+                      <div class="savings-meta-footer tabular">
+                        <span>${g.monthlyContribution > 0 ? `Plan: +${formatEuro(g.monthlyContribution)}/mes` : 'Aporte libre'}</span>
+                        <span>${esc(st.etaLabel)}</span>
+                      </div>
+
+                      <div class="savings-btn-row">
+                        ${canQuickStep && stepAmount > 0 ? `
+                          <button class="btn btn-tonal tabular" type="button" data-sav-quick="${esc(g.id)}" data-sav-quick-val="${stepAmount}">+ ${formatEuro(stepAmount)}</button>
+                          <button class="btn btn-ghost" type="button" data-sav-move="${esc(g.id)}">± Ajustar</button>
+                        ` : `
+                          <button class="btn btn-tonal" type="button" data-sav-deposit="${esc(g.id)}">+ Aportar</button>
+                          <button class="btn btn-ghost" type="button" data-sav-withdraw="${esc(g.id)}" ${g.currentAmount <= 0 ? 'disabled' : ''}>− Retirar</button>
+                        `}
+                      </div>
+                    </article>
+                  `;
+                }).join('')}
+              </div>
+            `;
+
+        container.innerHTML = `
+          <div class="savings-shell">
+            <section class="savings-header-card">
+              <div class="savings-header-info">
+                <div class="savings-header-title">
+                  <span>🏦</span>
+                  <span>Ahorros y Metas</span>
+                  ${cloudState.householdCode ? `<span class="savings-status-pill" style="background:var(--primary-tint);color:var(--primary)">Hogar compartido</span>` : ''}
+                </div>
+                <div class="savings-header-sub">
+                  ${savingsGoals.length === 0
+                    ? 'Controla tu colchón financiero y organiza tus huchas por objetivo.'
+                    : `${ov.activeCount} en curso · ${ov.completedCount} completada${ov.completedCount === 1 ? '' : 's'} · Actualizado al instante`}
+                </div>
+              </div>
+              <div class="savings-header-actions">
+                ${lastSavingsUndo ? `<button class="btn btn-ghost" id="btn-savings-undo" type="button" title="Deshacer último movimiento">↺ Deshacer</button>` : ''}
+                <button class="btn btn-primary" id="btn-add-savings" type="button">+ Nueva meta</button>
+              </div>
+            </section>
+
+            <section class="savings-kpi-grid" aria-label="Resumen de ahorros">
+              <div class="savings-kpi-card">
+                <div class="savings-kpi-top">
+                  <span class="savings-kpi-label">Total ahorrado</span>
+                </div>
+                <div class="savings-kpi-val tabular" style="color:var(--secondary)">${formatEuro(ov.totalSaved)}</div>
+                <div class="savings-kpi-sub">
+                  <span>En ${savingsGoals.length} hucha${savingsGoals.length === 1 ? '' : 's'}</span>
+                  ${ov.emergencySaved > 0 ? `<span class="tabular">Emerg.: ${formatEuro(ov.emergencySaved)}</span>` : ''}
+                </div>
+              </div>
+
+              <div class="savings-kpi-card">
+                <div class="savings-kpi-top">
+                  <span class="savings-kpi-label">Progreso global</span>
+                  <span class="savings-pct-pill tabular">${formatPercent(ov.globalPct)}%</span>
+                </div>
+                <div class="savings-kpi-val tabular">${ov.withTargetSum > 0 ? formatEuro(ov.withTargetSum) : formatEuro(ov.totalSaved)}</div>
+                <div class="savings-mini-bar"><div class="savings-mini-fill" style="width:${ov.globalPct}%"></div></div>
+                <div class="savings-kpi-sub">
+                  <span>${ov.withTargetSum > 0 ? `Faltan ${formatEuro(ov.totalRemaining)}` : 'Sin metas con tope fijo'}</span>
+                </div>
+              </div>
+
+              <div class="savings-kpi-card">
+                <div class="savings-kpi-top">
+                  <span class="savings-kpi-label">Plan mensual</span>
+                </div>
+                <div class="savings-kpi-val tabular" style="color:var(--primary)">${formatEuro(ov.plannedMonthly)}<span style="font-size:0.82rem;font-weight:600;color:var(--text-muted)">/mes</span></div>
+                <div class="savings-kpi-sub">
+                  <span style="color:${ov.netIncome > 0 && freeDiff < 0 ? 'var(--rose)' : 'var(--text-muted)'}">${esc(monthlyMarginLabel)}</span>
+                </div>
+              </div>
+
+              <div class="savings-kpi-card">
+                <div class="savings-kpi-top">
+                  <span class="savings-kpi-label">Más cercana</span>
+                </div>
+                ${closestKpiHtml}
+              </div>
+            </section>
+
+            <section class="savings-cushion-card" aria-label="Colchón de emergencia">
+              <div class="savings-cushion-left">
+                <div class="savings-cushion-icon" aria-hidden="true">🛡️</div>
+                <div class="savings-cushion-text">
+                  <div class="savings-cushion-title">${esc(cushionTitle)}</div>
+                  <div class="savings-cushion-desc">${esc(cushionDesc)}</div>
+                </div>
+              </div>
+              <div class="savings-cushion-meter">
+                <div class="savings-cushion-stages">
+                  <div class="savings-cushion-seg ${cushionStage >= 1 ? 'is-active' : ''}"></div>
+                  <div class="savings-cushion-seg ${cushionStage >= 2 ? 'is-active' : ''}"></div>
+                  <div class="savings-cushion-seg ${cushionStage >= 3 ? 'is-active' : ''}"></div>
+                  <div class="savings-cushion-seg ${cushionStage >= 4 ? 'is-active' : ''}"></div>
+                </div>
+                <div class="savings-cushion-labels tabular">
+                  <span>1m</span>
+                  <span>3m</span>
+                  <span>6m+</span>
+                  ${cushionBadge ? `<strong style="color:var(--secondary)">${esc(cushionBadge)}</strong>` : ''}
+                </div>
+              </div>
+            </section>
+
+            ${savingsGoals.length > 0 ? `
+              <div class="savings-filter-bar">
+                <div class="savings-filter-pills" role="group" aria-label="Filtrar metas">
+                  <button class="savings-filter-pill ${activeFilter === 'ALL' ? 'active' : ''}" type="button" data-sav-filter="ALL">Todas (${savingsGoals.length})</button>
+                  <button class="savings-filter-pill ${activeFilter === 'ACTIVE' ? 'active' : ''}" type="button" data-sav-filter="ACTIVE">En curso (${ov.activeCount})</button>
+                  <button class="savings-filter-pill ${activeFilter === 'COMPLETED' ? 'active' : ''}" type="button" data-sav-filter="COMPLETED">Completadas (${ov.completedCount})</button>
+                </div>
+                <div class="savings-sort-wrap">
+                  <select class="savings-sort-select" id="savings-sort-select" aria-label="Ordenar metas">
+                    <option value="PRIORITY" ${sortMode === 'PRIORITY' ? 'selected' : ''}>Orden: Prioridad</option>
+                    <option value="PROGRESS" ${sortMode === 'PROGRESS' ? 'selected' : ''}>Orden: Más cerca (%)</option>
+                    <option value="BALANCE" ${sortMode === 'BALANCE' ? 'selected' : ''}>Orden: Mayor saldo</option>
+                  </select>
+                </div>
+              </div>
+            ` : ''}
+
+            ${cardsHtml}
+          </div>
+        `;
+
+        const addBtn = document.getElementById('btn-add-savings');
+        if (addBtn) addBtn.onclick = () => openSavingsGoalModal();
+
+        const addEmptyBtn = document.getElementById('btn-add-savings-empty');
+        if (addEmptyBtn) addEmptyBtn.onclick = () => openSavingsGoalModal();
+
+        const undoBtn = document.getElementById('btn-savings-undo');
+        if (undoBtn) undoBtn.onclick = undoLastSavingsAction;
+
+        const resetFilterBtn = document.getElementById('btn-reset-sav-filter');
+        if (resetFilterBtn) {
+          resetFilterBtn.onclick = () => {
+            uiPrefs.savingsFilter = 'ALL';
+            saveUiPrefs();
+            renderSavingsTab();
+          };
+        }
+
+        container.querySelectorAll('[data-sav-template]').forEach(btn => {
+          btn.onclick = () => {
+            const tpl = SAVINGS_TEMPLATES.find(t => t.key === btn.dataset.savTemplate);
+            if (tpl) openSavingsGoalModal({ template: tpl });
+          };
+        });
+
+        container.querySelectorAll('[data-sav-filter]').forEach(btn => {
+          btn.onclick = () => {
+            uiPrefs.savingsFilter = btn.dataset.savFilter;
+            saveUiPrefs();
+            renderSavingsTab();
+          };
+        });
+
+        const sortSel = document.getElementById('savings-sort-select');
+        if (sortSel) {
+          sortSel.onchange = e => {
+            uiPrefs.savingsSortMode = e.target.value;
+            saveUiPrefs();
+            renderSavingsTab();
+          };
+        }
+
+        container.querySelectorAll('[data-sav-edit]').forEach(btn => {
+          btn.onclick = () => openSavingsGoalModal({ goalId: btn.dataset.savEdit });
+        });
+
+        container.querySelectorAll('[data-sav-del]').forEach(btn => {
+          btn.onclick = () => {
+            const goalId = btn.dataset.savDel;
+            const g = savingsGoals.find(item => item.id === goalId);
+            if (!g) return;
+            showConfirmDialog({
+              title: '¿Eliminar meta de ahorro?',
+              message: `¿Seguro que quieres eliminar "${g.name}" (${formatEuro(g.currentAmount)} acumulados)?`,
+              confirmLabel: 'Eliminar',
+              isDestructive: true,
+              onConfirm: () => {
+                savingsGoals = savingsGoals.filter(item => item.id !== goalId);
+                saveSavingsGoals();
+                if (cloudState.user) deleteSavingsGoalFromCloud(goalId);
+                renderSavingsTab();
+                showToast('Meta de ahorro eliminada');
+              }
+            });
+          };
+        });
+
+        container.querySelectorAll('[data-sav-quick]').forEach(btn => {
+          btn.onclick = () => {
+            const val = round2(Number(btn.dataset.savQuickVal));
+            if (val > 0) applySavingsMovement(btn.dataset.savQuick, val);
+          };
+        });
+
+        container.querySelectorAll('[data-sav-move]').forEach(btn => {
+          btn.onclick = () => openSavingsMovementModal(btn.dataset.savMove, 'deposit');
+        });
+
+        container.querySelectorAll('[data-sav-deposit]').forEach(btn => {
+          btn.onclick = () => openSavingsMovementModal(btn.dataset.savDeposit, 'deposit');
+        });
+
+        container.querySelectorAll('[data-sav-withdraw]').forEach(btn => {
+          btn.onclick = () => openSavingsMovementModal(btn.dataset.savWithdraw, 'withdraw');
+        });
+      }
+
 
       // =========================================================
       // TAB 6: PRÉSTAMOS (SIMULADOR, COMPARADOR & AMORTIZACIÓN)
@@ -19076,9 +20313,10 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         });
         document.getElementById('tab-sueldo').classList.toggle('hidden', targetTab !== 'SUELDO');
         document.getElementById('tab-presupuesto').classList.toggle('hidden', targetTab !== 'PRESUPUESTO');
+        document.getElementById('tab-ahorros').classList.toggle('hidden', targetTab !== 'AHORROS');
+        document.getElementById('tab-deudas').classList.toggle('hidden', targetTab !== 'DEUDAS');
         document.getElementById('tab-nominas').classList.toggle('hidden', targetTab !== 'NOMINAS');
         document.getElementById('tab-simulador').classList.toggle('hidden', targetTab !== 'SIMULADOR');
-        document.getElementById('tab-deudas').classList.toggle('hidden', targetTab !== 'DEUDAS');
         renderActiveTab();
       }
 
@@ -19131,6 +20369,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         renderSummaryStrip();
         if (uiPrefs.activeTab === 'SUELDO') renderSalaryTab();
         else if (uiPrefs.activeTab === 'PRESUPUESTO') renderBudgetTab();
+        else if (uiPrefs.activeTab === 'AHORROS') renderSavingsTab();
         else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
         else if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
         else renderPayslipsTab();

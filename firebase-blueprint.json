@@ -222,6 +222,29 @@
         "updatedAt": { "type": "string", "format": "date-time", "description": "Fecha de actualización (serverTimestamp)" }
       },
       "required": ["userId", "name", "offerA", "createdAt", "updatedAt"]
+    },
+    "SavingsGoal": {
+      "title": "SavingsGoal",
+      "description": "Meta o hucha de ahorro con saldo acumulado, objetivo opcional, aporte mensual planificado y prioridad",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID del usuario autenticado propietario o creador" },
+        "name": { "type": "string", "description": "Nombre de la meta o hucha de ahorro" },
+        "category": { "type": "string", "enum": ["emergencia", "hogar", "viajes", "tecnologia", "inversion", "otro"], "description": "Categoría de ahorro" },
+        "icon": { "type": "string", "description": "Emoji o icono identificativo de la meta" },
+        "currentAmount": { "type": "number", "description": "Importe ahorrado actualmente en euros" },
+        "targetAmount": { "type": "number", "description": "Objetivo total en euros (0 si es hucha abierta sin tope)" },
+        "monthlyContribution": { "type": "number", "description": "Aporte mensual planificado en euros" },
+        "priority": { "type": "string", "enum": ["high", "medium", "low"], "description": "Prioridad de la meta" },
+        "targetDate": { "type": "string", "description": "Fecha objetivo opcional en formato YYYY-MM o vacío" },
+        "notes": { "type": "string", "description": "Notas u observaciones opcionales" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Fecha de creación (serverTimestamp)" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Fecha de última actualización (serverTimestamp)" }
+      },
+      "required": [
+        "userId", "name", "category", "icon", "currentAmount", "targetAmount",
+        "monthlyContribution", "priority", "targetDate", "notes", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -241,6 +264,10 @@
       "schema": { "$ref": "#/entities/DebtItem" },
       "description": "Registro individual de deudas con reducción automática mensual o manual"
     },
+    "/users/{userId}/savingsGoals/{goalId}": {
+      "schema": { "$ref": "#/entities/SavingsGoal" },
+      "description": "Metas y huchas de ahorro individuales del usuario"
+    },
     "/users/{userId}/loanSimulations/{loanId}": {
       "schema": { "$ref": "#/entities/LoanSimulationRecord" },
       "description": "Simulaciones guardadas de préstamos personales del usuario"
@@ -256,6 +283,10 @@
     "/households/{householdId}/debts/{debtId}": {
       "schema": { "$ref": "#/entities/DebtItem" },
       "description": "Registro compartido de deudas del hogar con reducción automática mensual o manual"
+    },
+    "/households/{householdId}/savingsGoals/{goalId}": {
+      "schema": { "$ref": "#/entities/SavingsGoal" },
+      "description": "Metas y huchas de ahorro compartidas del hogar"
     },
     "/households/{householdId}/loanSimulations/{loanId}": {
       "schema": { "$ref": "#/entities/LoanSimulationRecord" },

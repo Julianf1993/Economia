@@ -1076,5 +1076,102 @@ test("Baremo general and per-item/sub-item baremo: allowed with strict validatio
   );
 });
 
+test("Savings goals: owner and household CRUD allowed with strict validation and isolation", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const created = new Date(Date.now() - 8000);
+
+  const validGoal = (uid) => ({
+    userId: uid,
+    name: "Fondo de emergencia",
+    category: "emergencia",
+    icon: "🛡️",
+    currentAmount: 2500,
+    targetAmount: 6000,
+    monthlyContribution: 300,
+    priority: "high",
+    targetDate: "2027-06",
+    notes: "Colchón de 6 meses",
+    createdAt: created,
+    updatedAt: created,
+  });
+
+  const aliceGoalRef = aliceDb.collection("users").doc(ALICE_UID).collection("savingsGoals").doc("sav_1");
+  await assertSucceeds(aliceGoalRef.set(validGoal(ALICE_UID)));
+  await assertSucceeds(aliceGoalRef.get());
+
+  // Cross-user read/write blocked
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("savingsGoals").doc("sav_1").get()
+  );
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("savingsGoals").doc("sav_2").set(validGoal(BOB_UID))
+  );
+
+  // Invalid category or negative amount blocked
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("savingsGoals").doc("sav_bad1").set({
+      ...validGoal(ALICE_UID),
+      category: "invalid_cat",
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("savingsGoals").doc("sav_bad2").set({
+      ...validGoal(ALICE_UID),
+      currentAmount: -10,
+    })
+  );
+
+  // Owner partial update allowed
+  await assertSucceeds(
+    aliceGoalRef.update({
+      currentAmount: 2800,
+      updatedAt: new Date(Date.now() - 4000),
+    })
+  );
+
+  // Household sharing
+  const HH_CODE = "HOGAR-SAV1";
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("profile").doc("settings").set({
+      userId: ALICE_UID,
+      householdCode: HH_CODE,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  const hhGoalRef = aliceDb.collection("households").doc(HH_CODE).collection("savingsGoals").doc("sav_hh_1");
+  await assertSucceeds(hhGoalRef.set(validGoal(ALICE_UID)));
+
+  // Bob cannot access household before joining
+  await assertFails(
+    bobDb.collection("households").doc(HH_CODE).collection("savingsGoals").doc("sav_hh_1").get()
+  );
+
+  // Bob joins household -> can read & update
+  await assertSucceeds(
+    bobDb.collection("users").doc(BOB_UID).collection("profile").doc("settings").set({
+      userId: BOB_UID,
+      householdCode: HH_CODE,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertSucceeds(
+    bobDb.collection("households").doc(HH_CODE).collection("savingsGoals").doc("sav_hh_1").get()
+  );
+  await assertSucceeds(
+    bobDb.collection("households").doc(HH_CODE).collection("savingsGoals").doc("sav_hh_1").update({
+      currentAmount: 3100,
+      updatedAt: new Date(Date.now() - 2000),
+    })
+  );
+
+  // Delete allowed by member/owner
+  await assertSucceeds(aliceGoalRef.delete());
+  await assertSucceeds(hhGoalRef.delete());
+});
+
+
 
 

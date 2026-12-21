@@ -283,6 +283,28 @@ service cloud.firestore {
              isValidLoanSimulationBody(data);
     }
 
+    function isValidSavingsGoalBody(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.category is string && data.category in ['emergencia', 'hogar', 'viajes', 'tecnologia', 'inversion', 'otro'] &&
+             data.icon is string && data.icon.size() <= 12 &&
+             data.currentAmount is number && data.currentAmount >= 0 && data.currentAmount <= 10000000 &&
+             data.targetAmount is number && data.targetAmount >= 0 && data.targetAmount <= 10000000 &&
+             data.monthlyContribution is number && data.monthlyContribution >= 0 && data.monthlyContribution <= 1000000 &&
+             data.priority is string && data.priority in ['high', 'medium', 'low'] &&
+             data.targetDate is string && data.targetDate.matches('^(\\d{4}-\\d{2})?$') &&
+             data.notes is string && data.notes.size() <= 400;
+    }
+
+    function isValidSavingsGoal(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             isValidSavingsGoalBody(data);
+    }
+
+    function isValidHouseholdSavingsGoal(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidSavingsGoalBody(data);
+    }
+
     match /users/{userId}/profile/{docId} {
       allow get: if isOwner(userId) && docId == 'settings';
       allow list: if isOwner(userId);
@@ -426,6 +448,38 @@ service cloud.firestore {
       allow delete: if isOwner(userId) && isValidId(loanId);
     }
 
+    match /users/{userId}/savingsGoals/{goalId} {
+      allow get: if isOwner(userId) && isValidId(goalId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(goalId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'category', 'icon', 'currentAmount', 'targetAmount',
+                         'monthlyContribution', 'priority', 'targetDate', 'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'category', 'icon', 'currentAmount', 'targetAmount',
+                         'monthlyContribution', 'priority', 'targetDate', 'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidSavingsGoal(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(goalId) &&
+                       isValidSavingsGoal(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'category', 'icon', 'currentAmount', 'targetAmount',
+                         'monthlyContribution', 'priority', 'targetDate', 'notes', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(goalId);
+    }
+
     function canCreateHouseholdFinanceConfig(householdId, configId) {
       let req = incoming();
       return isHouseholdMember(householdId) &&
@@ -548,6 +602,39 @@ service cloud.firestore {
                        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'offerA', 'offerB', 'isComparing', 'updatedAt']);
 
       allow delete: if isHouseholdMember(householdId) && isValidId(loanId);
+    }
+
+    match /households/{householdId}/savingsGoals/{goalId} {
+      allow get: if isHouseholdMember(householdId) && isValidId(goalId);
+      allow list: if isHouseholdMember(householdId);
+
+      allow create: if isHouseholdMember(householdId) &&
+                       isValidId(goalId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'category', 'icon', 'currentAmount', 'targetAmount',
+                         'monthlyContribution', 'priority', 'targetDate', 'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'category', 'icon', 'currentAmount', 'targetAmount',
+                         'monthlyContribution', 'priority', 'targetDate', 'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidHouseholdSavingsGoal(incoming());
+
+      allow update: if isHouseholdMember(householdId) &&
+                       isValidId(goalId) &&
+                       isValidHouseholdSavingsGoal(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'category', 'icon', 'currentAmount', 'targetAmount',
+                         'monthlyContribution', 'priority', 'targetDate', 'notes', 'updatedAt'
+                       ]);
+
+      allow delete: if isHouseholdMember(householdId) && isValidId(goalId);
     }
   }
 }
