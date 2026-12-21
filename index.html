@@ -17377,6 +17377,9 @@
         let draftIrpfPct = existing ? String(existing.irpfRateApplied ?? '') : '';
         let draftIrpfAmt = existing ? String(existing.irpfWithheldAmount ?? '') : '';
         let draftSs = existing ? String(existing.socialSecurityAmount ?? '') : '';
+        let draftSsPct = (existing && Number(existing.grossSalary) > 0 && Number(existing.socialSecurityAmount) > 0)
+          ? String(clamp(round2((Number(existing.socialSecurityAmount) / Number(existing.grossSalary)) * 100), 0, 100))
+          : '';
         let draftNet = existing ? String(existing.netSalary ?? '') : '';
         let draftNotes = existing ? (existing.notes || '') : '';
         let netManuallyEdited = isEdit;
@@ -17452,13 +17455,18 @@
 
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
                   <div class="field-group">
-                    <label class="field-label" for="manual-pay-ss">Seg. Social (€)</label>
-                    <input class="input tabular" id="manual-pay-ss" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(draftSs)}" placeholder="0,00" />
+                    <label class="field-label" for="manual-pay-ss-pct">Seg. Social (%)</label>
+                    <input class="input tabular" id="manual-pay-ss-pct" type="number" step="0.01" min="0" max="100" inputmode="decimal" value="${esc(draftSsPct)}" placeholder="Ej. 6,48" />
                   </div>
                   <div class="field-group">
-                    <label class="field-label" for="manual-pay-net">Neto percibido (€)</label>
-                    <input class="input tabular" id="manual-pay-net" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(draftNet)}" placeholder="0,00" />
+                    <label class="field-label" for="manual-pay-ss">Seg. Social (€ auto)</label>
+                    <input class="input tabular is-computed" id="manual-pay-ss" type="number" step="0.01" min="0" value="${esc(draftSs)}" placeholder="0,00" readonly />
                   </div>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="manual-pay-net">Neto percibido (€)</label>
+                  <input class="input tabular" id="manual-pay-net" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(draftNet)}" placeholder="0,00" />
                 </div>
 
                 <div class="field-group">
@@ -17528,6 +17536,7 @@
           const grossInput = document.getElementById('manual-pay-gross');
           const irpfPctInput = document.getElementById('manual-pay-irpf-pct');
           const irpfAmtInput = document.getElementById('manual-pay-irpf-amt');
+          const ssPctInput = document.getElementById('manual-pay-ss-pct');
           const ssInput = document.getElementById('manual-pay-ss');
           const netInput = document.getElementById('manual-pay-net');
           const notesInput = document.getElementById('manual-pay-notes');
@@ -17610,6 +17619,14 @@
               draftIrpfPct = String(round2((amt / gross) * 100));
               irpfPctInput.value = draftIrpfPct;
             }
+            const ssPct = clamp(parseNum(draftSsPct), 0, 100);
+            if (gross > 0 && draftSsPct.trim() !== '') {
+              draftSs = String(round2(gross * (ssPct / 100)));
+              ssInput.value = draftSs;
+            } else if (gross <= 0 && draftSsPct.trim() !== '') {
+              draftSs = '';
+              ssInput.value = '';
+            }
             recomputeSuggestedNet();
           };
 
@@ -17635,8 +17652,20 @@
             recomputeSuggestedNet();
           };
 
-          ssInput.oninput = () => {
-            draftSs = ssInput.value;
+          ssPctInput.oninput = () => {
+            draftSsPct = ssPctInput.value;
+            const gross = clamp(parseNum(draftGross), 0, 1e6);
+            const ssPct = clamp(parseNum(draftSsPct), 0, 100);
+            if (draftSsPct.trim() === '') {
+              draftSs = '';
+              ssInput.value = '';
+            } else if (gross > 0) {
+              draftSs = String(round2(gross * (ssPct / 100)));
+              ssInput.value = draftSs;
+            } else {
+              draftSs = '';
+              ssInput.value = '';
+            }
             recomputeSuggestedNet();
           };
 
@@ -17653,6 +17682,7 @@
               let irpfPct = 0;
               let irpfAmt = 0;
               let ssAmt = 0;
+              let ssPctSum = 0;
               sm.deductionBreakdown.forEach(d => {
                 const nm = String(d.item?.name || '').toLowerCase();
                 if (nm.includes('irpf')) {
@@ -17660,21 +17690,28 @@
                   if (d.item?.type === 'percentage') irpfPct = round2(d.item.value);
                 } else {
                   ssAmt = round2(ssAmt + d.amount);
+                  if (d.item?.type === 'percentage') ssPctSum = round2(ssPctSum + (Number(d.item.value) || 0));
                 }
               });
               if (irpfPct === 0 && irpfAmt > 0 && gross > 0) {
                 irpfPct = clamp(round2((irpfAmt / gross) * 100), 0, 100);
               }
+              let ssPct = ssPctSum > 0 ? clamp(round2(ssPctSum), 0, 100) : 0;
+              if (ssPct === 0 && ssAmt > 0 && gross > 0) {
+                ssPct = clamp(round2((ssAmt / gross) * 100), 0, 100);
+              }
               draftGross = gross > 0 ? String(gross) : '';
               draftIrpfPct = irpfPct > 0 ? String(irpfPct) : '';
               draftIrpfAmt = irpfAmt > 0 ? String(irpfAmt) : '';
-              draftSs = ssAmt > 0 ? String(ssAmt) : '';
+              draftSsPct = ssPct > 0 ? String(ssPct) : '';
+              draftSs = (gross > 0 && ssPct > 0) ? String(round2(gross * (ssPct / 100))) : (ssAmt > 0 ? String(ssAmt) : '');
               draftNet = sm.tuNeto > 0 ? String(round2(sm.tuNeto)) : '';
               netManuallyEdited = false;
 
               grossInput.value = draftGross;
               irpfPctInput.value = draftIrpfPct;
               irpfAmtInput.value = draftIrpfAmt;
+              ssPctInput.value = draftSsPct;
               ssInput.value = draftSs;
               netInput.value = draftNet;
               showToast('Importes copiados desde 1. Sueldo');
@@ -17698,7 +17735,10 @@
             } else if (irpfRateApplied === 0 && irpfWithheldAmount > 0 && grossSalary > 0) {
               irpfRateApplied = clamp(round2((irpfWithheldAmount / grossSalary) * 100), 0, 100);
             }
-            const socialSecurityAmount = clamp(round2(parseNum(draftSs)), 0, 1e6);
+            const ssPctVal = clamp(round2(parseNum(draftSsPct)), 0, 100);
+            const socialSecurityAmount = (grossSalary > 0 && draftSsPct.trim() !== '')
+              ? clamp(round2(grossSalary * (ssPctVal / 100)), 0, 1e6)
+              : clamp(round2(parseNum(draftSs)), 0, 1e6);
             const netSalary = draftNet.trim() === ''
               ? Math.max(0, round2(grossSalary - irpfWithheldAmount - socialSecurityAmount))
               : clamp(round2(parseNum(draftNet)), 0, 1e6);
