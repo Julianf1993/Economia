@@ -1,0 +1,1185 @@
+// =========================================================
+// TAB 2: BUDGET RENDER & LIVE UPDATE
+// =========================================================
+function renderBudgetTab() {
+  const container = document.getElementById('tab-presupuesto');
+  const sm = computeSalaryMetrics(financeState);
+  const bm = computeMonthlyMetrics(financeState, sm.activeSyncedIncome);
+  const numMonths = financeState.months.length;
+  const focusIdx = Math.min(Math.max(0, Number(uiPrefs.budgetFocusMonthIdx) || 0), Math.max(0, numMonths - 1));
+  uiPrefs.budgetFocusMonthIdx = focusIdx;
+  const isFocusMode = numMonths > 1 && uiPrefs.budgetViewMode !== 'ALL';
+  const visibleMonthIndices = isFocusMode ? [focusIdx] : financeState.months.map((_, i) => i);
+  container.innerHTML = `
+    <div class="card">
+      <div class="card-header" style="border-bottom:none;padding-bottom:0.65rem">
+        <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
+          <div class="card-header-title">Presupuesto</div>
+          ${sm.partnerBreakdown.length > 0 ? `<span class="subtle-meta-text">${financeState.incomeMode === 'solo' ? 'Solo' : 'Conjunto'}</span>` : ''}
+        </div>
+        <div class="budget-menu-wrap">
+          <button class="btn btn-ghost" id="btn-budget-more" type="button" aria-haspopup="true" aria-expanded="false" style="min-height:36px;padding:0.25rem 0.65rem;border:1px solid var(--border);font-size:0.8rem">
+            <svg class="ico" style="width:16px;height:16px" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+            <span>Meses</span>
+          </button>
+          <div class="budget-options-popover hidden" id="budget-options-menu" role="menu">
+            <button class="budget-opt-item" id="btn-add-month" type="button" role="menuitem">
+              <span>+ Añadir mes</span>
+            </button>
+            <button class="budget-opt-item" id="btn-copy-month" type="button" role="menuitem">
+              <span>Copiar mes</span>
+            </button>
+            <button class="budget-opt-item" type="button" role="menuitem" data-month-rename="${focusIdx}">
+              <span>Renombrar ${esc(financeState.months[focusIdx] || `Mes ${focusIdx + 1}`)}</span>
+            </button>
+            ${numMonths > 1 ? `
+              <button class="budget-opt-item" type="button" role="menuitem" data-budget-view="${isFocusMode ? 'ALL' : 'FOCUS'}">
+                <span>${isFocusMode ? `Ver todos (${numMonths})` : 'Ver solo mes actual'}</span>
+              </button>
+            ` : ''}
+            ${sm.partnerBreakdown.length > 0 ? `
+              <div class="budget-opt-divider"></div>
+              <button class="budget-opt-item" type="button" role="menuitem" data-income-mode="${financeState.incomeMode === 'solo' ? 'conjunto' : 'solo'}">
+                <span>Cambiar a ingreso ${financeState.incomeMode === 'solo' ? 'Conjunto' : 'Solo'}</span>
+              </button>
+            ` : ''}
+            ${numMonths > 1 ? `
+              <div class="budget-opt-divider"></div>
+              <button class="budget-opt-item is-danger" type="button" role="menuitem" data-month-del="${focusIdx}">
+                <span>Eliminar ${esc(financeState.months[focusIdx] || `Mes ${focusIdx + 1}`)}</span>
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      </div>
+      <div class="budget-toolbar-row">
+        <div class="budget-toolbar-actions">
+          <button class="btn btn-primary" id="btn-add-concept" type="button" style="min-height:38px;padding:0.35rem 0.8rem">+ Concepto</button>
+        </div>
+        ${numMonths > 1 && isFocusMode ? `
+          <div class="budget-month-nav">
+            <button type="button" class="budget-month-arrow" id="btn-budget-prev-month" aria-label="Mes anterior" ${focusIdx <= 0 ? 'disabled' : ''}>‹</button>
+            <span class="budget-month-pill">${esc(financeState.months[focusIdx] || `Mes ${focusIdx + 1}`)}</span>
+            <button type="button" class="budget-month-arrow" id="btn-budget-next-month" aria-label="Mes siguiente" ${focusIdx >= numMonths - 1 ? 'disabled' : ''}>›</button>
+          </div>
+        ` : (numMonths > 1 ? `
+          <button type="button" class="btn btn-ghost" data-budget-view="FOCUS" style="min-height:36px;padding:0.25rem 0.65rem;font-size:0.78rem;border:1px solid var(--border)">Mes actual</button>
+        ` : '')}
+      </div>
+
+      <div class="budget-dist-wrap" id="budget-dist-wrap">
+        ${buildBudgetDistHtml(bm, focusIdx, sm.activeSyncedIncome)}
+      </div>
+
+      <div class="table-scroll">
+        <table class="budget-table ${isFocusMode ? 'is-focus' : ''}">
+          <thead>
+            <tr>
+              <th class="sticky-col-cell">CONCEPTO</th>
+              ${visibleMonthIndices.map(mIdx => {
+                const mName = financeState.months[mIdx];
+                const activeCls = mIdx === focusIdx && !isFocusMode ? 'is-active-month' : '';
+                return `
+                <th class="month-header-cell ${activeCls}">
+                  <button type="button" class="month-header-btn" data-month-rename="${mIdx}" title="Toca para renombrar el mes">${esc(mName)}</button>
+                </th>
+              `;
+              }).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${(() => {
+              const focusMonthTotal = Number(bm.monthTotals[focusIdx] ?? 0);
+              return financeState.categories.map((cat, cIdx) => {
+                const subs = Array.isArray(cat.subItems) ? cat.subItems : [];
+                const subCount = subs.length;
+                const hasSubs = subCount > 0;
+                const isCatExpanded = hasSubs && expandedBudgetCatIds.has(cat.id);
+                const focusCatVal = Number(cat.values[focusIdx] ?? 0);
+                const pctNum = (focusMonthTotal > 0 && focusCatVal > 0) ? Math.min(100, Math.round((focusCatVal / focusMonthTotal) * 100)) : 0;
+                const pctText = pctNum > 0 ? `${pctNum}%` : '';
+                const chevronHtml = hasSubs
+                  ? `<svg class="budget-cat-chevron${isCatExpanded ? ' open' : ''}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.29 6.71a.996.996 0 0 0 0 1.41L13.17 12l-3.88 3.88a.996.996 0 1 0 1.41 1.41l4.59-4.59a.996.996 0 0 0 0-1.41L10.7 6.7c-.38-.38-1.02-.38-1.41.01z"/></svg>`
+                  : '';
+                return `
+              <tr>
+                <td class="sticky-col-cell">
+                  <div class="cell-inline">
+                    <button type="button" class="budget-cat-trigger" id="budget-cat-trig-${cIdx}" style="--cat-pct:${pctNum}%" ${hasSubs ? `data-cat-toggle="${cIdx}" aria-expanded="${isCatExpanded ? 'true' : 'false'}"` : `data-cat-open="${cIdx}"`} title="${hasSubs ? (isCatExpanded ? `Ocultar subítems de ${esc(cat.name)}` : `Desplegar ${subCount} subítem(s) de ${esc(cat.name)}`) : `Editar ${esc(cat.name)} o añadir subítems`}">
+                      <span style="display:inline-flex;align-items:center;gap:0.32rem;min-width:0;flex:1">
+                        ${chevronHtml}
+                        <span class="budget-cat-trigger-name">${esc(cat.name)}</span>
+                      </span>
+                      <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-shrink:0">
+                        <span class="budget-cat-pct" id="budget-cat-pct-${cIdx}">${pctText}</span>
+                        ${hasSubs ? `<span class="subtle-meta-text" style="font-weight:600">${subCount}</span>` : ''}
+                      </span>
+                    </button>
+                  </div>
+                </td>
+                ${visibleMonthIndices.map(mIdx => {
+                  const v = cat.values[mIdx] ?? 0;
+                  const activeCls = mIdx === focusIdx && !isFocusMode ? 'is-active-month' : '';
+                  if (hasSubs) {
+                    return `
+                      <td class="${activeCls}">
+                        <button type="button" class="budget-cell-sum" data-cat-open="${cIdx}" title="Suma de ${subCount} subítem(s). Toca para gestionar">${formatEuro(v)}</button>
+                      </td>
+                    `;
+                  }
+                  return `
+                    <td class="${activeCls}">
+                      <input class="budget-cell-input" type="number" step="0.01" min="0" value="${v}" data-cell-c="${cIdx}" data-cell-m="${mIdx}" />
+                    </td>
+                  `;
+                }).join('')}
+              </tr>
+              ${isCatExpanded ? subs.map(sub => `
+              <tr class="budget-sub-row">
+                <td class="sticky-col-cell">
+                  <div class="budget-sub-row-inner">
+                    <span class="budget-sub-row-name" title="${esc(sub.name)}">${esc(sub.name)}</span>
+                    <button type="button" class="pencil-edit-btn bcat-pencil-sm" data-sub-quick-edit-c="${cIdx}" data-sub-quick-edit-id="${esc(sub.id)}" title="Editar ${esc(sub.name)}" aria-label="Editar ${esc(sub.name)}">
+                      ${PENCIL_ICON_SVG}
+                    </button>
+                  </div>
+                </td>
+                ${visibleMonthIndices.map(mIdx => {
+                  const sv = sub.values?.[mIdx] ?? 0;
+                  const activeCls = mIdx === focusIdx && !isFocusMode ? 'is-active-month' : '';
+                  return `
+                    <td class="${activeCls}">
+                      <button type="button" class="budget-sub-row-amt" data-sub-quick-edit-c="${cIdx}" data-sub-quick-edit-id="${esc(sub.id)}" title="Editar ${esc(sub.name)}">${formatEuro(sv)}</button>
+                    </td>
+                  `;
+                }).join('')}
+              </tr>
+              `).join('') : ''}
+            `;
+              }).join('');
+            })()}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td class="sticky-col-cell">TOTAL MES</td>
+              ${visibleMonthIndices.map(mIdx => {
+                const tot = bm.monthTotals[mIdx] ?? 0;
+                return `
+                <td style="text-align:right" class="tabular" id="budget-col-tot-${mIdx}">${formatEuro(tot)}</td>
+              `;
+              }).join('')}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  `;
+
+  bindBudgetEvents();
+}
+
+function buildBudgetDistHtml(bm, focusIdx, netIncome) {
+  const monthName = (financeState.months[focusIdx] || '').trim() || `Mes ${focusIdx + 1}`;
+  const monthTotal = round2(Number(bm.monthTotals[focusIdx] ?? 0));
+  const net = round2(Math.max(0, Number(netIncome) || 0));
+  const scale = Math.max(net, monthTotal);
+
+  if (scale <= 0.005) {
+    return `<div class="budget-dist-empty">Reparto · ${esc(monthName)}: añade importes en Sueldo o Presupuesto para ver la distribución visual.</div>`;
+  }
+
+  const palette = ['var(--primary)', '#0EA5E9', '#F59E0B', '#8B5CF6'];
+  const nonZero = financeState.categories
+    .map(cat => ({ name: (cat.name || '').trim() || 'Concepto', val: round2(Math.max(0, Number(cat.values?.[focusIdx] ?? 0))) }))
+    .filter(x => x.val > 0.005)
+    .sort((a, b) => b.val - a.val);
+
+  const top = nonZero.slice(0, 4).map((item, idx) => ({
+    label: item.name,
+    val: item.val,
+    color: palette[idx]
+  }));
+  const restSum = round2(nonZero.slice(4).reduce((s, x) => s + x.val, 0));
+  if (restSum > 0.005) {
+    top.push({ label: 'Otros', val: restSum, color: '#94A3B8' });
+  }
+
+  const free = round2(net - monthTotal);
+  if (net > 0 && free > 0.005) {
+    top.push({
+      label: 'Libre',
+      val: free,
+      color: 'color-mix(in srgb, var(--secondary) 48%, transparent)',
+      dotColor: 'var(--secondary)'
+    });
+  }
+
+  const statusHtml = net > 0
+    ? (free >= 0
+        ? `<span class="budget-dist-status is-ok">Libre <span class="budget-dist-val tabular">${formatSignedEuro(free)}</span></span>`
+        : `<span class="budget-dist-status is-over">Exceso <span class="budget-dist-val tabular">${formatSignedEuro(free)}</span></span>`)
+    : `<span class="budget-dist-status">Gasto <span class="budget-dist-val tabular">${formatEuro(monthTotal)}</span></span>`;
+
+  const spentRatioText = net > 0
+    ? `${Math.round((monthTotal / net) * 100)}% del neto`
+    : '100% del gasto';
+
+  return `
+    <div class="budget-dist-top">
+      <span class="budget-dist-title">
+        <span>Reparto · ${esc(monthName)}</span>
+        <span class="subtle-meta-text tabular">${esc(spentRatioText)}</span>
+      </span>
+      ${statusHtml}
+    </div>
+    <div class="budget-dist-bar" role="img" aria-label="Distribución visual del presupuesto">
+      ${top.map(seg => {
+        const w = Math.max(1.5, (seg.val / scale) * 100);
+        return `<span class="budget-dist-seg" style="width:${w.toFixed(2)}%;background:${seg.color}" title="${esc(seg.label)}: ${formatEuro(seg.val)}"></span>`;
+      }).join('')}
+    </div>
+    <div class="budget-dist-legend">
+      ${top.map(seg => {
+        const pct = Math.max(1, Math.round((seg.val / scale) * 100));
+        return `
+          <span class="budget-dist-chip">
+            <span class="budget-dist-dot" style="background:${seg.dotColor || seg.color}"></span>
+            <span class="budget-dist-chip-name">${esc(seg.label)}</span>
+            <span class="tabular">${pct}%</span>
+          </span>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function refreshBudgetLiveTotals() {
+  const sm = computeSalaryMetrics(financeState);
+  const bm = computeMonthlyMetrics(financeState, sm.activeSyncedIncome);
+
+  bm.monthTotals.forEach((tot, idx) => {
+    const td = document.getElementById(`budget-col-tot-${idx}`);
+    if (td) td.textContent = formatEuro(tot);
+  });
+  const focusIdx = Math.min(Math.max(0, Number(uiPrefs.budgetFocusMonthIdx) || 0), Math.max(0, financeState.months.length - 1));
+  const focusTotal = Number(bm.monthTotals[focusIdx] ?? 0);
+  financeState.categories.forEach((cat, cIdx) => {
+    const v = Number(cat.values[focusIdx] ?? 0);
+    const pctNum = (focusTotal > 0 && v > 0) ? Math.min(100, Math.round((v / focusTotal) * 100)) : 0;
+    const pctEl = document.getElementById(`budget-cat-pct-${cIdx}`);
+    if (pctEl) pctEl.textContent = pctNum > 0 ? `${pctNum}%` : '';
+    const trigEl = document.getElementById(`budget-cat-trig-${cIdx}`);
+    if (trigEl) trigEl.style.setProperty('--cat-pct', `${pctNum}%`);
+  });
+  const distEl = document.getElementById('budget-dist-wrap');
+  if (distEl) distEl.innerHTML = buildBudgetDistHtml(bm, focusIdx, sm.activeSyncedIncome);
+  renderSummaryStrip();
+}
+
+function openBudgetCategoryModal(cIdx, initialEditSubId = null) {
+  const cat = financeState.categories[cIdx];
+  if (!cat) return;
+  const targetCatId = cat.id;
+  const months = financeState.months.slice();
+  const draft = {
+    name: String(cat.name || '').slice(0, 60),
+    values: months.map((_, mIdx) => clamp(round2(parseNum(cat.values?.[mIdx] ?? 0)), 0, 1e6)),
+    subItems: Array.isArray(cat.subItems)
+      ? cat.subItems.map((s, idx) => ({
+          id: s.id || `subcat_${uid('sc')}_${idx}`,
+          name: String(s.name || '').slice(0, 60),
+          values: months.map((_, mIdx) => clamp(round2(parseNum(s.values?.[mIdx] ?? 0)), 0, 1e6))
+        }))
+      : []
+  };
+  let pendingDelIdx = -1;
+  let isDirty = false;
+  let subSearchQuery = '';
+  let subSortMode = 'manual';
+  const initialSubOrder = draft.subItems.map(s => s.id);
+  let directCopyFromIdx = 0;
+  const subCopyFromIdx = {};
+  const focusMonthIdx = Math.min(Math.max(0, Number(uiPrefs.budgetFocusMonthIdx) || 0), Math.max(0, months.length - 1));
+  const expandedSubIds = new Set(
+    initialEditSubId && draft.subItems.some(s => s.id === initialEditSubId) ? [initialEditSubId] : []
+  );
+
+  const computeDraftTotals = () => {
+    if (draft.subItems.length === 0) return draft.values.slice();
+    return months.map((_, mIdx) =>
+      clamp(round2(draft.subItems.reduce((sum, s) => sum + clamp(round2(Number(s.values?.[mIdx] ?? 0)), 0, 1e6), 0)), 0, 1e6)
+    );
+  };
+
+  const applySubSort = (mode) => {
+    subSortMode = mode;
+    if (mode === 'manual') {
+      const rank = new Map(initialSubOrder.map((id, idx) => [id, idx]));
+      draft.subItems.sort((a, b) => (rank.has(a.id) ? rank.get(a.id) : 9999) - (rank.has(b.id) ? rank.get(b.id) : 9999));
+    } else if (mode === 'name_asc') {
+      draft.subItems.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'es', { sensitivity: 'base' }));
+    } else if (mode === 'name_desc') {
+      draft.subItems.sort((a, b) => String(b.name || '').localeCompare(String(a.name || ''), 'es', { sensitivity: 'base' }));
+    } else if (mode === 'amount_desc' || mode === 'amount_asc') {
+      const valOf = s => clamp(round2(parseNum(s.values?.[focusMonthIdx] ?? 0)), 0, 1e6);
+      draft.subItems.sort((a, b) => mode === 'amount_desc' ? valOf(b) - valOf(a) : valOf(a) - valOf(b));
+    }
+    isDirty = true;
+  };
+
+  const applyCopySeries = (arr, fromIdx, mode) => {
+    const safeFrom = Math.min(Math.max(0, Number(fromIdx) || 0), Math.max(0, months.length - 1));
+    const sourceVal = clamp(round2(parseNum(arr[safeFrom] ?? 0)), 0, 1e6);
+    const updatedLabels = [];
+    if (mode === 'all') {
+      for (let m = 0; m < months.length; m++) {
+        arr[m] = sourceVal;
+        updatedLabels.push(months[m]);
+      }
+    } else {
+      for (let m = safeFrom; m < months.length; m += 2) {
+        arr[m] = sourceVal;
+        updatedLabels.push(months[m]);
+      }
+    }
+    return { sourceVal, updatedLabels };
+  };
+
+  const root = document.getElementById('modal-root');
+
+  const updateTotalsStrip = () => {
+    const totals = computeDraftTotals();
+    totals.forEach((tot, mIdx) => {
+      const el = root.querySelector(`[data-bcat-tot="${mIdx}"]`);
+      if (el) el.textContent = formatEuro(tot);
+    });
+  };
+
+  const getVisibleSubEntries = () => {
+    const q = subSearchQuery.trim().toLowerCase();
+    return draft.subItems
+      .map((sub, sIdx) => ({ sub, sIdx }))
+      .filter(({ sub }) => !q || String(sub.name || '').toLowerCase().includes(q));
+  };
+
+  const updateSubSearchVisibility = () => {
+    const q = subSearchQuery.trim().toLowerCase();
+    let visibleCount = 0;
+    root.querySelectorAll('[data-bcat-subcard]').forEach(card => {
+      const sIdx = Number(card.dataset.bcatSubcard);
+      const sub = draft.subItems[sIdx];
+      const match = !q || String(sub?.name || '').toLowerCase().includes(q);
+      card.style.display = match ? '' : 'none';
+      if (match) visibleCount++;
+    });
+    const emptyEl = root.querySelector('#bcat-sub-empty-search');
+    if (emptyEl) emptyEl.style.display = (draft.subItems.length > 0 && visibleCount === 0) ? '' : 'none';
+  };
+
+  const renderModalBody = (focusSelector = null) => {
+    const prevScrollEl = root.querySelector('.bcat-modal-scroll');
+    const prevScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
+    const totals = computeDraftTotals();
+    const hasSubs = draft.subItems.length > 0;
+    const visibleSubs = getVisibleSubEntries();
+    const showFilterBar = draft.subItems.length >= 2;
+    const allExpanded = hasSubs && draft.subItems.every(s => expandedSubIds.has(s.id));
+    const focusMonthLabel = months[focusMonthIdx] || `Mes ${focusMonthIdx + 1}`;
+    root.innerHTML = `
+      <div class="modal-backdrop" id="bcat-modal-backdrop">
+        <div class="modal-card bcat-modal-card" role="dialog" aria-modal="true">
+          <div>
+            <div class="modal-title">${hasSubs ? `Desglose de "${esc(draft.name || 'Concepto')}"` : `Editar "${esc(draft.name || 'Concepto')}"`}</div>
+          </div>
+
+          <div class="bcat-modal-scroll">
+            <div class="field-group">
+              <label class="field-label" for="bcat-name-input">Nombre del concepto</label>
+              <input class="input" id="bcat-name-input" type="text" maxlength="60" value="${esc(draft.name)}" placeholder="Ej. Servicios" />
+            </div>
+
+            <div>
+              <div class="field-label" style="margin-bottom:0.3rem">${hasSubs ? 'Total mensual calculado' : 'Totales del concepto'}</div>
+              <div class="bcat-totals-strip">
+                ${months.map((mName, mIdx) => `
+                  <div class="bcat-total-chip">
+                    <span class="bcat-total-chip-label">${esc(mName)}</span>
+                    <span class="bcat-total-chip-val" data-bcat-tot="${mIdx}">${formatEuro(totals[mIdx] ?? 0)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            ${hasSubs ? `
+              <div style="display:flex;flex-direction:column;gap:0.5rem">
+                <div class="bcat-sub-tools">
+                  <div style="display:inline-flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+                    <span class="field-label">Subítems (${draft.subItems.length})</span>
+                    ${showFilterBar ? `
+                      <button type="button" class="bcat-inline-link" id="bcat-toggle-all-subs">${allExpanded ? 'Contraer todos' : 'Expandir todos'}</button>
+                    ` : ''}
+                  </div>
+                  <button type="button" class="btn btn-emerald" id="bcat-add-sub" style="min-height:36px;padding:0.3rem 0.7rem;font-size:0.8rem">+ Añadir subítem</button>
+                </div>
+                ${showFilterBar ? `
+                  <div class="bcat-filter-row">
+                    <input class="input" type="search" id="bcat-sub-search" value="${esc(subSearchQuery)}" placeholder="Buscar subítem..." aria-label="Buscar subítem" />
+                    <select id="bcat-sub-sort" aria-label="Ordenar subítems">
+                      <option value="manual" ${subSortMode === 'manual' ? 'selected' : ''}>Orden original</option>
+                      <option value="name_asc" ${subSortMode === 'name_asc' ? 'selected' : ''}>Nombre A → Z</option>
+                      <option value="name_desc" ${subSortMode === 'name_desc' ? 'selected' : ''}>Nombre Z → A</option>
+                      <option value="amount_desc" ${subSortMode === 'amount_desc' ? 'selected' : ''}>Mayor importe (${esc(focusMonthLabel)})</option>
+                      <option value="amount_asc" ${subSortMode === 'amount_asc' ? 'selected' : ''}>Menor importe (${esc(focusMonthLabel)})</option>
+                    </select>
+                  </div>
+                ` : ''}
+                <div id="bcat-sub-empty-search" class="bcat-empty-search" style="display:${visibleSubs.length === 0 ? '' : 'none'}">
+                  No hay subítems que coincidan con «${esc(subSearchQuery)}».
+                </div>
+                ${draft.subItems.map((sub, sIdx) => {
+                  const isMatch = !subSearchQuery.trim() || String(sub.name || '').toLowerCase().includes(subSearchQuery.trim().toLowerCase());
+                  const fromIdx = Math.min(Math.max(0, Number(subCopyFromIdx[sub.id]) || 0), Math.max(0, months.length - 1));
+                  const isExpanded = expandedSubIds.has(sub.id);
+                  const displayName = (sub.name || '').trim() || 'Sin nombre';
+                  const focusAmt = sub.values[focusMonthIdx] ?? 0;
+                  return `
+                  <div class="bcat-subitem-card${isExpanded ? ' is-expanded' : ''}" data-bcat-subcard="${sIdx}" style="${isMatch ? '' : 'display:none'}">
+                    <div class="bcat-subitem-head">
+                      <button type="button" class="bcat-subitem-toggle" data-bcat-subtoggle="${sIdx}" aria-expanded="${isExpanded ? 'true' : 'false'}" title="${isExpanded ? 'Contraer subítem' : 'Desplegar subítem'}">
+                        <svg class="budget-cat-chevron${isExpanded ? ' open' : ''}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.29 6.71a.996.996 0 0 0 0 1.41L13.17 12l-3.88 3.88a.996.996 0 1 0 1.41 1.41l4.59-4.59a.996.996 0 0 0 0-1.41L10.7 6.7c-.38-.38-1.02-.38-1.41.01z"/></svg>
+                        <span class="bcat-subitem-title" data-bcat-sublabel="${sIdx}">${esc(displayName)}</span>
+                        <span class="bcat-subitem-sum" data-bcat-subsum="${sIdx}" title="${esc(focusMonthLabel)}">${formatEuro(focusAmt)}</span>
+                      </button>
+                      ${pendingDelIdx === sIdx ? `
+                        <div class="bcat-del-confirm">
+                          <button type="button" class="bcat-del-yes" data-bcat-subdel-yes="${sIdx}">Quitar</button>
+                          <button type="button" data-bcat-subdel-no="${sIdx}">No</button>
+                        </div>
+                      ` : `
+                        <div class="row-action-btns">
+                          <button type="button" class="pencil-edit-btn bcat-pencil-sm" data-bcat-subedit="${sIdx}" title="${isExpanded ? 'Cerrar edición' : 'Editar subítem'}" aria-label="Editar ${esc(displayName)}" style="${isExpanded ? 'background:var(--primary-tint);border-color:var(--primary-border);color:var(--primary);opacity:1' : ''}">
+                            ${PENCIL_ICON_SVG}
+                          </button>
+                          <button type="button" class="mini-del-btn" data-bcat-subdel="${sIdx}" title="Quitar subítem" aria-label="Quitar ${esc(displayName)}">
+                            ${TRASH_ICON_SVG}
+                          </button>
+                        </div>
+                      `}
+                    </div>
+                    ${isExpanded ? `
+                      <div class="bcat-subitem-body">
+                        <div class="field-group" style="gap:0.2rem">
+                          <label class="field-label" style="font-size:0.7rem">Nombre del subítem</label>
+                          <input class="input" type="text" maxlength="60" value="${esc(sub.name)}" placeholder="Ej. Netflix, Luz, Gimnasio..." data-bcat-subname="${sIdx}" style="min-height:38px" />
+                        </div>
+                        <div class="bcat-months-grid">
+                          ${months.map((mName, mIdx) => `
+                            <div class="bcat-month-field">
+                              <label>${esc(mName)}</label>
+                              <input class="input tabular" type="number" step="0.01" min="0" value="${sub.values[mIdx] ?? 0}" data-bcat-subval-s="${sIdx}" data-bcat-subval-m="${mIdx}" />
+                            </div>
+                          `).join('')}
+                        </div>
+                        ${months.length > 1 ? `
+                          <div class="bcat-copy-bar">
+                            <span class="bcat-copy-label">Repetir desde</span>
+                            <select class="bcat-copy-select" data-bcat-subfrom="${sIdx}" aria-label="Mes de origen para repetir">
+                              ${months.map((mName, mIdx) => `<option value="${mIdx}" ${mIdx === fromIdx ? 'selected' : ''}>${esc(mName)}</option>`).join('')}
+                            </select>
+                            <button type="button" class="bcat-copy-chip" data-bcat-subcopy="${sIdx}" data-bcat-copymode="all">Todos</button>
+                            ${months.length > 2 ? `
+                              <button type="button" class="bcat-copy-chip" data-bcat-subcopy="${sIdx}" data-bcat-copymode="alt" title="Copia desde el mes elegido saltando un mes (mes por medio)">Mes por medio</button>
+                            ` : ''}
+                          </div>
+                        ` : ''}
+                        <div class="bcat-subitem-done-row">
+                          <button type="button" class="bcat-inline-link" data-bcat-subdone="${sIdx}">Listo</button>
+                        </div>
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+                }).join('')}
+              </div>
+            ` : `
+              <div class="bcat-subitem-card is-direct">
+                <div class="bcat-sub-tools">
+                  <span class="field-label">Importes por mes</span>
+                </div>
+                <div class="bcat-months-grid">
+                  ${months.map((mName, mIdx) => `
+                    <div class="bcat-month-field">
+                      <label>${esc(mName)}</label>
+                      <input class="input tabular" type="number" step="0.01" min="0" value="${draft.values[mIdx] ?? 0}" data-bcat-direct-m="${mIdx}" />
+                    </div>
+                  `).join('')}
+                </div>
+                ${months.length > 1 ? `
+                  <div class="bcat-copy-bar">
+                    <span class="bcat-copy-label">Repetir desde</span>
+                    <select class="bcat-copy-select" id="bcat-direct-from" aria-label="Mes de origen para repetir">
+                      ${months.map((mName, mIdx) => `<option value="${mIdx}" ${mIdx === directCopyFromIdx ? 'selected' : ''}>${esc(mName)}</option>`).join('')}
+                    </select>
+                    <button type="button" class="bcat-copy-chip" data-bcat-directcopy="all">Todos</button>
+                    ${months.length > 2 ? `
+                      <button type="button" class="bcat-copy-chip" data-bcat-directcopy="alt" title="Copia desde el mes elegido saltando un mes (mes por medio)">Mes por medio</button>
+                    ` : ''}
+                  </div>
+                ` : ''}
+                <div style="display:flex;justify-content:flex-start;padding-top:0.2rem">
+                  <button type="button" class="btn btn-emerald" id="bcat-add-sub" style="min-height:38px;font-size:0.82rem">+ Añadir subítem</button>
+                </div>
+              </div>
+            `}
+          </div>
+
+          <div class="modal-actions" style="margin-top:0;justify-content:space-between;flex-wrap:wrap">
+            ${financeState.categories.length > 1 ? `
+              <button class="btn btn-ghost" id="bcat-delete-cat" type="button" style="color:var(--rose)">Eliminar concepto</button>
+            ` : `<span></span>`}
+            <div style="display:flex;gap:0.5rem">
+              <button class="btn btn-ghost" id="bcat-cancel" type="button">Cancelar</button>
+              <button class="btn btn-primary" id="bcat-save" type="button">Guardar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('bcat-modal-backdrop').onclick = e => {
+      if (e.target.id === 'bcat-modal-backdrop') {
+        if (isDirty) {
+          showToast('Tienes cambios sin guardar. Pulsa Guardar o Cancelar.');
+        } else {
+          closeModal();
+        }
+      }
+    };
+    document.getElementById('bcat-cancel').onclick = closeModal;
+
+    const delCatBtn = document.getElementById('bcat-delete-cat');
+    if (delCatBtn) {
+      delCatBtn.onclick = () => {
+        const target = financeState.categories.find(c => c.id === targetCatId) || financeState.categories[cIdx];
+        if (!target || financeState.categories.length <= 1) return;
+        const cName = target.name || 'Concepto';
+        const subCount = Array.isArray(target.subItems) ? target.subItems.length : 0;
+        showConfirmDialog({
+          title: '¿Eliminar concepto?',
+          message: `Se eliminará la fila «${cName}»${subCount ? ` y sus ${subCount} subítem(s)` : ''} del presupuesto. Podrás revertirlo con Deshacer.`,
+          confirmLabel: 'Eliminar',
+          onConfirm: () => {
+            commitPendingTypingSnapshot();
+            pushUndoSnapshot(financeState);
+            expandedBudgetCatIds.delete(target.id);
+            const rmIdx = financeState.categories.findIndex(c => c.id === target.id);
+            if (rmIdx >= 0) financeState.categories.splice(rmIdx, 1);
+            saveFinanceState();
+            renderBudgetTab();
+            showToast(`Concepto "${cName}" eliminado`);
+          }
+        });
+      };
+    }
+
+    const nameInp = document.getElementById('bcat-name-input');
+    nameInp.oninput = e => { draft.name = e.target.value.slice(0, 60); isDirty = true; };
+
+    const subSearchInp = document.getElementById('bcat-sub-search');
+    if (subSearchInp) {
+      subSearchInp.oninput = e => {
+        subSearchQuery = e.target.value;
+        updateSubSearchVisibility();
+      };
+    }
+
+    const subSortSel = document.getElementById('bcat-sub-sort');
+    if (subSortSel) {
+      subSortSel.onchange = e => {
+        applySubSort(e.target.value);
+        renderModalBody();
+      };
+    }
+
+    const toggleAllSubsBtn = document.getElementById('bcat-toggle-all-subs');
+    if (toggleAllSubsBtn) {
+      toggleAllSubsBtn.onclick = () => {
+        const shouldExpand = !draft.subItems.every(s => expandedSubIds.has(s.id));
+        if (shouldExpand) {
+          draft.subItems.forEach(s => expandedSubIds.add(s.id));
+        } else {
+          expandedSubIds.clear();
+        }
+        renderModalBody();
+      };
+    }
+
+    const addSubBtn = document.getElementById('bcat-add-sub');
+    if (addSubBtn) {
+      addSubBtn.onclick = () => {
+        if (draft.subItems.length >= 40) { showToast('Máximo de 40 subítems por concepto'); return; }
+        isDirty = true;
+        pendingDelIdx = -1;
+        subSearchQuery = '';
+        if (draft.subItems.length === 0) {
+          const hasExistingValue = draft.values.some(v => Number(v) > 0);
+          if (hasExistingValue) {
+            draft.subItems.push({
+              id: uid('subcat'),
+              name: 'General',
+              values: draft.values.slice()
+            });
+          }
+        }
+        const newId = uid('subcat');
+        draft.subItems.push({
+          id: newId,
+          name: '',
+          values: new Array(months.length).fill(0)
+        });
+        initialSubOrder.push(newId);
+        expandedSubIds.add(newId);
+        renderModalBody(`[data-bcat-subname="${draft.subItems.length - 1}"]`);
+      };
+    }
+
+    const directFromSel = document.getElementById('bcat-direct-from');
+    if (directFromSel) {
+      directFromSel.onchange = e => {
+        directCopyFromIdx = Math.min(Math.max(0, Number(e.target.value) || 0), Math.max(0, months.length - 1));
+      };
+    }
+
+    root.querySelectorAll('[data-bcat-directcopy]').forEach(btn => {
+      btn.onclick = () => {
+        const mode = btn.dataset.bcatDirectcopy === 'alt' ? 'alt' : 'all';
+        const { sourceVal, updatedLabels } = applyCopySeries(draft.values, directCopyFromIdx, mode);
+        isDirty = true;
+        renderModalBody();
+        showToast(mode === 'alt'
+          ? `Mes por medio (${formatEuro(sourceVal)}): ${updatedLabels.join(', ')}`
+          : `Copiado ${formatEuro(sourceVal)} a todos los meses`);
+      };
+    });
+
+    root.querySelectorAll('[data-bcat-direct-m]').forEach(inp => {
+      inp.oninput = e => {
+        const mIdx = Number(e.target.dataset.bcatDirectM);
+        draft.values[mIdx] = clamp(parseNum(e.target.value), 0, 1e6);
+        isDirty = true;
+        updateTotalsStrip();
+      };
+    });
+
+    root.querySelectorAll('[data-bcat-subtoggle]').forEach(btn => {
+      btn.onclick = () => {
+        const sIdx = Number(btn.dataset.bcatSubtoggle);
+        const sub = draft.subItems[sIdx];
+        if (!sub) return;
+        if (expandedSubIds.has(sub.id)) expandedSubIds.delete(sub.id);
+        else expandedSubIds.add(sub.id);
+        renderModalBody();
+      };
+    });
+
+    root.querySelectorAll('[data-bcat-subedit]').forEach(btn => {
+      btn.onclick = () => {
+        const sIdx = Number(btn.dataset.bcatSubedit);
+        const sub = draft.subItems[sIdx];
+        if (!sub) return;
+        if (expandedSubIds.has(sub.id)) {
+          expandedSubIds.delete(sub.id);
+          renderModalBody();
+        } else {
+          expandedSubIds.add(sub.id);
+          renderModalBody(`[data-bcat-subname="${sIdx}"]`);
+        }
+      };
+    });
+
+    root.querySelectorAll('[data-bcat-subdone]').forEach(btn => {
+      btn.onclick = () => {
+        const sIdx = Number(btn.dataset.bcatSubdone);
+        const sub = draft.subItems[sIdx];
+        if (sub) expandedSubIds.delete(sub.id);
+        renderModalBody();
+      };
+    });
+
+    root.querySelectorAll('[data-bcat-subname]').forEach(inp => {
+      inp.oninput = e => {
+        const sIdx = Number(e.target.dataset.bcatSubname);
+        const val = e.target.value.slice(0, 60);
+        draft.subItems[sIdx].name = val;
+        isDirty = true;
+        const lbl = root.querySelector(`[data-bcat-sublabel="${sIdx}"]`);
+        if (lbl) lbl.textContent = val.trim() || 'Sin nombre';
+      };
+    });
+
+    root.querySelectorAll('[data-bcat-subval-s]').forEach(inp => {
+      inp.oninput = e => {
+        const sIdx = Number(e.target.dataset.bcatSubvalS);
+        const mIdx = Number(e.target.dataset.bcatSubvalM);
+        const parsed = clamp(parseNum(e.target.value), 0, 1e6);
+        draft.subItems[sIdx].values[mIdx] = parsed;
+        isDirty = true;
+        if (mIdx === focusMonthIdx) {
+          const sumEl = root.querySelector(`[data-bcat-subsum="${sIdx}"]`);
+          if (sumEl) sumEl.textContent = formatEuro(parsed);
+        }
+        updateTotalsStrip();
+      };
+    });
+
+    root.querySelectorAll('[data-bcat-subfrom]').forEach(sel => {
+      sel.onchange = e => {
+        const sIdx = Number(sel.dataset.bcatSubfrom);
+        const sub = draft.subItems[sIdx];
+        if (sub) subCopyFromIdx[sub.id] = Math.min(Math.max(0, Number(e.target.value) || 0), Math.max(0, months.length - 1));
+      };
+    });
+
+    root.querySelectorAll('[data-bcat-subcopy]').forEach(btn => {
+      btn.onclick = () => {
+        const sIdx = Number(btn.dataset.bcatSubcopy);
+        const sub = draft.subItems[sIdx];
+        if (!sub) return;
+        const mode = btn.dataset.bcatCopymode === 'alt' ? 'alt' : 'all';
+        const fromIdx = Math.min(Math.max(0, Number(subCopyFromIdx[sub.id]) || 0), Math.max(0, months.length - 1));
+        const { sourceVal, updatedLabels } = applyCopySeries(sub.values, fromIdx, mode);
+        isDirty = true;
+        renderModalBody();
+        showToast(mode === 'alt'
+          ? `Mes por medio (${formatEuro(sourceVal)}): ${updatedLabels.join(', ')}`
+          : `Copiado ${formatEuro(sourceVal)} a todos los meses`);
+      };
+    });
+
+    root.querySelectorAll('[data-bcat-subdel]').forEach(btn => {
+      btn.onclick = () => {
+        pendingDelIdx = Number(btn.dataset.bcatSubdel);
+        renderModalBody();
+      };
+    });
+    root.querySelectorAll('[data-bcat-subdel-no]').forEach(btn => {
+      btn.onclick = () => {
+        pendingDelIdx = -1;
+        renderModalBody();
+      };
+    });
+    root.querySelectorAll('[data-bcat-subdel-yes]').forEach(btn => {
+      btn.onclick = () => {
+        const sIdx = Number(btn.dataset.bcatSubdelYes);
+        const removed = draft.subItems[sIdx];
+        if (removed) expandedSubIds.delete(removed.id);
+        draft.subItems.splice(sIdx, 1);
+        pendingDelIdx = -1;
+        isDirty = true;
+        if (draft.subItems.length === 0) {
+          draft.values = new Array(months.length).fill(0);
+        }
+        renderModalBody();
+      };
+    });
+
+    document.getElementById('bcat-save').onclick = () => {
+      const cleanName = (draft.name || '').trim().slice(0, 60);
+      if (!cleanName) {
+        showToast('Escribe un nombre para el concepto');
+        nameInp.focus();
+        return;
+      }
+      const cleanSubs = [];
+      for (let i = 0; i < draft.subItems.length; i++) {
+        const s = draft.subItems[i];
+        const sName = (s.name || '').trim().slice(0, 60);
+        const hasMoney = s.values.some(v => Number(v) > 0);
+        if (!sName && !hasMoney) continue;
+        cleanSubs.push({
+          id: s.id || uid('subcat'),
+          name: sName || `Subítem ${cleanSubs.length + 1}`,
+          values: months.map((_, mIdx) => clamp(round2(parseNum(s.values?.[mIdx] ?? 0)), 0, 1e6))
+        });
+      }
+
+      commitPendingTypingSnapshot();
+      pushUndoSnapshot(financeState);
+      const target = financeState.categories.find(c => c.id === targetCatId) || financeState.categories[cIdx];
+      if (!target) {
+        closeModal();
+        showToast('No se encontró el concepto');
+        return;
+      }
+      target.name = cleanName;
+      target.subItems = cleanSubs;
+      if (cleanSubs.length > 0) {
+        syncCategoryFromSubItems(target, financeState.months.length);
+      } else {
+        target.values = financeState.months.map((_, mIdx) => clamp(round2(parseNum(draft.values?.[mIdx] ?? 0)), 0, 1e6));
+      }
+      const savedLocal = saveFinanceState(true);
+      closeModal();
+      renderBudgetTab();
+      if (savedLocal) {
+        showToast(cleanSubs.length > 0 ? `"${cleanName}" guardado (${cleanSubs.length} subítem${cleanSubs.length === 1 ? '' : 's'})` : `"${cleanName}" guardado`);
+      }
+    };
+
+    if (focusSelector) {
+      setTimeout(() => {
+        const el = root.querySelector(focusSelector);
+        if (el) { el.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      }, 30);
+    } else {
+      const newScrollEl = root.querySelector('.bcat-modal-scroll');
+      if (newScrollEl && prevScrollTop > 0) newScrollEl.scrollTop = prevScrollTop;
+    }
+  };
+
+  const initFocusIdx = initialEditSubId ? draft.subItems.findIndex(s => s.id === initialEditSubId) : -1;
+  renderModalBody(initFocusIdx >= 0 ? `[data-bcat-subname="${initFocusIdx}"]` : null);
+}
+
+function openCopyBudgetMonthModal() {
+  const months = financeState.months;
+  if (!Array.isArray(months) || months.length === 0) return;
+  const canAddMonth = months.length < 24;
+  const defaultFrom = Math.min(Math.max(0, Number(uiPrefs.budgetFocusMonthIdx) || 0), months.length - 1);
+  const defaultTo = defaultFrom + 1 < months.length
+    ? String(defaultFrom + 1)
+    : (canAddMonth ? 'NEW' : String(Math.max(0, defaultFrom - 1)));
+  const nextSuggested = MONTH_SUGGESTIONS[months.length] || `Mes ${months.length + 1}`;
+  const root = document.getElementById('modal-root');
+  root.innerHTML = `
+    <div class="modal-backdrop" id="copy-month-backdrop">
+      <div class="modal-card" role="dialog" aria-modal="true" style="max-width:420px">
+        <div>
+          <div class="modal-title">Copiar mes completo</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:0.75rem">
+          <div class="field-group">
+            <label class="field-label" for="copy-month-from">Mes de origen</label>
+            <select class="input" id="copy-month-from">
+              ${months.map((mName, mIdx) => `<option value="${mIdx}" ${mIdx === defaultFrom ? 'selected' : ''}>${esc(mName)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="copy-month-to">Mes de destino</label>
+            <select class="input" id="copy-month-to">
+              ${canAddMonth ? `<option value="NEW" ${defaultTo === 'NEW' ? 'selected' : ''}>+ Crear mes nuevo (${esc(nextSuggested)})</option>` : ''}
+              ${months.map((mName, mIdx) => `<option value="${mIdx}" ${String(mIdx) === defaultTo ? 'selected' : ''}>${esc(mName)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" id="copy-month-cancel" type="button">Cancelar</button>
+          <button class="btn btn-primary" id="copy-month-confirm" type="button">Copiar</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById('copy-month-backdrop').onclick = e => {
+    if (e.target.id === 'copy-month-backdrop') closeModal();
+  };
+  document.getElementById('copy-month-cancel').onclick = closeModal;
+  document.getElementById('copy-month-confirm').onclick = () => {
+    const fromIdx = Number(document.getElementById('copy-month-from').value);
+    const toRaw = document.getElementById('copy-month-to').value;
+    if (!Number.isInteger(fromIdx) || fromIdx < 0 || fromIdx >= financeState.months.length) return;
+    if (toRaw !== 'NEW' && Number(toRaw) === fromIdx) {
+      showToast('Elige un mes de destino distinto al de origen');
+      return;
+    }
+    commitPendingTypingSnapshot();
+    pushUndoSnapshot(financeState);
+    let targetIdx;
+    if (toRaw === 'NEW') {
+      if (financeState.months.length >= 24) {
+        showToast('Máximo de 24 meses alcanzado');
+        return;
+      }
+      const newName = MONTH_SUGGESTIONS[financeState.months.length] || `Mes ${financeState.months.length + 1}`;
+      financeState.months.push(newName);
+      targetIdx = financeState.months.length - 1;
+      financeState.categories.forEach(c => {
+        c.values.push(0);
+        if (Array.isArray(c.subItems)) {
+          c.subItems.forEach(s => s.values.push(0));
+        }
+      });
+    } else {
+      targetIdx = Number(toRaw);
+    }
+
+    financeState.categories.forEach(c => {
+      if (Array.isArray(c.subItems) && c.subItems.length > 0) {
+        c.subItems.forEach(s => {
+          s.values[targetIdx] = clamp(round2(parseNum(s.values?.[fromIdx] ?? 0)), 0, 1e6);
+        });
+        syncCategoryFromSubItems(c, financeState.months.length);
+      } else {
+        c.values[targetIdx] = clamp(round2(parseNum(c.values?.[fromIdx] ?? 0)), 0, 1e6);
+      }
+    });
+
+    uiPrefs.budgetFocusMonthIdx = targetIdx;
+    saveUiPrefs();
+    saveFinanceState(true);
+    closeModal();
+    renderBudgetTab();
+    showToast(`Copiado "${financeState.months[fromIdx]}" en "${financeState.months[targetIdx]}"`);
+  };
+}
+
+function bindBudgetEvents() {
+  const moreBtn = document.getElementById('btn-budget-more');
+  const moreMenu = document.getElementById('budget-options-menu');
+  const closeBudgetMenu = () => {
+    if (moreMenu) moreMenu.classList.add('hidden');
+    if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
+    if (window._budgetMenuOutsideClick) {
+      document.removeEventListener('click', window._budgetMenuOutsideClick);
+      window._budgetMenuOutsideClick = null;
+    }
+  };
+  if (window._budgetMenuOutsideClick) {
+    document.removeEventListener('click', window._budgetMenuOutsideClick);
+    window._budgetMenuOutsideClick = null;
+  }
+  if (moreBtn && moreMenu) {
+    moreBtn.onclick = e => {
+      e.stopPropagation();
+      const isOpen = !moreMenu.classList.contains('hidden');
+      if (isOpen) {
+        closeBudgetMenu();
+      } else {
+        moreMenu.classList.remove('hidden');
+        moreBtn.setAttribute('aria-expanded', 'true');
+        window._budgetMenuOutsideClick = () => closeBudgetMenu();
+        document.addEventListener('click', window._budgetMenuOutsideClick);
+      }
+    };
+    moreMenu.onclick = e => e.stopPropagation();
+  }
+
+  document.querySelectorAll('[data-income-mode]').forEach(btn => {
+    btn.onclick = () => {
+      closeBudgetMenu();
+      commitPendingTypingSnapshot();
+      pushUndoSnapshot(financeState);
+      financeState.incomeMode = btn.dataset.incomeMode === 'solo' ? 'solo' : 'conjunto';
+      saveFinanceState();
+      renderSummaryStrip();
+      renderBudgetTab();
+    };
+  });
+
+  document.querySelectorAll('[data-budget-view]').forEach(btn => {
+    btn.onclick = () => {
+      closeBudgetMenu();
+      uiPrefs.budgetViewMode = btn.dataset.budgetView === 'ALL' ? 'ALL' : 'FOCUS';
+      saveUiPrefs();
+      renderBudgetTab();
+    };
+  });
+
+  const prevMonthBtn = document.getElementById('btn-budget-prev-month');
+  if (prevMonthBtn) {
+    prevMonthBtn.onclick = () => {
+      uiPrefs.budgetFocusMonthIdx = Math.max(0, (Number(uiPrefs.budgetFocusMonthIdx) || 0) - 1);
+      saveUiPrefs();
+      renderBudgetTab();
+    };
+  }
+
+  const nextMonthBtn = document.getElementById('btn-budget-next-month');
+  if (nextMonthBtn) {
+    nextMonthBtn.onclick = () => {
+      uiPrefs.budgetFocusMonthIdx = Math.min(financeState.months.length - 1, (Number(uiPrefs.budgetFocusMonthIdx) || 0) + 1);
+      saveUiPrefs();
+      renderBudgetTab();
+    };
+  }
+
+  document.getElementById('btn-add-concept').onclick = () => {
+    closeBudgetMenu();
+    if (financeState.categories.length >= 50) { showToast('Máximo de 50 conceptos alcanzado'); return; }
+    commitPendingTypingSnapshot();
+    pushUndoSnapshot(financeState);
+    financeState.categories.push({
+      id: uid('cat'),
+      name: `Concepto ${financeState.categories.length + 1}`,
+      values: new Array(financeState.months.length).fill(0),
+      subItems: []
+    });
+    saveFinanceState();
+    renderBudgetTab();
+    showToast('Nuevo concepto añadido');
+  };
+
+  const copyMonthBtn = document.getElementById('btn-copy-month');
+  if (copyMonthBtn) {
+    copyMonthBtn.onclick = () => {
+      closeBudgetMenu();
+      openCopyBudgetMonthModal();
+    };
+  }
+
+  document.getElementById('btn-add-month').onclick = () => {
+    closeBudgetMenu();
+    if (financeState.months.length >= 24) { showToast('Máximo de 24 meses alcanzado'); return; }
+    commitPendingTypingSnapshot();
+    pushUndoSnapshot(financeState);
+    const idx = financeState.months.length;
+    const suggested = MONTH_SUGGESTIONS[idx] || `Mes ${idx + 1}`;
+    financeState.months.push(suggested);
+    financeState.categories.forEach(c => {
+      c.values.push(0);
+      if (Array.isArray(c.subItems)) {
+        c.subItems.forEach(s => s.values.push(0));
+      }
+    });
+    saveFinanceState();
+    renderBudgetTab();
+    showToast(`Mes "${suggested}" añadido`);
+  };
+
+  document.querySelectorAll('[data-month-rename]').forEach(btn => {
+    btn.onclick = () => {
+      closeBudgetMenu();
+      const mIdx = Number(btn.dataset.monthRename);
+      openRenameBudgetMonthModal(mIdx);
+    };
+  });
+
+  document.querySelectorAll('[data-month-del]').forEach(btn => {
+    btn.onclick = () => {
+      closeBudgetMenu();
+      const mIdx = Number(btn.dataset.monthDel);
+      if (financeState.months.length <= 1) return;
+      const mName = financeState.months[mIdx] || 'Mes';
+      showConfirmDialog({
+        title: '¿Eliminar mes?',
+        message: `Se eliminará la columna «${mName}» y sus gastos asociados. Podrás revertirlo con Deshacer.`,
+        confirmLabel: 'Eliminar',
+        onConfirm: () => {
+          commitPendingTypingSnapshot();
+          pushUndoSnapshot(financeState);
+          financeState.months.splice(mIdx, 1);
+          financeState.categories.forEach(c => {
+            c.values.splice(mIdx, 1);
+            if (Array.isArray(c.subItems) && c.subItems.length > 0) {
+              c.subItems.forEach(s => s.values.splice(mIdx, 1));
+              syncCategoryFromSubItems(c, financeState.months.length);
+            }
+          });
+          saveFinanceState();
+          renderBudgetTab();
+          showToast(`Mes "${mName}" eliminado`);
+        }
+      });
+    };
+  });
+
+  document.querySelectorAll('[data-cat-toggle]').forEach(el => {
+    el.onclick = () => {
+      const cIdx = Number(el.dataset.catToggle);
+      const cat = financeState.categories[cIdx];
+      if (!cat) return;
+      if (expandedBudgetCatIds.has(cat.id)) expandedBudgetCatIds.delete(cat.id);
+      else expandedBudgetCatIds.add(cat.id);
+      renderBudgetTab();
+    };
+  });
+
+  document.querySelectorAll('[data-sub-quick-edit-c]').forEach(el => {
+    el.onclick = () => {
+      const cIdx = Number(el.dataset.subQuickEditC);
+      const subId = el.dataset.subQuickEditId || null;
+      openBudgetCategoryModal(cIdx, subId);
+    };
+  });
+
+  document.querySelectorAll('[data-cat-open]').forEach(el => {
+    el.onclick = () => {
+      const cIdx = Number(el.dataset.catOpen);
+      openBudgetCategoryModal(cIdx);
+    };
+  });
+
+  document.querySelectorAll('[data-cat-del]').forEach(btn => {
+    btn.onclick = () => {
+      const cIdx = Number(btn.dataset.catDel);
+      if (financeState.categories.length <= 1) return;
+      const cName = financeState.categories[cIdx]?.name || 'Concepto';
+      const cId = financeState.categories[cIdx]?.id;
+      const subCount = Array.isArray(financeState.categories[cIdx]?.subItems) ? financeState.categories[cIdx].subItems.length : 0;
+      showConfirmDialog({
+        title: '¿Eliminar concepto?',
+        message: `Se eliminará la fila «${cName}»${subCount ? ` y sus ${subCount} subítem(s)` : ''} del presupuesto. Podrás revertirlo con Deshacer.`,
+        confirmLabel: 'Eliminar',
+        onConfirm: () => {
+          commitPendingTypingSnapshot();
+          pushUndoSnapshot(financeState);
+          if (cId) expandedBudgetCatIds.delete(cId);
+          financeState.categories.splice(cIdx, 1);
+          saveFinanceState();
+          renderBudgetTab();
+          showToast(`Concepto "${cName}" eliminado`);
+        }
+      });
+    };
+  });
+
+  document.querySelectorAll('[data-cell-c]').forEach(inp => {
+    inp.oninput = e => {
+      const cIdx = Number(e.target.dataset.cellC);
+      const mIdx = Number(e.target.dataset.cellM);
+      beginTypingSnapshot(financeState);
+      financeState.categories[cIdx].values[mIdx] = clamp(parseNum(e.target.value), 0, 1e6);
+      saveFinanceState();
+      refreshBudgetLiveTotals();
+    };
+  });
+}
+
+function openRenameBudgetMonthModal(mIdx) {
+  if (mIdx < 0 || mIdx >= financeState.months.length) return;
+  const current = String(financeState.months[mIdx] || '');
+  const root = document.getElementById('modal-root');
+  root.innerHTML = `
+    <div class="modal-backdrop" id="rename-month-backdrop">
+      <div class="modal-card" role="dialog" aria-modal="true" style="max-width:380px">
+        <div class="modal-title">Renombrar mes</div>
+        <input class="input" id="rename-month-input" type="text" maxlength="40" value="${esc(current)}" placeholder="Ej. Febrero" style="width:100%" />
+        <div class="modal-actions">
+          <button class="btn btn-ghost" id="rename-month-cancel" type="button">Cancelar</button>
+          <button class="btn btn-primary" id="rename-month-save" type="button">Guardar</button>
+        </div>
+      </div>
+    </div>
+  `;
+  const inp = document.getElementById('rename-month-input');
+  const save = () => {
+    const next = inp.value.trim().slice(0, 40);
+    if (!next) { inp.focus(); return; }
+    commitPendingTypingSnapshot();
+    pushUndoSnapshot(financeState);
+    financeState.months[mIdx] = next;
+    saveFinanceState();
+    closeModal();
+    renderBudgetTab();
+    renderSummaryStrip();
+    showToast(`Mes renombrado a "${next}"`);
+  };
+  document.getElementById('rename-month-cancel').onclick = closeModal;
+  document.getElementById('rename-month-backdrop').onclick = e => { if (e.target.id === 'rename-month-backdrop') closeModal(); };
+  document.getElementById('rename-month-save').onclick = save;
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); save(); }
+    else if (e.key === 'Escape') { closeModal(); }
+  });
+  setTimeout(() => { inp.focus(); inp.select(); }, 20);
+}
+

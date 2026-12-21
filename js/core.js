@@ -1,0 +1,1605 @@
+// =========================================================
+// CONSTANTS & STORAGE KEYS
+// =========================================================
+const KEYS = {
+  CURRENT: 'finanzas_app_state_v2',
+  CURRENT_PENDING: 'finanzas_app_state_pending_v1',
+  COLLECTION_PENDING: 'finanzas_collection_pending_v1',
+  BASE: 'finanzas_app_base_v2',
+  PAYSLIPS: 'finanzas_payslips_v2',
+  PAYSLIP_BREAKDOWNS: 'finanzas_payslip_breakdowns_v2',
+  AI_AUDIT: 'finanzas_ai_audit_v2',
+  IRPF_RULES: 'finanzas_irpf_rules_v2',
+  CUSTOMIZATION: 'finanzas_customization_v2',
+  UI_PREFS: 'finanzas_ui_prefs_v2',
+  APPEARANCE_PENDING: 'finanzas_appearance_pending_v1',
+  SIMULATOR: 'finanzas_simulator_v1',
+  DEBTS: 'finanzas_debts_v1',
+  SAVINGS: 'finanzas_savings_v1',
+  LOANS: 'finanzas_loans_v1',
+  CALENDAR: 'finanzas_calendar_v1',
+  CALENDAR_PENDING: 'finanzas_calendar_pending_v1',
+  AUTH_HINT: 'finanzas_auth_hint_v1',
+  GUEST_CURRENT: 'finanzas_guest_state_v1',
+  GUEST_DEBTS: 'finanzas_guest_debts_v1',
+  GUEST_SAVINGS: 'finanzas_guest_savings_v1',
+  GUEST_PAYSLIPS: 'finanzas_guest_payslips_v1',
+  GUEST_PAYSLIP_BREAKDOWNS: 'finanzas_guest_payslip_breakdowns_v1',
+  GUEST_SIMULATOR: 'finanzas_guest_simulator_v1',
+  GUEST_AI_AUDIT: 'finanzas_guest_ai_audit_v1',
+  GUEST_LOANS: 'finanzas_guest_loans_v1',
+  GUEST_CALENDAR: 'finanzas_guest_calendar_v1',
+  SALARY_PROFILES: 'finanzas_salary_profiles_v1',
+  GUEST_SALARY_PROFILES: 'finanzas_guest_salary_profiles_v1',
+  LEGACY_CURRENT: 'finanzas_personales_current_v1',
+  LEGACY_BASE: 'finanzas_personales_base_v1'
+};
+
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDr72qsSUQO0tOjiNOMCsB3gVca__cSY5U",
+  authDomain: "gen-lang-client-0615511421.firebaseapp.com",
+  projectId: "gen-lang-client-0615511421",
+  storageBucket: "gen-lang-client-0615511421.firebasestorage.app",
+  messagingSenderId: "614288997725",
+  appId: "1:614288997725:android:196e7bfa85b7d5fffb7cb4"
+};
+const FIRESTORE_DATABASE_ID = "ai-studio-android-finanzas-7fd30b20-7420-4b77-b3fe-c6d780ff8d7e";
+const GEMINI_MODEL = "gemini-3.5-flash-lite";
+
+const MONTH_SUGGESTIONS = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+];
+
+const PALETTES = {
+  INDIGO_EMERALD: {
+    label: 'Índigo y Esmeralda',
+    light: { primary: '#4F46E5', primaryHover: '#4338CA', tint: '#EEF2FF', border: '#C7D2FE', pageBg: '#F4F6F9', secondary: '#059669', secondaryBg: '#ECFDF5', secondaryBorder: '#A7F3D0' },
+    dark: { primary: '#818CF8', tint: '#1E1B4B', border: '#4338CA', secondary: '#34D399' }
+  },
+  OCEAN_BLUE: {
+    label: 'Océano y Cian',
+    light: { primary: '#0284C7', primaryHover: '#0369A1', tint: '#E0F2FE', border: '#BAE6FD', pageBg: '#F0F9FF', secondary: '#0D9488', secondaryBg: '#CCFBF1', secondaryBorder: '#99F6E4' },
+    dark: { primary: '#38BDF8', tint: '#0C4A6E', border: '#0369A1', secondary: '#2DD4BF' }
+  },
+  FOREST_MINT: {
+    label: 'Bosque y Menta',
+    light: { primary: '#15803D', primaryHover: '#166534', tint: '#DCFCE7', border: '#BBF7D0', pageBg: '#F2FBF5', secondary: '#0F766E', secondaryBg: '#CCFBF1', secondaryBorder: '#99F6E4' },
+    dark: { primary: '#4ADE80', tint: '#14532D', border: '#166534', secondary: '#2DD4BF' }
+  },
+  VIOLET_BERRY: {
+    label: 'Violeta y Fucsia',
+    light: { primary: '#7E22CE', primaryHover: '#6B21A8', tint: '#F3E8FF', border: '#E9D5FF', pageBg: '#FAF5FF', secondary: '#DB2777', secondaryBg: '#FCE7F3', secondaryBorder: '#FBCFE8' },
+    dark: { primary: '#C084FC', tint: '#3B0764', border: '#6B21A8', secondary: '#F472B6' }
+  },
+  AMBER_TERRACOTTA: {
+    label: 'Ámbar y Terracota',
+    light: { primary: '#D97706', primaryHover: '#B45309', tint: '#FEF3C7', border: '#FDE68A', pageBg: '#FFFBEB', secondary: '#0F766E', secondaryBg: '#CCFBF1', secondaryBorder: '#99F6E4' },
+    dark: { primary: '#FBBF24', tint: '#451A03', border: '#B45309', secondary: '#2DD4BF' }
+  },
+  SLATE_MONO: {
+    label: 'Grafito Clásico',
+    light: { primary: '#334155', primaryHover: '#1E293B', tint: '#E2E8F0', border: '#CBD5E1', pageBg: '#F4F6F9', secondary: '#0F766E', secondaryBg: '#CCFBF1', secondaryBorder: '#99F6E4' },
+    dark: { primary: '#CBD5E1', tint: '#1E293B', border: '#334155', secondary: '#5EEAD4' }
+  },
+  CRIMSON_GOLD: {
+    label: 'Carmesí y Dorado',
+    light: { primary: '#BE123C', primaryHover: '#9F1239', tint: '#FFE4E6', border: '#FECDD3', pageBg: '#FFF1F2', secondary: '#D97706', secondaryBg: '#FEF3C7', secondaryBorder: '#FDE68A' },
+    dark: { primary: '#FB7185', tint: '#4C0519', border: '#9F1239', secondary: '#FBBF24' }
+  },
+  TEAL_CORAL: {
+    label: 'Turquesa y Coral',
+    light: { primary: '#0F766E', primaryHover: '#115E59', tint: '#CCFBF1', border: '#99F6E4', pageBg: '#F0FDFA', secondary: '#F43F5E', secondaryBg: '#FFE4E6', secondaryBorder: '#FECDD3' },
+    dark: { primary: '#2DD4BF', tint: '#134E4A', border: '#115E59', secondary: '#FB7185' }
+  },
+  ROSE_COPPER: {
+    label: 'Rosa y Cobre',
+    light: { primary: '#BE185D', primaryHover: '#9D174D', tint: '#FCE7F3', border: '#FBCFE8', pageBg: '#FFF1F2', secondary: '#C2410C', secondaryBg: '#FFEDD5', secondaryBorder: '#FED7AA' },
+    dark: { primary: '#F472B6', tint: '#500724', border: '#9D174D', secondary: '#FB923C' }
+  },
+  SUNSET_PURPLE: {
+    label: 'Atardecer Neón',
+    light: { primary: '#7E22CE', primaryHover: '#6B21A8', tint: '#F3E8FF', border: '#E9D5FF', pageBg: '#FAF5FF', secondary: '#EA580C', secondaryBg: '#FFEDD5', secondaryBorder: '#FED7AA' },
+    dark: { primary: '#C084FC', tint: '#3B0764', border: '#6B21A8', secondary: '#FB923C' }
+  },
+  CYAN_LIME: {
+    label: 'Cian y Lima',
+    light: { primary: '#0284C7', primaryHover: '#0369A1', tint: '#E0F2FE', border: '#BAE6FD', pageBg: '#F0F9FF', secondary: '#65A30D', secondaryBg: '#ECFCCB', secondaryBorder: '#D9F99D' },
+    dark: { primary: '#38BDF8', tint: '#0C4A6E', border: '#0369A1', secondary: '#A3E635' }
+  },
+  MIDNIGHT_ELECTRIC: {
+    label: 'Medianoche Eléctrico',
+    light: { primary: '#1D4ED8', primaryHover: '#1E40AF', tint: '#DBEAFE', border: '#BFDBFE', pageBg: '#EFF6FF', secondary: '#06B6D4', secondaryBg: '#CFFAFE', secondaryBorder: '#A5F3FC' },
+    dark: { primary: '#60A5FA', tint: '#1E3A8A', border: '#1E40AF', secondary: '#22D3EE' }
+  }
+};
+
+const CURATED_BUTTON_COLORS = [
+  { hex: '#4F46E5', name: 'Índigo Real' },
+  { hex: '#2563EB', name: 'Azul Eléctrico' },
+  { hex: '#0284C7', name: 'Azul Océano' },
+  { hex: '#0891B2', name: 'Cian Vivo' },
+  { hex: '#0D9488', name: 'Turquesa' },
+  { hex: '#059669', name: 'Esmeralda' },
+  { hex: '#16A34A', name: 'Verde Jade' },
+  { hex: '#65A30D', name: 'Lima Ácida' },
+  { hex: '#CA8A04', name: 'Dorado Intenso' },
+  { hex: '#D97706', name: 'Ámbar Cálido' },
+  { hex: '#EA580C', name: 'Naranja Fuego' },
+  { hex: '#DC2626', name: 'Rojo Carmesí' },
+  { hex: '#E11D48', name: 'Rosa Rubí' },
+  { hex: '#DB2777', name: 'Fucsia Neón' },
+  { hex: '#9333EA', name: 'Violeta Brillante' },
+  { hex: '#7C3AED', name: 'Púrpura Profundo' },
+  { hex: '#475569', name: 'Grafito Pizarra' },
+  { hex: '#0F172A', name: 'Obsidiana Noche' },
+  { hex: '#78350F', name: 'Bronce Café' },
+  { hex: '#BE185D', name: 'Magenta Oscuro' }
+];
+
+const ALL_TABS = [
+  { key: 'RESUMEN', label: 'Inicio', desc: 'Resumen del mes y gráficos principales' },
+  { key: 'SUELDO', label: 'Sueldo', desc: 'Ingresos netos, deducciones e IRPF' },
+  { key: 'PRESUPUESTO', label: 'Presupuesto', desc: 'Presupuesto mensual por categoría' },
+  { key: 'AHORROS', label: 'Ahorros', desc: 'Metas, huchas y fondo de emergencia' },
+  { key: 'DEUDAS', label: 'Deudas', desc: 'Seguimiento de préstamos y cuotas' },
+  { key: 'NOMINAS', label: 'Nóminas', desc: 'Historial de recibos y análisis IA' },
+  { key: 'SIMULADOR', label: 'Simulador', desc: 'Comparar subidas u ofertas' },
+  { key: 'CALENDARIO', label: 'Calendario', desc: 'Días trabajados, vacaciones, festivos y notas' }
+];
+
+const COMPACT_COLOR_SWATCHES = [
+  { hex: '#4F46E5', name: 'Índigo' },
+  { hex: '#0284C7', name: 'Azul Océano' },
+  { hex: '#0D9488', name: 'Turquesa' },
+  { hex: '#059669', name: 'Esmeralda' },
+  { hex: '#65A30D', name: 'Lima' },
+  { hex: '#D97706', name: 'Ámbar' },
+  { hex: '#EA580C', name: 'Naranja' },
+  { hex: '#E11D48', name: 'Rubí' },
+  { hex: '#9333EA', name: 'Violeta' },
+  { hex: '#0F172A', name: 'Obsidiana' },
+  { hex: '#FFFFFF', name: 'Blanco' }
+];
+
+const VECTOR_ICONS = {
+  WALLET: { label: 'Cartera', path: 'M21 18v1c0 1.1-.9 2-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14c1.1 0 2 .9 2 2v1h-9a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z' },
+  SAVINGS: { label: 'Ahorro', path: 'M19.83 7.5l-2.27-2.27c.07-.42.18-.81.32-1.15.23-.52-.15-1.08-.72-1.08H17c-1.1 0-2 .9-2 2H9c-3.87 0-7 3.13-7 7 0 2.09.92 3.97 2.38 5.25L4 19h3l.56-1.13c.79.23 1.62.36 2.44.36h4c.82 0 1.65-.13 2.44-.36L17 19h3l-.38-1.75c.86-.75 1.53-1.71 1.92-2.75H22v-4h-1.36c-.18-1.12-.52-2.13-.81-3zM15 11.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z' },
+  TRENDING: { label: 'Crecimiento', path: 'M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z' },
+  BANK: { label: 'Banco', path: 'M4 10v7h3v-7H4zm6 0v7h3v-7h-3zM2 22h19v-3H2v3zm14-12v7h3v-7h-3zm-4.5-9L2 6v2h19V6l-9.5-5z' },
+  PAYMENTS: { label: 'Pagos', path: 'M19 14V6c0-1.1-.9-2-2-2H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zm-9-1c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm13-6v11c0 1.1-.9 2-2 2H4v-2h17V7h2z' },
+  GRAPH: { label: 'Gráfico', path: 'M11 2v20c-5.07-.5-9-4.79-9-10s3.93-9.5 9-10zm2.03 0v8.99H22c-.47-4.74-4.24-8.52-8.97-8.99zm0 11.01V22c4.74-.47 8.5-4.25 8.97-8.99h-8.97z' }
+};
+
+// =========================================================
+// DEFAULTS & MODELS
+// =========================================================
+function clone(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function uid(prefix = 'id') {
+  return `${prefix}_${Math.random().toString(36).slice(2, 10)}_${Date.now().toString(36)}`;
+}
+
+function originalFinanceState() {
+  return {
+    incomeMode: 'solo',
+    baremoGeneral: 0,
+    earnings: [
+      { id: 'earn_0', name: 'Adicional', type: 'fixed', amount: 0, quantity: 0, rate: 0 },
+      { id: 'earn_1', name: 'Monto fijo', type: 'fixed', amount: 0, quantity: 0, rate: 0 },
+      { id: 'earn_2', name: 'Nocturnidad', type: 'quantity_rate', amount: 0, quantity: 0, rate: 0 },
+      { id: 'earn_3', name: 'Festivos', type: 'quantity_rate', amount: 0, quantity: 0, rate: 0 },
+      { id: 'earn_4', name: 'Incentivos', type: 'fixed', amount: 0, quantity: 0, rate: 0 }
+    ],
+    deductions: [
+      { id: 'ded_0', name: 'IRPF', type: 'percentage', value: 0 },
+      { id: 'ded_1', name: 'Contingencias comunes', type: 'percentage', value: 0 },
+      { id: 'ded_2', name: 'Desempleo', type: 'percentage', value: 0 },
+      { id: 'ded_3', name: 'Formación profesional', type: 'percentage', value: 0 }
+    ],
+    partnerSalaries: [],
+    months: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo'],
+    categories: [
+      { id: 'cat_0', name: 'Servicios', values: [0, 0, 0, 0, 0] },
+      { id: 'cat_1', name: 'Alquiler', values: [0, 0, 0, 0, 0] },
+      { id: 'cat_2', name: 'Comida', values: [0, 0, 0, 0, 0] },
+      { id: 'cat_3', name: 'Ahorro', values: [0, 0, 0, 0, 0] }
+    ]
+  };
+}
+
+const VALID_SIM_ITEM_MODES = ['annual', 'monthly', 'qty_monthly', 'qty_annual', 'baremo_ratio', 'extra_prorrateada'];
+const VALID_SIM_ITEM_ROLES = ['none', 'anticipo', 'complemento'];
+
+function defaultSimulatorItem(partial = {}) {
+  const mode = VALID_SIM_ITEM_MODES.includes(partial.mode) ? partial.mode : 'annual';
+  const simRole = VALID_SIM_ITEM_ROLES.includes(partial.simRole) ? partial.simRole : 'none';
+  return {
+    id: String(partial.id || uid('simi')).slice(0, 80),
+    name: String(partial.name || 'Concepto').slice(0, 60),
+    kind: partial.kind === 'variable' ? 'variable' : 'fixed',
+    mode,
+    simRole,
+    amount: clamp(round2(Number(partial.amount) || 0), 0, 1e7),
+    periods: Number(partial.periods) === 14 ? 14 : 12,
+    quantity: clamp(round2(Number(partial.quantity) || 0), 0, 10000),
+    rate: clamp(round2(Number(partial.rate) || 0), 0, 1e6),
+    baremo: clamp(round4(Number(partial.baremo) || 0), 0, 1e6)
+  };
+}
+
+function inferSimItemRoleByName(name, mode = '') {
+  const s = String(name || '').trim();
+  if (!s || mode === 'extra_prorrateada') return 'none';
+  if (/extra\s*prorrat|paga\s*extra\s*prorrat|prorrat.*extra/i.test(s)) return 'none';
+  if (/anticipo\s*laboral|\banticipo\b|salario\s*base|sueldo\s*base|\bbase\b/i.test(s)) return 'anticipo';
+  if (/complemento|plus\s*fijo|antig[uü]edad/i.test(s)) return 'complemento';
+  return 'none';
+}
+
+function getSimulatorItemMonthlyBase(item) {
+  if (!item) return 0;
+  if (item.mode === 'monthly') return round2(Number(item.amount) || 0);
+  if (item.mode === 'qty_monthly') return round2((Number(item.quantity) || 0) * (Number(item.rate) || 0));
+  if (item.mode === 'qty_annual') return round2(((Number(item.quantity) || 0) * (Number(item.rate) || 0)) / 12);
+  if (item.mode === 'annual') {
+    const p = item.periods === 14 ? 14 : 12;
+    return round2((Number(item.amount) || 0) / p);
+  }
+  return 0;
+}
+
+function resolveSimulatorSideContext(items, baremoGeneralRaw = 0) {
+  const list = Array.isArray(items) ? items : [];
+  const baremoGeneral = clamp(round4(Number(baremoGeneralRaw) || 0), 0, 1e6);
+
+  const explicitAnticipo = list.filter(it => it && it.simRole === 'anticipo' && it.mode !== 'extra_prorrateada' && it.mode !== 'baremo_ratio');
+  const anticipoItems = explicitAnticipo.length > 0
+    ? explicitAnticipo
+    : list.filter(it => it && it.kind !== 'variable' && it.mode !== 'extra_prorrateada' && it.mode !== 'baremo_ratio' && inferSimItemRoleByName(it.name, it.mode) === 'anticipo');
+
+  const anticipoIds = new Set(anticipoItems.map(it => it.id));
+  const anticipo = round2(anticipoItems.reduce((sum, it) => sum + getSimulatorItemMonthlyBase(it), 0));
+
+  const explicitComp = list.filter(it => it && it.simRole === 'complemento' && it.mode !== 'extra_prorrateada' && !anticipoIds.has(it.id));
+  const compItems = explicitComp.length > 0
+    ? explicitComp
+    : list.filter(it => it && it.kind !== 'variable' && it.mode !== 'extra_prorrateada' && !anticipoIds.has(it.id) && inferSimItemRoleByName(it.name, it.mode) === 'complemento');
+
+  const compIds = new Set(compItems.map(it => it.id));
+  const complementos = round2(compItems.reduce((sum, it) => {
+    if (it.mode === 'baremo_ratio') {
+      return sum + (baremoGeneral > 0 && (Number(it.baremo) || 0) > 0 ? round2(anticipo * ((Number(it.baremo) || 0) / baremoGeneral)) : 0);
+    }
+    return sum + getSimulatorItemMonthlyBase(it);
+  }, 0));
+
+  return {
+    baremoGeneral,
+    anticipo,
+    complementos,
+    anticipoIds,
+    compIds,
+    anticipoCount: anticipoItems.length,
+    complementosCount: compItems.length
+  };
+}
+
+function computeSimulatorItemMonthly(item, ctx = null) {
+  if (!item) return 0;
+  if (item.mode === 'baremo_ratio') {
+    if (!ctx || ctx.baremoGeneral <= 0 || (Number(item.baremo) || 0) <= 0 || ctx.anticipo <= 0) return 0;
+    return round2(ctx.anticipo * ((Number(item.baremo) || 0) / ctx.baremoGeneral));
+  }
+  if (item.mode === 'extra_prorrateada') {
+    if (!ctx) return 0;
+    return round2((ctx.anticipo + ctx.complementos) / 4);
+  }
+  return getSimulatorItemMonthlyBase(item);
+}
+
+function computeSimulatorItemAnnual(item, ctx = null) {
+  if (!item) return 0;
+  if (item.mode === 'baremo_ratio') {
+    return round2(computeSimulatorItemMonthly(item, ctx) * (item.periods === 14 ? 14 : 12));
+  }
+  if (item.mode === 'extra_prorrateada') {
+    return round2(computeSimulatorItemMonthly(item, ctx) * 12);
+  }
+  if (item.mode === 'monthly') {
+    return round2((Number(item.amount) || 0) * (item.periods === 14 ? 14 : 12));
+  }
+  if (item.mode === 'qty_monthly') {
+    return round2((Number(item.quantity) || 0) * (Number(item.rate) || 0) * 12);
+  }
+  if (item.mode === 'qty_annual') {
+    return round2((Number(item.quantity) || 0) * (Number(item.rate) || 0));
+  }
+  return round2(Number(item.amount) || 0);
+}
+
+function computeSimulatorBreakdownTotals(items, baremoGeneral = 0) {
+  const list = Array.isArray(items) ? items : [];
+  const ctx = resolveSimulatorSideContext(list, baremoGeneral);
+  let fixed = 0;
+  let variable = 0;
+  list.forEach(it => {
+    const val = computeSimulatorItemAnnual(it, ctx);
+    if (it.kind === 'variable') variable = round2(variable + val);
+    else fixed = round2(fixed + val);
+  });
+  return {
+    fixed,
+    variable,
+    total: round2(fixed + variable),
+    ctx
+  };
+}
+
+function defaultSimulatorState() {
+  return {
+    currentGrossAnnual: 0,
+    currentPeriods: 12,
+    currentSsPct: 6.5,
+    currentIrpfMode: 'auto',
+    currentIrpfManualPct: 0,
+    currentUseBreakdown: false,
+    currentBaremoGeneral: 0,
+    currentItems: [],
+    offerGrossAnnual: 0,
+    offerBonusAnnual: 0,
+    offerPeriods: 12,
+    offerSsPct: 6.5,
+    offerIrpfMode: 'auto',
+    offerIrpfManualPct: 0,
+    offerUseBreakdown: false,
+    offerBaremoGeneral: 0,
+    offerScaleBaseWithBaremo: true,
+    offerItems: []
+  };
+}
+
+function normalizeSimulatorState(raw) {
+  const base = defaultSimulatorState();
+  const merged = raw && typeof raw === 'object' ? { ...base, ...raw } : base;
+  merged.currentBaremoGeneral = clamp(round4(Number(merged.currentBaremoGeneral) || 0), 0, 1e6);
+  merged.offerBaremoGeneral = clamp(round4(Number(merged.offerBaremoGeneral) || 0), 0, 1e6);
+  merged.offerScaleBaseWithBaremo = merged.offerScaleBaseWithBaremo !== false;
+  merged.currentItems = Array.isArray(merged.currentItems)
+    ? merged.currentItems.map(it => defaultSimulatorItem(it))
+    : [];
+  merged.offerItems = Array.isArray(merged.offerItems)
+    ? merged.offerItems.map(it => defaultSimulatorItem(it))
+    : [];
+  merged.currentUseBreakdown = Boolean(merged.currentUseBreakdown && merged.currentItems.length >= 0);
+  merged.offerUseBreakdown = Boolean(merged.offerUseBreakdown && merged.offerItems.length >= 0);
+  if (merged.currentUseBreakdown) {
+    merged.currentGrossAnnual = computeSimulatorBreakdownTotals(merged.currentItems, merged.currentBaremoGeneral).total;
+  }
+  if (merged.offerUseBreakdown) {
+    merged.offerGrossAnnual = computeSimulatorBreakdownTotals(merged.offerItems, merged.offerBaremoGeneral).total;
+  }
+  return merged;
+}
+
+function defaultIrpfTaxRules() {
+  const currentYear = Math.max(2025, new Date().getFullYear());
+  return {
+    taxYear: currentYear,
+    lastUpdatedLabel: 'Base general integrada',
+    sourceSummary: 'Escala general combinada estatal + autonómica de referencia (LIRPF)',
+    onePayerThresholdEuro: 22000.0,
+    multiPayerThresholdEuro: 15876.0,
+    generalDeductibleExpenseEuro: 2000.0,
+    personalMinimumEuro: 5550.0,
+    art20MaxIncomeFullEuro: 14852.0,
+    art20MaxIncomeZeroEuro: 19747.5,
+    art20MaxReductionEuro: 7302.0,
+    art20Slope: 1.4917,
+    brackets: [
+      { upToEuro: 12450.0, ratePercent: 19.0 },
+      { upToEuro: 20200.0, ratePercent: 24.0 },
+      { upToEuro: 35200.0, ratePercent: 30.0 },
+      { upToEuro: 60000.0, ratePercent: 37.0 },
+      { upToEuro: 300000.0, ratePercent: 45.0 },
+      { upToEuro: null, ratePercent: 47.0 }
+    ],
+    sourceDomains: [],
+    isSyncedFromLegislation: false
+  };
+}
+
+function defaultCustomization() {
+  return {
+    themeMode: 'SYSTEM',
+    palette: 'INDIGO_EMERALD',
+    customButtonColorHex: null,
+    customPositiveColorHex: null,
+    customNegativeColorHex: null,
+    customNumberColorHex: null,
+    customTextColorHex: null,
+    customCardColorHex: null,
+    customPageBgColorHex: null,
+    customAccentColorHex: null,
+    backgroundMode: 'SOLID',
+    wallpaperDataUrl: null,
+    wallpaperSourceUrl: '',
+    wallpaperOverlayAlpha: 0.38,
+    appIconMode: 'EURO_MONOGRAM',
+    vectorIcon: 'WALLET',
+    iconShape: 'ROUNDED',
+    customIconDataUrl: null,
+    customIconSourceUrl: '',
+    geminiApiKey: ''
+  };
+}
+
+function defaultUiPrefs() {
+  return {
+    activeTab: 'RESUMEN',
+    startupTab: 'RESUMEN',
+    homeTabMigrated: true,
+    hiddenTabs: {},
+    earningsExpanded: false,
+    deductionsExpanded: false,
+    partnersExpanded: false,
+    payslipsExpanded: false,
+    payslipAveragesExpanded: true,
+    expandedPayslipIds: {},
+    showBrackets: false,
+    payersMode: 'ONE_PAYER',
+    annualPeriodsOverride: null,
+    expandedEarningIds: {},
+    expandedDebtIds: {},
+    debtsExpanded: true,
+    debtSortMode: 'FINISH',
+    savingsFilter: 'ALL',
+    savingsSortMode: 'PRIORITY',
+    savingsGoalsExpanded: true,
+    expandedSavingsIds: {},
+    summaryStripCollapsed: false,
+    simCurAdvExpanded: false,
+    simOffAdvExpanded: false,
+    simCurBreakdownExpanded: false,
+    simOffBreakdownExpanded: false,
+    budgetViewMode: 'FOCUS',
+    budgetFocusMonthIdx: 0,
+    mobileLedgersExpanded: {},
+    privacyMode: false,
+    calSyncEnabled: false,
+    calSyncStart: '',
+    calSyncEnd: '',
+    calSyncExpanded: false
+  };
+}
+
+function defaultCalendarTags() {
+  return [
+    { id: 'tag_worked', name: 'Trabajado', color: '#059669', emoji: '💼' },
+    { id: 'tag_vacation', name: 'Vacaciones', color: '#0284C7', emoji: '🏖️' },
+    { id: 'tag_holiday', name: 'Festivo', color: '#E11D48', emoji: '🎉' },
+    { id: 'tag_off', name: 'Libre / Descanso', color: '#0D9488', emoji: '🛋️' },
+    { id: 'tag_medical', name: 'Médico / Baja', color: '#D97706', emoji: '🩺' },
+    { id: 'tag_overtime', name: 'Horas extra', color: '#7C3AED', emoji: '⚡' }
+  ];
+}
+
+function defaultCalendarState() {
+  return {
+    tags: defaultCalendarTags(),
+    days: {}
+  };
+}
+
+function normalizeHex6(raw, fallback = '#4F46E5') {
+  const s = String(raw || '').trim().toUpperCase();
+  if (/^#[0-9A-F]{6}$/.test(s)) return s;
+  if (/^[0-9A-F]{6}$/.test(s)) return `#${s}`;
+  return fallback;
+}
+
+function normalizeCalendarTag(raw, idx = 0) {
+  if (!raw || typeof raw !== 'object') return null;
+  const safeId = String(raw.id || `tag_${idx}_${uid('t')}`).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40);
+  const safeName = String(raw.name || '').trim().slice(0, 40);
+  if (!safeId || !safeName) return null;
+  return {
+    id: safeId,
+    name: safeName,
+    color: normalizeHex6(raw.color, '#4F46E5'),
+    emoji: String(raw.emoji || '').trim().slice(0, 12)
+  };
+}
+
+function normalizeCalendarDay(raw, validTagIds = null) {
+  if (!raw || typeof raw !== 'object') return null;
+  let tagIds = Array.isArray(raw.tagIds)
+    ? raw.tagIds.map(x => String(x || '').trim().slice(0, 40)).filter(Boolean)
+    : [];
+  tagIds = Array.from(new Set(tagIds));
+  if (validTagIds instanceof Set) {
+    tagIds = tagIds.filter(id => validTagIds.has(id));
+  }
+  tagIds = tagIds.slice(0, 12);
+  const colorRaw = String(raw.color || '').trim();
+  const color = /^#[0-9A-Fa-f]{6}$/.test(colorRaw) ? colorRaw.toUpperCase() : '';
+  const note = String(raw.note || '').trim().slice(0, 280);
+  if (tagIds.length === 0 && !color && !note) return null;
+  const out = { tagIds };
+  if (color) out.color = color;
+  if (note) out.note = note;
+  return out;
+}
+
+function normalizeCalendarState(raw) {
+  if (!raw || typeof raw !== 'object') return defaultCalendarState();
+  const rawTags = Array.isArray(raw.tags) ? raw.tags : [];
+  const seenTagIds = new Set();
+  const tags = [];
+  rawTags.slice(0, 40).forEach((t, idx) => {
+    const norm = normalizeCalendarTag(t, idx);
+    if (norm && !seenTagIds.has(norm.id)) {
+      seenTagIds.add(norm.id);
+      tags.push(norm);
+    }
+  });
+  const finalTags = tags.length > 0 ? tags : (Array.isArray(raw.tags) && raw.tags.length === 0 && raw.days && Object.keys(raw.days).length === 0 ? defaultCalendarTags() : (tags.length === 0 && raw.tags === undefined ? defaultCalendarTags() : []));
+  const validTagIds = new Set(finalTags.map(t => t.id));
+  const days = {};
+  if (raw.days && typeof raw.days === 'object' && !Array.isArray(raw.days)) {
+    const entries = Object.entries(raw.days).filter(([k]) => /^\d{4}-\d{2}-\d{2}$/.test(String(k)));
+    entries.sort((a, b) => a[0].localeCompare(b[0]));
+    for (const [dateKey, dayVal] of entries.slice(-2000)) {
+      const normDay = normalizeCalendarDay(dayVal, validTagIds);
+      if (normDay) days[dateKey] = normDay;
+    }
+  }
+  return { tags: finalTags, days };
+}
+
+function formatIsoDateLocal(year, monthIdx, dayNum) {
+  return `${String(year).padStart(4, '0')}-${String(monthIdx + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+}
+
+function todayIsoLocal() {
+  const d = new Date();
+  return formatIsoDateLocal(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+// =========================================================
+// STATE
+// =========================================================
+let financeState = originalFinanceState();
+let salaryProfiles = [];
+let activeSalaryProfileId = null;
+let payslips = [];
+let payslipBreakdowns = {};
+let taxRules = defaultIrpfTaxRules();
+let customization = defaultCustomization();
+let uiPrefs = defaultUiPrefs();
+let calendarState = defaultCalendarState();
+let calendarUiState = {
+  year: new Date().getFullYear(),
+  month: new Date().getMonth(),
+  brushMode: 'EDIT', // 'EDIT' | 'TAG' | 'ERASE' | 'MULTI'
+  brushTagId: null,
+  filterTagId: null,
+  toolsExpanded: false,
+  statsExpanded: false,
+  hoursExpanded: false,
+  listExpanded: false,
+  rangeStart: '',
+  rangeEnd: '',
+  hoursRangeStart: '',
+  hoursRangeEnd: '',
+  selectedDates: [],
+  multiTagId: null
+};
+let simulatorState = defaultSimulatorState();
+let editingSimItemKey = null;
+let debts = [];
+let debtCloudMeta = {};
+let debtCloudTimers = {};
+let lastDebtActionUndo = null;
+let savingsGoals = [];
+let savingsCloudMeta = {};
+let savingsCloudTimers = {};
+let lastSavingsUndo = null;
+let loanSimulations = [];
+let loanCloudMeta = {};
+let loanDraftState = {
+  isComparing: false,
+  offerA: { amount: 0, termMonths: 12, tinPct: 0, feeType: 'pct', feeValue: 0 },
+  offerB: { amount: 0, termMonths: 12, tinPct: 0, feeType: 'pct', feeValue: 0 },
+  activeAmortOffer: 'A',
+  amortExpanded: false,
+  rawA: { amount: '', termMonths: '12', tinPct: '', feeValue: '' },
+  rawB: { amount: '', termMonths: '12', tinPct: '', feeValue: '' }
+};
+let undoHistory = [];
+let pendingTypingSnapshot = null;
+let typingCommitTimer = null;
+
+let payslipAnalysisState = { status: 'idle', completed: 0, total: 0, error: '' };
+let aiAuditState = { status: 'idle', error: '', report: null };
+let aiLastExtraction = null;
+let showGeminiKeyPlain = false;
+let legislationSyncState = { status: 'idle', error: '' };
+let guestSessionActive = false;
+let hasEnteredAppOnce = false;
+let initialAuthCheckTimer = null;
+let customSheetTab = 'APPEARANCE';
+let activeColorRoleKey = null;
+const expandedBudgetCatIds = new Set();
+const initialUrlParams = new URLSearchParams(window.location.search);
+const launchShortcutTab = (initialUrlParams.get('tab') || '').trim().toUpperCase();
+const launchShortcutAction = (initialUrlParams.get('action') || '').trim().toLowerCase();
+let shortcutActionHandled = false;
+if (launchShortcutTab || launchShortcutAction) {
+  try { history.replaceState(null, '', window.location.pathname + window.location.hash); } catch (_) {}
+}
+
+// Per-section household sharing metadata (private data like calendar, appearance, Gemini key, simulator draft & local IRPF tables are never included)
+const SHAREABLE_SECTIONS = [
+  { key: 'finance', label: 'Sueldo y Presupuesto', desc: 'Configuración de ingresos, gastos y meses' },
+  { key: 'payslips', label: 'Nóminas', desc: 'Registros e importes de nóminas' },
+  { key: 'debts', label: 'Deudas', desc: 'Deudas, saldos y pagos mensuales' },
+  { key: 'savings', label: 'Ahorros', desc: 'Metas de ahorro y progreso' },
+  { key: 'loans', label: 'Simulaciones de préstamos', desc: 'Escenarios guardados de préstamos' }
+];
+
+function defaultSharedSections() {
+  return { finance: true, payslips: true, debts: true, savings: true, loans: true };
+}
+
+function normalizeSharedSections(raw) {
+  if (!raw || typeof raw !== 'object') return defaultSharedSections();
+  const out = {};
+  SHAREABLE_SECTIONS.forEach(sec => {
+    out[sec.key] = typeof raw[sec.key] === 'boolean' ? raw[sec.key] : true;
+  });
+  return out;
+}
+
+function getSharedSectionsSignature(raw) {
+  const norm = normalizeSharedSections(raw);
+  return SHAREABLE_SECTIONS.map(sec => (norm[sec.key] ? '1' : '0')).join('');
+}
+
+function countSharedSections(raw) {
+  const norm = normalizeSharedSections(raw);
+  return SHAREABLE_SECTIONS.reduce((acc, sec) => acc + (norm[sec.key] ? 1 : 0), 0);
+}
+
+function isSectionShared(sectionKey, sharedOverride = null) {
+  const map = sharedOverride !== null ? normalizeSharedSections(sharedOverride) : normalizeSharedSections(cloudState.sharedSections);
+  if (!Object.prototype.hasOwnProperty.call(map, sectionKey)) return false;
+  return Boolean(map[sectionKey]);
+}
+
+// Firebase runtime & sync state
+let fb = { ready: false, auth: null, db: null, fns: null };
+let cloudState = {
+  status: 'local',
+  user: null,
+  error: '',
+  currentExists: false,
+  baseExists: false,
+  householdCode: '',
+  sharedSections: defaultSharedSections(),
+  profileLoaded: false,
+  activeScope: null,
+  pendingTransitionMode: 'initial'
+};
+let profileUnsub = null;
+let appearanceUnsub = null;
+let calendarUnsub = null;
+let appearanceCloudTimer = null;
+let appearanceCloudExists = false;
+let appearanceCloudInFlight = false;
+let appearanceCloudErrorAt = 0;
+let calendarCloudTimer = null;
+let calendarCloudExists = false;
+let calendarCloudInFlight = false;
+let calendarCloudErrorAt = 0;
+let cloudUnsubs = [];
+let cloudSyncTimer = null;
+let suppressCloudPushUntil = 0;
+let scopeAttachGen = 0;
+let latestFinanceSaveRev = 0;
+let syncedFinanceSaveRev = 0;
+let currentCloudWriteInFlight = false;
+let currentCloudWriteQueued = false;
+let collectionsFlushInFlight = false;
+let lastFinanceCloudErrorAt = 0;
+let financeCloudErrorPermanent = false;
+let lastCollectionCloudErrorAt = 0;
+
+// =========================================================
+// NORMALIZATION & MATH
+// =========================================================
+function round2(n) {
+  if (!Number.isFinite(n)) return 0;
+  return Math.round(n * 100) / 100;
+}
+
+function round4(n) {
+  if (!Number.isFinite(n)) return 0;
+  return Math.round((Number(n) + Number.EPSILON) * 10000) / 10000;
+}
+
+function clamp(val, min, max) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return min;
+  return Math.min(max, Math.max(min, n));
+}
+
+function formatEuro(amount) {
+  const safe = Number.isFinite(amount) ? round2(amount) : 0;
+  const neg = safe < 0;
+  const fixed = Math.abs(safe).toFixed(2);
+  const [intRaw, dec] = fixed.split('.');
+  const intFormatted = intRaw.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return (neg ? '−' : '') + `${intFormatted},${dec} €`;
+}
+
+function formatBaremo(val) {
+  const n = clamp(round4(parseNum(val)), 0, 1e6);
+  if (Math.abs(n - Math.round(n)) < 0.0001) return String(Math.round(n));
+  return n.toFixed(4).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',');
+}
+
+function safeCssEscape(str) {
+  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+    return CSS.escape(str);
+  }
+  return String(str ?? '').replace(/["'\\]/g, '\\$&');
+}
+
+function formatSignedEuro(amount) {
+  const r = round2(amount);
+  if (r > 0) return `+${formatEuro(r)}`;
+  if (r < 0) return `−${formatEuro(Math.abs(r))}`;
+  return formatEuro(0);
+}
+
+function formatPercent(pct) {
+  const safe = Number.isFinite(pct) ? pct : 0;
+  return safe.toFixed(2).replace(/0+$/, '').replace(/\.$/, '.0').replace('.', ',');
+}
+
+function parseNum(raw) {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+  if (typeof raw !== 'string') return 0;
+  const cleaned = raw.trim().replace(',', '.');
+  const parsed = parseFloat(cleaned);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function syncCategoryFromSubItems(cat, numMonths) {
+  if (!cat || !Array.isArray(cat.subItems) || cat.subItems.length === 0) return;
+  const len = Number.isInteger(numMonths) && numMonths > 0 ? numMonths : (cat.values?.length || 0);
+  const rolled = new Array(len).fill(0);
+  cat.subItems.forEach(s => {
+    for (let m = 0; m < len; m++) {
+      rolled[m] = round2(rolled[m] + clamp(round2(parseNum(s?.values?.[m] ?? 0)), 0, 1e6));
+    }
+  });
+  cat.values = rolled.map(v => clamp(v, 0, 1e6));
+}
+
+const VALID_EARN_CALC_MODES = ['fixed', 'qty_rate', 'ref_op', 'formula'];
+const VALID_EARN_REF_OPS = ['mul', 'div', 'pct', 'add', 'sub'];
+const VALID_EARN_BAREMO_MODES = ['none', 'mul', 'ref'];
+const BAREMO_GENERAL_REF_ID = '__baremo_general__';
+const BAREMO_ITEM_REF_SUFFIX = '::baremo';
+
+function formatCalcQty(val) {
+  const n = clamp(round2(parseNum(val)), 0, 10000);
+  if (Math.abs(n - Math.round(n)) < 0.001) return String(Math.round(n));
+  return n.toFixed(2).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',');
+}
+
+function defaultEarningSubItem(partial = {}) {
+  const calcMode = VALID_EARN_CALC_MODES.includes(partial.calcMode) ? partial.calcMode : 'fixed';
+  const refOp = VALID_EARN_REF_OPS.includes(partial.refOp) ? partial.refOp : 'mul';
+  const baremoMode = VALID_EARN_BAREMO_MODES.includes(partial.baremoMode) ? partial.baremoMode : 'none';
+  return {
+    id: String(partial.id || uid('esub')).slice(0, 80),
+    name: String(partial.name ?? 'Ítem').slice(0, 60),
+    calcMode,
+    amount: clamp(round2(parseNum(partial.amount ?? 0)), 0, 1e6),
+    quantity: clamp(round2(parseNum(partial.quantity ?? 0)), 0, 10000),
+    rate: clamp(round2(parseNum(partial.rate ?? 0)), 0, 1e5),
+    refId: String(partial.refId || '').slice(0, 80),
+    refOp,
+    refVal: clamp(round2(parseNum(partial.refVal ?? 0)), -1e6, 1e6),
+    formula: String(partial.formula || '').slice(0, 200),
+    baremo: clamp(round4(parseNum(partial.baremo ?? 0)), 0, 1e6),
+    baremoMode
+  };
+}
+
+function evaluateEarningFormula(exprRaw, resolveRefFn) {
+  const expr = String(exprRaw || '').trim();
+  if (!expr) return { ok: false, value: 0, error: 'Escribe una fórmula' };
+
+  const tokens = [];
+  let i = 0;
+  while (i < expr.length) {
+    const ch = expr[i];
+    if (/\s/.test(ch)) {
+      i++;
+      continue;
+    }
+    if (ch === '[') {
+      const closeIdx = expr.indexOf(']', i + 1);
+      if (closeIdx < 0) return { ok: false, value: 0, error: 'Falta cerrar ]' };
+      const refName = expr.slice(i + 1, closeIdx).trim();
+      if (!refName) return { ok: false, value: 0, error: 'Referencia vacía []' };
+      const res = resolveRefFn ? resolveRefFn(refName) : { ok: false, error: `No existe [${refName}]` };
+      if (!res || !res.ok) return { ok: false, value: 0, error: res?.error || `No existe [${refName}]` };
+      tokens.push({ type: 'num', val: Number(res.value) || 0 });
+      i = closeIdx + 1;
+      continue;
+    }
+    if (/[0-9.,]/.test(ch)) {
+      let j = i;
+      let dotCount = 0;
+      while (j < expr.length && /[0-9.,]/.test(expr[j])) {
+        if (expr[j] === '.' || expr[j] === ',') dotCount++;
+        j++;
+      }
+      if (dotCount > 1) return { ok: false, value: 0, error: 'Número no válido' };
+      const numStr = expr.slice(i, j).replace(',', '.');
+      const numVal = parseFloat(numStr);
+      if (!Number.isFinite(numVal)) return { ok: false, value: 0, error: 'Número no válido' };
+      tokens.push({ type: 'num', val: numVal });
+      i = j;
+      continue;
+    }
+    const normOp = ch === '×' ? '*' : ch === '÷' ? '/' : ch === '−' ? '-' : ch;
+    if ('+-*/()%'.includes(normOp)) {
+      tokens.push({ type: 'op', val: normOp });
+      i++;
+      continue;
+    }
+    return { ok: false, value: 0, error: 'Usa [Nombre] para referenciar ítems' };
+  }
+
+  if (tokens.length === 0) return { ok: false, value: 0, error: 'Escribe una fórmula' };
+
+  let pos = 0;
+  let evalErr = '';
+  const peek = () => tokens[pos] || null;
+  const consume = () => tokens[pos++];
+
+  function parseExpr() {
+    let left = parseTerm();
+    while (!evalErr && peek() && peek().type === 'op' && (peek().val === '+' || peek().val === '-')) {
+      const op = consume().val;
+      const right = parseTerm();
+      left = op === '+' ? left + right : left - right;
+    }
+    return left;
+  }
+
+  function parseTerm() {
+    let left = parseUnary();
+    while (!evalErr && peek() && peek().type === 'op' && (peek().val === '*' || peek().val === '/')) {
+      const op = consume().val;
+      const right = parseUnary();
+      if (op === '/') {
+        if (Math.abs(right) < 1e-9) {
+          evalErr = 'División por 0';
+          return 0;
+        }
+        left = left / right;
+      } else {
+        left = left * right;
+      }
+    }
+    return left;
+  }
+
+  function parseUnary() {
+    if (peek() && peek().type === 'op' && (peek().val === '+' || peek().val === '-')) {
+      const op = consume().val;
+      const v = parseUnary();
+      return op === '-' ? -v : v;
+    }
+    return parsePostfix();
+  }
+
+  function parsePostfix() {
+    let val = parsePrimary();
+    while (!evalErr && peek() && peek().type === 'op' && peek().val === '%') {
+      consume();
+      val = val / 100;
+    }
+    return val;
+  }
+
+  function parsePrimary() {
+    const tok = peek();
+    if (!tok) {
+      evalErr = 'Fórmula incompleta';
+      return 0;
+    }
+    if (tok.type === 'num') {
+      consume();
+      return tok.val;
+    }
+    if (tok.type === 'op' && tok.val === '(') {
+      consume();
+      const inner = parseExpr();
+      if (!evalErr && (!peek() || peek().type !== 'op' || peek().val !== ')')) {
+        evalErr = 'Falta cerrar )';
+        return 0;
+      }
+      if (!evalErr) consume();
+      return inner;
+    }
+    evalErr = 'Fórmula incompleta';
+    return 0;
+  }
+
+  const rawVal = parseExpr();
+  if (evalErr) return { ok: false, value: 0, error: evalErr };
+  if (pos < tokens.length) return { ok: false, value: 0, error: 'Revisa los operadores' };
+  if (!Number.isFinite(rawVal)) return { ok: false, value: 0, error: 'Resultado no válido' };
+  return { ok: true, value: clamp(round2(rawVal), 0, 1e6), error: '' };
+}
+
+function resolveEarningsCalculations(earnings, baremoGeneralRaw = 0) {
+  const list = Array.isArray(earnings) ? earnings : [];
+  const baremoGeneral = clamp(round4(parseNum(baremoGeneralRaw)), 0, 1e6);
+  const nodeById = new Map();
+  const subsByParent = new Map();
+
+  list.forEach((earn, idx) => {
+    if (!earn) return;
+    const eId = String(earn.id || `earn_${idx}`);
+    nodeById.set(eId, { kind: 'earn', item: earn, id: eId, idx });
+    const subs = earn.type !== 'quantity_rate' && Array.isArray(earn.subItems) ? earn.subItems : [];
+    subsByParent.set(eId, subs);
+    subs.forEach((sub, sIdx) => {
+      if (!sub) return;
+      const sId = String(sub.id || `${eId}_sub_${sIdx}`);
+      nodeById.set(sId, { kind: 'sub', item: sub, parent: earn, parentId: eId, id: sId, sIdx });
+    });
+  });
+
+  const memo = new Map();
+  const visiting = new Set();
+
+  function findRefByName(refName, preferredParentId, selfItem = null) {
+    const needle = String(refName || '').trim().toLowerCase();
+    if (!needle) return null;
+    if (needle === 'baremo general') {
+      return { kind: 'scalar', value: baremoGeneral };
+    }
+    if (needle === 'baremo') {
+      const hasOwn = selfItem && VALID_EARN_BAREMO_MODES.includes(selfItem.baremoMode) && selfItem.baremoMode !== 'none';
+      const val = hasOwn ? clamp(round4(parseNum(selfItem.baremo ?? 0)), 0, 1e6) : baremoGeneral;
+      return { kind: 'scalar', value: val };
+    }
+    if (needle.endsWith('· baremo') || needle.endsWith(': baremo')) {
+      const baseNeedle = needle.replace(/\s*[·:]\s*baremo$/, '').trim();
+      if (baseNeedle) {
+        if (preferredParentId) {
+          const sibs = subsByParent.get(preferredParentId) || [];
+          for (const s of sibs) {
+            if (String(s.name || '').trim().toLowerCase() === baseNeedle && s.baremoMode && s.baremoMode !== 'none') {
+              return { kind: 'scalar', value: clamp(round4(parseNum(s.baremo ?? 0)), 0, 1e6) };
+            }
+          }
+        }
+        for (const [id, node] of nodeById.entries()) {
+          const itemName = String(node.item.name || '').trim().toLowerCase();
+          if (itemName === baseNeedle && node.item.baremoMode && node.item.baremoMode !== 'none') {
+            return { kind: 'scalar', value: clamp(round4(parseNum(node.item.baremo ?? 0)), 0, 1e6) };
+          }
+        }
+      }
+    }
+    if (preferredParentId) {
+      const sibs = subsByParent.get(preferredParentId) || [];
+      for (const s of sibs) {
+        if (String(s.name || '').trim().toLowerCase() === needle) return { kind: 'node', id: String(s.id) };
+      }
+    }
+    for (const [id, node] of nodeById.entries()) {
+      if (node.kind === 'sub' && String(node.item.name || '').trim().toLowerCase() === needle) {
+        return { kind: 'node', id };
+      }
+    }
+    for (const [id, node] of nodeById.entries()) {
+      if (node.kind === 'earn' && String(node.item.name || '').trim().toLowerCase() === needle) {
+        return { kind: 'node', id };
+      }
+    }
+    return null;
+  }
+
+  function applyItemBaremo(val, item) {
+    if (!item || item.baremoMode !== 'mul') return val;
+    const factor = clamp(round4(parseNum(item.baremo ?? 0)), 0, 1e6);
+    return clamp(round2(val * factor), 0, 1e6);
+  }
+
+  function resolveRefValue(targetId, currentItemId) {
+    if (!targetId) return { ok: false, value: 0, error: 'Elige un ítem de referencia' };
+    if (targetId === BAREMO_GENERAL_REF_ID) {
+      return { ok: true, value: baremoGeneral, error: '' };
+    }
+    if (targetId.endsWith(BAREMO_ITEM_REF_SUFFIX)) {
+      const baseId = targetId.slice(0, -BAREMO_ITEM_REF_SUFFIX.length);
+      const targetNode = nodeById.get(baseId);
+      if (!targetNode) return { ok: false, value: 0, error: 'Baremo no encontrado' };
+      const bVal = clamp(round4(parseNum(targetNode.item.baremo ?? 0)), 0, 1e6);
+      return { ok: true, value: bVal, error: '' };
+    }
+    if (!nodeById.has(targetId)) {
+      return { ok: false, value: 0, error: 'Ítem no encontrado' };
+    }
+    if (targetId === currentItemId) {
+      return { ok: false, value: 0, error: 'Referencia circular' };
+    }
+    return evalNode(targetId);
+  }
+
+  function evalCalcItem(item, itemId, preferredParentId) {
+    const mode = VALID_EARN_CALC_MODES.includes(item.calcMode) ? item.calcMode : 'fixed';
+    let computed = { ok: true, value: 0, error: '' };
+
+    if (mode === 'qty_rate') {
+      const q = clamp(parseNum(item.quantity), 0, 10000);
+      const r = clamp(parseNum(item.rate), 0, 1e5);
+      computed = { ok: true, value: clamp(round2(q * r), 0, 1e6), error: '' };
+    } else if (mode === 'ref_op') {
+      const targetId = String(item.refId || '').trim();
+      const tRes = resolveRefValue(targetId, itemId);
+      if (!tRes.ok) {
+        computed = { ok: false, value: 0, error: tRes.error || 'Referencia con error' };
+      } else {
+        const baseVal = tRes.value;
+        const op = VALID_EARN_REF_OPS.includes(item.refOp) ? item.refOp : 'mul';
+        const factor = clamp(parseNum(item.refVal), -1e6, 1e6);
+        let resVal = 0;
+        if (op === 'mul') resVal = baseVal * factor;
+        else if (op === 'div') {
+          if (Math.abs(factor) < 1e-9) return { ok: false, value: 0, error: 'División por 0' };
+          resVal = baseVal / factor;
+        } else if (op === 'pct') resVal = baseVal * (factor / 100);
+        else if (op === 'add') resVal = baseVal + factor;
+        else if (op === 'sub') resVal = baseVal - factor;
+        computed = { ok: true, value: clamp(round2(resVal), 0, 1e6), error: '' };
+      }
+    } else if (mode === 'formula') {
+      computed = evaluateEarningFormula(item.formula, refName => {
+        const refObj = findRefByName(refName, preferredParentId, item);
+        if (!refObj) return { ok: false, error: `No existe [${refName}]` };
+        if (refObj.kind === 'scalar') return { ok: true, value: refObj.value };
+        const targetId = refObj.id;
+        if (targetId === itemId) return { ok: false, error: 'Referencia circular' };
+        const res = evalNode(targetId);
+        if (!res.ok) return { ok: false, error: res.error || `Error en [${refName}]` };
+        return { ok: true, value: res.value };
+      });
+    } else {
+      computed = { ok: true, value: clamp(round2(parseNum(item.amount)), 0, 1e6), error: '' };
+    }
+
+    if (computed.ok) {
+      computed.value = applyItemBaremo(computed.value, item);
+    }
+    return computed;
+  }
+
+  function evalNode(nodeId) {
+    if (memo.has(nodeId)) return memo.get(nodeId);
+    if (visiting.has(nodeId)) return { ok: false, value: 0, error: 'Referencia circular' };
+    const node = nodeById.get(nodeId);
+    if (!node) return { ok: false, value: 0, error: 'Ítem no encontrado' };
+    visiting.add(nodeId);
+    let result;
+    if (node.kind === 'sub') {
+      result = evalCalcItem(node.item, nodeId, node.parentId);
+    } else {
+      const earn = node.item;
+      if (earn.type === 'quantity_rate') {
+        const q = clamp(parseNum(earn.quantity), 0, 10000);
+        const r = clamp(parseNum(earn.rate), 0, 1e5);
+        const baseVal = clamp(round2(q * r), 0, 1e6);
+        result = { ok: true, value: applyItemBaremo(baseVal, earn), error: '' };
+      } else {
+        const subs = subsByParent.get(nodeId) || [];
+        if (subs.length > 0) {
+          let sum = 0;
+          subs.forEach((s, sIdx) => {
+            const sId = String(s.id || `${nodeId}_sub_${sIdx}`);
+            sum = round2(sum + evalNode(sId).value);
+          });
+          const totalSubs = clamp(sum, 0, 1e6);
+          result = { ok: true, value: applyItemBaremo(totalSubs, earn), error: '' };
+        } else {
+          result = evalCalcItem(earn, nodeId, null);
+        }
+      }
+    }
+    visiting.delete(nodeId);
+    memo.set(nodeId, result);
+    return result;
+  }
+
+  list.forEach((earn, idx) => {
+    if (!earn) return;
+    const eId = String(earn.id || `earn_${idx}`);
+    evalNode(eId);
+  });
+
+  return { nodeById, results: memo, baremoGeneral };
+}
+
+function syncEarningsNormalizedValues(earnings, baremoGeneralRaw = 0) {
+  const list = Array.isArray(earnings) ? earnings : [];
+  const { results } = resolveEarningsCalculations(list, baremoGeneralRaw);
+  list.forEach((earn, idx) => {
+    if (!earn) return;
+    const eId = String(earn.id || `earn_${idx}`);
+    if (earn.type !== 'quantity_rate') {
+      const subs = Array.isArray(earn.subItems) ? earn.subItems : [];
+      subs.forEach((sub, sIdx) => {
+        const sId = String(sub.id || `${eId}_sub_${sIdx}`);
+        const res = results.get(sId);
+        if (res && (sub.calcMode !== 'fixed' || (sub.baremoMode === 'mul' && sub.baremo > 0))) {
+          sub.amount = clamp(round2(res.value), 0, 1e6);
+        }
+      });
+      const eRes = results.get(eId);
+      if (eRes && (subs.length > 0 || (earn.calcMode && earn.calcMode !== 'fixed') || (earn.baremoMode === 'mul' && earn.baremo > 0))) {
+        earn.amount = clamp(round2(eRes.value), 0, 1e6);
+      }
+    }
+  });
+  return results;
+}
+
+function formatEarningCalcMeta(item, resolved, nodeById, baremoGeneral = 0) {
+  if (!item) return 'Importe fijo';
+  const hasSubs = item.type !== 'quantity_rate' && Array.isArray(item.subItems) && item.subItems.length > 0;
+  let baseMeta = '';
+  if (hasSubs) {
+    const n = item.subItems.length;
+    baseMeta = `${n} ${n === 1 ? 'ítem sumado' : 'ítems sumados'}`;
+  } else {
+    const mode = item.type === 'quantity_rate'
+      ? 'qty_rate'
+      : (VALID_EARN_CALC_MODES.includes(item.calcMode) ? item.calcMode : 'fixed');
+    if (mode === 'qty_rate') {
+      baseMeta = `${formatCalcQty(item.quantity)} × ${formatEuro(item.rate)}`;
+    } else if (mode === 'ref_op') {
+      if (item.refId === BAREMO_GENERAL_REF_ID) {
+        const op = VALID_EARN_REF_OPS.includes(item.refOp) ? item.refOp : 'mul';
+        const valStr = formatCalcQty(item.refVal);
+        baseMeta = op === 'pct' ? `${valStr}% de Baremo general` : op === 'div' ? `Baremo general ÷ ${valStr}` : op === 'add' ? `Baremo general + ${formatEuro(item.refVal)}` : op === 'sub' ? `Baremo general − ${formatEuro(item.refVal)}` : `Baremo general × ${valStr}`;
+      } else if (item.refId && item.refId.endsWith(BAREMO_ITEM_REF_SUFFIX)) {
+        const baseId = item.refId.slice(0, -BAREMO_ITEM_REF_SUFFIX.length);
+        const target = nodeById ? nodeById.get(baseId) : null;
+        const tName = (target?.item?.name || '').trim() || 'Ítem';
+        baseMeta = `Baremo de ${tName}`;
+      } else {
+        const target = item.refId && nodeById ? nodeById.get(item.refId) : null;
+        const tName = (target?.item?.name || '').trim() || 'Otro ítem';
+        const op = VALID_EARN_REF_OPS.includes(item.refOp) ? item.refOp : 'mul';
+        const valStr = formatCalcQty(item.refVal);
+        if (op === 'pct') baseMeta = `${valStr}% de ${tName}`;
+        else if (op === 'div') baseMeta = `${tName} ÷ ${valStr}`;
+        else if (op === 'add') baseMeta = `${tName} + ${formatEuro(item.refVal)}`;
+        else if (op === 'sub') baseMeta = `${tName} − ${formatEuro(item.refVal)}`;
+        else baseMeta = `${tName} × ${valStr}`;
+      }
+    } else if (mode === 'formula') {
+      const f = String(item.formula || '').trim();
+      baseMeta = f ? `f(x): ${f}` : 'Fórmula personalizada';
+    } else {
+      baseMeta = 'Importe fijo';
+    }
+  }
+  if (item.baremoMode === 'mul' && item.baremo > 0) {
+    return `${baseMeta} · × ${formatBaremo(item.baremo)}`;
+  }
+  if (item.baremoMode === 'ref' && item.baremo > 0) {
+    return `${baseMeta} · Baremo ${formatBaremo(item.baremo)}`;
+  }
+  return baseMeta;
+}
+
+function normalizeFinanceState(raw) {
+  const base = originalFinanceState();
+  if (!raw || typeof raw !== 'object') return base;
+  const baremoGeneral = clamp(round4(parseNum(raw.baremoGeneral ?? 0)), 0, 1e6);
+
+  // Legacy compatibility from old v1 structure
+  if (raw.salary && !Array.isArray(raw.earnings)) {
+    const s = raw.salary;
+    const legacyEarnings = [
+      { id: 'earn_0', name: String(s.etiquetaAdicional || 'Adicional').slice(0, 60), type: 'fixed', amount: clamp(s.conceptoAdicional, 0, 1e6), quantity: 0, rate: 0 },
+      { id: 'earn_1', name: 'Monto fijo', type: 'fixed', amount: clamp(s.montoFijo, 0, 1e6), quantity: 0, rate: 0 },
+      { id: 'earn_2', name: 'Nocturnidad', type: 'quantity_rate', amount: 0, quantity: Math.round(clamp(s.diasNocturnidad, 0, 1000)), rate: clamp(s.valorNocturnidad, 0, 1e5) },
+      { id: 'earn_3', name: 'Festivos', type: 'quantity_rate', amount: 0, quantity: Math.round(clamp(s.diasFestivos, 0, 1000)), rate: clamp(s.valorFestivos, 0, 1e5) },
+      { id: 'earn_4', name: 'Incentivos', type: 'fixed', amount: clamp(s.incentivos, 0, 1e6), quantity: 0, rate: 0 }
+    ];
+    const legacyDeductions = [
+      { id: 'ded_0', name: 'IRPF', type: 'percentage', value: clamp(s.pctIrpf ?? 0, 0, 100) },
+      { id: 'ded_1', name: 'Contingencias comunes', type: 'percentage', value: 4.85 },
+      { id: 'ded_2', name: 'Desempleo', type: 'percentage', value: 1.55 },
+      { id: 'ded_3', name: 'Formación profesional', type: 'percentage', value: 0.10 }
+    ];
+    const legacyPartners = Number(s.sueldoNovia) > 0
+      ? [{ id: 'partner_0', name: String(s.etiquetaNovia || 'Nómina adicional').slice(0, 60), amount: clamp(s.sueldoNovia, 0, 1e6) }]
+      : [];
+    const bMonths = Array.isArray(raw.budget?.months) && raw.budget.months.length ? raw.budget.months.slice(0, 24).map((m, i) => String(m || `Mes ${i + 1}`).slice(0, 40)) : base.months;
+    const bCats = Array.isArray(raw.budget?.categories) && raw.budget.categories.length ? raw.budget.categories.slice(0, 50).map((c, idx) => ({
+      id: c.id || `cat_${idx}`,
+      name: String(c.name || `Concepto ${idx + 1}`).slice(0, 60),
+      values: bMonths.map((_, mIdx) => clamp(c.values?.[mIdx] ?? 0, 0, 1e6)),
+      subItems: []
+    })) : base.categories.map(c => ({ ...c, subItems: [] }));
+    return {
+      incomeMode: raw.incomeMode === 'solo' ? 'solo' : 'conjunto',
+      baremoGeneral,
+      earnings: legacyEarnings,
+      deductions: legacyDeductions,
+      partnerSalaries: legacyPartners,
+      months: bMonths,
+      categories: bCats
+    };
+  }
+
+  const months = Array.isArray(raw.months) && raw.months.length
+    ? raw.months.slice(0, 24).map((m, i) => String(m || `Mes ${i + 1}`).slice(0, 40))
+    : base.months;
+
+  const categories = Array.isArray(raw.categories) && raw.categories.length
+    ? raw.categories.slice(0, 50).map((c, i) => {
+        const subItems = Array.isArray(c.subItems)
+          ? c.subItems.slice(0, 40).map((s, sIdx) => ({
+              id: String(s?.id || `subcat_${i}_${sIdx}_${uid('sc')}`),
+              name: String(s?.name ?? `Subítem ${sIdx + 1}`).slice(0, 60),
+              values: months.map((_, mIdx) => clamp(round2(parseNum(s?.values?.[mIdx] ?? 0)), 0, 1e6))
+            }))
+          : [];
+        const cat = {
+          id: String(c.id || `cat_${i}_${uid('c')}`),
+          name: String(c.name ?? `Concepto ${i + 1}`).slice(0, 60),
+          values: months.map((_, mIdx) => clamp(round2(parseNum(c.values?.[mIdx] ?? 0)), 0, 1e6)),
+          subItems
+        };
+        syncCategoryFromSubItems(cat, months.length);
+        return cat;
+      })
+    : base.categories.map(c => ({ ...c, subItems: [] }));
+
+  const earnings = Array.isArray(raw.earnings)
+    ? raw.earnings.slice(0, 30).map((e, i) => {
+        const type = e.type === 'quantity_rate' ? 'quantity_rate' : 'fixed';
+        const eId = String(e.id || `earn_${i}`);
+        const calcMode = type === 'quantity_rate'
+          ? 'qty_rate'
+          : (VALID_EARN_CALC_MODES.includes(e.calcMode) ? e.calcMode : 'fixed');
+        const baremoMode = VALID_EARN_BAREMO_MODES.includes(e.baremoMode) ? e.baremoMode : 'none';
+        const baremo = clamp(round4(parseNum(e.baremo ?? 0)), 0, 1e6);
+        const subItems = type === 'fixed' && Array.isArray(e.subItems)
+          ? e.subItems.slice(0, 40).map((s, sIdx) => defaultEarningSubItem({
+              ...s,
+              id: s?.id || `${eId}_sub_${sIdx}`
+            }))
+          : [];
+        return {
+          id: eId.slice(0, 80),
+          name: String(e.name ?? 'Devengo').slice(0, 60),
+          type,
+          amount: clamp(e.amount ?? 0, 0, 1e6),
+          quantity: clamp(e.quantity ?? 0, 0, 10000),
+          rate: clamp(e.rate ?? 0, 0, 1e5),
+          calcMode,
+          refId: String(e.refId || '').slice(0, 80),
+          refOp: VALID_EARN_REF_OPS.includes(e.refOp) ? e.refOp : 'mul',
+          refVal: clamp(round2(parseNum(e.refVal ?? 0)), -1e6, 1e6),
+          formula: String(e.formula || '').slice(0, 200),
+          baremo,
+          baremoMode,
+          subItems
+        };
+      })
+    : base.earnings.map(e => ({
+        ...e,
+        calcMode: e.type === 'quantity_rate' ? 'qty_rate' : 'fixed',
+        refId: '',
+        refOp: 'mul',
+        refVal: 0,
+        formula: '',
+        baremo: 0,
+        baremoMode: 'none',
+        subItems: []
+      }));
+
+  syncEarningsNormalizedValues(earnings, baremoGeneral);
+
+  const deductions = Array.isArray(raw.deductions)
+    ? raw.deductions.slice(0, 30).map((d, i) => {
+        const type = d.type === 'fixed' ? 'fixed' : 'percentage';
+        return {
+          id: String(d.id || `ded_${i}_${uid('d')}`),
+          name: String(d.name ?? 'Deducción').slice(0, 60),
+          type,
+          value: clamp(d.value ?? 0, 0, type === 'fixed' ? 1e6 : 100)
+        };
+      })
+    : base.deductions;
+
+  const partnerSalaries = Array.isArray(raw.partnerSalaries)
+    ? raw.partnerSalaries.slice(0, 20).map((p, i) => ({
+        id: String(p.id || `partner_${i}_${uid('p')}`),
+        name: String(p.name ?? 'Nómina adicional').slice(0, 60),
+        amount: clamp(p.amount ?? 0, 0, 1e6)
+      }))
+    : base.partnerSalaries;
+
+  return {
+    incomeMode: raw.incomeMode === 'solo' ? 'solo' : 'conjunto',
+    baremoGeneral,
+    earnings,
+    deductions,
+    partnerSalaries,
+    months,
+    categories
+  };
+}
+
+function computeSalaryMetrics(state) {
+  const baremoGeneral = clamp(round4(parseNum(state.baremoGeneral ?? 0)), 0, 1e6);
+  const resolved = resolveEarningsCalculations(state.earnings, baremoGeneral);
+  const earningsBreakdown = state.earnings.map((item, idx) => {
+    const eId = String(item.id || `earn_${idx}`);
+    const eRes = resolved.results.get(eId);
+    const subtotal = eRes
+      ? round2(clamp(eRes.value, 0, 1e6))
+      : (item.type === 'quantity_rate'
+          ? round2(clamp(item.quantity, 0, 10000) * clamp(item.rate, 0, 1e5))
+          : round2(clamp(item.amount, 0, 1e6)));
+    const subs = item.type !== 'quantity_rate' && Array.isArray(item.subItems) ? item.subItems : [];
+    const subBreakdown = subs.map((sub, sIdx) => {
+      const sId = String(sub.id || `${eId}_sub_${sIdx}`);
+      const sRes = resolved.results.get(sId) || { ok: true, value: sub.amount || 0, error: '' };
+      return {
+        sub,
+        subtotal: round2(clamp(sRes.value, 0, 1e6)),
+        error: sRes.error || '',
+        meta: formatEarningCalcMeta(sub, sRes, resolved.nodeById, baremoGeneral)
+      };
+    });
+    return {
+      item,
+      subtotal,
+      subBreakdown,
+      error: eRes?.error || '',
+      meta: formatEarningCalcMeta(item, eRes, resolved.nodeById, baremoGeneral)
+    };
+  });
+  const totalBruto = round2(earningsBreakdown.reduce((sum, x) => sum + x.subtotal, 0));
+
+  const deductionBreakdown = state.deductions.map(item => {
+    const amount = item.type === 'percentage'
+      ? round2(totalBruto * (clamp(item.value, 0, 100) / 100))
+      : round2(clamp(item.value, 0, 1e6));
+    return { item, amount };
+  });
+  const totalDescuentos = round2(deductionBreakdown.reduce((sum, x) => sum + x.amount, 0));
+  const tuNeto = round2(totalBruto - totalDescuentos);
+
+  const partnerBreakdown = state.partnerSalaries.map(p => ({
+    ...p,
+    amount: round2(clamp(p.amount, 0, 1e6))
+  }));
+  const sueldoNovia = round2(partnerBreakdown.reduce((sum, p) => sum + p.amount, 0));
+  const totalNetoConjunto = round2(tuNeto + sueldoNovia);
+  const activeSyncedIncome = state.incomeMode === 'solo' ? tuNeto : totalNetoConjunto;
+
+  return {
+    baremoGeneral,
+    earningsBreakdown,
+    totalBruto,
+    deductionBreakdown,
+    totalDescuentos,
+    tuNeto,
+    partnerBreakdown,
+    sueldoNovia,
+    totalNetoConjunto,
+    activeSyncedIncome
+  };
+}
+
+function computeMonthlyMetrics(state, syncedIncome) {
+  const numMonths = state.months.length;
+  if (numMonths === 0) {
+    return { monthTotals: [], monthDiffs: [], maxAmount: 0, maxMonth: '—', minAmount: 0, minMonth: '—' };
+  }
+  const monthTotals = new Array(numMonths).fill(0);
+  state.categories.forEach(cat => {
+    for (let m = 0; m < numMonths; m++) {
+      const v = clamp(cat.values[m] ?? 0, 0, 1e6);
+      monthTotals[m] = round2(monthTotals[m] + round2(v));
+    }
+  });
+  let maxAmount = -Infinity;
+  let minAmount = Infinity;
+  let maxMonth = '—';
+  let minMonth = '—';
+  const monthDiffs = monthTotals.map((tot, idx) => {
+    const name = (state.months[idx] || '').trim() || `Mes ${idx + 1}`;
+    if (tot > maxAmount) { maxAmount = tot; maxMonth = name; }
+    if (tot < minAmount) { minAmount = tot; minMonth = name; }
+    return round2(syncedIncome - tot);
+  });
+  return {
+    monthTotals,
+    monthDiffs,
+    maxAmount: maxAmount === -Infinity ? 0 : maxAmount,
+    maxMonth,
+    minAmount: minAmount === Infinity ? 0 : minAmount,
+    minMonth
+  };
+}
+
+// =========================================================
+// SPANISH IRPF & RENTA CALCULATOR (1:1 Port)
+// =========================================================
+function sanitizeIrpfTaxRules(candidate) {
+  if (!candidate || typeof candidate !== 'object') return null;
+  if (!(candidate.onePayerThresholdEuro > 0) || !(candidate.multiPayerThresholdEuro > 0)) return null;
+  if (candidate.personalMinimumEuro < 0 || candidate.generalDeductibleExpenseEuro < 0) return null;
+  if (!Array.isArray(candidate.brackets) || candidate.brackets.length === 0) return null;
+
+  const finite = candidate.brackets
+    .filter(b => b.upToEuro !== null && b.upToEuro !== undefined && Number(b.upToEuro) > 0 && Number(b.ratePercent) >= 0.5 && Number(b.ratePercent) <= 75)
+    .map(b => ({ upToEuro: Number(b.upToEuro), ratePercent: Number(b.ratePercent) }))
+    .sort((a, b) => a.upToEuro - b.upToEuro);
+
+  let top = candidate.brackets.find(b => b.upToEuro === null || b.upToEuro === undefined);
+  if (!top) {
+    const last = candidate.brackets[candidate.brackets.length - 1];
+    top = { upToEuro: null, ratePercent: Number(last.ratePercent) };
+  }
+  if (!(top.ratePercent >= 0.5 && top.ratePercent <= 75)) return null;
+
+  const seen = new Set();
+  const normalized = [];
+  for (const b of [...finite, { upToEuro: null, ratePercent: Number(top.ratePercent) }]) {
+    const k = b.upToEuro === null ? 'null' : String(b.upToEuro);
+    if (!seen.has(k)) {
+      seen.add(k);
+      normalized.push(b);
+    }
+  }
+
+  const art20Full = Math.max(0, Number(candidate.art20MaxIncomeFullEuro) || 0);
+  const art20Zero = Math.max(art20Full, Number(candidate.art20MaxIncomeZeroEuro) || art20Full);
+  const art20Red = Math.max(0, Number(candidate.art20MaxReductionEuro) || 0);
+  const span = art20Zero - art20Full;
+  const slope = Number(candidate.art20Slope) > 0 ? Number(candidate.art20Slope) : (span > 0 && art20Red > 0 ? round2(art20Red / span) : 1.4917);
+
+  return {
+    taxYear: Math.round(clamp(candidate.taxYear || 2025, 2024, 2100)),
+    lastUpdatedLabel: String(candidate.lastUpdatedLabel || 'Tabla vigente'),
+    sourceSummary: String(candidate.sourceSummary || '').slice(0, 280),
+    onePayerThresholdEuro: round2(Number(candidate.onePayerThresholdEuro)),
+    multiPayerThresholdEuro: round2(Number(candidate.multiPayerThresholdEuro)),
+    generalDeductibleExpenseEuro: round2(Number(candidate.generalDeductibleExpenseEuro)),
+    personalMinimumEuro: round2(Number(candidate.personalMinimumEuro)),
+    art20MaxIncomeFullEuro: round2(art20Full),
+    art20MaxIncomeZeroEuro: round2(art20Zero),
+    art20MaxReductionEuro: round2(art20Red),
+    art20Slope: slope,
+    brackets: normalized,
+    sourceDomains: Array.isArray(candidate.sourceDomains) ? candidate.sourceDomains.slice(0, 5) : [],
+    isSyncedFromLegislation: Boolean(candidate.isSyncedFromLegislation)
+  };
+}
+
+function applyGeneralScale(base, brackets) {
+  if (base <= 0 || !brackets.length) return 0;
+  let remaining = base;
+  let prevLimit = 0;
+  let tax = 0;
+  for (const b of brackets) {
+    if (remaining <= 0) break;
+    const upper = b.upToEuro === null ? Infinity : b.upToEuro;
+    const sliceWidth = Math.max(0, upper - prevLimit);
+    const slice = Math.min(remaining, sliceWidth);
+    tax += slice * (b.ratePercent / 100);
+    remaining -= slice;
+    prevLimit = upper;
+  }
+  return tax;
+}
+
+function computeSpanishIrpfQuota(annualGross, annualSs, rules) {
+  if (annualGross <= 0) return 0;
+  const afterSs = Math.max(0, annualGross - annualSs);
+  const genExp = Math.min(rules.generalDeductibleExpenseEuro, afterSs);
+  const netWork = Math.max(0, afterSs - genExp);
+
+  let art20 = 0;
+  if (rules.art20MaxReductionEuro > 0) {
+    if (netWork <= rules.art20MaxIncomeFullEuro) {
+      art20 = Math.min(netWork, rules.art20MaxReductionEuro);
+    } else if (netWork < rules.art20MaxIncomeZeroEuro) {
+      art20 = Math.max(0, rules.art20MaxReductionEuro - rules.art20Slope * (netWork - rules.art20MaxIncomeFullEuro));
+    }
+  }
+
+  const taxableBase = Math.max(0, netWork - art20);
+  if (taxableBase <= rules.personalMinimumEuro) return 0;
+
+  const grossQuota = applyGeneralScale(taxableBase, rules.brackets);
+  const minQuota = applyGeneralScale(Math.min(taxableBase, rules.personalMinimumEuro), rules.brackets);
+  return Math.max(0, round2(grossQuota - minQuota));
+}
+
+function calculateIrpfRecommendation(list, payersMode, overridePeriods, rules) {
+  if (!list.length) return null;
+  const count = list.length;
+  const periodsPerYear = Math.round(clamp(overridePeriods ?? list[0].payPeriodsPerYear ?? 12, 1, 24));
+  const totalGross = list.reduce((s, p) => s + Math.max(0, p.grossSalary), 0);
+  const totalSs = list.reduce((s, p) => s + Math.max(0, p.socialSecurityAmount), 0);
+  const totalWithheld = list.reduce((s, p) => s + (p.irpfWithheldAmount > 0 ? p.irpfWithheldAmount : round2(p.grossSalary * (p.irpfRateApplied / 100))), 0);
+
+  const scale = count >= periodsPerYear ? 1 : periodsPerYear / count;
+  const annualGross = round2(totalGross * scale);
+  const annualSs = round2(totalSs * scale);
+  const annualWithheldCurrent = round2(totalWithheld * scale);
+
+  const currentAvgRate = totalGross > 0
+    ? round2((totalWithheld / totalGross) * 100)
+    : round2(list.reduce((s, p) => s + p.irpfRateApplied, 0) / count);
+
+  const estimatedTax = computeSpanishIrpfQuota(annualGross, annualSs, rules);
+  const maxBracketRate = clamp(Math.max(...rules.brackets.map(b => b.ratePercent)), 20, 75);
+  const recommendedRate = annualGross > 0 && estimatedTax > 0
+    ? clamp(Math.ceil((estimatedTax / annualGross) * 1000) / 10, 0, maxBracketRate)
+    : 0;
+
+  const balanceWithCurrent = round2(estimatedTax - annualWithheldCurrent);
+  let catchUp = null;
+  if (count < periodsPerYear && annualGross > 0) {
+    const remainingPeriods = periodsPerYear - count;
+    const remainingGross = (totalGross / count) * remainingPeriods;
+    const remainingTax = Math.max(0, estimatedTax - totalWithheld);
+    if (remainingGross > 0) {
+      catchUp = clamp(Math.ceil((remainingTax / remainingGross) * 1000) / 10, 0, maxBracketRate);
+    }
+  }
+
+  const threshold = payersMode === 'MULTIPLE_PAYERS' ? rules.multiPayerThresholdEuro : rules.onePayerThresholdEuro;
+  return {
+    payslipCount: count,
+    annualPeriodsUsed: periodsPerYear,
+    estimatedAnnualGross: annualGross,
+    estimatedAnnualSocialSecurity: annualSs,
+    estimatedAnnualIrpfTax: estimatedTax,
+    currentAverageIrpfRate: currentAvgRate,
+    estimatedAnnualWithheldAtCurrentRate: annualWithheldCurrent,
+    estimatedRentaBalanceWithCurrentRate: balanceWithCurrent,
+    recommendedIrpfRate: recommendedRate,
+    catchUpIrpfRateRemainingYear: catchUp,
+    mustFileRentaByIncome: annualGross > threshold,
+    filingThresholdEuro: threshold,
+    taxYearUsed: rules.taxYear
+  };
+}
+

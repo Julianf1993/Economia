@@ -1,0 +1,845 @@
+// =========================================================
+// CUSTOMIZATION SHEET (FULL PARITY)
+// =========================================================
+function openCustomizationSheet() {
+  const root = document.getElementById('modal-root');
+
+  function drawSheet() {
+    const prevScroll = root.querySelector('.sheet-card')?.scrollTop || 0;
+    const t = resolveThemePaletteSnapshot();
+    const hasWallpaper = Boolean(customization.wallpaperDataUrl || customization.wallpaperSourceUrl);
+    const hasCustomIcon = Boolean(customization.customIconDataUrl || customization.customIconSourceUrl);
+
+    const COLOR_ROLES = [
+      { key: 'customButtonColorHex', label: 'Botones', desc: 'Botones principales, pestaña activa e icono', current: t.primary },
+      { key: 'customNumberColorHex', label: 'Números', desc: 'Importes, totales y celdas numéricas', current: t.customNumHex || t.textMain },
+      { key: 'customPositiveColorHex', label: 'Positivo', desc: 'Ingresos, ahorro y excedente', current: t.secondary },
+      { key: 'customNegativeColorHex', label: 'Gastos', desc: 'Deducciones, déficit y deudas', current: t.rose },
+      { key: 'customTextColorHex', label: 'Texto', desc: 'Títulos y etiquetas generales', current: t.textMain },
+      { key: 'customCardColorHex', label: 'Tarjetas', desc: 'Tarjetas, cabecera y barra inferior', current: t.cardBg },
+      { key: 'customPageBgColorHex', label: 'Fondo', desc: 'Color de fondo de pantalla', current: t.pageBg },
+      { key: 'customAccentColorHex', label: 'Etiquetas', desc: 'Nóminas extra, IRPF e insignias', current: t.violet }
+    ];
+
+    const activeRole = COLOR_ROLES.find(r => r.key === activeColorRoleKey) || null;
+    const visibleTabs = getVisibleTabs();
+    const hiddenMap = uiPrefs.hiddenTabs && typeof uiPrefs.hiddenTabs === 'object' ? uiPrefs.hiddenTabs : {};
+
+    let bodyHtml = '';
+    if (customSheetTab === 'APPEARANCE') {
+      bodyHtml = `
+        <!-- THEME MODE -->
+        <div class="field-group">
+          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Tema</div>
+          <div class="pill-row">
+            ${[['SYSTEM', 'Sistema'], ['LIGHT', 'Claro'], ['DARK', 'Oscuro']].map(([k, lbl]) => `
+              <button class="choice-pill ${customization.themeMode === k ? 'selected' : ''}" data-theme-mode="${k}">${lbl}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- PALETTES COMPACT STRIP -->
+        <div class="field-group">
+          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Paleta base</div>
+          <div class="palette-strip">
+            ${Object.entries(PALETTES).map(([key, p]) => `
+              <button class="palette-pill ${customization.palette === key ? 'selected' : ''}" data-palette="${key}">
+                <span class="swatch-pair" style="width:20px;height:20px">
+                  <span class="swatch-main" style="display:block;width:13px;height:13px;background:${p.light.primary}"></span>
+                  <span class="swatch-sub" style="width:11px;height:11px;background:${p.light.secondary}"></span>
+                </span>
+                <span>${esc(p.label)}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- GRANULAR COLOR EDITOR -->
+        <div class="field-group">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Colores al detalle</div>
+            ${COLOR_ROLES.some(r => parseHexColor(customization[r.key])) ? `
+              <button class="btn-ghost" id="btn-clear-all-colors" type="button" style="border:none;background:transparent;color:var(--primary);font-size:0.75rem;font-weight:700;cursor:pointer;padding:2px 4px">Todos en Auto</button>
+            ` : ''}
+          </div>
+          <div class="color-role-grid">
+            ${COLOR_ROLES.map(r => {
+              const customVal = parseHexColor(customization[r.key]);
+              const isActive = activeColorRoleKey === r.key;
+              return `
+                <button type="button" class="color-role-tile ${isActive ? 'active' : ''}" data-color-role="${r.key}">
+                  <span class="color-role-dot" style="background:${r.current}"></span>
+                  <span class="color-role-info">
+                    <span class="color-role-name" style="display:block">${esc(r.label)}</span>
+                    <span class="color-role-tag" style="display:block">${customVal ? 'Personalizado' : 'Auto'}</span>
+                  </span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+          ${activeRole ? `
+            <div class="color-editor-bar">
+              <div class="color-editor-head">
+                <div>
+                  <div style="font-size:0.82rem;font-weight:700">${esc(activeRole.label)}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">${esc(activeRole.desc)}</div>
+                </div>
+                ${parseHexColor(customization[activeRole.key]) ? `
+                  <button type="button" class="btn" id="btn-reset-active-color" style="min-height:32px;padding:0.25rem 0.6rem;font-size:0.74rem">Auto</button>
+                ` : ''}
+              </div>
+              <div class="color-dots-compact">
+                ${COMPACT_COLOR_SWATCHES.map(c => {
+                  const chosen = parseHexColor(customization[activeRole.key]) === c.hex;
+                  return `<button type="button" class="color-dot ${chosen ? 'selected' : ''}" title="${esc(c.name)}" style="background:${c.hex};color:${isColorLight(c.hex) ? '#0F172A' : '#FFF'}" data-role-swatch="${c.hex}">
+                    ${chosen ? '<svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>' : ''}
+                  </button>`;
+                }).join('')}
+                <label class="color-wheel-label" title="Elegir cualquier color">
+                  <input type="color" id="active-role-wheel" value="${parseHexColor(activeRole.current) || '#4F46E5'}" aria-label="Selector libre de color" />
+                </label>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- BACKGROUND -->
+        <div class="field-group">
+          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Fondo de pantalla</div>
+          <div class="pill-row">
+            ${[['SOLID', 'Sólido'], ['GRADIENT', 'Degradado'], ['IMAGE', 'Imagen']].map(([k, lbl]) => `
+              <button class="choice-pill ${customization.backgroundMode === k ? 'selected' : ''}" data-bg-mode="${k}">${lbl}</button>
+            `).join('')}
+          </div>
+          ${customization.backgroundMode === 'IMAGE' ? `
+            <div style="display:flex;gap:8px;margin-top:4px">
+              <button class="btn btn-tonal" style="flex:1" id="btn-pick-wallpaper">${hasWallpaper ? 'Cambiar imagen' : 'Elegir imagen'}</button>
+              ${hasWallpaper ? `<button class="btn" id="btn-clear-wallpaper" style="color:var(--rose)">Quitar</button>` : ''}
+            </div>
+            ${hasWallpaper ? `
+              <div style="margin-top:6px">
+                <div style="display:flex;justify-content:space-between;font-size:0.78rem">
+                  <span>Velo de legibilidad</span>
+                  <strong>${Math.round(clamp(customization.wallpaperOverlayAlpha, 0, 0.85) * 100)}%</strong>
+                </div>
+                <input type="range" id="wallpaper-alpha-slider" min="0" max="85" value="${Math.round(clamp(customization.wallpaperOverlayAlpha, 0, 0.85) * 100)}" style="width:100%" />
+              </div>
+            ` : ''}
+          ` : ''}
+        </div>
+
+        <!-- APP ICON -->
+        <div class="field-group">
+          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Icono de la app</div>
+          <div class="pill-row">
+            ${[['EURO_MONOGRAM', 'Monograma €'], ['VECTOR_ICON', 'Icono'], ['CUSTOM_IMAGE', 'Imagen']].map(([k, lbl]) => `
+              <button class="choice-pill ${customization.appIconMode === k ? 'selected' : ''}" data-icon-mode="${k}">${lbl}</button>
+            `).join('')}
+          </div>
+          <div class="pill-row" style="margin-top:4px">
+            ${[['ROUNDED', 'Cuadrado'], ['CIRCLE', 'Circular']].map(([k, lbl]) => `
+              <button class="choice-pill ${customization.iconShape === k ? 'selected' : ''}" data-icon-shape="${k}">${lbl}</button>
+            `).join('')}
+          </div>
+          ${customization.appIconMode === 'VECTOR_ICON' ? `
+            <div class="vector-grid" style="margin-top:4px">
+              ${Object.entries(VECTOR_ICONS).map(([k, v]) => `
+                <button class="vector-chip ${customization.vectorIcon === k ? 'selected' : ''}" data-vector="${k}">
+                  <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="${v.path}"/></svg>
+                  ${esc(v.label)}
+                </button>
+              `).join('')}
+            </div>
+          ` : ''}
+          ${customization.appIconMode === 'CUSTOM_IMAGE' ? `
+            <div style="display:flex;gap:8px;margin-top:4px">
+              <button class="btn btn-tonal" style="flex:1" id="btn-pick-icon">${hasCustomIcon ? 'Cambiar foto' : 'Elegir foto'}</button>
+              ${hasCustomIcon ? `<button class="btn" id="btn-clear-icon" style="color:var(--rose)">Quitar</button>` : ''}
+            </div>
+          ` : ''}
+        </div>
+
+        <button class="btn btn-ghost btn-block" id="btn-reset-customization" style="color:var(--rose)">Restablecer apariencia original</button>
+      `;
+    } else if (customSheetTab === 'TABS') {
+      bodyHtml = `
+        <div class="field-group">
+          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Pestaña al abrir la app</div>
+          <div style="font-size:0.78rem;color:var(--text-muted)">Elige en qué pantalla quieres entrar directamente tras iniciar sesión o entrar como invitado.</div>
+          <div class="pill-row" style="margin-top:2px">
+            ${visibleTabs.map(tab => `
+              <button type="button" class="choice-pill ${getInitialTabKey() === tab.key ? 'selected' : ''}" data-startup-tab="${tab.key}" style="min-width:calc(50% - 0.25rem)">${esc(tab.label)}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Pestañas visibles</div>
+          <div style="font-size:0.78rem;color:var(--text-muted)">Oculta las secciones que no utilices para mantener la barra inferior limpia.</div>
+          <div class="tab-pref-list" style="margin-top:2px">
+            ${ALL_TABS.map(tab => {
+              const isVisible = !hiddenMap[tab.key];
+              const isLastVisible = isVisible && visibleTabs.length <= 1;
+              return `
+                <div class="tab-pref-row">
+                  <div style="min-width:0">
+                    <div style="font-size:0.86rem;font-weight:700">${esc(tab.label)}</div>
+                    <div style="font-size:0.74rem;color:var(--text-muted)">${esc(tab.desc)}</div>
+                  </div>
+                  <button type="button"
+                    class="switch-toggle ${isVisible ? 'on' : ''}"
+                    data-toggle-tab="${tab.key}"
+                    aria-pressed="${isVisible ? 'true' : 'false'}"
+                    aria-label="Mostrar u ocultar ${esc(tab.label)}"
+                    ${isLastVisible ? 'disabled title="Debe quedar al menos una pestaña visible"' : ''}></button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    } else {
+      bodyHtml = `
+        <!-- JSON BACKUP -->
+        <div class="field-group">
+          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Copia de seguridad (JSON)</div>
+          <div style="font-size:0.78rem;color:var(--text-muted)">Guardá o restaurá en un archivo JSON todos tus datos: sueldo, presupuesto, deudas, objetivos de ahorro y configuración. Funciona igual como invitado y con Google.</div>
+          <div class="backup-actions-col">
+            <button class="btn btn-tonal" id="sheet-export-json" type="button">Exportar copia de seguridad</button>
+            <button class="btn" id="sheet-import-json" type="button">Importar copia de seguridad</button>
+          </div>
+        </div>
+
+        <!-- GEMINI API KEY -->
+        <div class="field-group">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Inteligencia Artificial (Gemini 3.5 Flash-Lite)</div>
+            <span class="pill-badge ${(customization.geminiApiKey || '').trim() ? 'badge-emerald' : 'badge-violet'}" style="font-size:0.7rem">
+              ${(customization.geminiApiKey || '').trim() ? 'API Key activa' : 'Pendiente de clave'}
+            </span>
+          </div>
+          <div style="font-size:0.78rem;color:var(--text-muted)">Guarda tu API Key gratuita de Google AI Studio localmente en tu navegador para analizar nóminas, auditar el IRPF y actualizar tramos con búsqueda de Google.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input class="input" id="gemini-key-input" type="${showGeminiKeyPlain ? 'text' : 'password'}" placeholder="Pega aquí tu API Key (AIza...)" value="${esc(customization.geminiApiKey || '')}" style="flex:1;min-width:180px" />
+            <button class="btn" id="btn-sheet-toggle-key-vis" type="button" title="Mostrar u ocultar clave" style="padding:0.45rem 0.7rem">${showGeminiKeyPlain ? 'Ocultar' : 'Ver'}</button>
+            <button class="btn btn-primary" id="btn-save-gemini-key" type="button">Guardar</button>
+          </div>
+          <div style="font-size:0.74rem;color:var(--text-muted);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <span>Solo se guarda en tu navegador.</span>
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:700;text-decoration:none">Obtener clave gratis ↗</a>
+          </div>
+        </div>
+      `;
+    }
+
+    const appearanceSyncBadgeHtml = (() => {
+      if (!cloudState.user) {
+        return `<span class="pill-badge" style="font-size:0.68rem;background:var(--bg-subtle);color:var(--text-muted);border:1px solid var(--border)">Solo local · Invitado</span>`;
+      }
+      const isPending = Boolean(appearanceCloudTimer || appearanceCloudInFlight || hasPendingAppearanceSync(cloudState.user.uid));
+      return isPending
+        ? `<span class="pill-badge badge-violet" style="font-size:0.68rem">Sincronizando ajustes...</span>`
+        : `<span class="pill-badge badge-emerald" style="font-size:0.68rem">Sincronizado con Google</span>`;
+    })();
+
+    root.innerHTML = `
+      <div class="modal-backdrop sheet-backdrop" id="sheet-backdrop">
+        <div class="sheet-card" role="dialog" aria-modal="true">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+            <div>
+              <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
+                <div class="modal-title">Ajustes y personalización</div>
+                ${appearanceSyncBadgeHtml}
+              </div>
+              <div style="font-size:0.78rem;color:var(--text-muted)">Colores, pestañas, IA y copia de seguridad</div>
+            </div>
+            <button class="icon-btn" id="sheet-close" title="Cerrar ajustes">
+              <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </button>
+          </div>
+
+          <div class="sheet-tabs" role="tablist">
+            <button type="button" class="sheet-tab-btn ${customSheetTab === 'APPEARANCE' ? 'active' : ''}" data-sheet-tab="APPEARANCE">Apariencia</button>
+            <button type="button" class="sheet-tab-btn ${customSheetTab === 'TABS' ? 'active' : ''}" data-sheet-tab="TABS">Pestañas</button>
+            <button type="button" class="sheet-tab-btn ${customSheetTab === 'AI_DATA' ? 'active' : ''}" data-sheet-tab="AI_DATA">IA y datos</button>
+          </div>
+
+          ${bodyHtml}
+        </div>
+      </div>
+    `;
+
+    const newSheetCard = root.querySelector('.sheet-card');
+    if (newSheetCard && prevScroll > 0) newSheetCard.scrollTop = prevScroll;
+
+    document.getElementById('sheet-close').onclick = closeModal;
+    document.getElementById('sheet-backdrop').onclick = e => { if (e.target.id === 'sheet-backdrop') closeModal(); };
+
+    document.querySelectorAll('[data-sheet-tab]').forEach(b => b.onclick = () => {
+      customSheetTab = b.dataset.sheetTab;
+      if (newSheetCard) newSheetCard.scrollTop = 0;
+      drawSheet();
+    });
+
+    if (customSheetTab === 'APPEARANCE') {
+      document.querySelectorAll('[data-theme-mode]').forEach(b => b.onclick = () => {
+        customization.themeMode = b.dataset.themeMode;
+        saveCustomization(); applyCustomizationStyles(); drawSheet();
+      });
+
+      document.querySelectorAll('[data-palette]').forEach(b => b.onclick = () => {
+        customization.palette = b.dataset.palette;
+        saveCustomization(); applyCustomizationStyles(); drawSheet();
+      });
+
+      const clearAllBtn = document.getElementById('btn-clear-all-colors');
+      if (clearAllBtn) {
+        clearAllBtn.onclick = () => {
+          COLOR_ROLES.forEach(r => { customization[r.key] = null; });
+          saveCustomization(); applyCustomizationStyles(); drawSheet();
+          showToast('Colores en automático según la paleta');
+        };
+      }
+
+      document.querySelectorAll('[data-color-role]').forEach(b => b.onclick = () => {
+        const roleKey = b.dataset.colorRole;
+        activeColorRoleKey = activeColorRoleKey === roleKey ? null : roleKey;
+        drawSheet();
+      });
+
+      const resetRoleBtn = document.getElementById('btn-reset-active-color');
+      if (resetRoleBtn && activeRole) {
+        resetRoleBtn.onclick = () => {
+          customization[activeRole.key] = null;
+          saveCustomization(); applyCustomizationStyles(); drawSheet();
+        };
+      }
+
+      document.querySelectorAll('[data-role-swatch]').forEach(b => b.onclick = () => {
+        if (!activeRole) return;
+        customization[activeRole.key] = b.dataset.roleSwatch;
+        saveCustomization(); applyCustomizationStyles(); drawSheet();
+      });
+
+      const wheelInput = document.getElementById('active-role-wheel');
+      if (wheelInput && activeRole) {
+        wheelInput.oninput = e => {
+          const hex = parseHexColor(e.target.value);
+          if (hex) {
+            customization[activeRole.key] = hex;
+            saveCustomization(); applyCustomizationStyles();
+            const activeTileDot = root.querySelector(`[data-color-role="${activeRole.key}"] .color-role-dot`);
+            const activeTileTag = root.querySelector(`[data-color-role="${activeRole.key}"] .color-role-tag`);
+            if (activeTileDot) activeTileDot.style.background = hex;
+            if (activeTileTag) activeTileTag.textContent = 'Personalizado';
+          }
+        };
+        wheelInput.onchange = () => drawSheet();
+      }
+
+      document.querySelectorAll('[data-bg-mode]').forEach(b => b.onclick = () => {
+        const mode = b.dataset.bgMode;
+        if (mode === 'IMAGE' && !hasWallpaper) {
+          document.getElementById('wallpaper-file-input').click();
+          return;
+        }
+        customization.backgroundMode = mode;
+        saveCustomization(); applyCustomizationStyles(); drawSheet();
+      });
+
+      const pickWallBtn = document.getElementById('btn-pick-wallpaper');
+      if (pickWallBtn) pickWallBtn.onclick = () => document.getElementById('wallpaper-file-input').click();
+      const clrWall = document.getElementById('btn-clear-wallpaper');
+      if (clrWall) clrWall.onclick = () => {
+        customization.wallpaperDataUrl = null;
+        customization.wallpaperSourceUrl = '';
+        if (customization.backgroundMode === 'IMAGE') customization.backgroundMode = 'SOLID';
+        saveCustomization(); applyCustomizationStyles(); drawSheet();
+      };
+
+      const slider = document.getElementById('wallpaper-alpha-slider');
+      if (slider) slider.oninput = e => {
+        customization.wallpaperOverlayAlpha = Number(e.target.value) / 100;
+        saveCustomization(); applyCustomizationStyles();
+        const pctLbl = slider.previousElementSibling?.querySelector('strong');
+        if (pctLbl) pctLbl.textContent = `${e.target.value}%`;
+      };
+
+      document.querySelectorAll('[data-icon-mode]').forEach(b => b.onclick = () => {
+        const mode = b.dataset.iconMode;
+        if (mode === 'CUSTOM_IMAGE' && !hasCustomIcon) {
+          document.getElementById('icon-file-input').click();
+          return;
+        }
+        customization.appIconMode = mode;
+        saveCustomization(); applyCustomizationStyles(); drawSheet();
+      });
+
+      document.querySelectorAll('[data-icon-shape]').forEach(b => b.onclick = () => {
+        customization.iconShape = b.dataset.iconShape;
+        saveCustomization(); applyCustomizationStyles(); drawSheet();
+      });
+
+      document.querySelectorAll('[data-vector]').forEach(b => b.onclick = () => {
+        customization.vectorIcon = b.dataset.vector;
+        customization.appIconMode = 'VECTOR_ICON';
+        saveCustomization(); applyCustomizationStyles(); drawSheet();
+      });
+
+      const pickIconBtn = document.getElementById('btn-pick-icon');
+      if (pickIconBtn) pickIconBtn.onclick = () => document.getElementById('icon-file-input').click();
+      const clrIcon = document.getElementById('btn-clear-icon');
+      if (clrIcon) clrIcon.onclick = () => {
+        customization.customIconDataUrl = null;
+        customization.customIconSourceUrl = '';
+        if (customization.appIconMode === 'CUSTOM_IMAGE') customization.appIconMode = 'EURO_MONOGRAM';
+        saveCustomization(); applyCustomizationStyles(); drawSheet();
+      };
+
+      document.getElementById('btn-reset-customization').onclick = () => {
+        showConfirmDialog({
+          title: '¿Restablecer apariencia original?',
+          message: 'Volverán los colores, fondo e icono predeterminados de Finanzas Personales.',
+          confirmLabel: 'Restablecer',
+          onConfirm: () => {
+            const keepKey = customization.geminiApiKey;
+            customization = { ...defaultCustomization(), geminiApiKey: keepKey };
+            activeColorRoleKey = null;
+            saveCustomization();
+            applyCustomizationStyles();
+            showToast('Apariencia restablecida');
+          }
+        });
+      };
+    } else if (customSheetTab === 'TABS') {
+      document.querySelectorAll('[data-startup-tab]').forEach(b => b.onclick = () => {
+        uiPrefs.startupTab = b.dataset.startupTab;
+        uiPrefs.homeTabMigrated = true;
+        saveUiPrefs();
+        drawSheet();
+        showToast(`La app abrirá en ${ALL_TABS.find(x => x.key === uiPrefs.startupTab)?.label || ''}`);
+      });
+
+      document.querySelectorAll('[data-toggle-tab]').forEach(b => b.onclick = () => {
+        const key = b.dataset.toggleTab;
+        if (!uiPrefs.hiddenTabs || typeof uiPrefs.hiddenTabs !== 'object') uiPrefs.hiddenTabs = {};
+        const currentlyHidden = Boolean(uiPrefs.hiddenTabs[key]);
+        if (!currentlyHidden && getVisibleTabs().length <= 1) {
+          showToast('Debe quedar al menos una pestaña visible');
+          return;
+        }
+        if (currentlyHidden) delete uiPrefs.hiddenTabs[key];
+        else uiPrefs.hiddenTabs[key] = true;
+        applyTabVisibility();
+        saveUiPrefs();
+        drawSheet();
+      });
+    } else {
+      document.getElementById('btn-sheet-toggle-key-vis').onclick = () => {
+        showGeminiKeyPlain = !showGeminiKeyPlain;
+        const curVal = document.getElementById('gemini-key-input')?.value ?? customization.geminiApiKey;
+        customization.geminiApiKey = curVal;
+        drawSheet();
+      };
+
+      document.getElementById('btn-save-gemini-key').onclick = () => {
+        const val = document.getElementById('gemini-key-input').value.trim();
+        customization.geminiApiKey = val;
+        saveCustomization(true);
+        drawSheet();
+        showToast(val ? 'API Key de Gemini guardada en tu navegador' : 'API Key eliminada');
+      };
+
+      document.getElementById('sheet-export-json').onclick = exportBackupJson;
+      document.getElementById('sheet-import-json').onclick = () => document.getElementById('json-import-input').click();
+    }
+  }
+
+  drawSheet();
+  window._redrawCustomSheet = drawSheet;
+}
+
+// =========================================================
+// JSON EXPORT & IMPORT
+// =========================================================
+function buildBackupPayload() {
+  return {
+    app: 'Finanzas Personales',
+    version: 5,
+    exportedAt: new Date().toISOString(),
+    mode: cloudState.user ? 'google' : 'guest',
+    financeState: clone(financeState),
+    baseState: (() => {
+      try { return JSON.parse(localStorage.getItem(KEYS.BASE) || 'null'); } catch (_) { return null; }
+    })(),
+    payslips: clone(payslips),
+    payslipBreakdowns: clone(payslipBreakdowns),
+    aiAuditReport: aiAuditState.report ? clone(aiAuditState.report) : null,
+    debts: clone(debts),
+    savingsGoals: clone(savingsGoals),
+    loanSimulations: clone(loanSimulations),
+    simulatorState: clone(simulatorState),
+    calendarState: clone(calendarState),
+    salaryProfiles: typeof getSalaryProfilesList === 'function' ? clone(getSalaryProfilesList()) : [],
+    taxRules: clone(taxRules),
+    uiPrefs: clone(uiPrefs),
+    customization: { ...clone(customization), geminiApiKey: '' }
+  };
+}
+
+function exportBackupJson() {
+  const payload = buildBackupPayload();
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `finanzas_backup_${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('Copia de seguridad exportada');
+}
+
+function validateAndSummarizeBackup(rawText) {
+  let parsed = null;
+  try {
+    parsed = JSON.parse(String(rawText || ''));
+  } catch (_) {
+    return { ok: false, error: 'El archivo no tiene formato JSON válido.' };
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { ok: false, error: 'El archivo JSON debe contener un objeto de copia de seguridad.' };
+  }
+
+  const isLegacyRootFinance = Boolean(
+    Array.isArray(parsed.earnings) &&
+    Array.isArray(parsed.categories)
+  );
+  const hasFinance = (parsed.financeState && typeof parsed.financeState === 'object' && !Array.isArray(parsed.financeState)) || isLegacyRootFinance;
+  const hasBase = parsed.baseState && typeof parsed.baseState === 'object' && !Array.isArray(parsed.baseState);
+  const hasDebts = Array.isArray(parsed.debts);
+  const hasSavings = Array.isArray(parsed.savingsGoals);
+  const hasPayslips = Array.isArray(parsed.payslips);
+  const hasLoans = Array.isArray(parsed.loanSimulations);
+  const hasSimulator = Boolean(parsed.simulatorState && typeof parsed.simulatorState === 'object' && !Array.isArray(parsed.simulatorState));
+  const hasCalendar = Boolean(parsed.calendarState && typeof parsed.calendarState === 'object' && !Array.isArray(parsed.calendarState));
+  const hasTaxRules = Boolean(parsed.taxRules && typeof parsed.taxRules === 'object' && !Array.isArray(parsed.taxRules) && sanitizeIrpfTaxRules(parsed.taxRules));
+  const hasCustomization = Boolean(parsed.customization && typeof parsed.customization === 'object' && !Array.isArray(parsed.customization));
+  const hasUiPrefs = Boolean(parsed.uiPrefs && typeof parsed.uiPrefs === 'object' && !Array.isArray(parsed.uiPrefs));
+
+  // Reject malformed array fields
+  const arrayFields = ['debts', 'savingsGoals', 'payslips', 'loanSimulations'];
+  for (const f of arrayFields) {
+    if (parsed[f] !== undefined && !Array.isArray(parsed[f])) {
+      return { ok: false, error: `El campo «${f}» del archivo está dañado o no tiene el formato esperado.` };
+    }
+  }
+  if (parsed.financeState !== undefined && (typeof parsed.financeState !== 'object' || parsed.financeState === null || Array.isArray(parsed.financeState))) {
+    return { ok: false, error: 'Los datos de sueldo y presupuesto del archivo no son válidos.' };
+  }
+  if (parsed.calendarState !== undefined && (typeof parsed.calendarState !== 'object' || parsed.calendarState === null || Array.isArray(parsed.calendarState))) {
+    return { ok: false, error: 'Los datos del calendario del archivo no tienen el formato esperado.' };
+  }
+
+  const knownCount = [
+    hasFinance, hasDebts, hasSavings, hasPayslips,
+    hasLoans, hasSimulator, hasCalendar, hasTaxRules, hasCustomization, hasUiPrefs
+  ].filter(Boolean).length;
+  const hasKnownAppHeader = parsed.app === 'Finanzas Personales';
+
+  if ((!hasKnownAppHeader && knownCount === 0) || knownCount === 0) {
+    return { ok: false, error: 'El archivo no corresponde a una copia de seguridad válida de Finanzas Personales.' };
+  }
+
+  const normalizedFinance = hasFinance
+    ? normalizeFinanceState(parsed.financeState || parsed)
+    : null;
+  const normalizedDebts = hasDebts ? parsed.debts.map(normalizeDebt) : null;
+  const normalizedSavings = hasSavings ? parsed.savingsGoals.map(normalizeSavingsGoal) : null;
+  const normalizedLoans = hasLoans ? parsed.loanSimulations.map(normalizeLoanSimulation).filter(Boolean) : null;
+  const normalizedPayslips = hasPayslips ? parsed.payslips.filter(p => p && typeof p === 'object') : null;
+  const normalizedSimulator = hasSimulator ? normalizeSimulatorState(parsed.simulatorState) : null;
+  const normalizedCalendar = hasCalendar ? normalizeCalendarState(parsed.calendarState) : null;
+  const normalizedTaxRules = hasTaxRules ? sanitizeIrpfTaxRules(parsed.taxRules) : null;
+
+  let exportedAtLabel = '';
+  if (parsed.exportedAt) {
+    const dt = new Date(parsed.exportedAt);
+    if (!Number.isNaN(dt.getTime())) {
+      exportedAtLabel = dt.toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
+    }
+  }
+
+  const summaryRows = [];
+  if (normalizedFinance) {
+    const sm = computeSalaryMetrics(normalizedFinance);
+    const earningCount = Array.isArray(normalizedFinance.earnings) ? normalizedFinance.earnings.length : 0;
+    const dedCount = Array.isArray(normalizedFinance.deductions) ? normalizedFinance.deductions.length : 0;
+    summaryRows.push({
+      label: 'Sueldo',
+      value: `Neto ${formatEuro(sm.activeSyncedIncome)} · ${earningCount} devengo${earningCount === 1 ? '' : 's'}, ${dedCount} deducción${dedCount === 1 ? '' : 'es'}`
+    });
+    const catCount = Array.isArray(normalizedFinance.categories) ? normalizedFinance.categories.length : 0;
+    const monthCount = Array.isArray(normalizedFinance.months) ? normalizedFinance.months.length : 0;
+    summaryRows.push({
+      label: 'Presupuesto',
+      value: `${catCount} categoría${catCount === 1 ? '' : 's'} · ${monthCount} mes${monthCount === 1 ? '' : 'es'}`
+    });
+  }
+  if (normalizedDebts) {
+    const pendingSum = normalizedDebts.reduce((s, d) => s + (Number(d.remainingAmount) || 0), 0);
+    summaryRows.push({
+      label: 'Deudas',
+      value: `${normalizedDebts.length} deuda${normalizedDebts.length === 1 ? '' : 's'} (${formatEuro(pendingSum)} pendiente)`
+    });
+  }
+  if (normalizedSavings) {
+    const savedSum = normalizedSavings.reduce((s, g) => s + (Number(g.currentAmount) || 0), 0);
+    summaryRows.push({
+      label: 'Objetivos de ahorro',
+      value: `${normalizedSavings.length} meta${normalizedSavings.length === 1 ? '' : 's'} (${formatEuro(savedSum)} ahorrado)`
+    });
+  }
+  if (normalizedCalendar) {
+    const markedDaysCount = Object.keys(normalizedCalendar.days || {}).length;
+    const tagCount = Array.isArray(normalizedCalendar.tags) ? normalizedCalendar.tags.length : 0;
+    summaryRows.push({
+      label: 'Calendario',
+      value: `${markedDaysCount} día${markedDaysCount === 1 ? '' : 's'} marcado${markedDaysCount === 1 ? '' : 's'} · ${tagCount} etiqueta${tagCount === 1 ? '' : 's'}`
+    });
+  }
+  if (normalizedPayslips || normalizedLoans || normalizedSimulator) {
+    const extraParts = [];
+    if (normalizedPayslips) extraParts.push(`${normalizedPayslips.length} nómina${normalizedPayslips.length === 1 ? '' : 's'}`);
+    if (normalizedLoans) extraParts.push(`${normalizedLoans.length} préstamo${normalizedLoans.length === 1 ? '' : 's'}`);
+    if (normalizedSimulator) extraParts.push('Simulador de sueldo');
+    summaryRows.push({
+      label: 'Nóminas y simuladores',
+      value: extraParts.join(' · ')
+    });
+  }
+  if (hasCustomization || hasUiPrefs || normalizedTaxRules) {
+    const cfgParts = [];
+    if (hasCustomization) cfgParts.push('Apariencia');
+    if (hasUiPrefs) cfgParts.push('Pestañas y vistas');
+    if (normalizedTaxRules) cfgParts.push(`IRPF ${normalizedTaxRules.taxYear}`);
+    summaryRows.push({
+      label: 'Configuración',
+      value: cfgParts.join(' · ')
+    });
+  }
+
+  return {
+    ok: true,
+    parsed,
+    exportedAtLabel,
+    summaryRows,
+    normalizedFinance,
+    normalizedDebts,
+    normalizedSavings,
+    normalizedLoans,
+    normalizedPayslips,
+    normalizedSimulator,
+    normalizedCalendar,
+    normalizedTaxRules,
+    hasBase,
+    hasCustomization,
+    hasUiPrefs
+  };
+}
+
+async function applyValidatedBackup(v) {
+  if (!v || !v.ok) return false;
+  const parsed = v.parsed;
+  const isCloud = Boolean(cloudState.user);
+
+  if (v.normalizedFinance) {
+    commitPendingTypingSnapshot();
+    pushUndoSnapshot(financeState);
+    financeState = clone(v.normalizedFinance);
+    saveFinanceState(true);
+    updateUndoButton();
+  }
+
+  if (v.hasBase) {
+    try {
+      const normBase = normalizeFinanceState(clone(parsed.baseState));
+      localStorage.setItem(KEYS.BASE, JSON.stringify(normBase));
+      if (isCloud) saveConfigToCloud('base', normBase);
+    } catch (_) {}
+  }
+
+  if (v.normalizedPayslips) {
+    const nextPayslips = clone(v.normalizedPayslips);
+    const nextIds = new Set(nextPayslips.map(p => String(p.id || '')));
+    const removedIds = payslips.map(p => String(p.id || '')).filter(id => id && !nextIds.has(id));
+    payslips = nextPayslips;
+    savePayslips();
+    if (isCloud) {
+      removedIds.forEach(id => deletePayslipFromCloud(id));
+      payslips.forEach(p => savePayslipToCloud(p));
+    }
+  }
+
+  if (parsed.payslipBreakdowns && typeof parsed.payslipBreakdowns === 'object' && !Array.isArray(parsed.payslipBreakdowns)) {
+    payslipBreakdowns = clone(parsed.payslipBreakdowns);
+    savePayslipBreakdowns();
+  }
+
+  if (parsed.aiAuditReport !== undefined) {
+    aiAuditState = {
+      status: parsed.aiAuditReport ? 'done' : 'idle',
+      error: '',
+      report: parsed.aiAuditReport ? clone(parsed.aiAuditReport) : null
+    };
+    saveAiAuditReport(aiAuditState.report);
+  }
+
+  if (v.normalizedDebts) {
+    const nextDebts = clone(v.normalizedDebts);
+    const nextIds = new Set(nextDebts.map(d => d.id));
+    const removedIds = debts.map(d => d.id).filter(id => id && !nextIds.has(id));
+    debts = nextDebts;
+    saveDebts();
+    if (isCloud) {
+      removedIds.forEach(id => deleteDebtFromCloud(id));
+      debts.forEach(d => saveDebtToCloud(d));
+    }
+  }
+
+  if (v.normalizedSavings) {
+    const nextSavings = clone(v.normalizedSavings);
+    const nextIds = new Set(nextSavings.map(g => g.id));
+    const removedIds = savingsGoals.map(g => g.id).filter(id => id && !nextIds.has(id));
+    savingsGoals = nextSavings;
+    saveSavingsGoals();
+    if (isCloud) {
+      removedIds.forEach(id => deleteSavingsGoalFromCloud(id));
+      savingsGoals.forEach(g => saveSavingsGoalToCloud(g));
+    }
+  }
+
+  if (v.normalizedLoans) {
+    const nextLoans = clone(v.normalizedLoans);
+    const nextIds = new Set(nextLoans.map(l => l.id));
+    const removedIds = loanSimulations.map(l => l.id).filter(id => id && !nextIds.has(id));
+    loanSimulations = nextLoans;
+    saveLoanSimulations();
+    if (isCloud) {
+      removedIds.forEach(id => deleteLoanSimulationFromCloud(id));
+      loanSimulations.forEach(l => saveLoanSimulationToCloud(l));
+    }
+  }
+
+  if (v.normalizedSimulator) {
+    simulatorState = clone(v.normalizedSimulator);
+    saveSimulatorState();
+  }
+
+  if (v.normalizedCalendar) {
+    calendarState = clone(v.normalizedCalendar);
+    saveCalendarState(true);
+  }
+
+  if (typeof saveSalaryProfilesLocal === 'function' && typeof normalizeSalaryProfile === 'function') {
+    if (Array.isArray(parsed.salaryProfiles) && parsed.salaryProfiles.length > 0) {
+      salaryProfiles = parsed.salaryProfiles.map((p, i) => normalizeSalaryProfile(p, i)).filter(Boolean);
+      activeSalaryProfileId = null;
+      ensureSalaryProfilesInitialized();
+      syncPrimarySalaryProfileFromFinanceState(true);
+    } else {
+      salaryProfiles = [];
+      activeSalaryProfileId = null;
+      ensureSalaryProfilesInitialized();
+      syncPrimarySalaryProfileFromFinanceState(true);
+    }
+  }
+
+  if (v.normalizedTaxRules) {
+    taxRules = clone(v.normalizedTaxRules);
+    saveTaxRules();
+  }
+
+  if (v.hasCustomization) {
+    const keepKey = customization.geminiApiKey;
+    const incomingCustom = clone(parsed.customization);
+    customization = {
+      ...defaultCustomization(),
+      ...incomingCustom,
+      geminiApiKey: incomingCustom.geminiApiKey || keepKey
+    };
+    if (!PALETTES[customization.palette]) customization.palette = 'INDIGO_EMERALD';
+    saveCustomization();
+    applyCustomizationStyles();
+  }
+
+  if (v.hasUiPrefs) {
+    uiPrefs = { ...defaultUiPrefs(), ...clone(parsed.uiPrefs) };
+    saveUiPrefs();
+  }
+
+  closeModal();
+  applyPrivacyModeUi();
+  applyTabVisibility();
+  switchTab(uiPrefs.activeTab);
+  renderAuthAndSyncUI();
+  showToast('Copia de seguridad restaurada correctamente');
+  return true;
+}
+
+function openBackupImportPreviewModal(v) {
+  const root = document.getElementById('modal-root');
+  const targetText = cloudState.user
+    ? `Tu sesión con Google (${esc(cloudState.user.email || 'cuenta actual')}${cloudState.householdCode ? ' · hogar compartido' : ''}) y la nube se actualizarán con estos datos.`
+    : 'Los datos locales de tu sesión como invitado serán reemplazados por esta copia.';
+
+  root.innerHTML = `
+    <div class="modal-backdrop" id="backup-preview-backdrop">
+      <div class="modal-card" role="dialog" aria-modal="true" style="max-width:480px">
+        <div class="modal-title">Restaurar copia de seguridad</div>
+        ${v.exportedAtLabel ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-top:-0.35rem">Exportada el ${esc(v.exportedAtLabel)}</div>` : ''}
+        <div style="font-size:0.84rem;color:var(--text-main);font-weight:600">Contenido detectado en el archivo:</div>
+        <div class="backup-summary-list">
+          ${v.summaryRows.map(r => `
+            <div class="backup-summary-row">
+              <span class="backup-summary-k">${esc(r.label)}</span>
+              <span class="backup-summary-v tabular">${esc(r.value)}</span>
+            </div>
+          `).join('')}
+        </div>
+        <div class="backup-warn-box">${targetText}</div>
+        <div class="modal-actions">
+          <button class="btn" id="backup-preview-cancel" type="button">Cancelar</button>
+          <button class="btn btn-primary" id="backup-preview-confirm" type="button">Sí, restaurar copia</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('backup-preview-cancel').onclick = closeModal;
+  document.getElementById('backup-preview-backdrop').onclick = e => {
+    if (e.target.id === 'backup-preview-backdrop') closeModal();
+  };
+  document.getElementById('backup-preview-confirm').onclick = () => {
+    applyValidatedBackup(v);
+  };
+}
+
+function importBackupJson(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onerror = () => {
+    showToast('No se pudo leer el archivo seleccionado');
+  };
+  reader.onload = () => {
+    const validation = validateAndSummarizeBackup(String(reader.result || ''));
+    if (!validation.ok) {
+      showToast(validation.error || 'El archivo JSON no es válido');
+      return;
+    }
+    openBackupImportPreviewModal(validation);
+  };
+  reader.readAsText(file);
+}
+

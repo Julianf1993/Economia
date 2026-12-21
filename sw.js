@@ -1,9 +1,25 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
+const SW_ASSET_VERSION = '2026-12-21-modular-v1';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
   './',
   './index.html',
+  './css/styles.css',
+  './js/core.js',
+  './js/storage-sync.js',
+  './js/ui-helpers.js',
+  './js/resumen.js',
+  './js/sueldo.js',
+  './js/presupuesto.js',
+  './js/nominas.js',
+  './js/customization-backup.js',
+  './js/simulador.js',
+  './js/deudas.js',
+  './js/ahorro.js',
+  './js/prestamos.js',
+  './js/calendario.js',
+  './js/app.js',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
@@ -22,7 +38,7 @@ function fnv1aHex(str) {
 
 async function computeResponseVersionTag(resp) {
   try {
-    const text = await resp.text();
+    const text = `${SW_ASSET_VERSION}\n${await resp.text()}`;
     if (self.crypto && self.crypto.subtle && typeof TextEncoder !== 'undefined') {
       const bytes = new TextEncoder().encode(text);
       const digest = await self.crypto.subtle.digest('SHA-256', bytes);
@@ -33,7 +49,7 @@ async function computeResponseVersionTag(resp) {
     }
     return fnv1aHex(text);
   } catch (_) {
-    return String(Date.now());
+    return `${fnv1aHex(SW_ASSET_VERSION)}-${Date.now()}`;
   }
 }
 
@@ -56,7 +72,7 @@ async function getActiveCacheName() {
     const existing = keys.find(k => k.startsWith(CACHE_PREFIX) && k !== META_CACHE);
     if (existing) return existing;
   } catch (_) {}
-  return `${CACHE_PREFIX}initial`;
+  return `${CACHE_PREFIX}initial-${fnv1aHex(SW_ASSET_VERSION)}`;
 }
 
 async function pruneOldCaches(keepCacheName) {
@@ -84,8 +100,13 @@ async function populateShellCache(cacheName, preFetchedIndexResp = null) {
 
   await Promise.all(
     rest.map(url => {
-      const isDocOrManifest = url === './' || url === './index.html' || url === './manifest.webmanifest';
-      return fetch(new Request(url, { cache: isDocOrManifest ? 'no-store' : 'no-cache' }))
+      const isFreshCritical =
+        url === './' ||
+        url === './index.html' ||
+        url === './manifest.webmanifest' ||
+        url.startsWith('./css/') ||
+        url.startsWith('./js/');
+      return fetch(new Request(url, { cache: isFreshCritical ? 'no-store' : 'no-cache' }))
         .then(resp => (resp && resp.ok ? cache.put(url, resp) : undefined))
         .catch(() => {});
     })
@@ -94,7 +115,7 @@ async function populateShellCache(cacheName, preFetchedIndexResp = null) {
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
-    let targetCache = `${CACHE_PREFIX}initial`;
+    let targetCache = `${CACHE_PREFIX}initial-${fnv1aHex(SW_ASSET_VERSION)}`;
     let indexResp = null;
     try {
       const fetched = await fetch(new Request('./index.html', { cache: 'no-store' }));
