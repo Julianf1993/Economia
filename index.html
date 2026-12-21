@@ -6079,7 +6079,7 @@
 
     .savings-kpi-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.85rem;
     }
 
@@ -6159,32 +6159,33 @@
       line-height: 1;
     }
 
-    .savings-cushion-card {
-      background: color-mix(in srgb, var(--primary) 4%, var(--bg-card));
-      border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border));
+    .savings-advice-card {
+      background: color-mix(in srgb, var(--primary) 5%, var(--bg-card));
+      border: 1px solid color-mix(in srgb, var(--primary) 24%, var(--border));
       border-radius: var(--radius-md);
-      padding: 1rem 1.2rem;
+      padding: 1.05rem 1.25rem;
+      box-shadow: var(--shadow-sm);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 1rem;
+      gap: 1.1rem;
       flex-wrap: wrap;
     }
 
-    .savings-cushion-left {
+    .savings-advice-left {
       display: flex;
-      align-items: center;
-      gap: 0.85rem;
+      align-items: flex-start;
+      gap: 0.9rem;
       min-width: 0;
       flex: 1 1 320px;
     }
 
-    .savings-cushion-icon {
+    .savings-advice-icon {
       width: 44px;
       height: 44px;
       border-radius: 12px;
-      background: color-mix(in srgb, var(--secondary) 15%, transparent);
-      color: var(--secondary);
+      background: color-mix(in srgb, var(--primary) 14%, transparent);
+      color: var(--primary);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -6192,55 +6193,93 @@
       flex-shrink: 0;
     }
 
-    .savings-cushion-text {
+    .savings-advice-body {
       display: flex;
       flex-direction: column;
-      gap: 0.15rem;
+      gap: 0.28rem;
       min-width: 0;
     }
 
-    .savings-cushion-title {
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: var(--text-main);
-    }
-
-    .savings-cushion-desc {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      line-height: 1.35;
-    }
-
-    .savings-cushion-meter {
+    .savings-advice-eyebrow {
       display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-      flex: 0 0 240px;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .savings-advice-val {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--primary);
+      line-height: 1.2;
+    }
+
+    .savings-advice-desc {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .savings-advice-paces {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+      flex: 0 1 360px;
+      min-width: 240px;
       max-width: 100%;
     }
 
-    .savings-cushion-stages {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 4px;
-      height: 7px;
-    }
-
-    .savings-cushion-seg {
-      border-radius: 3px;
-      background: color-mix(in srgb, var(--border) 60%, transparent);
-      transition: background 0.2s ease;
-    }
-
-    .savings-cushion-seg.is-active {
-      background: var(--secondary);
-    }
-
-    .savings-cushion-labels {
+    .savings-pace-pill {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.5rem 0.65rem;
       display: flex;
-      justify-content: space-between;
-      font-size: 0.68rem;
+      flex-direction: column;
+      gap: 0.15rem;
+      text-align: center;
+    }
+
+    .savings-pace-pill.is-suggested {
+      background: color-mix(in srgb, var(--primary) 10%, var(--bg-card));
+      border-color: color-mix(in srgb, var(--primary) 38%, var(--border));
+    }
+
+    .savings-pace-horizon {
+      font-size: 0.69rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
       color: var(--text-muted);
+    }
+
+    .savings-pace-amount {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .savings-advice-meta-badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 0.18rem 0.5rem;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--secondary) 14%, transparent);
+      color: var(--secondary);
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    .savings-advice-meta-badge.is-warn {
+      background: color-mix(in srgb, var(--rose) 14%, transparent);
+      color: var(--rose);
     }
 
     .savings-filter-bar {
@@ -6619,7 +6658,7 @@
 
     body.has-wallpaper .savings-header-card,
     body.has-wallpaper .savings-kpi-card,
-    body.has-wallpaper .savings-cushion-card,
+    body.has-wallpaper .savings-advice-card,
     body.has-wallpaper .savings-card,
     body.has-wallpaper .savings-empty-state {
       background: color-mix(in srgb, var(--bg-card) 76%, transparent);
@@ -6628,22 +6667,17 @@
     }
 
     body.has-wallpaper .savings-template-card,
+    body.has-wallpaper .savings-pace-pill:not(.is-suggested),
     body.has-wallpaper .savings-filter-pill:not(.active),
     body.has-wallpaper .savings-sort-select {
       background: color-mix(in srgb, var(--bg-subtle) 72%, transparent);
-    }
-
-    @media (max-width: 900px) {
-      .savings-kpi-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
     }
 
     @media (max-width: 580px) {
       .savings-kpi-grid {
         grid-template-columns: 1fr;
       }
-      .savings-cushion-meter {
+      .savings-advice-paces {
         flex: 1 1 100%;
       }
       .savings-grid {
@@ -18573,6 +18607,9 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
           ? round2(validMonthExpenses.reduce((a, b) => a + b, 0) / validMonthExpenses.length)
           : currentMonthExpense;
         const monthlyFree = round2(netIncome - currentMonthExpense);
+        const effectiveFree = netIncome > 0
+          ? round2(netIncome - (avgExpense > 0 ? avgExpense : currentMonthExpense))
+          : 0;
 
         let totalSaved = 0;
         let emergencySaved = 0;
@@ -18581,8 +18618,10 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         let plannedMonthly = 0;
         let activeCount = 0;
         let completedCount = 0;
-        let closestGoal = null;
-        let closestRemaining = Infinity;
+        let datedRequiredMonthly = 0;
+        let datedGoalCount = 0;
+        let undatedRemaining = 0;
+        const nowDate = new Date();
 
         savingsGoals.forEach(raw => {
           const g = normalizeSavingsGoal(raw);
@@ -18598,9 +18637,15 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
           } else {
             activeCount++;
             plannedMonthly = round2(plannedMonthly + g.monthlyContribution);
-            if (st.hasTarget && st.remaining < closestRemaining) {
-              closestRemaining = st.remaining;
-              closestGoal = { goal: g, stats: st };
+            if (st.hasTarget && st.remaining > 0) {
+              if (g.targetDate && /^\d{4}-\d{2}$/.test(g.targetDate)) {
+                const [ty, tm] = g.targetDate.split('-').map(Number);
+                const diffMonths = Math.max(1, (ty - nowDate.getFullYear()) * 12 + (tm - (nowDate.getMonth() + 1)));
+                datedRequiredMonthly = round2(datedRequiredMonthly + (st.remaining / diffMonths));
+                datedGoalCount++;
+              } else {
+                undatedRemaining = round2(undatedRemaining + st.remaining);
+              }
             }
           }
         });
@@ -18608,25 +18653,123 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         const totalRemaining = round2(Math.max(0, withTargetSum - withTargetSaved));
         const globalPct = withTargetSum > 0 ? clamp(round2((withTargetSaved / withTargetSum) * 100), 0, 100) : (totalSaved > 0 ? 100 : 0);
 
-        const cushionBase = emergencySaved > 0 ? emergencySaved : totalSaved;
-        const monthsCovered = avgExpense > 0 ? round2(cushionBase / avgExpense) : 0;
+        // Compute monthly recommendation to reach the remaining target amount
+        let recommendedMonthly = 0;
+        let recommendedMonths = null;
+        let adviceBadge = '';
+        let adviceBadgeWarn = false;
+        let adviceHeadline = '';
+        let adviceDesc = '';
+        let paceOptions = [];
+
+        if (totalRemaining > 0) {
+          let undatedMonthly = 0;
+          if (undatedRemaining > 0) {
+            const pace6 = round2(undatedRemaining / 6);
+            const pace12 = round2(undatedRemaining / 12);
+            const pace18 = round2(undatedRemaining / 18);
+            const pace24 = round2(undatedRemaining / 24);
+            if (effectiveFree > 0) {
+              const marginAfterDated = Math.max(0, round2(effectiveFree - datedRequiredMonthly));
+              const sustainableCap = round2(marginAfterDated * 0.55);
+              if (undatedRemaining <= 300) {
+                undatedMonthly = round2(undatedRemaining / 3);
+              } else if (sustainableCap >= pace6) {
+                undatedMonthly = pace6;
+              } else if (sustainableCap >= pace12) {
+                undatedMonthly = pace12;
+              } else if (sustainableCap >= pace24 && sustainableCap > 0) {
+                undatedMonthly = sustainableCap;
+              } else {
+                undatedMonthly = pace18;
+              }
+            } else {
+              undatedMonthly = undatedRemaining <= 300 ? round2(undatedRemaining / 3) : pace12;
+            }
+          }
+
+          recommendedMonthly = round2(datedRequiredMonthly + undatedMonthly);
+          if (recommendedMonthly > totalRemaining) recommendedMonthly = totalRemaining;
+          recommendedMonths = recommendedMonthly > 0 ? Math.max(1, Math.ceil(totalRemaining / recommendedMonthly)) : null;
+
+          const etaDate = recommendedMonths
+            ? new Date(nowDate.getFullYear(), nowDate.getMonth() + recommendedMonths, 1)
+            : null;
+          const etaYm = etaDate ? `${etaDate.getFullYear()}-${String(etaDate.getMonth() + 1).padStart(2, '0')}` : '';
+          const etaWord = recommendedMonths === 1 ? '1 mes' : `${recommendedMonths} meses`;
+
+          adviceHeadline = `Separa ${formatEuro(recommendedMonthly)}/mes`;
+
+          if (effectiveFree > 0 && recommendedMonthly > effectiveFree) {
+            adviceBadge = 'Ajustar plazo o gasto';
+            adviceBadgeWarn = true;
+            adviceDesc = `Para juntar los ${formatEuro(totalRemaining)} restantes en ~${etaWord}, esta cuota supera tu margen libre estimado (${formatEuro(effectiveFree)}/mes). Puedes elegir un ritmo de 18–24 meses para ir más holgado.`;
+          } else if (datedGoalCount > 0 && undatedRemaining <= 0) {
+            adviceBadge = `En ${etaWord} (${formatYearMonthLabel(etaYm)})`;
+            adviceDesc = `Calculado según tus fechas objetivo para reunir los ${formatEuro(totalRemaining)} restantes y alcanzar ${formatEuro(withTargetSum)}.`;
+          } else if (effectiveFree > 0) {
+            const pctOfIncome = netIncome > 0 ? Math.round((recommendedMonthly / netIncome) * 100) : null;
+            adviceBadge = `En ~${etaWord} (${formatYearMonthLabel(etaYm)})`;
+            adviceDesc = `Para juntar los ${formatEuro(totalRemaining)} restantes y llegar a ${formatEuro(withTargetSum)}.${pctOfIncome !== null ? ` Equivale al ${pctOfIncome}% de tu ingreso neto y te deja margen libre (${formatEuro(effectiveFree)}/mes disponibles).` : ''}`;
+          } else {
+            adviceBadge = `Ritmo de ${etaWord}`;
+            adviceDesc = `Aportando ${formatEuro(recommendedMonthly)} cada mes completarás los ${formatEuro(totalRemaining)} que te faltan para llegar a ${formatEuro(withTargetSum)} hacia ${formatYearMonthLabel(etaYm)}.`;
+          }
+
+          paceOptions = [
+            { label: 'Rápido · 6m', amount: round2(totalRemaining / 6), months: 6 },
+            { label: 'Equilibrado · 12m', amount: round2(totalRemaining / 12), months: 12 },
+            { label: 'Suave · 24m', amount: round2(totalRemaining / 24), months: 24 }
+          ];
+          const closestPace = paceOptions.reduce((best, opt) =>
+            Math.abs(opt.amount - recommendedMonthly) < Math.abs(best.amount - recommendedMonthly) ? opt : best
+          , paceOptions[1]);
+          closestPace.suggested = true;
+        } else if (savingsGoals.length > 0) {
+          if (netIncome > 0) {
+            const minSug = round2(netIncome * 0.15);
+            const maxSug = round2(netIncome * 0.20);
+            adviceHeadline = `Separa ${formatEuro(minSug)} – ${formatEuro(maxSug)}/mes`;
+            adviceBadge = '15%–20% de tu ingreso';
+            adviceDesc = 'Tus metas con tope fijo ya están completadas. Mantén este hábito mensual en una hucha abierta o crea un nuevo objetivo.';
+          } else {
+            adviceHeadline = '¡Metas con objetivo completadas!';
+            adviceBadge = 'Al día';
+            adviceDesc = 'Ya alcanzaste el monto de tus metas fijas. Puedes seguir sumando a tus huchas abiertas o definir un nuevo objetivo.';
+          }
+        } else if (netIncome > 0) {
+          const minSug = round2(netIncome * 0.15);
+          const maxSug = round2(netIncome * 0.20);
+          adviceHeadline = `Separa entre ${formatEuro(minSug)} y ${formatEuro(maxSug)}/mes`;
+          adviceBadge = '15%–20% recomendado';
+          adviceDesc = `Según tu ingreso neto (${formatEuro(netIncome)}/mes). Crea una meta con el monto que quieres alcanzar y calcularemos la cuota mensual exacta.`;
+        } else {
+          adviceHeadline = 'Define tu monto objetivo';
+          adviceBadge = 'Calculadora de cuota';
+          adviceDesc = 'Crea una meta con el importe que quieres juntar y te aconsejaremos exactamente cuánto separar cada mes.';
+        }
 
         return {
           netIncome,
           currentMonthExpense,
           avgExpense,
           monthlyFree,
+          effectiveFree,
           totalSaved,
           emergencySaved,
-          cushionBase,
-          monthsCovered,
           withTargetSum,
           totalRemaining,
           globalPct,
           plannedMonthly,
           activeCount,
           completedCount,
-          closestGoal
+          recommendedMonthly,
+          recommendedMonths,
+          adviceBadge,
+          adviceBadgeWarn,
+          adviceHeadline,
+          adviceDesc,
+          paceOptions
         };
       }
 
@@ -19010,72 +19153,13 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         });
         const sortedGoals = sortSavingsGoalsList(filteredGoals, sortMode);
 
-        // Cushion status text & stage count (1..4)
-        let cushionTitle = 'Aún sin gastos registrados';
-        let cushionDesc = 'Registra tus gastos mensuales en Presupuesto para calcular cuántos meses cubre tu ahorro.';
-        let cushionStage = 0;
-        let cushionBadge = '';
-        if (ov.avgExpense > 0) {
-          const mCov = ov.monthsCovered;
-          const mStr = mCov >= 10 ? `${Math.round(mCov)} meses` : `${formatBaremo(mCov)} meses`;
-          if (mCov >= 6) {
-            cushionStage = 4;
-            cushionTitle = `Colchón sólido · ${mStr} cubiertos`;
-            cushionBadge = 'Nivel óptimo (6m+)';
-          } else if (mCov >= 3) {
-            cushionStage = 3;
-            cushionTitle = `Colchón saludable · ${mStr} cubiertos`;
-            cushionBadge = 'Buen respaldo (3-6m)';
-          } else if (mCov >= 1) {
-            cushionStage = 2;
-            cushionTitle = `En crecimiento · ${mStr} cubiertos`;
-            cushionBadge = 'Base inicial (1-3m)';
-          } else if (ov.cushionBase > 0) {
-            cushionStage = 1;
-            cushionTitle = `Arranque · ${mStr} cubiertos`;
-            cushionBadge = 'Empezando (<1m)';
-          } else {
-            cushionStage = 0;
-            cushionTitle = 'Colchón por construir · 0 meses';
-            cushionBadge = 'Meta recomendada: 3-6m';
-          }
-          const target3m = round2(ov.avgExpense * 3);
-          const sourceLabel = ov.emergencySaved > 0 ? 'tu fondo de emergencia' : 'tu ahorro total';
-          cushionDesc = `Con un gasto medio de ${formatEuro(ov.avgExpense)}/mes, ${sourceLabel} (${formatEuro(ov.cushionBase)}) cubre ${mStr}. Referencia 3 meses: ${formatEuro(target3m)}.`;
-        }
-
-        // Monthly free vs planned savings pill
-        const freeDiff = round2(ov.monthlyFree - ov.plannedMonthly);
-        const monthlyMarginLabel = ov.netIncome <= 0
-          ? 'Configura tu sueldo para comparar'
-          : ov.plannedMonthly <= 0
-            ? `Disponible libre: ${formatSignedEuro(ov.monthlyFree)}`
-            : freeDiff >= 0
-              ? `Sobran ${formatEuro(freeDiff)} tras aportar`
-              : `Supera tu libre en ${formatEuro(Math.abs(freeDiff))}`;
-
-        const closestKpiHtml = ov.closestGoal
-          ? `
-            <div class="savings-kpi-val tabular" style="font-size:1.12rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(ov.closestGoal.goal.icon)} ${esc(ov.closestGoal.goal.name)}</div>
-            <div class="savings-kpi-sub">
-              <span>Faltan <strong class="tabular">${formatEuro(ov.closestGoal.stats.remaining)}</strong></span>
-              <span class="tabular">${formatPercent(ov.closestGoal.stats.pct)}%</span>
-            </div>
-          `
-          : `
-            <div class="savings-kpi-val" style="font-size:1.1rem">${ov.completedCount > 0 ? '¡Todo cumplido!' : 'Sin metas activas'}</div>
-            <div class="savings-kpi-sub">
-              <span>${ov.completedCount > 0 ? `${ov.completedCount} meta${ov.completedCount === 1 ? '' : 's'} lograda${ov.completedCount === 1 ? '' : 's'}` : 'Crea un objetivo para seguirlo'}</span>
-            </div>
-          `;
-
         const cardsHtml = savingsGoals.length === 0
           ? `
             <div class="savings-empty-state">
               <div class="savings-empty-icon">🏦</div>
               <div style="font-size:1.08rem;font-weight:800;color:var(--text-main)">Organiza tus ahorros y metas en un solo lugar</div>
               <p style="font-size:0.86rem;color:var(--text-muted);max-width:460px;line-height:1.45;margin:0">
-                Crea huchas separadas para tu fondo de emergencia, viajes, hogar o inversión. Registra aportes en un toque y comprueba cuántos meses de gastos cubre tu colchón.
+                Crea huchas separadas para tu fondo de emergencia, viajes, hogar o inversión. Registra aportes en un toque y mira cuánto conviene separar cada mes.
               </p>
               <button class="btn btn-primary" id="btn-add-savings-empty" type="button">+ Crear mi primera meta</button>
               <div class="savings-template-grid">
@@ -19179,7 +19263,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                 </div>
                 <div class="savings-header-sub">
                   ${savingsGoals.length === 0
-                    ? 'Controla tu colchón financiero y organiza tus huchas por objetivo.'
+                    ? 'Organiza tus huchas por objetivo y calcula cuánto separar cada mes.'
                     : `${ov.activeCount} en curso · ${ov.completedCount} completada${ov.completedCount === 1 ? '' : 's'} · Actualizado al instante`}
                 </div>
               </div>
@@ -19212,47 +19296,30 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                   <span>${ov.withTargetSum > 0 ? `Faltan ${formatEuro(ov.totalRemaining)}` : 'Sin metas con tope fijo'}</span>
                 </div>
               </div>
-
-              <div class="savings-kpi-card">
-                <div class="savings-kpi-top">
-                  <span class="savings-kpi-label">Plan mensual</span>
-                </div>
-                <div class="savings-kpi-val tabular" style="color:var(--primary)">${formatEuro(ov.plannedMonthly)}<span style="font-size:0.82rem;font-weight:600;color:var(--text-muted)">/mes</span></div>
-                <div class="savings-kpi-sub">
-                  <span style="color:${ov.netIncome > 0 && freeDiff < 0 ? 'var(--rose)' : 'var(--text-muted)'}">${esc(monthlyMarginLabel)}</span>
-                </div>
-              </div>
-
-              <div class="savings-kpi-card">
-                <div class="savings-kpi-top">
-                  <span class="savings-kpi-label">Más cercana</span>
-                </div>
-                ${closestKpiHtml}
-              </div>
             </section>
 
-            <section class="savings-cushion-card" aria-label="Colchón de emergencia">
-              <div class="savings-cushion-left">
-                <div class="savings-cushion-icon" aria-hidden="true">🛡️</div>
-                <div class="savings-cushion-text">
-                  <div class="savings-cushion-title">${esc(cushionTitle)}</div>
-                  <div class="savings-cushion-desc">${esc(cushionDesc)}</div>
+            <section class="savings-advice-card" aria-label="Consejo mensual de ahorro">
+              <div class="savings-advice-left">
+                <div class="savings-advice-icon" aria-hidden="true">💡</div>
+                <div class="savings-advice-body">
+                  <div class="savings-advice-eyebrow">
+                    <span>Aporte mensual recomendado</span>
+                    ${ov.adviceBadge ? `<span class="savings-advice-meta-badge ${ov.adviceBadgeWarn ? 'is-warn' : ''}">${esc(ov.adviceBadge)}</span>` : ''}
+                  </div>
+                  <div class="savings-advice-val tabular">${esc(ov.adviceHeadline)}</div>
+                  <div class="savings-advice-desc">${esc(ov.adviceDesc)}</div>
                 </div>
               </div>
-              <div class="savings-cushion-meter">
-                <div class="savings-cushion-stages">
-                  <div class="savings-cushion-seg ${cushionStage >= 1 ? 'is-active' : ''}"></div>
-                  <div class="savings-cushion-seg ${cushionStage >= 2 ? 'is-active' : ''}"></div>
-                  <div class="savings-cushion-seg ${cushionStage >= 3 ? 'is-active' : ''}"></div>
-                  <div class="savings-cushion-seg ${cushionStage >= 4 ? 'is-active' : ''}"></div>
+              ${ov.paceOptions.length > 0 ? `
+                <div class="savings-advice-paces" aria-label="Opciones por plazo">
+                  ${ov.paceOptions.map(p => `
+                    <div class="savings-pace-pill ${p.suggested ? 'is-suggested' : ''}">
+                      <span class="savings-pace-horizon">${esc(p.label)}</span>
+                      <span class="savings-pace-amount tabular">${formatEuro(p.amount)}/mes</span>
+                    </div>
+                  `).join('')}
                 </div>
-                <div class="savings-cushion-labels tabular">
-                  <span>1m</span>
-                  <span>3m</span>
-                  <span>6m+</span>
-                  ${cushionBadge ? `<strong style="color:var(--secondary)">${esc(cushionBadge)}</strong>` : ''}
-                </div>
-              </div>
+              ` : ''}
             </section>
 
             ${savingsGoals.length > 0 ? `
