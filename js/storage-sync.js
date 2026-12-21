@@ -1732,6 +1732,8 @@ async function saveConfigToCloud(configId, state, scopeOverride = null, targetRe
     renderAuthAndSyncUI();
     suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 2500);
     const docRef = fns.doc(fb.db, ...scopeSegs, 'financeConfigs', configId);
+    const docPath = [...scopeSegs, 'financeConfigs', configId].join('/');
+    let writePayload = null;
     const canAssumeExists = scopeOverride === null && (
       (configId === 'current' && cloudState.currentExists === true) ||
       (configId === 'base' && cloudState.baseExists === true)
@@ -1740,15 +1742,17 @@ async function saveConfigToCloud(configId, state, scopeOverride = null, targetRe
     if (canAssumeExists) {
       try {
         writeOp = 'update';
-        const updatePayload = buildFirestoreFinanceDoc(userId, state, false);
-        await fns.updateDoc(docRef, updatePayload);
+        writePayload = buildFirestoreFinanceDoc(userId, state, false);
+        console.log('[DIAGNÓSTICO SYNC FIRESTORE - INTENTO]', { path: docPath, op: writeOp, keys: Object.keys(writePayload || {}) });
+        await fns.updateDoc(docRef, writePayload);
       } catch (updateErr) {
         const code = String(updateErr?.code || '');
         const msg = String(updateErr?.message || '').toLowerCase();
         if (code === 'not-found' || msg.includes('no document to update')) {
           writeOp = 'create';
-          const createPayload = buildFirestoreFinanceDoc(userId, state, true);
-          await fns.setDoc(docRef, createPayload);
+          writePayload = buildFirestoreFinanceDoc(userId, state, true);
+          console.log('[DIAGNÓSTICO SYNC FIRESTORE - REINTENTO CREATE]', { path: docPath, op: writeOp, keys: Object.keys(writePayload || {}) });
+          await fns.setDoc(docRef, writePayload);
         } else {
           throw updateErr;
         }
@@ -1757,12 +1761,13 @@ async function saveConfigToCloud(configId, state, scopeOverride = null, targetRe
       const existingSnap = await fns.getDoc(docRef);
       const isCreate = !existingSnap.exists();
       writeOp = isCreate ? 'create' : 'update';
-      const payload = buildFirestoreFinanceDoc(userId, state, isCreate);
+      writePayload = buildFirestoreFinanceDoc(userId, state, isCreate);
+      console.log('[DIAGNÓSTICO SYNC FIRESTORE - INTENTO]', { path: docPath, op: writeOp, keys: Object.keys(writePayload || {}) });
       suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 2500);
       if (isCreate) {
-        await fns.setDoc(docRef, payload);
+        await fns.setDoc(docRef, writePayload);
       } else {
-        await fns.updateDoc(docRef, payload);
+        await fns.updateDoc(docRef, writePayload);
       }
     }
 
@@ -1794,6 +1799,8 @@ async function saveConfigToCloud(configId, state, scopeOverride = null, targetRe
     return true;
   } catch (err) {
     const code = String(err?.code || '');
+    const docPath = [...scopeSegs, 'financeConfigs', configId].join('/');
+    console.error('[DIAGNÓSTICO SYNC FIRESTORE - ERROR]', { path: docPath, op: writeOp, keys: Object.keys(writePayload || {}), code, message: err?.message, err });
     console.error('Error guardando en Firestore:', configId, code, err);
     const errText = code
       ? `${configId} · ${code}: ${err?.message || 'Error al sincronizar en la nube'}`
