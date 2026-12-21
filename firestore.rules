@@ -355,10 +355,10 @@ service cloud.firestore {
       let cur = existing();
       return isOwner(userId) &&
              configId in ['current', 'base'] &&
-             req.userId == cur.userId &&
-             req.createdAt == cur.createdAt &&
+             (!('userId' in req) || req.userId == cur.userId) &&
+             (!('createdAt' in req) || req.createdAt == cur.createdAt) &&
              req.updatedAt is timestamp && req.updatedAt <= request.time &&
-             req.diff(cur).affectedKeys().hasOnly(['incomeMode', 'baremoGeneral', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'updatedAt']) &&
+             req.diff(cur).affectedKeys().hasOnly(['userId', 'incomeMode', 'baremoGeneral', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'updatedAt']) &&
              isValidFinanceConfig(req, userId);
     }
 
@@ -394,7 +394,7 @@ service cloud.firestore {
                        isValidId(payslipId) &&
                        isValidPayslip(incoming(), userId) &&
                        incoming().userId == existing().userId &&
-                       incoming().createdAt == existing().createdAt &&
+                       (!('createdAt' in incoming()) || incoming().createdAt == existing().createdAt) &&
                        (!('updatedAt' in incoming()) || (incoming().updatedAt is timestamp && incoming().updatedAt <= request.time)) &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'fileName', 'periodLabel', 'grossSalary',
@@ -429,7 +429,7 @@ service cloud.firestore {
                        isValidId(debtId) &&
                        isValidDebt(incoming(), userId) &&
                        incoming().userId == existing().userId &&
-                       incoming().createdAt == existing().createdAt &&
+                       (!('createdAt' in incoming()) || incoming().createdAt == existing().createdAt) &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'name', 'remainingAmount', 'originalAmount', 'reductionAmount',
@@ -455,7 +455,7 @@ service cloud.firestore {
                        isValidId(loanId) &&
                        isValidLoanSimulation(incoming(), userId) &&
                        incoming().userId == existing().userId &&
-                       incoming().createdAt == existing().createdAt &&
+                       (!('createdAt' in incoming()) || incoming().createdAt == existing().createdAt) &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'offerA', 'offerB', 'isComparing', 'updatedAt']);
 
@@ -484,7 +484,7 @@ service cloud.firestore {
                        isValidId(goalId) &&
                        isValidSavingsGoal(incoming(), userId) &&
                        incoming().userId == existing().userId &&
-                       incoming().createdAt == existing().createdAt &&
+                       (!('createdAt' in incoming()) || incoming().createdAt == existing().createdAt) &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'name', 'category', 'icon', 'currentAmount', 'targetAmount',
@@ -510,10 +510,10 @@ service cloud.firestore {
       let cur = existing();
       return isHouseholdMember(householdId) &&
              configId in ['current', 'base'] &&
-             req.userId == cur.userId &&
-             req.createdAt == cur.createdAt &&
+             (!('userId' in req) || req.userId == cur.userId) &&
+             (!('createdAt' in req) || req.createdAt == cur.createdAt) &&
              req.updatedAt is timestamp && req.updatedAt <= request.time &&
-             req.diff(cur).affectedKeys().hasOnly(['incomeMode', 'baremoGeneral', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'updatedAt']) &&
+             req.diff(cur).affectedKeys().hasOnly(['userId', 'incomeMode', 'baremoGeneral', 'salary', 'earnings', 'deductions', 'partnerSalaries', 'months', 'categories', 'updatedAt']) &&
              isValidHouseholdFinanceConfig(req);
     }
 
@@ -550,7 +550,7 @@ service cloud.firestore {
                        isValidId(payslipId) &&
                        isValidHouseholdPayslip(incoming()) &&
                        incoming().userId == existing().userId &&
-                       incoming().createdAt == existing().createdAt &&
+                       (!('createdAt' in incoming()) || incoming().createdAt == existing().createdAt) &&
                        (!('updatedAt' in incoming()) || (incoming().updatedAt is timestamp && incoming().updatedAt <= request.time)) &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'fileName', 'periodLabel', 'grossSalary',
@@ -586,7 +586,7 @@ service cloud.firestore {
                        isValidId(debtId) &&
                        isValidHouseholdDebt(incoming()) &&
                        incoming().userId == existing().userId &&
-                       incoming().createdAt == existing().createdAt &&
+                       (!('createdAt' in incoming()) || incoming().createdAt == existing().createdAt) &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'name', 'remainingAmount', 'originalAmount', 'reductionAmount',
@@ -613,7 +613,7 @@ service cloud.firestore {
                        isValidId(loanId) &&
                        isValidHouseholdLoanSimulation(incoming()) &&
                        incoming().userId == existing().userId &&
-                       incoming().createdAt == existing().createdAt &&
+                       (!('createdAt' in incoming()) || incoming().createdAt == existing().createdAt) &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'offerA', 'offerB', 'isComparing', 'updatedAt']);
 
@@ -643,7 +643,7 @@ service cloud.firestore {
                        isValidId(goalId) &&
                        isValidHouseholdSavingsGoal(incoming()) &&
                        incoming().userId == existing().userId &&
-                       incoming().createdAt == existing().createdAt &&
+                       (!('createdAt' in incoming()) || incoming().createdAt == existing().createdAt) &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'name', 'category', 'icon', 'currentAmount', 'targetAmount',
