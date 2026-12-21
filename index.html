@@ -4365,6 +4365,238 @@
       white-space: nowrap;
     }
 
+    .cal-sync-box {
+      margin-bottom: 0.48rem;
+      border-radius: var(--radius-sm);
+      background: color-mix(in srgb, var(--bg-subtle) 85%, var(--bg-card));
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .cal-sync-box.is-enabled {
+      border-color: color-mix(in srgb, var(--secondary) 40%, var(--border));
+      background: color-mix(in srgb, var(--secondary) 5%, var(--bg-card));
+    }
+
+    .cal-sync-head {
+      width: 100%;
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      padding: 0.45rem 0.65rem;
+      background: transparent;
+      border: 0;
+      color: var(--text-main);
+      text-align: left;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    .cal-sync-head:hover {
+      background: color-mix(in srgb, var(--primary) 5%, transparent);
+    }
+
+    .cal-sync-head-info {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      min-width: 0;
+    }
+
+    .cal-sync-title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .cal-sync-badge {
+      font-size: 0.64rem;
+      font-weight: 700;
+      padding: 0.08rem 0.42rem;
+      border-radius: 999px;
+      background: var(--primary-tint);
+      color: var(--primary);
+      border: 1px solid var(--primary-border);
+      white-space: nowrap;
+    }
+
+    .cal-sync-badge.is-auto {
+      background: color-mix(in srgb, var(--secondary) 14%, transparent);
+      color: var(--secondary);
+      border-color: color-mix(in srgb, var(--secondary) 38%, transparent);
+    }
+
+    .cal-sync-sub {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cal-sync-head-right {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-shrink: 0;
+    }
+
+    .cal-sync-pill-summary {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .cal-sync-chevron {
+      width: 18px;
+      height: 18px;
+      color: var(--text-muted);
+      transition: transform 0.18s ease;
+    }
+
+    .cal-sync-box.is-open .cal-sync-chevron {
+      transform: rotate(180deg);
+    }
+
+    .cal-sync-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      padding: 0.15rem 0.65rem 0.7rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .cal-sync-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.48rem;
+      margin-top: 0.45rem;
+    }
+
+    .cal-sync-stat {
+      display: flex;
+      flex-direction: column;
+      gap: 0.12rem;
+      padding: 0.48rem 0.58rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      min-width: 0;
+    }
+
+    .cal-sync-stat-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .cal-sync-stat-val {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .cal-sync-stat-note {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      line-height: 1.25;
+    }
+
+    .cal-sync-stat-note.is-warn {
+      color: var(--rose);
+    }
+
+    .cal-sync-dates {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.48rem;
+    }
+
+    .cal-sync-dates .cal-range-field input[type="date"] {
+      min-height: 44px;
+    }
+
+    .cal-sync-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .cal-sync-presets .cal-mini-btn {
+      min-height: 40px;
+      padding: 0.32rem 0.65rem;
+    }
+
+    .cal-sync-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      min-height: 48px;
+      padding: 0.35rem 0.55rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .cal-sync-toggle-text {
+      display: flex;
+      flex-direction: column;
+      gap: 0.06rem;
+      min-width: 0;
+    }
+
+    .cal-sync-toggle-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .cal-sync-toggle-sub {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
+    .cal-sync-toggle-row input[type="checkbox"] {
+      width: 22px;
+      height: 22px;
+      accent-color: var(--secondary);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .cal-sync-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.48rem;
+      flex-wrap: wrap;
+    }
+
+    .cal-sync-actions .btn {
+      min-height: 44px;
+      flex: 1 1 180px;
+    }
+
+    @media (max-width: 480px) {
+      .cal-sync-stats-grid,
+      .cal-sync-dates {
+        grid-template-columns: 1fr;
+      }
+      .cal-sync-pill-summary {
+        display: none;
+      }
+    }
+
     .earn-baremo-box {
       display: flex;
       flex-direction: column;
@@ -8475,7 +8707,11 @@
           budgetViewMode: 'FOCUS',
           budgetFocusMonthIdx: 0,
           mobileLedgersExpanded: {},
-          privacyMode: false
+          privacyMode: false,
+          calSyncEnabled: false,
+          calSyncStart: '',
+          calSyncEnd: '',
+          calSyncExpanded: false
         };
       }
 
@@ -9997,7 +10233,11 @@
           simCurAdvExpanded: Boolean(src.simCurAdvExpanded),
           simOffAdvExpanded: Boolean(src.simOffAdvExpanded),
           simCurBreakdownExpanded: Boolean(src.simCurBreakdownExpanded),
-          simOffBreakdownExpanded: Boolean(src.simOffBreakdownExpanded)
+          simOffBreakdownExpanded: Boolean(src.simOffBreakdownExpanded),
+          calSyncEnabled: Boolean(src.calSyncEnabled),
+          calSyncStart: /^\d{4}-\d{2}-\d{2}$/.test(String(src.calSyncStart || '').trim()) ? String(src.calSyncStart).trim() : '',
+          calSyncEnd: /^\d{4}-\d{2}-\d{2}$/.test(String(src.calSyncEnd || '').trim()) ? String(src.calSyncEnd).trim() : '',
+          calSyncExpanded: Boolean(src.calSyncExpanded)
         };
       }
 
@@ -10248,6 +10488,9 @@
           setPendingCalendarSync(cloudState.user.uid, true);
           calendarCloudErrorAt = 0;
           scheduleCalendarCloudSave(immediateCloud);
+        }
+        if (!skipCloud && uiPrefs && uiPrefs.calSyncEnabled && typeof applyCalendarSyncToSalary === 'function') {
+          applyCalendarSyncToSalary({ silent: true, pushUndo: false, source: 'calendar' });
         }
       }
 
@@ -12128,6 +12371,13 @@
                 const keepExpandedSavings = uiPrefs.expandedSavingsIds;
                 const keepExpandedPayslip = uiPrefs.expandedPayslipIds;
                 const keepMobileLedgers = uiPrefs.mobileLedgersExpanded;
+                const keepCalSyncEnabled = Boolean(uiPrefs.calSyncEnabled);
+                const keepCalSyncStart = uiPrefs.calSyncStart || '';
+                const keepCalSyncEnd = uiPrefs.calSyncEnd || '';
+                const keepCalSyncExpanded = Boolean(uiPrefs.calSyncExpanded);
+                const hasCloudCalSync = Object.prototype.hasOwnProperty.call(data.uiPrefs, 'calSyncEnabled')
+                  || Object.prototype.hasOwnProperty.call(data.uiPrefs, 'calSyncStart')
+                  || Object.prototype.hasOwnProperty.call(data.uiPrefs, 'calSyncEnd');
                 const cleanPrefs = sanitizeCloudUiPrefs(data.uiPrefs);
                 uiPrefs = {
                   ...defaultUiPrefs(),
@@ -12138,7 +12388,11 @@
                   expandedDebtIds: keepExpandedDebt,
                   expandedSavingsIds: keepExpandedSavings,
                   expandedPayslipIds: keepExpandedPayslip,
-                  mobileLedgersExpanded: keepMobileLedgers
+                  mobileLedgersExpanded: keepMobileLedgers,
+                  calSyncEnabled: hasCloudCalSync ? cleanPrefs.calSyncEnabled : keepCalSyncEnabled,
+                  calSyncStart: hasCloudCalSync ? cleanPrefs.calSyncStart : keepCalSyncStart,
+                  calSyncEnd: hasCloudCalSync ? cleanPrefs.calSyncEnd : keepCalSyncEnd,
+                  calSyncExpanded: keepCalSyncExpanded
                 };
               }
               saveCustomization(true);
@@ -12177,6 +12431,9 @@
               const data = snap.data() || {};
               calendarState = normalizeCalendarState(data);
               saveCalendarState(false, true);
+              if (uiPrefs && uiPrefs.calSyncEnabled && typeof applyCalendarSyncToSalary === 'function') {
+                applyCalendarSyncToSalary({ silent: true, pushUndo: false, source: 'calendar_cloud' });
+              }
               const activeTag = document.activeElement?.tagName;
               if (uiPrefs.activeTab === 'CALENDARIO' && (firstCalendar || (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA'))) {
                 renderCalendarTab();
@@ -12813,6 +13070,277 @@
         }
       });
 
+      let isApplyingCalendarSync = false;
+
+      function normalizeSalarySyncName(name) {
+        return String(name || '')
+          .trim()
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '');
+      }
+
+      function computeCalendarPayrollCounts(rangeStart = '', rangeEnd = '') {
+        const range = normalizeDateRange(rangeStart, rangeEnd);
+        const { workedIds, holidayIds } = getWorkedAndHolidayTagIds(calendarState?.tags || []);
+        const daysEntries = Object.entries(calendarState?.days || {});
+        const bucket = computeHoursBucket(daysEntries, workedIds, holidayIds, range);
+        return {
+          range,
+          rangeLabel: formatDateRangeLabel(range),
+          workedDays: bucket.workedDays,
+          holidayDays: bucket.holidayDays,
+          bothDays: bucket.bothDays,
+          nocturnidadDays: bucket.countableDays,
+          festivosDays: bucket.holidayDays,
+          hasWorkedTag: workedIds.size > 0,
+          hasHolidayTag: holidayIds.size > 0
+        };
+      }
+
+      function findCalendarSyncSalaryTargets(state = financeState) {
+        const earnings = Array.isArray(state?.earnings) ? state.earnings : [];
+        const noctTargets = [];
+        const festTargets = [];
+        earnings.forEach((earn, idx) => {
+          if (!earn || typeof earn !== 'object') return;
+          const earnNameNorm = normalizeSalarySyncName(earn.name);
+          if (earn.type === 'quantity_rate') {
+            if (earnNameNorm.includes('nocturn') || (!earnNameNorm && earn.id === 'earn_2')) {
+              noctTargets.push({ kind: 'top', item: earn, parentIdx: idx, label: earn.name || 'Nocturnidad' });
+            } else if (earnNameNorm.includes('festiv') || (!earnNameNorm && earn.id === 'earn_3')) {
+              festTargets.push({ kind: 'top', item: earn, parentIdx: idx, label: earn.name || 'Festivos' });
+            }
+          } else if (Array.isArray(earn.subItems)) {
+            earn.subItems.forEach(sub => {
+              if (!sub || typeof sub !== 'object' || sub.calcMode !== 'qty_rate') return;
+              const subNameNorm = normalizeSalarySyncName(sub.name);
+              const fullLabel = `${earn.name || 'Devengo'} › ${sub.name || 'Ítem'}`;
+              if (subNameNorm.includes('nocturn')) {
+                noctTargets.push({ kind: 'sub', item: sub, parentIdx: idx, label: fullLabel });
+              } else if (subNameNorm.includes('festiv')) {
+                festTargets.push({ kind: 'sub', item: sub, parentIdx: idx, label: fullLabel });
+              }
+            });
+          }
+        });
+        return { noctTargets, festTargets };
+      }
+
+      function refreshEarningsDomRows() {
+        const m = computeSalaryMetrics(financeState);
+        m.earningsBreakdown.forEach(({ subtotal, subBreakdown, meta }, idx) => {
+          const amtEl = document.querySelector(`[data-earn-row-amt="${idx}"]`);
+          if (amtEl) amtEl.textContent = formatEuro(subtotal);
+          const metaEl = document.querySelector(`[data-earn-row-meta="${idx}"]`);
+          if (metaEl) metaEl.textContent = meta;
+          (subBreakdown || []).forEach(({ sub, subtotal: subAmt, error, meta: subMeta }) => {
+            const sAmtEl = document.querySelector(`[data-earn-sub-row-amt="${safeCssEscape(sub.id)}"]`);
+            if (sAmtEl) sAmtEl.textContent = formatEuro(subAmt);
+            const sMetaEl = document.querySelector(`[data-earn-sub-row-meta="${safeCssEscape(sub.id)}"]`);
+            if (sMetaEl) {
+              sMetaEl.textContent = error || subMeta;
+              sMetaEl.style.color = error ? 'var(--rose)' : '';
+            }
+          });
+        });
+        refreshSalaryLiveTotals();
+      }
+
+      function refreshSalaryCalendarSyncPreview() {
+        const host = document.getElementById('cal-sync-box-host');
+        if (!host) return;
+        const counts = computeCalendarPayrollCounts(uiPrefs.calSyncStart, uiPrefs.calSyncEnd);
+        const targets = findCalendarSyncSalaryTargets(financeState);
+        const pill = document.getElementById('cal-sync-pill-summary');
+        if (pill) pill.textContent = `Noc. ${counts.nocturnidadDays} · Fest. ${counts.festivosDays}`;
+        const sub = document.getElementById('cal-sync-head-sub');
+        if (sub) sub.textContent = `${counts.rangeLabel} · Trabajados + Festivos → Nocturnidad`;
+        const nocVal = document.getElementById('cal-sync-noc-val');
+        if (nocVal) nocVal.textContent = `${counts.nocturnidadDays} ${counts.nocturnidadDays === 1 ? 'día' : 'días'}`;
+        const nocNote = document.getElementById('cal-sync-noc-note');
+        if (nocNote) {
+          const bothNote = counts.bothDays > 0 ? ` · ${counts.bothDays} ambos (1×)` : '';
+          nocNote.textContent = `${counts.workedDays} trabaj. + ${counts.holidayDays} fest.${bothNote}`;
+        }
+        const festVal = document.getElementById('cal-sync-fest-val');
+        if (festVal) festVal.textContent = `${counts.festivosDays} ${counts.festivosDays === 1 ? 'día' : 'días'}`;
+        const festNote = document.getElementById('cal-sync-fest-note');
+        if (festNote) {
+          festNote.textContent = targets.festTargets.length > 0
+            ? `${targets.festTargets.map(t => `${t.label} (${formatEuro(clamp(parseNum(t.item.rate), 0, 1e5))}/u)`).join(' · ')}`
+            : 'Añade un devengo Cantidad × Tarifa «Festivos»';
+          festNote.classList.toggle('is-warn', targets.festTargets.length === 0);
+        }
+        const nocTargetNote = document.getElementById('cal-sync-noc-target');
+        if (nocTargetNote) {
+          nocTargetNote.textContent = targets.noctTargets.length > 0
+            ? `${targets.noctTargets.map(t => `${t.label} (${formatEuro(clamp(parseNum(t.item.rate), 0, 1e5))}/u)`).join(' · ')}`
+            : 'Añade un devengo Cantidad × Tarifa «Nocturnidad»';
+          nocTargetNote.classList.toggle('is-warn', targets.noctTargets.length === 0);
+        }
+      }
+
+      function applyCalendarSyncToSalary({ silent = false, pushUndo = true, source = 'manual' } = {}) {
+        if (isApplyingCalendarSync) return { changed: false, updatedNoct: 0, updatedFest: 0, counts: null };
+        isApplyingCalendarSync = true;
+        try {
+          const counts = computeCalendarPayrollCounts(uiPrefs?.calSyncStart || '', uiPrefs?.calSyncEnd || '');
+          const { noctTargets, festTargets } = findCalendarSyncSalaryTargets(financeState);
+          const nextNoct = Math.round(clamp(counts.nocturnidadDays, 0, 10000));
+          const nextFest = Math.round(clamp(counts.festivosDays, 0, 10000));
+          let changed = false;
+          let updatedNoct = 0;
+          let updatedFest = 0;
+
+          const pendingNoctChange = noctTargets.some(t => Math.round(clamp(parseNum(t.item.quantity), 0, 10000)) !== nextNoct);
+          const pendingFestChange = festTargets.some(t => Math.round(clamp(parseNum(t.item.quantity), 0, 10000)) !== nextFest);
+
+          if ((pendingNoctChange || pendingFestChange) && pushUndo && typeof pushUndoSnapshot === 'function') {
+            commitPendingTypingSnapshot();
+            pushUndoSnapshot(financeState);
+          }
+
+          noctTargets.forEach(t => {
+            const cur = Math.round(clamp(parseNum(t.item.quantity), 0, 10000));
+            if (cur !== nextNoct) {
+              t.item.quantity = nextNoct;
+              changed = true;
+              updatedNoct++;
+            } else {
+              updatedNoct++;
+            }
+          });
+          festTargets.forEach(t => {
+            const cur = Math.round(clamp(parseNum(t.item.quantity), 0, 10000));
+            if (cur !== nextFest) {
+              t.item.quantity = nextFest;
+              changed = true;
+              updatedFest++;
+            } else {
+              updatedFest++;
+            }
+          });
+
+          if (changed) {
+            syncEarningsNormalizedValues(financeState.earnings, financeState.baremoGeneral);
+            saveFinanceState(source === 'manual');
+            if (uiPrefs?.activeTab === 'SUELDO') {
+              if (!silent) {
+                renderSalaryTab();
+              } else {
+                refreshEarningsDomRows();
+                refreshSalaryCalendarSyncPreview();
+              }
+            }
+          }
+
+          if (!silent) {
+            if (noctTargets.length === 0 && festTargets.length === 0) {
+              showToast('No se encontraron devengos «Nocturnidad» o «Festivos» de tipo Cantidad × Tarifa');
+            } else if (!changed) {
+              showToast(`Ya estaba sincronizado · Noc.: ${nextNoct} d · Fest.: ${nextFest} d`);
+            } else {
+              showToast(`Sincronizado desde Calendario · Noc.: ${nextNoct} d · Fest.: ${nextFest} d`);
+            }
+          }
+
+          return {
+            changed,
+            updatedNoct: noctTargets.length,
+            updatedFest: festTargets.length,
+            nextNoct,
+            nextFest,
+            counts
+          };
+        } finally {
+          isApplyingCalendarSync = false;
+        }
+      }
+
+      function buildSalaryCalendarSyncHtml() {
+        const counts = computeCalendarPayrollCounts(uiPrefs.calSyncStart, uiPrefs.calSyncEnd);
+        const targets = findCalendarSyncSalaryTargets(financeState);
+        const isOpen = Boolean(uiPrefs.calSyncExpanded);
+        const isAuto = Boolean(uiPrefs.calSyncEnabled);
+        const hasRange = counts.range.active;
+        const bothNote = counts.bothDays > 0 ? ` · ${counts.bothDays} ambos (1×)` : '';
+        const noctTargetText = targets.noctTargets.length > 0
+          ? targets.noctTargets.map(t => `${t.label} (${formatEuro(clamp(parseNum(t.item.rate), 0, 1e5))}/u)`).join(' · ')
+          : 'Añade un devengo Cantidad × Tarifa «Nocturnidad»';
+        const festTargetText = targets.festTargets.length > 0
+          ? targets.festTargets.map(t => `${t.label} (${formatEuro(clamp(parseNum(t.item.rate), 0, 1e5))}/u)`).join(' · ')
+          : 'Añade un devengo Cantidad × Tarifa «Festivos»';
+        return `
+          <div class="cal-sync-box ${isOpen ? 'is-open' : ''} ${isAuto ? 'is-enabled' : ''}" id="cal-sync-box-host">
+            <button type="button" class="cal-sync-head" id="btn-cal-sync-toggle" aria-expanded="${isOpen ? 'true' : 'false'}">
+              <div class="cal-sync-head-info">
+                <div class="cal-sync-title-row">
+                  <span>Sincronizar con Calendario</span>
+                  <span class="cal-sync-badge ${isAuto ? 'is-auto' : ''}">${isAuto ? 'Auto' : 'Manual'}</span>
+                </div>
+                <div class="cal-sync-sub" id="cal-sync-head-sub">${esc(counts.rangeLabel)} · Trabajados + Festivos → Nocturnidad</div>
+              </div>
+              <div class="cal-sync-head-right">
+                <span class="cal-sync-pill-summary tabular" id="cal-sync-pill-summary">Noc. ${counts.nocturnidadDays} · Fest. ${counts.festivosDays}</span>
+                <svg class="cal-sync-chevron" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
+                </svg>
+              </div>
+            </button>
+            ${isOpen ? `
+              <div class="cal-sync-body">
+                <div class="cal-sync-stats-grid">
+                  <div class="cal-sync-stat">
+                    <span class="cal-sync-stat-label">Nocturnidad</span>
+                    <span class="cal-sync-stat-val tabular" id="cal-sync-noc-val">${counts.nocturnidadDays} ${counts.nocturnidadDays === 1 ? 'día' : 'días'}</span>
+                    <span class="cal-sync-stat-note tabular" id="cal-sync-noc-note">${counts.workedDays} trabaj. + ${counts.holidayDays} fest.${bothNote}</span>
+                    <span class="cal-sync-stat-note tabular ${targets.noctTargets.length === 0 ? 'is-warn' : ''}" id="cal-sync-noc-target">${esc(noctTargetText)}</span>
+                  </div>
+                  <div class="cal-sync-stat">
+                    <span class="cal-sync-stat-label">Festivos</span>
+                    <span class="cal-sync-stat-val tabular" id="cal-sync-fest-val">${counts.festivosDays} ${counts.festivosDays === 1 ? 'día' : 'días'}</span>
+                    <span class="cal-sync-stat-note">Etiqueta «Festivo» en el tramo</span>
+                    <span class="cal-sync-stat-note tabular ${targets.festTargets.length === 0 ? 'is-warn' : ''}" id="cal-sync-fest-note">${esc(festTargetText)}</span>
+                  </div>
+                </div>
+
+                <div class="cal-sync-dates">
+                  <div class="cal-range-field">
+                    <label for="cal-sync-start">Desde</label>
+                    <input type="date" id="cal-sync-start" value="${esc(uiPrefs.calSyncStart || '')}" />
+                  </div>
+                  <div class="cal-range-field">
+                    <label for="cal-sync-end">Hasta</label>
+                    <input type="date" id="cal-sync-end" value="${esc(uiPrefs.calSyncEnd || '')}" />
+                  </div>
+                </div>
+
+                <div class="cal-sync-presets">
+                  <button type="button" class="cal-mini-btn ${!hasRange ? 'active' : ''}" data-cal-sync-preset="ALL">Todo</button>
+                  <button type="button" class="cal-mini-btn" data-cal-sync-preset="THIS_MONTH">Este mes</button>
+                  <button type="button" class="cal-mini-btn" data-cal-sync-preset="PREV_MONTH">Mes ant.</button>
+                </div>
+
+                <label class="cal-sync-toggle-row" for="cal-sync-auto-chk">
+                  <span class="cal-sync-toggle-text">
+                    <span class="cal-sync-toggle-title">Sincronización automática</span>
+                    <span class="cal-sync-toggle-sub">Actualiza Nocturnidad y Festivos al editar el calendario</span>
+                  </span>
+                  <input type="checkbox" id="cal-sync-auto-chk" ${isAuto ? 'checked' : ''} />
+                </label>
+
+                <div class="cal-sync-actions">
+                  <button type="button" class="btn btn-primary" id="btn-cal-sync-apply">
+                    Aplicar a Sueldo
+                  </button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
       function renderSalaryTab() {
         const container = document.getElementById('tab-sueldo');
         const m = computeSalaryMetrics(financeState);
@@ -12849,6 +13377,7 @@
                           <input class="input tabular baremo-general-input" id="baremo-general-input" type="number" step="any" min="0" max="1000000" value="${m.baremoGeneral > 0 ? m.baremoGeneral : ''}" placeholder="0" aria-label="Baremo general" />
                         </div>
                       </div>
+                      ${buildSalaryCalendarSyncHtml()}
                       ${m.earningsBreakdown.length === 0 ? `<div class="empty-box">No hay devengos activos.</div>` : m.earningsBreakdown.map(({ item, subtotal, subBreakdown, meta }, idx) => {
                         const itemName = (item.name || '').trim() || 'Devengo';
                         const hasSubs = subBreakdown && subBreakdown.length > 0;
@@ -13679,23 +14208,7 @@
             beginTypingSnapshot(financeState);
             financeState.baremoGeneral = clamp(round4(parseNum(baremoGenInput.value)), 0, 1e6);
             syncEarningsNormalizedValues(financeState.earnings, financeState.baremoGeneral);
-            const m = computeSalaryMetrics(financeState);
-            m.earningsBreakdown.forEach(({ subtotal, subBreakdown, meta }, idx) => {
-              const amtEl = document.querySelector(`[data-earn-row-amt="${idx}"]`);
-              if (amtEl) amtEl.textContent = formatEuro(subtotal);
-              const metaEl = document.querySelector(`[data-earn-row-meta="${idx}"]`);
-              if (metaEl) metaEl.textContent = meta;
-              (subBreakdown || []).forEach(({ sub, subtotal: subAmt, error, meta: subMeta }) => {
-                const sAmtEl = document.querySelector(`[data-earn-sub-row-amt="${safeCssEscape(sub.id)}"]`);
-                if (sAmtEl) sAmtEl.textContent = formatEuro(subAmt);
-                const sMetaEl = document.querySelector(`[data-earn-sub-row-meta="${safeCssEscape(sub.id)}"]`);
-                if (sMetaEl) {
-                  sMetaEl.textContent = error || subMeta;
-                  sMetaEl.style.color = error ? 'var(--rose)' : '';
-                }
-              });
-            });
-            refreshSalaryLiveTotals();
+            refreshEarningsDomRows();
             saveFinanceState();
           };
           baremoGenInput.onchange = () => {
@@ -13704,6 +14217,85 @@
           };
           baremoGenInput.onblur = () => {
             commitPendingTypingSnapshot();
+          };
+        }
+
+        const calSyncToggle = document.getElementById('btn-cal-sync-toggle');
+        if (calSyncToggle) {
+          calSyncToggle.onclick = () => {
+            uiPrefs.calSyncExpanded = !uiPrefs.calSyncExpanded;
+            saveUiPrefs();
+            renderSalaryTab();
+          };
+        }
+        const calSyncStart = document.getElementById('cal-sync-start');
+        if (calSyncStart) {
+          calSyncStart.onchange = () => {
+            uiPrefs.calSyncStart = calSyncStart.value || '';
+            saveUiPrefs();
+            refreshSalaryCalendarSyncPreview();
+            if (uiPrefs.calSyncEnabled) {
+              applyCalendarSyncToSalary({ silent: true, pushUndo: true, source: 'range' });
+            }
+          };
+        }
+        const calSyncEnd = document.getElementById('cal-sync-end');
+        if (calSyncEnd) {
+          calSyncEnd.onchange = () => {
+            uiPrefs.calSyncEnd = calSyncEnd.value || '';
+            saveUiPrefs();
+            refreshSalaryCalendarSyncPreview();
+            if (uiPrefs.calSyncEnabled) {
+              applyCalendarSyncToSalary({ silent: true, pushUndo: true, source: 'range' });
+            }
+          };
+        }
+        document.querySelectorAll('[data-cal-sync-preset]').forEach(btn => {
+          btn.onclick = () => {
+            const preset = btn.dataset.calSyncPreset;
+            const now = new Date();
+            if (preset === 'ALL') {
+              uiPrefs.calSyncStart = '';
+              uiPrefs.calSyncEnd = '';
+            } else if (preset === 'THIS_MONTH') {
+              const bounds = getMonthPresetBounds(now.getFullYear(), now.getMonth());
+              uiPrefs.calSyncStart = bounds.start;
+              uiPrefs.calSyncEnd = bounds.end;
+            } else if (preset === 'PREV_MONTH') {
+              const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+              const bounds = getMonthPresetBounds(prev.getFullYear(), prev.getMonth());
+              uiPrefs.calSyncStart = bounds.start;
+              uiPrefs.calSyncEnd = bounds.end;
+            }
+            saveUiPrefs();
+            if (uiPrefs.calSyncEnabled) {
+              applyCalendarSyncToSalary({ silent: true, pushUndo: true, source: 'preset' });
+            }
+            renderSalaryTab();
+          };
+        });
+        const calSyncAutoChk = document.getElementById('cal-sync-auto-chk');
+        if (calSyncAutoChk) {
+          calSyncAutoChk.onchange = () => {
+            uiPrefs.calSyncEnabled = Boolean(calSyncAutoChk.checked);
+            saveUiPrefs();
+            if (uiPrefs.calSyncEnabled) {
+              const res = applyCalendarSyncToSalary({ silent: true, pushUndo: true, source: 'toggle' });
+              if (res.updatedNoct > 0 || res.updatedFest > 0) {
+                showToast(`Sincronización automática activada · Noc.: ${res.nextNoct} d · Fest.: ${res.nextFest} d`);
+              } else {
+                showToast('Sincronización automática activada');
+              }
+            } else {
+              showToast('Sincronización automática desactivada');
+            }
+            renderSalaryTab();
+          };
+        }
+        const calSyncApplyBtn = document.getElementById('btn-cal-sync-apply');
+        if (calSyncApplyBtn) {
+          calSyncApplyBtn.onclick = () => {
+            applyCalendarSyncToSalary({ silent: false, pushUndo: true, source: 'manual' });
           };
         }
 
