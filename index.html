@@ -349,6 +349,7 @@
     body.privacy-mode .sim-insight-box strong,
     body.privacy-mode .sim-bd-total,
     body.privacy-mode .sim-item-amt,
+    body.privacy-mode .sim-item-monthly,
     body.privacy-mode .sim-item-meta.tabular,
     body.privacy-mode .sim-bd-editor-sub,
     body.privacy-mode .debt-balance-big,
@@ -3509,10 +3510,24 @@
       flex-shrink: 0;
     }
 
+    .sim-item-amt-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.18;
+    }
+
     .sim-item-amt {
       font-size: 0.82rem;
       font-weight: 700;
       color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .sim-item-monthly {
+      font-size: 0.67rem;
+      font-weight: 600;
+      color: var(--text-muted);
       white-space: nowrap;
     }
 
@@ -19150,7 +19165,10 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                       </div>
                     </div>
                     <div class="sim-bd-item-right">
-                      <span class="sim-item-amt tabular" data-sim-item-total="${side}:${esc(it.id)}">${formatEuro(ann)}</span>
+                      <div class="sim-item-amt-stack tabular">
+                        <span class="sim-item-amt" data-sim-item-total="${side}:${esc(it.id)}">${formatEuro(ann)}</span>
+                        <span class="sim-item-monthly" data-sim-item-monthly="${side}:${esc(it.id)}">${formatEuro(monthlyVal)}/mes</span>
+                      </div>
                       <button class="sim-item-del-btn" type="button" data-sim-item-del="${side}:${esc(it.id)}" title="Eliminar ítem" aria-label="Eliminar ${esc(it.name || 'ítem')}">
                         <svg style="width:15px;height:15px" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
                       </button>
@@ -19223,7 +19241,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                         </div>
                       `)))}
                       <div class="sim-bd-ed-foot">
-                        <span class="sim-bd-editor-sub tabular" data-sim-ed-sub="${side}:${esc(it.id)}">Aporta ${formatEuro(ann)} / año</span>
+                        <span class="sim-bd-editor-sub tabular" data-sim-ed-sub="${side}:${esc(it.id)}">${formatEuro(monthlyVal)}/mes · ${formatEuro(ann)}/año</span>
                         <button class="btn btn-tonal" type="button" data-sim-item-done="${side}:${esc(it.id)}" style="min-height:34px;padding:0.25rem 0.72rem;font-size:0.76rem">Listo</button>
                       </div>
                     </div>
@@ -19240,7 +19258,10 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                 <span class="sim-bd-title">Desglose (${items.length})</span>
                 <span class="sim-bd-split-pill" data-sim-bd-split="${side}">${esc(splitLabel)}</span>
               </div>
-              <span class="sim-bd-total tabular" data-sim-bd-total="${side}">${formatEuro(totals.total)}</span>
+              <div class="sim-item-amt-stack tabular">
+                <span class="sim-bd-total" data-sim-bd-total="${side}">${formatEuro(totals.total)}</span>
+                <span class="sim-item-monthly" data-sim-bd-monthly="${side}">${formatEuro(round2(totals.total / 12))}/mes</span>
+              </div>
             </button>
             <div class="sim-bd-split-bar" aria-hidden="true">
               <span class="sim-bd-split-fixed" data-sim-bd-bar-fixed="${side}" style="width:${fixedPct}%"></span>
@@ -19754,6 +19775,8 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
 
           const bdTotEl = document.querySelector(`[data-sim-bd-total="${side}"]`);
           if (bdTotEl) bdTotEl.textContent = formatEuro(totals.total);
+          const bdMonEl = document.querySelector(`[data-sim-bd-monthly="${side}"]`);
+          if (bdMonEl) bdMonEl.textContent = `${formatEuro(round2(totals.total / 12))}/mes`;
           const bdSplitEl = document.querySelector(`[data-sim-bd-split="${side}"]`);
           if (bdSplitEl) bdSplitEl.textContent = splitLabel;
           const barFixed = document.querySelector(`[data-sim-bd-bar-fixed="${side}"]`);
@@ -19770,6 +19793,8 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             const itemMonthly = computeSimulatorItemMonthly(it, ctx);
             const itTotEl = document.querySelector(`[data-sim-item-total="${key}"]`);
             if (itTotEl) itTotEl.textContent = formatEuro(itemAnnual);
+            const itMonEl = document.querySelector(`[data-sim-item-monthly="${key}"]`);
+            if (itMonEl) itMonEl.textContent = `${formatEuro(itemMonthly)}/mes`;
             const itMetaEl = document.querySelector(`[data-sim-item-meta="${key}"]`);
             if (itMetaEl) itMetaEl.textContent = formatSimItemFormula(it, ctx);
             const itNameEl = document.querySelector(`[data-sim-item-name="${key}"]`);
@@ -19787,7 +19812,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
               itNameEl.innerHTML = `${esc(it.name || 'Concepto')}${roleBadge}`;
             }
             const edSubEl = document.querySelector(`[data-sim-ed-sub="${key}"]`);
-            if (edSubEl) edSubEl.textContent = `Aporta ${formatEuro(itemAnnual)} / año`;
+            if (edSubEl) edSubEl.textContent = `${formatEuro(itemMonthly)}/mes · ${formatEuro(itemAnnual)}/año`;
             const fHint = document.querySelector(`[data-sim-item-formula-hint="${key}"]`);
             if (fHint) {
               if (it.mode === 'baremo_ratio') {
