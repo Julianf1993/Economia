@@ -37,10 +37,22 @@ service cloud.firestore {
              get(/databases/$(database)/documents/users/$(request.auth.uid)/profile/settings).data.householdCode == householdId;
     }
 
+    function isValidSharedSections(m) {
+      return m is map &&
+             m.keys().hasAll(['finance', 'payslips', 'debts', 'savings', 'loans']) &&
+             m.keys().hasOnly(['finance', 'payslips', 'debts', 'savings', 'loans']) &&
+             m.finance is bool &&
+             m.payslips is bool &&
+             m.debts is bool &&
+             m.savings is bool &&
+             m.loans is bool;
+    }
+
     function isValidProfileSettings(data, userId) {
       return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
              data.householdCode is string &&
-             (data.householdCode == '' || isValidHouseholdCode(data.householdCode));
+             (data.householdCode == '' || isValidHouseholdCode(data.householdCode)) &&
+             (!('sharedSections' in data) || isValidSharedSections(data.sharedSections));
     }
 
     function isValidSalary(s) {
@@ -312,7 +324,7 @@ service cloud.firestore {
       allow create: if isOwner(userId) &&
                        docId == 'settings' &&
                        incoming().keys().hasAll(['userId', 'householdCode', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'householdCode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'householdCode', 'sharedSections', 'createdAt', 'updatedAt']) &&
                        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        isValidProfileSettings(incoming(), userId);
@@ -323,7 +335,7 @@ service cloud.firestore {
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['householdCode', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['householdCode', 'sharedSections', 'updatedAt']);
 
       allow delete: if isOwner(userId) && docId == 'settings';
     }

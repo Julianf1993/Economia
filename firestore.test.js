@@ -376,6 +376,88 @@ test("Household shared space: two members with active householdCode share financ
   await assertFails(bobDb.collection("households").doc(HOUSEHOLD_CODE).collection("payslips").get());
 });
 
+test("Profile settings: sharedSections validation, partial updates, and cross-user isolation", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const now = new Date(Date.now() - 5000);
+  const aliceSettingsRef = aliceDb.collection("users").doc(ALICE_UID).collection("profile").doc("settings");
+
+  const validSections = {
+    finance: true,
+    payslips: false,
+    debts: true,
+    savings: false,
+    loans: false,
+  };
+
+  // Valid create with sharedSections
+  await assertSucceeds(
+    aliceSettingsRef.set({
+      userId: ALICE_UID,
+      householdCode: "HOGAR-SEL1",
+      sharedSections: validSections,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Valid partial update changing only sharedSections + updatedAt
+  await assertSucceeds(
+    aliceSettingsRef.update({
+      sharedSections: {
+        ...validSections,
+        savings: true,
+      },
+      updatedAt: new Date(Date.now() - 2000),
+    })
+  );
+
+  // Reject missing key
+  await assertFails(
+    aliceSettingsRef.update({
+      sharedSections: {
+        finance: true,
+        payslips: true,
+        debts: true,
+        savings: true,
+      },
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject extra key (e.g. calendar must never be added here)
+  await assertFails(
+    aliceSettingsRef.update({
+      sharedSections: {
+        ...validSections,
+        calendar: true,
+      },
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject non-boolean value
+  await assertFails(
+    aliceSettingsRef.update({
+      sharedSections: {
+        ...validSections,
+        finance: "yes",
+      },
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject cross-user read or update of settings with sharedSections
+  const bobReadingAlice = bobDb.collection("users").doc(ALICE_UID).collection("profile").doc("settings");
+  await assertFails(bobReadingAlice.get());
+  await assertFails(
+    bobReadingAlice.update({
+      sharedSections: validSections,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+});
+
 test("Debts subcollection: owner CRUD, validation bounds, and cross-user isolation enforced", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();

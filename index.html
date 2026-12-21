@@ -8336,6 +8336,44 @@
         try { history.replaceState(null, '', window.location.pathname + window.location.hash); } catch (_) {}
       }
 
+      // Per-section household sharing metadata (private data like calendar, appearance, Gemini key, simulator draft & local IRPF tables are never included)
+      const SHAREABLE_SECTIONS = [
+        { key: 'finance', label: 'Sueldo y Presupuesto', desc: 'Configuración de ingresos, gastos y meses' },
+        { key: 'payslips', label: 'Nóminas', desc: 'Registros e importes de nóminas' },
+        { key: 'debts', label: 'Deudas', desc: 'Deudas, saldos y pagos mensuales' },
+        { key: 'savings', label: 'Ahorros', desc: 'Metas de ahorro y progreso' },
+        { key: 'loans', label: 'Simulaciones de préstamos', desc: 'Escenarios guardados de préstamos' }
+      ];
+
+      function defaultSharedSections() {
+        return { finance: true, payslips: true, debts: true, savings: true, loans: true };
+      }
+
+      function normalizeSharedSections(raw) {
+        if (!raw || typeof raw !== 'object') return defaultSharedSections();
+        const out = {};
+        SHAREABLE_SECTIONS.forEach(sec => {
+          out[sec.key] = typeof raw[sec.key] === 'boolean' ? raw[sec.key] : true;
+        });
+        return out;
+      }
+
+      function getSharedSectionsSignature(raw) {
+        const norm = normalizeSharedSections(raw);
+        return SHAREABLE_SECTIONS.map(sec => (norm[sec.key] ? '1' : '0')).join('');
+      }
+
+      function countSharedSections(raw) {
+        const norm = normalizeSharedSections(raw);
+        return SHAREABLE_SECTIONS.reduce((acc, sec) => acc + (norm[sec.key] ? 1 : 0), 0);
+      }
+
+      function isSectionShared(sectionKey, sharedOverride = null) {
+        const map = sharedOverride !== null ? normalizeSharedSections(sharedOverride) : normalizeSharedSections(cloudState.sharedSections);
+        if (!Object.prototype.hasOwnProperty.call(map, sectionKey)) return false;
+        return Boolean(map[sectionKey]);
+      }
+
       // Firebase runtime & sync state
       let fb = { ready: false, auth: null, db: null, fns: null };
       let cloudState = {
@@ -8345,6 +8383,7 @@
         currentExists: false,
         baseExists: false,
         householdCode: '',
+        sharedSections: defaultSharedSections(),
         profileLoaded: false,
         activeScope: null,
         pendingTransitionMode: 'initial'
@@ -9266,8 +9305,11 @@
         return `${baseKey}_u_${uid}`;
       }
 
-      function getFinanceScopeKey(userId, householdCode) {
-        return householdCode ? `households:${householdCode}` : `users:${userId}`;
+      function getFinanceScopeKey(userId, householdCode, sectionKey = 'finance', sharedOverride = null) {
+        const hasValidCode = Boolean(householdCode && isValidHouseholdCode(householdCode));
+        return (hasValidCode && isSectionShared(sectionKey, sharedOverride))
+          ? `households:${householdCode}`
+          : `users:${userId}`;
       }
 
       function getPendingFinanceSyncKey(userId) {
@@ -9385,9 +9427,9 @@
         } catch (_) {}
       }
 
-      function getPendingCollectionBucket(col, userId, householdCode) {
+      function getPendingCollectionBucket(col, userId, householdCode, sharedOverride = null) {
         const all = readAllPendingCollections(userId);
-        const scopeKey = getFinanceScopeKey(userId, householdCode);
+        const scopeKey = getFinanceScopeKey(userId, householdCode, col, sharedOverride);
         const b = all[col]?.[scopeKey];
         return {
           upserts: Array.isArray(b?.upserts) ? b.upserts.slice() : [],
@@ -9395,22 +9437,22 @@
         };
       }
 
-      function hasPendingCollectionOps(col, userId, householdCode) {
-        const b = getPendingCollectionBucket(col, userId, householdCode);
+      function hasPendingCollectionOps(col, userId, householdCode, sharedOverride = null) {
+        const b = getPendingCollectionBucket(col, userId, householdCode, sharedOverride);
         return b.upserts.length > 0 || b.deletes.length > 0;
       }
 
-      function hasAnyPendingCollectionOps(userId, householdCode) {
+      function hasAnyPendingCollectionOps(userId, householdCode, sharedOverride = null) {
         if (!userId) return false;
-        return hasPendingCollectionOps('payslips', userId, householdCode)
-          || hasPendingCollectionOps('debts', userId, householdCode)
-          || hasPendingCollectionOps('loans', userId, householdCode);
+        return hasPendingCollectionOps('payslips', userId, householdCode, sharedOverride)
+          || hasPendingCollectionOps('debts', userId, householdCode, sharedOverride)
+          || hasPendingCollectionOps('loans', userId, householdCode, sharedOverride);
       }
 
-      function queueCollectionOp(col, docId, op, userId, householdCode) {
+      function queueCollectionOp(col, docId, op, userId, householdCode, sharedOverride = null) {
         if (!userId || !docId || !['payslips', 'debts', 'loans'].includes(col)) return;
         const safeId = String(docId);
-        const scopeKey = getFinanceScopeKey(userId, householdCode);
+        const scopeKey = getFinanceScopeKey(userId, householdCode, col, sharedOverride);
         const all = readAllPendingCollections(userId);
         if (!all[col][scopeKey]) all[col][scopeKey] = { upserts: [], deletes: [] };
         const bucket = all[col][scopeKey];
@@ -9421,10 +9463,10 @@
         writeAllPendingCollections(userId, all);
       }
 
-      function clearCollectionOp(col, docId, op, userId, householdCode) {
+      function clearCollectionOp(col, docId, op, userId, householdCode, sharedOverride = null) {
         if (!userId || !docId || !['payslips', 'debts', 'loans'].includes(col)) return;
         const safeId = String(docId);
-        const scopeKey = getFinanceScopeKey(userId, householdCode);
+        const scopeKey = getFinanceScopeKey(userId, householdCode, col, sharedOverride);
         const all = readAllPendingCollections(userId);
         const bucket = all[col]?.[scopeKey];
         if (!bucket) return;
@@ -9440,8 +9482,8 @@
         writeAllPendingCollections(userId, all);
       }
 
-      function applyPendingCollectionOverlay(col, cloudList, localList, userId, householdCode) {
-        const bucket = getPendingCollectionBucket(col, userId, householdCode);
+      function applyPendingCollectionOverlay(col, cloudList, localList, userId, householdCode, sharedOverride = null) {
+        const bucket = getPendingCollectionBucket(col, userId, householdCode, sharedOverride);
         if (bucket.upserts.length === 0 && bucket.deletes.length === 0) return cloudList;
         const upsertSet = new Set(bucket.upserts);
         const deleteSet = new Set(bucket.deletes);
@@ -10278,11 +10320,15 @@
         return `HOGAR-${part}`;
       }
 
-      function getCloudScopeSegments(userId, householdCode) {
-        if (householdCode && isValidHouseholdCode(householdCode)) {
+      function getSectionScopeSegments(userId, householdCode, sectionKey, sharedOverride = null) {
+        if (householdCode && isValidHouseholdCode(householdCode) && isSectionShared(sectionKey, sharedOverride)) {
           return ['households', householdCode];
         }
         return ['users', userId];
+      }
+
+      function getCloudScopeSegments(userId, householdCode, sectionKey = 'finance', sharedOverride = null) {
+        return getSectionScopeSegments(userId, householdCode, sectionKey, sharedOverride);
       }
 
       function renderAuthAndSyncUI() {
@@ -10323,6 +10369,10 @@
           };
         } else {
           const isShared = Boolean(cloudState.householdCode);
+          const sharedCount = isShared ? countSharedSections(cloudState.sharedSections) : 0;
+          const sharedLabels = isShared
+            ? SHAREABLE_SECTIONS.filter(sec => isSectionShared(sec.key)).map(sec => sec.label)
+            : [];
           if (cloudState.status === 'syncing') {
             pill.classList.add('syncing');
             label.textContent = 'Sincronizando...';
@@ -10332,15 +10382,23 @@
             pill.title = cloudState.error || 'Error de sincronización';
           } else {
             pill.classList.add('synced');
-            label.textContent = isShared ? 'Hogar activo' : 'Nube activa';
-            pill.title = isShared
-              ? `Sincronizando en Espacio Compartido: ${cloudState.householdCode}`
-              : `Sincronizado con Cloud Firestore (${cloudState.user.email || cloudState.user.uid})`;
+            if (!isShared) {
+              label.textContent = 'Nube activa';
+              pill.title = `Sincronizado con Cloud Firestore (${cloudState.user.email || cloudState.user.uid})`;
+            } else if (sharedCount === SHAREABLE_SECTIONS.length) {
+              label.textContent = 'Hogar activo';
+              pill.title = `Sincronizando todas las secciones en Espacio Compartido: ${cloudState.householdCode}`;
+            } else {
+              label.textContent = `Hogar (${sharedCount}/${SHAREABLE_SECTIONS.length})`;
+              pill.title = sharedCount > 0
+                ? `Hogar ${cloudState.householdCode} · Compartiendo: ${sharedLabels.join(', ')}`
+                : `Hogar ${cloudState.householdCode} · Sin secciones compartidas (todo individual)`;
+            }
           }
 
           if (subtitle) {
             subtitle.textContent = isShared
-              ? `Espacio Compartido · ${cloudState.householdCode}`
+              ? `Espacio Compartido · ${cloudState.householdCode} (${sharedCount}/${SHAREABLE_SECTIONS.length})`
               : `Sincronizado con tu cuenta Google`;
           }
 
@@ -10348,7 +10406,7 @@
             householdBtn.classList.toggle('active', isShared);
             householdLbl.textContent = isShared ? `Hogar · ${cloudState.householdCode}` : 'Hogar';
             householdBtn.title = isShared
-              ? `Espacio Compartido activo (${cloudState.householdCode}) · Pulsa para gestionar o salir`
+              ? `Espacio Compartido activo (${cloudState.householdCode}, ${sharedCount}/${SHAREABLE_SECTIONS.length} compartidas) · Pulsa para gestionar`
               : 'Activar o unirse a un Espacio Compartido / Hogar';
           }
 
@@ -10371,7 +10429,7 @@
         }
       }
 
-      async function saveUserHouseholdCode(newCode) {
+      async function saveUserHouseholdCode(newCode, sharedSections = null) {
         if (!fb.ready || !cloudState.user || !fb.db) {
           throw new Error('Debes iniciar sesión con Google para usar un Espacio Compartido.');
         }
@@ -10381,22 +10439,27 @@
         if (cleanCode && !isValidHouseholdCode(cleanCode)) {
           throw new Error('El Código de Hogar debe tener entre 4 y 32 caracteres (letras, números o guiones).');
         }
+        const nextShared = sharedSections !== null
+          ? normalizeSharedSections(sharedSections)
+          : normalizeSharedSections(cloudState.sharedSections);
         const settingsRef = fns.doc(fb.db, 'users', userId, 'profile', 'settings');
         const snap = await fns.getDoc(settingsRef);
         if (!snap.exists()) {
           await fns.setDoc(settingsRef, {
             userId,
             householdCode: cleanCode,
+            sharedSections: nextShared,
             createdAt: fns.serverTimestamp(),
             updatedAt: fns.serverTimestamp()
           });
         } else {
           await fns.updateDoc(settingsRef, {
             householdCode: cleanCode,
+            sharedSections: nextShared,
             updatedAt: fns.serverTimestamp()
           });
         }
-        return cleanCode;
+        return { code: cleanCode, sharedSections: nextShared };
       }
 
       function openHouseholdModal() {
@@ -10408,7 +10471,7 @@
               <div class="modal-card">
                 <div class="modal-title">Espacio Compartido / Hogar</div>
                 <p style="font-size:0.86rem;color:var(--text-muted);line-height:1.45">
-                  Sincroniza tu sueldo, presupuesto y nóminas en tiempo real con otra persona usando cuentas de Google distintas. Para crear o introducir un Código de Hogar primero inicia sesión con Google.
+                  Sincroniza en tiempo real las secciones que elijas (sueldo y presupuesto, nóminas, deudas, ahorros o préstamos) con otra persona usando cuentas de Google distintas. Para crear o introducir un Código de Hogar primero inicia sesión con Google.
                 </p>
                 <div class="modal-actions">
                   <button class="btn btn-ghost" id="m-cancel">Cerrar</button>
@@ -10427,9 +10490,23 @@
         }
 
         const activeCode = cloudState.householdCode || '';
+        const initialShared = normalizeSharedSections(cloudState.sharedSections);
+        const draftShared = { ...initialShared };
+        const initialSig = getSharedSectionsSignature(initialShared);
+
+        const sectionsHtml = SHAREABLE_SECTIONS.map(sec => `
+          <label class="hh-share-row" data-section="${sec.key}" style="display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 12px;border:1px solid var(--border);border-radius:12px;background:var(--bg-card);cursor:pointer;transition:border-color 0.15s,background 0.15s">
+            <input type="checkbox" class="hh-section-cb" data-section="${sec.key}" ${draftShared[sec.key] ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--primary);flex-shrink:0;cursor:pointer" />
+            <div style="flex:1;min-width:0">
+              <div style="font-size:0.86rem;font-weight:700;color:var(--text-main);line-height:1.25">${esc(sec.label)}</div>
+              <div style="font-size:0.74rem;color:var(--text-muted);line-height:1.3;margin-top:2px">${esc(sec.desc)}</div>
+            </div>
+          </label>
+        `).join('');
+
         root.innerHTML = `
           <div class="modal-backdrop" id="m-backdrop">
-            <div class="modal-card" style="max-width:480px">
+            <div class="modal-card" style="max-width:480px;max-height:90vh;overflow-y:auto">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
                 <div>
                   <div class="modal-title">Espacio Compartido / Hogar</div>
@@ -10445,17 +10522,36 @@
                   <div style="font-size:0.74rem;font-weight:700;opacity:0.8">${activeCode ? 'ESPACIO COMPARTIDO ACTIVO' : 'MODO ACTUAL'}</div>
                   <div style="font-size:0.94rem;font-weight:800;margin-top:2px">${activeCode ? esc(activeCode) : 'Individual (solo tu cuenta)'}</div>
                 </div>
-                ${activeCode ? `<button class="btn btn-tonal" id="btn-copy-household" type="button" style="min-height:36px;padding:0.3rem 0.7rem;font-size:0.76rem">Copiar código</button>` : ''}
+                ${activeCode ? `<button class="btn btn-tonal" id="btn-copy-household" type="button" style="min-height:48px;padding:0.35rem 0.75rem;font-size:0.76rem">Copiar código</button>` : ''}
               </div>
 
               <div class="field-group">
                 <label class="field-label" style="color:var(--text-main)">Código de Hogar (para crear o unirse)</label>
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                   <input class="input" id="household-code-input" type="text" maxlength="32" placeholder="Ej: HOGAR-7K4M" value="${esc(activeCode)}" style="flex:1;min-width:170px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase" />
-                  <button class="btn btn-tonal" id="btn-gen-household" type="button">Generar código</button>
+                  <button class="btn btn-tonal" id="btn-gen-household" type="button" style="min-height:48px">Generar código</button>
                 </div>
                 <div style="font-size:0.76rem;color:var(--text-muted);line-height:1.4">
-                  Comparte este código con tu pareja o familiar. Ambos verán y editarán en vivo la misma configuración financiera y las mismas nóminas bajo <code>households/CÓDIGO</code>.
+                  Comparte este código con tu pareja o familiar. Solo las secciones que marques abajo se compartirán bajo <code>households/CÓDIGO</code>.
+                </div>
+              </div>
+
+              <div class="field-group" style="gap:8px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                  <div>
+                    <div class="field-label" style="color:var(--text-main);margin:0">¿Qué quieres compartir con tu hogar?</div>
+                    <div id="hh-shared-count" style="font-size:0.74rem;color:var(--text-muted);margin-top:2px">${countSharedSections(draftShared)} de ${SHAREABLE_SECTIONS.length} compartidas</div>
+                  </div>
+                  <div style="display:flex;gap:6px">
+                    <button class="btn btn-ghost" id="btn-hh-share-all" type="button" style="min-height:48px;padding:0 10px;font-size:0.76rem">Todo</button>
+                    <button class="btn btn-ghost" id="btn-hh-share-none" type="button" style="min-height:48px;padding:0 10px;font-size:0.76rem">Nada</button>
+                  </div>
+                </div>
+                <div id="hh-sections-list" style="display:flex;flex-direction:column;gap:8px">
+                  ${sectionsHtml}
+                </div>
+                <div style="font-size:0.73rem;color:var(--text-muted);line-height:1.4;background:var(--bg-subtle);border:1px solid var(--border);border-radius:10px;padding:8px 10px">
+                  <strong>Siempre privados (no se comparten):</strong> Calendario, apariencia y preferencias, clave API de Gemini, borrador del Simulador de salario y tablas de IRPF locales.
                 </div>
               </div>
 
@@ -10463,11 +10559,11 @@
 
               <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap">
                 ${activeCode
-                  ? `<button class="btn" id="btn-leave-household" type="button" style="color:var(--rose);border-color:color-mix(in srgb, var(--rose) 35%, transparent)">Salir del espacio compartido</button>`
+                  ? `<button class="btn" id="btn-leave-household" type="button" style="min-height:48px;color:var(--rose);border-color:color-mix(in srgb, var(--rose) 35%, transparent)">Salir del espacio compartido</button>`
                   : `<span></span>`}
                 <div style="display:flex;gap:8px">
-                  <button class="btn btn-ghost" id="m-cancel" type="button">Cancelar</button>
-                  <button class="btn btn-primary" id="btn-activate-household" type="button">${activeCode ? 'Cambiar / Activar' : 'Activar Hogar'}</button>
+                  <button class="btn btn-ghost" id="m-cancel" type="button" style="min-height:48px">Cancelar</button>
+                  <button class="btn btn-primary" id="btn-activate-household" type="button" style="min-height:48px">${activeCode ? 'Guardar cambios' : 'Activar Hogar'}</button>
                 </div>
               </div>
             </div>
@@ -10475,24 +10571,74 @@
         `;
 
         const errBox = document.getElementById('household-modal-err');
+        const countEl = document.getElementById('hh-shared-count');
+        const codeInput = document.getElementById('household-code-input');
+        const activateBtn = document.getElementById('btn-activate-household');
+
         const showModalErr = msg => {
           errBox.textContent = msg;
           errBox.classList.remove('hidden');
         };
 
+        const getPrimaryLabel = () => {
+          if (!activeCode) return 'Activar Hogar';
+          const typed = normalizeHouseholdCode(codeInput.value);
+          return (typed && typed !== activeCode) ? 'Cambiar / Activar' : 'Guardar cambios';
+        };
+
+        const syncShareUi = () => {
+          const n = countSharedSections(draftShared);
+          if (countEl) {
+            countEl.textContent = `${n} de ${SHAREABLE_SECTIONS.length} compartidas`;
+          }
+          document.querySelectorAll('.hh-section-cb').forEach(cb => {
+            const key = cb.dataset.section;
+            cb.checked = Boolean(draftShared[key]);
+          });
+          document.querySelectorAll('.hh-share-row').forEach(row => {
+            const on = Boolean(draftShared[row.dataset.section]);
+            row.style.borderColor = on ? 'color-mix(in srgb, var(--primary) 45%, var(--border))' : 'var(--border)';
+            row.style.background = on ? 'color-mix(in srgb, var(--primary) 7%, var(--bg-card))' : 'var(--bg-subtle)';
+          });
+          activateBtn.textContent = getPrimaryLabel();
+        };
+
+        syncShareUi();
+
         document.getElementById('m-cancel').onclick = closeModal;
         document.getElementById('m-close-x').onclick = closeModal;
         document.getElementById('m-backdrop').onclick = e => { if (e.target.id === 'm-backdrop') closeModal(); };
 
-        document.getElementById('household-code-input').oninput = e => {
+        codeInput.oninput = e => {
           e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '');
           errBox.classList.add('hidden');
+          activateBtn.textContent = getPrimaryLabel();
+        };
+
+        document.querySelectorAll('.hh-section-cb').forEach(cb => {
+          cb.onchange = () => {
+            draftShared[cb.dataset.section] = cb.checked;
+            errBox.classList.add('hidden');
+            syncShareUi();
+          };
+        });
+
+        document.getElementById('btn-hh-share-all').onclick = () => {
+          SHAREABLE_SECTIONS.forEach(sec => { draftShared[sec.key] = true; });
+          errBox.classList.add('hidden');
+          syncShareUi();
+        };
+
+        document.getElementById('btn-hh-share-none').onclick = () => {
+          SHAREABLE_SECTIONS.forEach(sec => { draftShared[sec.key] = false; });
+          errBox.classList.add('hidden');
+          syncShareUi();
         };
 
         document.getElementById('btn-gen-household').onclick = () => {
-          const inp = document.getElementById('household-code-input');
-          inp.value = generateHouseholdCode();
+          codeInput.value = generateHouseholdCode();
           errBox.classList.add('hidden');
+          activateBtn.textContent = getPrimaryLabel();
         };
 
         const copyBtn = document.getElementById('btn-copy-household');
@@ -10507,29 +10653,36 @@
           };
         }
 
-        document.getElementById('btn-activate-household').onclick = async () => {
-          const btn = document.getElementById('btn-activate-household');
-          const code = normalizeHouseholdCode(document.getElementById('household-code-input').value);
+        activateBtn.onclick = async () => {
+          const code = normalizeHouseholdCode(codeInput.value);
           if (!isValidHouseholdCode(code)) {
             showModalErr('Introduce un código válido de entre 4 y 32 caracteres (letras, números o guiones).');
             return;
           }
-          if (code === activeCode) {
+          const nextShared = normalizeSharedSections(draftShared);
+          const hasSharedChanged = getSharedSectionsSignature(nextShared) !== initialSig;
+          const sharedCount = countSharedSections(nextShared);
+
+          if (code === activeCode && !hasSharedChanged) {
             closeModal();
-            showToast(`Ya estás conectado al hogar ${code}`);
+            showToast(`Sin cambios en el hogar ${code}`);
             return;
           }
-          btn.disabled = true;
-          btn.textContent = 'Conectando...';
+          activateBtn.disabled = true;
+          activateBtn.textContent = code === activeCode ? 'Guardando...' : 'Conectando...';
           try {
-            cloudState.pendingTransitionMode = 'switch_to_household';
-            await saveUserHouseholdCode(code);
+            cloudState.pendingTransitionMode = (code === activeCode) ? 'update_shared_sections' : 'switch_to_household';
+            await saveUserHouseholdCode(code, nextShared);
             closeModal();
-            showToast(`Espacio Compartido ${code} activado`);
+            if (code === activeCode) {
+              showToast(`Preferencias guardadas · ${sharedCount} de ${SHAREABLE_SECTIONS.length} compartidas`);
+            } else {
+              showToast(`Espacio Compartido ${code} activado (${sharedCount}/${SHAREABLE_SECTIONS.length} compartidas)`);
+            }
           } catch (err) {
-            btn.disabled = false;
-            btn.textContent = activeCode ? 'Cambiar / Activar' : 'Activar Hogar';
-            showModalErr(err?.message || 'No se pudo activar el Código de Hogar.');
+            activateBtn.disabled = false;
+            activateBtn.textContent = getPrimaryLabel();
+            showModalErr(err?.message || 'No se pudo guardar la configuración del hogar.');
           }
         };
 
@@ -10540,7 +10693,7 @@
             leaveBtn.textContent = 'Saliendo...';
             try {
               cloudState.pendingTransitionMode = 'switch_to_individual';
-              await saveUserHouseholdCode('');
+              await saveUserHouseholdCode('', initialShared);
               closeModal();
               showToast('Has salido del espacio compartido. Modo individual activo.');
             } catch (err) {
@@ -10552,12 +10705,12 @@
         }
       }
 
-      async function saveConfigToCloud(configId, state, scopeOverride = null, targetRev = null) {
+      async function saveConfigToCloud(configId, state, scopeOverride = null, targetRev = null, sharedOverride = null) {
         if (!fb.ready || !cloudState.user || !fb.db) return false;
         const userId = cloudState.user.uid;
         const fns = fb.fns;
         const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
-        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
+        const scopeSegs = getSectionScopeSegments(userId, activeHousehold, 'finance', sharedOverride);
         let writeOp = 'init';
         try {
           cloudState.status = 'syncing';
@@ -10693,15 +10846,15 @@
         }
       }
 
-      async function savePayslipToCloud(record, scopeOverride = null) {
+      async function savePayslipToCloud(record, scopeOverride = null, sharedOverride = null) {
         if (!cloudState.user || !record) return false;
         const userId = cloudState.user.uid;
         const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
         const safeId = String(record.id || uid('pay')).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120) || `pay_${Date.now()}`;
-        if (scopeOverride === null) queueCollectionOp('payslips', safeId, 'upsert', userId, activeHousehold);
+        if (scopeOverride === null) queueCollectionOp('payslips', safeId, 'upsert', userId, activeHousehold, sharedOverride);
         if (!fb.ready || !fb.db) return false;
         const fns = fb.fns;
-        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
+        const scopeSegs = getSectionScopeSegments(userId, activeHousehold, 'payslips', sharedOverride);
         try {
           const docRef = fns.doc(fb.db, ...scopeSegs, 'payslips', safeId);
           await fns.setDoc(docRef, {
@@ -10717,7 +10870,7 @@
             notes: String(record.notes || '').slice(0, 500),
             createdAt: fns.serverTimestamp()
           });
-          if (scopeOverride === null) clearCollectionOp('payslips', safeId, 'upsert', userId, activeHousehold);
+          if (scopeOverride === null) clearCollectionOp('payslips', safeId, 'upsert', userId, activeHousehold, sharedOverride);
           return true;
         } catch (err) {
           console.error('Error subiendo nómina a Firestore:', err);
@@ -10726,18 +10879,18 @@
         }
       }
 
-      async function deletePayslipFromCloud(payslipId, scopeOverride = null) {
+      async function deletePayslipFromCloud(payslipId, scopeOverride = null, sharedOverride = null) {
         if (!cloudState.user || !payslipId) return false;
         const userId = cloudState.user.uid;
         const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
         if (!/^[a-zA-Z0-9_-]+$/.test(payslipId)) return false;
-        if (scopeOverride === null) queueCollectionOp('payslips', payslipId, 'delete', userId, activeHousehold);
+        if (scopeOverride === null) queueCollectionOp('payslips', payslipId, 'delete', userId, activeHousehold, sharedOverride);
         if (!fb.ready || !fb.db) return false;
         const fns = fb.fns;
-        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
+        const scopeSegs = getSectionScopeSegments(userId, activeHousehold, 'payslips', sharedOverride);
         try {
           await fns.deleteDoc(fns.doc(fb.db, ...scopeSegs, 'payslips', payslipId));
-          if (scopeOverride === null) clearCollectionOp('payslips', payslipId, 'delete', userId, activeHousehold);
+          if (scopeOverride === null) clearCollectionOp('payslips', payslipId, 'delete', userId, activeHousehold, sharedOverride);
           return true;
         } catch (err) {
           console.error('Error borrando nómina en Firestore:', err);
@@ -10774,15 +10927,15 @@
         };
       }
 
-      async function saveDebtToCloud(debt, scopeOverride = null) {
+      async function saveDebtToCloud(debt, scopeOverride = null, sharedOverride = null) {
         if (!cloudState.user || !debt) return false;
         const userId = cloudState.user.uid;
         const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
         const safeId = String(debt.id || uid('debt')).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120) || `debt_${Date.now()}`;
-        if (scopeOverride === null) queueCollectionOp('debts', safeId, 'upsert', userId, activeHousehold);
+        if (scopeOverride === null) queueCollectionOp('debts', safeId, 'upsert', userId, activeHousehold, sharedOverride);
         if (!fb.ready || !fb.db) return false;
         const fns = fb.fns;
-        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
+        const scopeSegs = getSectionScopeSegments(userId, activeHousehold, 'debts', sharedOverride);
         const mutable = buildDebtMutablePayload(debt);
         try {
           const docRef = fns.doc(fb.db, ...scopeSegs, 'debts', safeId);
@@ -10833,7 +10986,7 @@
             }
           }
           suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 900);
-          if (scopeOverride === null) clearCollectionOp('debts', safeId, 'upsert', userId, activeHousehold);
+          if (scopeOverride === null) clearCollectionOp('debts', safeId, 'upsert', userId, activeHousehold, sharedOverride);
           return true;
         } catch (err) {
           console.error('Error guardando deuda en Firestore:', err);
@@ -10861,7 +11014,7 @@
         }
       }
 
-      async function deleteDebtFromCloud(debtId, scopeOverride = null) {
+      async function deleteDebtFromCloud(debtId, scopeOverride = null, sharedOverride = null) {
         if (!cloudState.user || !debtId) return false;
         clearTimeout(debtCloudTimers[debtId]);
         delete debtCloudTimers[debtId];
@@ -10869,13 +11022,13 @@
         const userId = cloudState.user.uid;
         const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
         if (!/^[a-zA-Z0-9_-]+$/.test(debtId)) return false;
-        if (scopeOverride === null) queueCollectionOp('debts', debtId, 'delete', userId, activeHousehold);
+        if (scopeOverride === null) queueCollectionOp('debts', debtId, 'delete', userId, activeHousehold, sharedOverride);
         if (!fb.ready || !fb.db) return false;
         const fns = fb.fns;
-        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
+        const scopeSegs = getSectionScopeSegments(userId, activeHousehold, 'debts', sharedOverride);
         try {
           await fns.deleteDoc(fns.doc(fb.db, ...scopeSegs, 'debts', debtId));
-          if (scopeOverride === null) clearCollectionOp('debts', debtId, 'delete', userId, activeHousehold);
+          if (scopeOverride === null) clearCollectionOp('debts', debtId, 'delete', userId, activeHousehold, sharedOverride);
           return true;
         } catch (err) {
           console.error('Error borrando deuda en Firestore:', err);
@@ -10933,15 +11086,15 @@
         };
       }
 
-      async function saveSavingsGoalToCloud(goal, scopeOverride = null) {
+      async function saveSavingsGoalToCloud(goal, scopeOverride = null, sharedOverride = null) {
         if (!cloudState.user || !goal) return false;
         const userId = cloudState.user.uid;
         const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
         const safeId = String(goal.id || uid('sav')).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120) || `sav_${Date.now()}`;
-        if (scopeOverride === null) queueCollectionOp('savings', safeId, 'upsert', userId, activeHousehold);
+        if (scopeOverride === null) queueCollectionOp('savings', safeId, 'upsert', userId, activeHousehold, sharedOverride);
         if (!fb.ready || !fb.db) return false;
         const fns = fb.fns;
-        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
+        const scopeSegs = getSectionScopeSegments(userId, activeHousehold, 'savings', sharedOverride);
         const mutable = buildSavingsGoalMutablePayload(goal);
         try {
           const docRef = fns.doc(fb.db, ...scopeSegs, 'savingsGoals', safeId);
@@ -10992,7 +11145,7 @@
             }
           }
           suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 900);
-          if (scopeOverride === null) clearCollectionOp('savings', safeId, 'upsert', userId, activeHousehold);
+          if (scopeOverride === null) clearCollectionOp('savings', safeId, 'upsert', userId, activeHousehold, sharedOverride);
           return true;
         } catch (err) {
           console.error('Error guardando meta de ahorro en Firestore:', err);
@@ -11020,7 +11173,7 @@
         }
       }
 
-      async function deleteSavingsGoalFromCloud(goalId, scopeOverride = null) {
+      async function deleteSavingsGoalFromCloud(goalId, scopeOverride = null, sharedOverride = null) {
         if (!cloudState.user || !goalId) return false;
         clearTimeout(savingsCloudTimers[goalId]);
         delete savingsCloudTimers[goalId];
@@ -11028,13 +11181,13 @@
         const userId = cloudState.user.uid;
         const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
         if (!/^[a-zA-Z0-9_-]+$/.test(goalId)) return false;
-        if (scopeOverride === null) queueCollectionOp('savings', goalId, 'delete', userId, activeHousehold);
+        if (scopeOverride === null) queueCollectionOp('savings', goalId, 'delete', userId, activeHousehold, sharedOverride);
         if (!fb.ready || !fb.db) return false;
         const fns = fb.fns;
-        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
+        const scopeSegs = getSectionScopeSegments(userId, activeHousehold, 'savings', sharedOverride);
         try {
           await fns.deleteDoc(fns.doc(fb.db, ...scopeSegs, 'savingsGoals', goalId));
-          if (scopeOverride === null) clearCollectionOp('savings', goalId, 'delete', userId, activeHousehold);
+          if (scopeOverride === null) clearCollectionOp('savings', goalId, 'delete', userId, activeHousehold, sharedOverride);
           return true;
         } catch (err) {
           console.error('Error borrando meta de ahorro en Firestore:', err);
@@ -11090,17 +11243,17 @@
         };
       }
 
-      async function saveLoanSimulationToCloud(sim, scopeOverride = null) {
+      async function saveLoanSimulationToCloud(sim, scopeOverride = null, sharedOverride = null) {
         if (!cloudState.user || !sim) return false;
         const mutable = buildLoanSimulationMutablePayload(sim);
         if (!mutable) return false;
         const userId = cloudState.user.uid;
         const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
         const safeId = String(sim.id || uid('loan')).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120) || `loan_${Date.now()}`;
-        if (scopeOverride === null) queueCollectionOp('loans', safeId, 'upsert', userId, activeHousehold);
+        if (scopeOverride === null) queueCollectionOp('loans', safeId, 'upsert', userId, activeHousehold, sharedOverride);
         if (!fb.ready || !fb.db) return false;
         const fns = fb.fns;
-        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
+        const scopeSegs = getSectionScopeSegments(userId, activeHousehold, 'loans', sharedOverride);
         try {
           const docRef = fns.doc(fb.db, ...scopeSegs, 'loanSimulations', safeId);
           const known = scopeOverride === null ? loanCloudMeta[safeId] : null;
@@ -11148,7 +11301,7 @@
               }
             }
           }
-          if (scopeOverride === null) clearCollectionOp('loans', safeId, 'upsert', userId, activeHousehold);
+          if (scopeOverride === null) clearCollectionOp('loans', safeId, 'upsert', userId, activeHousehold, sharedOverride);
           return true;
         } catch (err) {
           console.error('Error guardando simulación de préstamo en Firestore:', err);
@@ -11157,19 +11310,19 @@
         }
       }
 
-      async function deleteLoanSimulationFromCloud(loanId, scopeOverride = null) {
+      async function deleteLoanSimulationFromCloud(loanId, scopeOverride = null, sharedOverride = null) {
         if (!cloudState.user || !loanId) return false;
         delete loanCloudMeta[loanId];
         const userId = cloudState.user.uid;
         const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
         if (!/^[a-zA-Z0-9_-]+$/.test(loanId)) return false;
-        if (scopeOverride === null) queueCollectionOp('loans', loanId, 'delete', userId, activeHousehold);
+        if (scopeOverride === null) queueCollectionOp('loans', loanId, 'delete', userId, activeHousehold, sharedOverride);
         if (!fb.ready || !fb.db) return false;
         const fns = fb.fns;
-        const scopeSegs = getCloudScopeSegments(userId, activeHousehold);
+        const scopeSegs = getSectionScopeSegments(userId, activeHousehold, 'loans', sharedOverride);
         try {
           await fns.deleteDoc(fns.doc(fb.db, ...scopeSegs, 'loanSimulations', loanId));
-          if (scopeOverride === null) clearCollectionOp('loans', loanId, 'delete', userId, activeHousehold);
+          if (scopeOverride === null) clearCollectionOp('loans', loanId, 'delete', userId, activeHousehold, sharedOverride);
           return true;
         } catch (err) {
           console.error('Error borrando simulación de préstamo en Firestore:', err);
@@ -11177,36 +11330,36 @@
         }
       }
 
-      async function flushPendingCollectionOps(col, scopeOverride = null) {
+      async function flushPendingCollectionOps(col, scopeOverride = null, sharedOverride = null) {
         if (!fb.ready || !cloudState.user || !fb.db) return;
         const userId = cloudState.user.uid;
         const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
-        const bucket = getPendingCollectionBucket(col, userId, activeHousehold);
+        const bucket = getPendingCollectionBucket(col, userId, activeHousehold, sharedOverride);
         if (bucket.upserts.length === 0 && bucket.deletes.length === 0) return;
 
         for (const id of bucket.deletes) {
-          if (col === 'payslips') await deletePayslipFromCloud(id, activeHousehold);
-          else if (col === 'debts') await deleteDebtFromCloud(id, activeHousehold);
-          else if (col === 'savings') await deleteSavingsGoalFromCloud(id, activeHousehold);
-          else if (col === 'loans') await deleteLoanSimulationFromCloud(id, activeHousehold);
+          if (col === 'payslips') await deletePayslipFromCloud(id, activeHousehold, sharedOverride);
+          else if (col === 'debts') await deleteDebtFromCloud(id, activeHousehold, sharedOverride);
+          else if (col === 'savings') await deleteSavingsGoalFromCloud(id, activeHousehold, sharedOverride);
+          else if (col === 'loans') await deleteLoanSimulationFromCloud(id, activeHousehold, sharedOverride);
         }
         for (const id of bucket.upserts) {
           if (col === 'payslips') {
             const rec = payslips.find(p => String(p.id) === id);
-            if (rec) await savePayslipToCloud(rec, activeHousehold);
-            else clearCollectionOp('payslips', id, 'upsert', userId, activeHousehold);
+            if (rec) await savePayslipToCloud(rec, activeHousehold, sharedOverride);
+            else clearCollectionOp('payslips', id, 'upsert', userId, activeHousehold, sharedOverride);
           } else if (col === 'debts') {
             const rec = debts.find(d => String(d.id) === id);
-            if (rec) await saveDebtToCloud(rec, activeHousehold);
-            else clearCollectionOp('debts', id, 'upsert', userId, activeHousehold);
+            if (rec) await saveDebtToCloud(rec, activeHousehold, sharedOverride);
+            else clearCollectionOp('debts', id, 'upsert', userId, activeHousehold, sharedOverride);
           } else if (col === 'savings') {
             const rec = savingsGoals.find(g => String(g.id) === id);
-            if (rec) await saveSavingsGoalToCloud(rec, activeHousehold);
-            else clearCollectionOp('savings', id, 'upsert', userId, activeHousehold);
+            if (rec) await saveSavingsGoalToCloud(rec, activeHousehold, sharedOverride);
+            else clearCollectionOp('savings', id, 'upsert', userId, activeHousehold, sharedOverride);
           } else if (col === 'loans') {
             const rec = loanSimulations.find(l => String(l.id) === id);
-            if (rec) await saveLoanSimulationToCloud(rec, activeHousehold);
-            else clearCollectionOp('loans', id, 'upsert', userId, activeHousehold);
+            if (rec) await saveLoanSimulationToCloud(rec, activeHousehold, sharedOverride);
+            else clearCollectionOp('loans', id, 'upsert', userId, activeHousehold, sharedOverride);
           }
         }
       }
@@ -11296,34 +11449,50 @@
         clearDataListeners();
       }
 
-      async function attachDataListeners(user, householdCode, transitionMode = 'initial') {
+      async function attachDataListeners(user, householdCode, transitionMode = 'initial', sharedSectionsInput = null) {
         clearDataListeners();
         if (!fb.ready || !fb.db || !user) return;
         const gen = scopeAttachGen;
         const fns = fb.fns;
         const userId = user.uid;
-        const scopeSegs = getCloudScopeSegments(userId, householdCode);
+        const activeShared = normalizeSharedSections(sharedSectionsInput !== null ? sharedSectionsInput : cloudState.sharedSections);
+        const financeSegs = getSectionScopeSegments(userId, householdCode, 'finance', activeShared);
+        const payslipsSegs = getSectionScopeSegments(userId, householdCode, 'payslips', activeShared);
+        const debtsSegs = getSectionScopeSegments(userId, householdCode, 'debts', activeShared);
+        const loansSegs = getSectionScopeSegments(userId, householdCode, 'loans', activeShared);
+        const savingsSegs = getSectionScopeSegments(userId, householdCode, 'savings', activeShared);
+        const isInHousehold = key => Boolean(householdCode && isValidHouseholdCode(householdCode) && activeShared[key]);
         const seedPayslipsSnapshot = [...payslips];
         const seedDebtsSnapshot = debts.map(d => ({ ...d }));
         const seedSavingsSnapshot = savingsGoals.map(g => ({ ...g }));
         const seedLoansSnapshot = loanSimulations.map(l => ({ ...l }));
-        let shouldSeedIfEmpty = false;
+        let shouldSeedHousehold = false;
 
-        if (transitionMode === 'switch_to_individual') {
-          shouldSeedIfEmpty = false;
+        if (transitionMode === 'switch_to_individual' || transitionMode === 'update_shared_sections') {
+          shouldSeedHousehold = false;
         } else if (transitionMode === 'switch_to_household') {
-          try {
-            const probeRef = fns.doc(fb.db, ...scopeSegs, 'financeConfigs', 'current');
-            const probeSnap = await fns.getDoc(probeRef);
-            if (gen !== scopeAttachGen) return;
-            shouldSeedIfEmpty = !probeSnap.exists();
-          } catch (_) {
-            if (gen !== scopeAttachGen) return;
-            shouldSeedIfEmpty = false;
+          if (isInHousehold('finance')) {
+            try {
+              const probeRef = fns.doc(fb.db, ...financeSegs, 'financeConfigs', 'current');
+              const probeSnap = await fns.getDoc(probeRef);
+              if (gen !== scopeAttachGen) return;
+              shouldSeedHousehold = !probeSnap.exists();
+            } catch (_) {
+              if (gen !== scopeAttachGen) return;
+              shouldSeedHousehold = false;
+            }
+          } else {
+            shouldSeedHousehold = false;
           }
         } else {
-          shouldSeedIfEmpty = true;
+          shouldSeedHousehold = true;
         }
+
+        const shouldSeedSection = key => {
+          if (transitionMode === 'initial') return true;
+          if (transitionMode === 'switch_to_household') return isInHousehold(key) && shouldSeedHousehold;
+          return false;
+        };
 
         let firstCurrent = true;
         let firstBase = true;
@@ -11332,7 +11501,7 @@
         let firstSavings = true;
         let firstLoans = true;
 
-        const currentRef = fns.doc(fb.db, ...scopeSegs, 'financeConfigs', 'current');
+        const currentRef = fns.doc(fb.db, ...financeSegs, 'financeConfigs', 'current');
         cloudUnsubs.push(fns.onSnapshot(currentRef, snap => {
           if (gen !== scopeAttachGen) return;
           const hasPendingLocal = hasPendingFinanceSyncForScope(userId, householdCode) || (latestFinanceSaveRev > syncedFinanceSaveRev);
@@ -11362,7 +11531,7 @@
             }
           } else if (firstCurrent) {
             cloudState.currentExists = false;
-            saveConfigToCloud('current', financeState, householdCode);
+            saveConfigToCloud('current', financeState, householdCode, null, activeShared);
           }
           firstCurrent = false;
           if (!hasPendingLocal && !currentCloudWriteInFlight && cloudState.status !== 'error' && !financeCloudErrorPermanent) {
@@ -11379,19 +11548,19 @@
           renderAuthAndSyncUI();
         }));
 
-        const baseRef = fns.doc(fb.db, ...scopeSegs, 'financeConfigs', 'base');
+        const baseRef = fns.doc(fb.db, ...financeSegs, 'financeConfigs', 'base');
         cloudUnsubs.push(fns.onSnapshot(baseRef, snap => {
           if (gen !== scopeAttachGen) return;
           if (snap.exists()) {
             cloudState.baseExists = true;
             const normBase = normalizeFinanceState(snap.data());
             try { localStorage.setItem(KEYS.BASE, JSON.stringify(normBase)); } catch (_) {}
-          } else if (firstBase && shouldSeedIfEmpty) {
+          } else if (firstBase && shouldSeedSection('finance')) {
             cloudState.baseExists = false;
             const localBaseRaw = localStorage.getItem(KEYS.BASE) || localStorage.getItem(KEYS.LEGACY_BASE);
             if (localBaseRaw) {
               try {
-                saveConfigToCloud('base', normalizeFinanceState(JSON.parse(localBaseRaw)), householdCode);
+                saveConfigToCloud('base', normalizeFinanceState(JSON.parse(localBaseRaw)), householdCode, null, activeShared);
               } catch (_) {}
             }
           }
@@ -11401,7 +11570,7 @@
         }));
 
         const payslipsQuery = fns.query(
-          fns.collection(fb.db, ...scopeSegs, 'payslips'),
+          fns.collection(fb.db, ...payslipsSegs, 'payslips'),
           fns.orderBy('createdAt', 'desc')
         );
         cloudUnsubs.push(fns.onSnapshot(payslipsQuery, snap => {
@@ -11423,16 +11592,16 @@
             };
           });
 
-          if (firstPayslips && cloudList.length === 0 && shouldSeedIfEmpty && seedPayslipsSnapshot.length > 0) {
-            seedPayslipsSnapshot.forEach(p => savePayslipToCloud(p, householdCode));
+          if (firstPayslips && cloudList.length === 0 && shouldSeedSection('payslips') && seedPayslipsSnapshot.length > 0) {
+            seedPayslipsSnapshot.forEach(p => savePayslipToCloud(p, householdCode, activeShared));
           } else {
-            const hasPendingPayslips = hasPendingCollectionOps('payslips', userId, householdCode);
-            payslips = applyPendingCollectionOverlay('payslips', cloudList, payslips, userId, householdCode)
+            const hasPendingPayslips = hasPendingCollectionOps('payslips', userId, householdCode, activeShared);
+            payslips = applyPendingCollectionOverlay('payslips', cloudList, payslips, userId, householdCode, activeShared)
               .sort((a, b) => (b.createdAtMillis || 0) - (a.createdAtMillis || 0));
             savePayslips();
             if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
             if (hasPendingPayslips && !collectionsFlushInFlight) {
-              flushPendingCollectionOps('payslips', householdCode);
+              flushPendingCollectionOps('payslips', householdCode, activeShared);
             }
           }
           firstPayslips = false;
@@ -11440,7 +11609,7 @@
           console.warn('Snapshot payslips error:', err);
         }));
 
-        const debtsCol = fns.collection(fb.db, ...scopeSegs, 'debts');
+        const debtsCol = fns.collection(fb.db, ...debtsSegs, 'debts');
         cloudUnsubs.push(fns.onSnapshot(debtsCol, snap => {
           if (gen !== scopeAttachGen) return;
           const nextMeta = {};
@@ -11465,11 +11634,11 @@
 
           debtCloudMeta = nextMeta;
 
-          if (firstDebts && cloudList.length === 0 && shouldSeedIfEmpty && seedDebtsSnapshot.length > 0) {
-            seedDebtsSnapshot.forEach(d => saveDebtToCloud(d, householdCode));
+          if (firstDebts && cloudList.length === 0 && shouldSeedSection('debts') && seedDebtsSnapshot.length > 0) {
+            seedDebtsSnapshot.forEach(d => saveDebtToCloud(d, householdCode, activeShared));
           } else if (!snap.metadata.hasPendingWrites && (firstDebts || Date.now() > suppressCloudPushUntil)) {
-            const hasPendingDebts = hasPendingCollectionOps('debts', userId, householdCode);
-            debts = applyPendingCollectionOverlay('debts', cloudList, debts, userId, householdCode)
+            const hasPendingDebts = hasPendingCollectionOps('debts', userId, householdCode, activeShared);
+            debts = applyPendingCollectionOverlay('debts', cloudList, debts, userId, householdCode, activeShared)
               .sort((a, b) => (b.createdAtMillis || 0) - (a.createdAtMillis || 0));
             const purgedOnSync = purgeSettledDebts(true);
             if (!purgedOnSync.changed) saveDebts();
@@ -11485,7 +11654,7 @@
               }
             }
             if (hasPendingDebts && !collectionsFlushInFlight) {
-              flushPendingCollectionOps('debts', householdCode);
+              flushPendingCollectionOps('debts', householdCode, activeShared);
             }
           }
           firstDebts = false;
@@ -11493,7 +11662,7 @@
           console.warn('Snapshot debts error:', err);
         }));
 
-        const loansCol = fns.collection(fb.db, ...scopeSegs, 'loanSimulations');
+        const loansCol = fns.collection(fb.db, ...loansSegs, 'loanSimulations');
         cloudUnsubs.push(fns.onSnapshot(loansCol, snap => {
           if (gen !== scopeAttachGen) return;
           const nextMeta = {};
@@ -11513,15 +11682,15 @@
 
           loanCloudMeta = nextMeta;
 
-          if (firstLoans && cloudList.length === 0 && shouldSeedIfEmpty && seedLoansSnapshot.length > 0) {
-            seedLoansSnapshot.forEach(l => saveLoanSimulationToCloud(l, householdCode));
+          if (firstLoans && cloudList.length === 0 && shouldSeedSection('loans') && seedLoansSnapshot.length > 0) {
+            seedLoansSnapshot.forEach(l => saveLoanSimulationToCloud(l, householdCode, activeShared));
           } else if (!snap.metadata.hasPendingWrites) {
-            const hasPendingLoans = hasPendingCollectionOps('loans', userId, householdCode);
-            loanSimulations = applyPendingCollectionOverlay('loans', cloudList, loanSimulations, userId, householdCode)
+            const hasPendingLoans = hasPendingCollectionOps('loans', userId, householdCode, activeShared);
+            loanSimulations = applyPendingCollectionOverlay('loans', cloudList, loanSimulations, userId, householdCode, activeShared)
               .sort((a, b) => (b.updatedAtMillis || b.createdAtMillis || 0) - (a.updatedAtMillis || a.createdAtMillis || 0));
             saveLoanSimulations();
             if (hasPendingLoans && !collectionsFlushInFlight) {
-              flushPendingCollectionOps('loans', householdCode);
+              flushPendingCollectionOps('loans', householdCode, activeShared);
             }
           }
           firstLoans = false;
@@ -11529,7 +11698,7 @@
           console.warn('Snapshot loanSimulations error:', err);
         }));
 
-        const savingsCol = fns.collection(fb.db, ...scopeSegs, 'savingsGoals');
+        const savingsCol = fns.collection(fb.db, ...savingsSegs, 'savingsGoals');
         cloudUnsubs.push(fns.onSnapshot(savingsCol, snap => {
           if (gen !== scopeAttachGen) return;
           const nextMeta = {};
@@ -11554,11 +11723,11 @@
 
           savingsCloudMeta = nextMeta;
 
-          if (firstSavings && cloudList.length === 0 && shouldSeedIfEmpty && seedSavingsSnapshot.length > 0) {
-            seedSavingsSnapshot.forEach(g => saveSavingsGoalToCloud(g, householdCode));
+          if (firstSavings && cloudList.length === 0 && shouldSeedSection('savings') && seedSavingsSnapshot.length > 0) {
+            seedSavingsSnapshot.forEach(g => saveSavingsGoalToCloud(g, householdCode, activeShared));
           } else if (!snap.metadata.hasPendingWrites && (firstSavings || Date.now() > suppressCloudPushUntil)) {
-            const hasPendingSavings = hasPendingCollectionOps('savings', userId, householdCode);
-            savingsGoals = applyPendingCollectionOverlay('savings', cloudList, savingsGoals, userId, householdCode)
+            const hasPendingSavings = hasPendingCollectionOps('savings', userId, householdCode, activeShared);
+            savingsGoals = applyPendingCollectionOverlay('savings', cloudList, savingsGoals, userId, householdCode, activeShared)
               .sort((a, b) => (b.createdAtMillis || 0) - (a.createdAtMillis || 0));
             saveSavingsGoals();
             const activeTag = document.activeElement?.tagName;
@@ -11566,7 +11735,7 @@
               renderSavingsTab();
             }
             if (hasPendingSavings && !collectionsFlushInFlight) {
-              flushPendingCollectionOps('savings', householdCode);
+              flushPendingCollectionOps('savings', householdCode, activeShared);
             }
           }
           firstSavings = false;
@@ -11583,30 +11752,39 @@
         const settingsRef = fns.doc(fb.db, 'users', userId, 'profile', 'settings');
 
         profileUnsub = fns.onSnapshot(settingsRef, snap => {
-          const rawCode = snap.exists() ? normalizeHouseholdCode(snap.data()?.householdCode) : '';
+          const data = snap.exists() ? (snap.data() || {}) : {};
+          const rawCode = normalizeHouseholdCode(data.householdCode);
           const nextCode = isValidHouseholdCode(rawCode) ? rawCode : '';
-          const nextScope = nextCode ? `households:${nextCode}` : `users:${userId}`;
+          const nextShared = normalizeSharedSections(data.sharedSections);
+          const nextSig = getSharedSectionsSignature(nextShared);
+          const nextScope = nextCode ? `households:${nextCode}|${nextSig}` : `users:${userId}`;
 
           if (!cloudState.profileLoaded || cloudState.activeScope !== nextScope) {
+            const prevCode = cloudState.householdCode;
             const transitionMode = cloudState.profileLoaded
-              ? (cloudState.pendingTransitionMode || (nextCode ? 'switch_to_household' : 'switch_to_individual'))
+              ? (cloudState.pendingTransitionMode || (
+                  !nextCode ? 'switch_to_individual'
+                  : (prevCode === nextCode ? 'update_shared_sections' : 'switch_to_household')
+                ))
               : 'initial';
             cloudState.pendingTransitionMode = 'initial';
             cloudState.profileLoaded = true;
             cloudState.householdCode = nextCode;
+            cloudState.sharedSections = nextShared;
             cloudState.activeScope = nextScope;
             cloudState.status = 'syncing';
             renderAuthAndSyncUI();
-            attachDataListeners(user, nextCode, transitionMode);
+            attachDataListeners(user, nextCode, transitionMode, nextShared);
           }
         }, err => {
           console.warn('Snapshot profile/settings error (usando modo individual):', err);
           if (!cloudState.profileLoaded) {
             cloudState.profileLoaded = true;
             cloudState.householdCode = '';
+            cloudState.sharedSections = defaultSharedSections();
             cloudState.activeScope = `users:${userId}`;
             renderAuthAndSyncUI();
-            attachDataListeners(user, '', 'initial');
+            attachDataListeners(user, '', 'initial', defaultSharedSections());
           }
         });
 
@@ -11802,6 +11980,7 @@
                 currentExists: false,
                 baseExists: false,
                 householdCode: '',
+                sharedSections: defaultSharedSections(),
                 profileLoaded: false,
                 activeScope: null,
                 pendingTransitionMode: 'initial'
@@ -11820,6 +11999,7 @@
                 currentExists: false,
                 baseExists: false,
                 householdCode: '',
+                sharedSections: defaultSharedSections(),
                 profileLoaded: false,
                 activeScope: null,
                 pendingTransitionMode: 'initial'
@@ -11927,6 +12107,7 @@
               clearCloudListeners();
               if (fb.ready && fb.auth) await fb.fns.signOut(fb.auth);
               cloudState.user = null;
+              cloudState.sharedSections = defaultSharedSections();
               loadPreferencesFromStorage(null);
               loadGuestSessionData(true);
               applyCustomizationStyles();
