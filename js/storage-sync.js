@@ -1860,6 +1860,20 @@ function scheduleCloudFinanceSave(immediate = false) {
   }
 }
 
+function buildPayslipMutablePayload(record) {
+  return {
+    fileName: (String(record?.fileName || 'nomina').trim().slice(0, 160)) || 'nomina',
+    periodLabel: (String(record?.periodLabel || 'Nómina').trim().slice(0, 80)) || 'Nómina',
+    grossSalary: clamp(round2(Number(record?.grossSalary) || 0), 0, 1e6),
+    irpfRateApplied: clamp(round2(Number(record?.irpfRateApplied) || 0), 0, 100),
+    irpfWithheldAmount: clamp(round2(Number(record?.irpfWithheldAmount) || 0), 0, 1e6),
+    socialSecurityAmount: clamp(round2(Number(record?.socialSecurityAmount) || 0), 0, 1e6),
+    netSalary: clamp(round2(Number(record?.netSalary) || 0), 0, 1e6),
+    payPeriodsPerYear: Math.round(clamp(Number(record?.payPeriodsPerYear) || 12, 1, 24)),
+    notes: String(record?.notes || '').slice(0, 500)
+  };
+}
+
 async function savePayslipToCloud(record, scopeOverride = null, sharedOverride = null) {
   if (!cloudState.user || !record) return false;
   const userId = cloudState.user.uid;
@@ -1869,21 +1883,56 @@ async function savePayslipToCloud(record, scopeOverride = null, sharedOverride =
   if (!fb.ready || !fb.db) return false;
   const fns = fb.fns;
   const scopeSegs = getSectionScopeSegments(userId, activeHousehold, 'payslips', sharedOverride);
+  const mutable = buildPayslipMutablePayload(record);
   try {
     const docRef = fns.doc(fb.db, ...scopeSegs, 'payslips', safeId);
-    await fns.setDoc(docRef, {
-      userId,
-      fileName: (String(record.fileName || 'nomina').trim().slice(0, 160)) || 'nomina',
-      periodLabel: (String(record.periodLabel || 'Nómina').trim().slice(0, 80)) || 'Nómina',
-      grossSalary: clamp(round2(Number(record.grossSalary) || 0), 0, 1e6),
-      irpfRateApplied: clamp(round2(Number(record.irpfRateApplied) || 0), 0, 100),
-      irpfWithheldAmount: clamp(round2(Number(record.irpfWithheldAmount) || 0), 0, 1e6),
-      socialSecurityAmount: clamp(round2(Number(record.socialSecurityAmount) || 0), 0, 1e6),
-      netSalary: clamp(round2(Number(record.netSalary) || 0), 0, 1e6),
-      payPeriodsPerYear: Math.round(clamp(Number(record.payPeriodsPerYear) || 12, 1, 24)),
-      notes: String(record.notes || '').slice(0, 500),
-      createdAt: fns.serverTimestamp()
-    });
+    const known = scopeOverride === null ? payslipCloudMeta[safeId] : null;
+    let exists = !!known?.exists;
+    suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 1800);
+    if (exists) {
+      try {
+        await fns.updateDoc(docRef, {
+          ...mutable,
+          updatedAt: fns.serverTimestamp()
+        });
+      } catch (updateErr) {
+        const code = String(updateErr?.code || '');
+        const msg = String(updateErr?.message || '').toLowerCase();
+        if (code === 'not-found' || msg.includes('no document to update')) {
+          await fns.setDoc(docRef, {
+            userId,
+            ...mutable,
+            createdAt: fns.serverTimestamp(),
+            updatedAt: fns.serverTimestamp()
+          });
+        } else {
+          throw updateErr;
+        }
+      }
+    } else {
+      const snap = await fns.getDoc(docRef);
+      exists = snap.exists();
+      if (exists) {
+        await fns.updateDoc(docRef, {
+          ...mutable,
+          updatedAt: fns.serverTimestamp()
+        });
+        if (scopeOverride === null) {
+          payslipCloudMeta[safeId] = { exists: true, userId: snap.data()?.userId || userId };
+        }
+      } else {
+        await fns.setDoc(docRef, {
+          userId,
+          ...mutable,
+          createdAt: fns.serverTimestamp(),
+          updatedAt: fns.serverTimestamp()
+        });
+        if (scopeOverride === null) {
+          payslipCloudMeta[safeId] = { exists: true, userId };
+        }
+      }
+    }
+    suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 900);
     if (scopeOverride === null) clearCollectionOp('payslips', safeId, 'upsert', userId, activeHousehold, sharedOverride);
     return true;
   } catch (err) {
@@ -1895,6 +1944,9 @@ async function savePayslipToCloud(record, scopeOverride = null, sharedOverride =
 
 async function deletePayslipFromCloud(payslipId, scopeOverride = null, sharedOverride = null) {
   if (!cloudState.user || !payslipId) return false;
+  clearTimeout(payslipCloudTimers[payslipId]);
+  delete payslipCloudTimers[payslipId];
+  delete payslipCloudMeta[payslipId];
   const userId = cloudState.user.uid;
   const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
   if (!/^[a-zA-Z0-9_-]+$/.test(payslipId)) return false;
@@ -2438,6 +2490,9 @@ function clearDataListeners() {
   Object.keys(savingsCloudTimers).forEach(k => clearTimeout(savingsCloudTimers[k]));
   savingsCloudTimers = {};
   savingsCloudMeta = {};
+  Object.keys(payslipCloudTimers).forEach(k => clearTimeout(payslipCloudTimers[k]));
+  payslipCloudTimers = {};
+  payslipCloudMeta = {};
   loanCloudMeta = {};
 }
 
@@ -2589,8 +2644,10 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
   );
   cloudUnsubs.push(fns.onSnapshot(payslipsQuery, snap => {
     if (gen !== scopeAttachGen) return;
+    const nextMeta = {};
     const cloudList = snap.docs.map(d => {
       const data = d.data();
+      nextMeta[d.id] = { exists: true, userId: data.userId || userId };
       return {
         id: d.id,
         fileName: data.fileName || 'nomina',
@@ -2605,6 +2662,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         createdAtMillis: data.createdAt?.toMillis ? data.createdAt.toMillis() : Date.now()
       };
     });
+    payslipCloudMeta = nextMeta;
 
     if (firstPayslips && cloudList.length === 0 && shouldSeedSection('payslips') && seedPayslipsSnapshot.length > 0) {
       seedPayslipsSnapshot.forEach(p => savePayslipToCloud(p, householdCode, activeShared));

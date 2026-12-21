@@ -384,9 +384,10 @@ service cloud.firestore {
                        incoming().keys().hasOnly([
                          'userId', 'fileName', 'periodLabel', 'grossSalary',
                          'irpfRateApplied', 'irpfWithheldAmount', 'socialSecurityAmount',
-                         'netSalary', 'payPeriodsPerYear', 'notes', 'createdAt'
+                         'netSalary', 'payPeriodsPerYear', 'notes', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       (!('updatedAt' in incoming()) || (incoming().updatedAt is timestamp && incoming().updatedAt <= request.time)) &&
                        isValidPayslip(incoming(), userId);
 
       allow update: if isOwner(userId) &&
@@ -394,10 +395,11 @@ service cloud.firestore {
                        isValidPayslip(incoming(), userId) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
+                       (!('updatedAt' in incoming()) || (incoming().updatedAt is timestamp && incoming().updatedAt <= request.time)) &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'fileName', 'periodLabel', 'grossSalary',
                          'irpfRateApplied', 'irpfWithheldAmount', 'socialSecurityAmount',
-                         'netSalary', 'payPeriodsPerYear', 'notes'
+                         'netSalary', 'payPeriodsPerYear', 'notes', 'updatedAt'
                        ]);
 
       allow delete: if isOwner(userId) && isValidId(payslipId);
@@ -538,9 +540,10 @@ service cloud.firestore {
                        incoming().keys().hasOnly([
                          'userId', 'fileName', 'periodLabel', 'grossSalary',
                          'irpfRateApplied', 'irpfWithheldAmount', 'socialSecurityAmount',
-                         'netSalary', 'payPeriodsPerYear', 'notes', 'createdAt'
+                         'netSalary', 'payPeriodsPerYear', 'notes', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       (!('updatedAt' in incoming()) || (incoming().updatedAt is timestamp && incoming().updatedAt <= request.time)) &&
                        isValidHouseholdPayslip(incoming());
 
       allow update: if isHouseholdMember(householdId) &&
@@ -548,10 +551,11 @@ service cloud.firestore {
                        isValidHouseholdPayslip(incoming()) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
+                       (!('updatedAt' in incoming()) || (incoming().updatedAt is timestamp && incoming().updatedAt <= request.time)) &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'fileName', 'periodLabel', 'grossSalary',
                          'irpfRateApplied', 'irpfWithheldAmount', 'socialSecurityAmount',
-                         'netSalary', 'payPeriodsPerYear', 'notes'
+                         'netSalary', 'payPeriodsPerYear', 'notes', 'updatedAt'
                        ]);
 
       allow delete: if isHouseholdMember(householdId) && isValidId(payslipId);
