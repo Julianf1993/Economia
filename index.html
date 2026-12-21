@@ -6843,6 +6843,58 @@
         padding: 0.75rem 0.85rem;
       }
     }
+
+    .backup-actions-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.55rem;
+    }
+
+    @media (max-width: 480px) {
+      .backup-actions-col {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .backup-summary-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin: 0.25rem 0;
+    }
+
+    .backup-summary-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.55rem 0.75rem;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+    }
+
+    .backup-summary-k {
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .backup-summary-v {
+      color: var(--text-muted);
+      text-align: right;
+      font-weight: 600;
+    }
+
+    .backup-warn-box {
+      padding: 0.65rem 0.8rem;
+      border-radius: var(--radius-sm);
+      background: color-mix(in srgb, var(--primary) 8%, var(--bg-subtle));
+      border: 1px solid color-mix(in srgb, var(--primary) 24%, var(--border));
+      font-size: 0.79rem;
+      color: var(--text-main);
+      line-height: 1.4;
+    }
   </style>
 </head>
 <body class="app-gated">
@@ -15615,6 +15667,16 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
             `;
           } else {
             bodyHtml = `
+              <!-- JSON BACKUP -->
+              <div class="field-group">
+                <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Copia de seguridad (JSON)</div>
+                <div style="font-size:0.78rem;color:var(--text-muted)">Guardá o restaurá en un archivo JSON todos tus datos: sueldo, presupuesto, deudas, objetivos de ahorro y configuración. Funciona igual como invitado y con Google.</div>
+                <div class="backup-actions-col">
+                  <button class="btn btn-tonal" id="sheet-export-json" type="button">Exportar copia de seguridad</button>
+                  <button class="btn" id="sheet-import-json" type="button">Importar copia de seguridad</button>
+                </div>
+              </div>
+
               <!-- GEMINI API KEY -->
               <div class="field-group">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
@@ -15632,16 +15694,6 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
                 <div style="font-size:0.74rem;color:var(--text-muted);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
                   <span>Solo se guarda en tu navegador.</span>
                   <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:700;text-decoration:none">Obtener clave gratis ↗</a>
-                </div>
-              </div>
-
-              <!-- JSON BACKUP -->
-              <div class="field-group">
-                <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Copia de seguridad (JSON)</div>
-                <div style="font-size:0.78rem;color:var(--text-muted)">Exporta o restaura tus datos y personalización en un archivo JSON.</div>
-                <div class="btn-row">
-                  <button class="btn btn-tonal" id="sheet-export-json">Exportar JSON</button>
-                  <button class="btn" id="sheet-import-json">Importar JSON</button>
                 </div>
               </div>
             `;
@@ -15863,24 +15915,31 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
       // =========================================================
       // JSON EXPORT & IMPORT
       // =========================================================
-      function exportBackupJson() {
-        const payload = {
+      function buildBackupPayload() {
+        return {
           app: 'Finanzas Personales',
-          version: 3,
+          version: 4,
           exportedAt: new Date().toISOString(),
-          financeState,
+          mode: cloudState.user ? 'google' : 'guest',
+          financeState: clone(financeState),
           baseState: (() => {
             try { return JSON.parse(localStorage.getItem(KEYS.BASE) || 'null'); } catch (_) { return null; }
           })(),
-          payslips,
-          payslipBreakdowns,
-          debts,
-          savingsGoals,
-          loanSimulations,
-          simulatorState,
-          taxRules,
-          customization: { ...customization, geminiApiKey: '' } // Do not export secret API key by default
+          payslips: clone(payslips),
+          payslipBreakdowns: clone(payslipBreakdowns),
+          aiAuditReport: aiAuditState.report ? clone(aiAuditState.report) : null,
+          debts: clone(debts),
+          savingsGoals: clone(savingsGoals),
+          loanSimulations: clone(loanSimulations),
+          simulatorState: clone(simulatorState),
+          taxRules: clone(taxRules),
+          uiPrefs: clone(uiPrefs),
+          customization: { ...clone(customization), geminiApiKey: '' }
         };
+      }
+
+      function exportBackupJson() {
+        const payload = buildBackupPayload();
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -15889,77 +15948,315 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showToast('Copia de seguridad JSON exportada');
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Copia de seguridad exportada');
+      }
+
+      function validateAndSummarizeBackup(rawText) {
+        let parsed = null;
+        try {
+          parsed = JSON.parse(String(rawText || ''));
+        } catch (_) {
+          return { ok: false, error: 'El archivo no tiene formato JSON válido.' };
+        }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return { ok: false, error: 'El archivo JSON debe contener un objeto de copia de seguridad.' };
+        }
+
+        const isLegacyRootFinance = Boolean(
+          Array.isArray(parsed.earnings) &&
+          Array.isArray(parsed.categories)
+        );
+        const hasFinance = (parsed.financeState && typeof parsed.financeState === 'object' && !Array.isArray(parsed.financeState)) || isLegacyRootFinance;
+        const hasBase = parsed.baseState && typeof parsed.baseState === 'object' && !Array.isArray(parsed.baseState);
+        const hasDebts = Array.isArray(parsed.debts);
+        const hasSavings = Array.isArray(parsed.savingsGoals);
+        const hasPayslips = Array.isArray(parsed.payslips);
+        const hasLoans = Array.isArray(parsed.loanSimulations);
+        const hasSimulator = Boolean(parsed.simulatorState && typeof parsed.simulatorState === 'object' && !Array.isArray(parsed.simulatorState));
+        const hasTaxRules = Boolean(parsed.taxRules && typeof parsed.taxRules === 'object' && !Array.isArray(parsed.taxRules) && sanitizeIrpfTaxRules(parsed.taxRules));
+        const hasCustomization = Boolean(parsed.customization && typeof parsed.customization === 'object' && !Array.isArray(parsed.customization));
+        const hasUiPrefs = Boolean(parsed.uiPrefs && typeof parsed.uiPrefs === 'object' && !Array.isArray(parsed.uiPrefs));
+
+        // Reject malformed array fields
+        const arrayFields = ['debts', 'savingsGoals', 'payslips', 'loanSimulations'];
+        for (const f of arrayFields) {
+          if (parsed[f] !== undefined && !Array.isArray(parsed[f])) {
+            return { ok: false, error: `El campo «${f}» del archivo está dañado o no tiene el formato esperado.` };
+          }
+        }
+        if (parsed.financeState !== undefined && (typeof parsed.financeState !== 'object' || parsed.financeState === null || Array.isArray(parsed.financeState))) {
+          return { ok: false, error: 'Los datos de sueldo y presupuesto del archivo no son válidos.' };
+        }
+
+        const knownCount = [
+          hasFinance, hasDebts, hasSavings, hasPayslips,
+          hasLoans, hasSimulator, hasTaxRules, hasCustomization, hasUiPrefs
+        ].filter(Boolean).length;
+        const hasKnownAppHeader = parsed.app === 'Finanzas Personales';
+
+        if ((!hasKnownAppHeader && knownCount === 0) || knownCount === 0) {
+          return { ok: false, error: 'El archivo no corresponde a una copia de seguridad válida de Finanzas Personales.' };
+        }
+
+        const normalizedFinance = hasFinance
+          ? normalizeFinanceState(parsed.financeState || parsed)
+          : null;
+        const normalizedDebts = hasDebts ? parsed.debts.map(normalizeDebt) : null;
+        const normalizedSavings = hasSavings ? parsed.savingsGoals.map(normalizeSavingsGoal) : null;
+        const normalizedLoans = hasLoans ? parsed.loanSimulations.map(normalizeLoanSimulation).filter(Boolean) : null;
+        const normalizedPayslips = hasPayslips ? parsed.payslips.filter(p => p && typeof p === 'object') : null;
+        const normalizedSimulator = hasSimulator ? normalizeSimulatorState(parsed.simulatorState) : null;
+        const normalizedTaxRules = hasTaxRules ? sanitizeIrpfTaxRules(parsed.taxRules) : null;
+
+        let exportedAtLabel = '';
+        if (parsed.exportedAt) {
+          const dt = new Date(parsed.exportedAt);
+          if (!Number.isNaN(dt.getTime())) {
+            exportedAtLabel = dt.toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
+          }
+        }
+
+        const summaryRows = [];
+        if (normalizedFinance) {
+          const sm = computeSalaryMetrics(normalizedFinance);
+          const earningCount = Array.isArray(normalizedFinance.earnings) ? normalizedFinance.earnings.length : 0;
+          const dedCount = Array.isArray(normalizedFinance.deductions) ? normalizedFinance.deductions.length : 0;
+          summaryRows.push({
+            label: 'Sueldo',
+            value: `Neto ${formatEuro(sm.activeSyncedIncome)} · ${earningCount} devengo${earningCount === 1 ? '' : 's'}, ${dedCount} deducción${dedCount === 1 ? '' : 'es'}`
+          });
+          const catCount = Array.isArray(normalizedFinance.categories) ? normalizedFinance.categories.length : 0;
+          const monthCount = Array.isArray(normalizedFinance.months) ? normalizedFinance.months.length : 0;
+          summaryRows.push({
+            label: 'Presupuesto',
+            value: `${catCount} categoría${catCount === 1 ? '' : 's'} · ${monthCount} mes${monthCount === 1 ? '' : 'es'}`
+          });
+        }
+        if (normalizedDebts) {
+          const pendingSum = normalizedDebts.reduce((s, d) => s + (Number(d.remainingAmount) || 0), 0);
+          summaryRows.push({
+            label: 'Deudas',
+            value: `${normalizedDebts.length} deuda${normalizedDebts.length === 1 ? '' : 's'} (${formatEuro(pendingSum)} pendiente)`
+          });
+        }
+        if (normalizedSavings) {
+          const savedSum = normalizedSavings.reduce((s, g) => s + (Number(g.currentAmount) || 0), 0);
+          summaryRows.push({
+            label: 'Objetivos de ahorro',
+            value: `${normalizedSavings.length} meta${normalizedSavings.length === 1 ? '' : 's'} (${formatEuro(savedSum)} ahorrado)`
+          });
+        }
+        if (normalizedPayslips || normalizedLoans || normalizedSimulator) {
+          const extraParts = [];
+          if (normalizedPayslips) extraParts.push(`${normalizedPayslips.length} nómina${normalizedPayslips.length === 1 ? '' : 's'}`);
+          if (normalizedLoans) extraParts.push(`${normalizedLoans.length} préstamo${normalizedLoans.length === 1 ? '' : 's'}`);
+          if (normalizedSimulator) extraParts.push('Simulador de sueldo');
+          summaryRows.push({
+            label: 'Nóminas y simuladores',
+            value: extraParts.join(' · ')
+          });
+        }
+        if (hasCustomization || hasUiPrefs || normalizedTaxRules) {
+          const cfgParts = [];
+          if (hasCustomization) cfgParts.push('Apariencia');
+          if (hasUiPrefs) cfgParts.push('Pestañas y vistas');
+          if (normalizedTaxRules) cfgParts.push(`IRPF ${normalizedTaxRules.taxYear}`);
+          summaryRows.push({
+            label: 'Configuración',
+            value: cfgParts.join(' · ')
+          });
+        }
+
+        return {
+          ok: true,
+          parsed,
+          exportedAtLabel,
+          summaryRows,
+          normalizedFinance,
+          normalizedDebts,
+          normalizedSavings,
+          normalizedLoans,
+          normalizedPayslips,
+          normalizedSimulator,
+          normalizedTaxRules,
+          hasBase,
+          hasCustomization,
+          hasUiPrefs
+        };
+      }
+
+      async function applyValidatedBackup(v) {
+        if (!v || !v.ok) return false;
+        const parsed = v.parsed;
+        const isCloud = Boolean(cloudState.user);
+
+        if (v.normalizedFinance) {
+          commitPendingTypingSnapshot();
+          pushUndoSnapshot(financeState);
+          financeState = clone(v.normalizedFinance);
+          saveFinanceState(true);
+          updateUndoButton();
+        }
+
+        if (v.hasBase) {
+          try {
+            const normBase = normalizeFinanceState(clone(parsed.baseState));
+            localStorage.setItem(KEYS.BASE, JSON.stringify(normBase));
+            if (isCloud) saveConfigToCloud('base', normBase);
+          } catch (_) {}
+        }
+
+        if (v.normalizedPayslips) {
+          const nextPayslips = clone(v.normalizedPayslips);
+          const nextIds = new Set(nextPayslips.map(p => String(p.id || '')));
+          const removedIds = payslips.map(p => String(p.id || '')).filter(id => id && !nextIds.has(id));
+          payslips = nextPayslips;
+          savePayslips();
+          if (isCloud) {
+            removedIds.forEach(id => deletePayslipFromCloud(id));
+            payslips.forEach(p => savePayslipToCloud(p));
+          }
+        }
+
+        if (parsed.payslipBreakdowns && typeof parsed.payslipBreakdowns === 'object' && !Array.isArray(parsed.payslipBreakdowns)) {
+          payslipBreakdowns = clone(parsed.payslipBreakdowns);
+          savePayslipBreakdowns();
+        }
+
+        if (parsed.aiAuditReport !== undefined) {
+          aiAuditState = {
+            status: parsed.aiAuditReport ? 'done' : 'idle',
+            error: '',
+            report: parsed.aiAuditReport ? clone(parsed.aiAuditReport) : null
+          };
+          saveAiAuditReport(aiAuditState.report);
+        }
+
+        if (v.normalizedDebts) {
+          const nextDebts = clone(v.normalizedDebts);
+          const nextIds = new Set(nextDebts.map(d => d.id));
+          const removedIds = debts.map(d => d.id).filter(id => id && !nextIds.has(id));
+          debts = nextDebts;
+          saveDebts();
+          if (isCloud) {
+            removedIds.forEach(id => deleteDebtFromCloud(id));
+            debts.forEach(d => saveDebtToCloud(d));
+          }
+        }
+
+        if (v.normalizedSavings) {
+          const nextSavings = clone(v.normalizedSavings);
+          const nextIds = new Set(nextSavings.map(g => g.id));
+          const removedIds = savingsGoals.map(g => g.id).filter(id => id && !nextIds.has(id));
+          savingsGoals = nextSavings;
+          saveSavingsGoals();
+          if (isCloud) {
+            removedIds.forEach(id => deleteSavingsGoalFromCloud(id));
+            savingsGoals.forEach(g => saveSavingsGoalToCloud(g));
+          }
+        }
+
+        if (v.normalizedLoans) {
+          const nextLoans = clone(v.normalizedLoans);
+          const nextIds = new Set(nextLoans.map(l => l.id));
+          const removedIds = loanSimulations.map(l => l.id).filter(id => id && !nextIds.has(id));
+          loanSimulations = nextLoans;
+          saveLoanSimulations();
+          if (isCloud) {
+            removedIds.forEach(id => deleteLoanSimulationFromCloud(id));
+            loanSimulations.forEach(l => saveLoanSimulationToCloud(l));
+          }
+        }
+
+        if (v.normalizedSimulator) {
+          simulatorState = clone(v.normalizedSimulator);
+          saveSimulatorState();
+        }
+
+        if (v.normalizedTaxRules) {
+          taxRules = clone(v.normalizedTaxRules);
+          saveTaxRules();
+        }
+
+        if (v.hasCustomization) {
+          const keepKey = customization.geminiApiKey;
+          const incomingCustom = clone(parsed.customization);
+          customization = {
+            ...defaultCustomization(),
+            ...incomingCustom,
+            geminiApiKey: incomingCustom.geminiApiKey || keepKey
+          };
+          if (!PALETTES[customization.palette]) customization.palette = 'INDIGO_EMERALD';
+          saveCustomization();
+          applyCustomizationStyles();
+        }
+
+        if (v.hasUiPrefs) {
+          uiPrefs = { ...defaultUiPrefs(), ...clone(parsed.uiPrefs) };
+          saveUiPrefs();
+        }
+
+        closeModal();
+        applyPrivacyModeUi();
+        applyTabVisibility();
+        switchTab(uiPrefs.activeTab);
+        renderAuthAndSyncUI();
+        showToast('Copia de seguridad restaurada correctamente');
+        return true;
+      }
+
+      function openBackupImportPreviewModal(v) {
+        const root = document.getElementById('modal-root');
+        const targetText = cloudState.user
+          ? `Tu sesión con Google (${esc(cloudState.user.email || 'cuenta actual')}${cloudState.householdCode ? ' · hogar compartido' : ''}) y la nube se actualizarán con estos datos.`
+          : 'Los datos locales de tu sesión como invitado serán reemplazados por esta copia.';
+
+        root.innerHTML = `
+          <div class="modal-backdrop" id="backup-preview-backdrop">
+            <div class="modal-card" role="dialog" aria-modal="true" style="max-width:480px">
+              <div class="modal-title">Restaurar copia de seguridad</div>
+              ${v.exportedAtLabel ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-top:-0.35rem">Exportada el ${esc(v.exportedAtLabel)}</div>` : ''}
+              <div style="font-size:0.84rem;color:var(--text-main);font-weight:600">Contenido detectado en el archivo:</div>
+              <div class="backup-summary-list">
+                ${v.summaryRows.map(r => `
+                  <div class="backup-summary-row">
+                    <span class="backup-summary-k">${esc(r.label)}</span>
+                    <span class="backup-summary-v tabular">${esc(r.value)}</span>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="backup-warn-box">${targetText}</div>
+              <div class="modal-actions">
+                <button class="btn" id="backup-preview-cancel" type="button">Cancelar</button>
+                <button class="btn btn-primary" id="backup-preview-confirm" type="button">Sí, restaurar copia</button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('backup-preview-cancel').onclick = closeModal;
+        document.getElementById('backup-preview-backdrop').onclick = e => {
+          if (e.target.id === 'backup-preview-backdrop') closeModal();
+        };
+        document.getElementById('backup-preview-confirm').onclick = () => {
+          applyValidatedBackup(v);
+        };
       }
 
       function importBackupJson(file) {
+        if (!file) return;
         const reader = new FileReader();
+        reader.onerror = () => {
+          showToast('No se pudo leer el archivo seleccionado');
+        };
         reader.onload = () => {
-          try {
-            const parsed = JSON.parse(String(reader.result));
-            const importedFinance = parsed.financeState ? normalizeFinanceState(parsed.financeState) : normalizeFinanceState(parsed);
-            commitPendingTypingSnapshot();
-            pushUndoSnapshot(financeState);
-            financeState = importedFinance;
-            saveFinanceState(true);
-
-            if (parsed.baseState) {
-              try {
-                const normBase = normalizeFinanceState(parsed.baseState);
-                localStorage.setItem(KEYS.BASE, JSON.stringify(normBase));
-                if (cloudState.user) saveConfigToCloud('base', normBase);
-              } catch (_) {}
-            }
-            if (Array.isArray(parsed.payslips)) {
-              payslips = parsed.payslips;
-              savePayslips();
-              if (cloudState.user) payslips.forEach(p => savePayslipToCloud(p));
-            }
-            if (parsed.payslipBreakdowns && typeof parsed.payslipBreakdowns === 'object' && !Array.isArray(parsed.payslipBreakdowns)) {
-              payslipBreakdowns = parsed.payslipBreakdowns;
-              savePayslipBreakdowns();
-            }
-            if (Array.isArray(parsed.debts)) {
-              debts = parsed.debts.map(normalizeDebt);
-              saveDebts();
-              if (cloudState.user) debts.forEach(d => saveDebtToCloud(d));
-            }
-            if (Array.isArray(parsed.savingsGoals)) {
-              savingsGoals = parsed.savingsGoals.map(normalizeSavingsGoal);
-              saveSavingsGoals();
-              if (cloudState.user) savingsGoals.forEach(g => saveSavingsGoalToCloud(g));
-            }
-            if (Array.isArray(parsed.loanSimulations)) {
-              loanSimulations = parsed.loanSimulations.map(normalizeLoanSimulation).filter(Boolean);
-              saveLoanSimulations();
-              if (cloudState.user) loanSimulations.forEach(l => saveLoanSimulationToCloud(l));
-            }
-            if (parsed.simulatorState && typeof parsed.simulatorState === 'object') {
-              simulatorState = normalizeSimulatorState(parsed.simulatorState);
-              saveSimulatorState();
-            }
-            if (parsed.taxRules) {
-              const validRules = sanitizeIrpfTaxRules(parsed.taxRules);
-              if (validRules) { taxRules = validRules; saveTaxRules(); }
-            }
-            if (parsed.customization && typeof parsed.customization === 'object') {
-              const keepKey = customization.geminiApiKey;
-              customization = { ...defaultCustomization(), ...parsed.customization, geminiApiKey: parsed.customization.geminiApiKey || keepKey };
-              saveCustomization();
-              applyCustomizationStyles();
-            }
-
-            closeModal();
-            renderActiveTab();
-            if (uiPrefs.activeTab === 'AHORROS') renderSavingsTab();
-            else if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
-            else if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
-            else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
-            showToast('Copia JSON importada correctamente');
-          } catch (_) {
-            showToast('El archivo JSON no tiene un formato válido');
+          const validation = validateAndSummarizeBackup(String(reader.result || ''));
+          if (!validation.ok) {
+            showToast(validation.error || 'El archivo JSON no es válido');
+            return;
           }
+          openBackupImportPreviewModal(validation);
         };
         reader.readAsText(file);
       }

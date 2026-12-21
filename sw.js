@@ -1,4 +1,6 @@
-const CACHE_NAME = 'finanzas-pwa-v52';
+const CACHE_PREFIX = 'finanzas-pwa-';
+const META_CACHE = 'finanzas-pwa-meta';
+const META_KEY = './__sw_version__';
 const APP_SHELL = [
   './',
   './index.html',
@@ -9,27 +11,112 @@ const APP_SHELL = [
   './apple-touch-icon.png'
 ];
 
-self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => Promise.all(
-        APP_SHELL.map(url => {
-          const bypassHttp = url === './' || url === './index.html' || url === './manifest.webmanifest';
-          return fetch(new Request(url, bypassHttp ? { cache: 'no-store' } : undefined))
-            .then(resp => (resp && resp.ok ? cache.put(url, resp) : undefined))
-            .catch(() => {});
-        })
-      ))
-      .then(() => self.skipWaiting())
+function fnv1aHex(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+async function computeResponseVersionTag(resp) {
+  try {
+    const text = await resp.text();
+    if (self.crypto && self.crypto.subtle && typeof TextEncoder !== 'undefined') {
+      const bytes = new TextEncoder().encode(text);
+      const digest = await self.crypto.subtle.digest('SHA-256', bytes);
+      return Array.from(new Uint8Array(digest))
+        .slice(0, 6)
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+    return fnv1aHex(text);
+  } catch (_) {
+    return String(Date.now());
+  }
+}
+
+async function setActiveCacheName(cacheName) {
+  try {
+    const meta = await caches.open(META_CACHE);
+    await meta.put(META_KEY, new Response(cacheName, { headers: { 'Content-Type': 'text/plain' } }));
+  } catch (_) {}
+}
+
+async function getActiveCacheName() {
+  try {
+    const meta = await caches.open(META_CACHE);
+    const hit = await meta.match(META_KEY);
+    if (hit) {
+      const val = (await hit.text()).trim();
+      if (val && val.startsWith(CACHE_PREFIX)) return val;
+    }
+    const keys = await caches.keys();
+    const existing = keys.find(k => k.startsWith(CACHE_PREFIX) && k !== META_CACHE);
+    if (existing) return existing;
+  } catch (_) {}
+  return `${CACHE_PREFIX}initial`;
+}
+
+async function pruneOldCaches(keepCacheName) {
+  try {
+    const keys = await caches.keys();
+    await Promise.all(
+      keys
+        .filter(k => k.startsWith(CACHE_PREFIX) && k !== META_CACHE && k !== keepCacheName)
+        .map(k => caches.delete(k))
+    );
+  } catch (_) {}
+}
+
+async function populateShellCache(cacheName, preFetchedIndexResp = null) {
+  const cache = await caches.open(cacheName);
+  if (preFetchedIndexResp && preFetchedIndexResp.ok) {
+    await Promise.all([
+      cache.put('./index.html', preFetchedIndexResp.clone()),
+      cache.put('./', preFetchedIndexResp.clone())
+    ]);
+  }
+  const rest = preFetchedIndexResp
+    ? APP_SHELL.filter(u => u !== './' && u !== './index.html')
+    : APP_SHELL;
+
+  await Promise.all(
+    rest.map(url => {
+      const isDocOrManifest = url === './' || url === './index.html' || url === './manifest.webmanifest';
+      return fetch(new Request(url, { cache: isDocOrManifest ? 'no-store' : 'no-cache' }))
+        .then(resp => (resp && resp.ok ? cache.put(url, resp) : undefined))
+        .catch(() => {});
+    })
   );
+}
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    let targetCache = `${CACHE_PREFIX}initial`;
+    let indexResp = null;
+    try {
+      const fetched = await fetch(new Request('./index.html', { cache: 'no-store' }));
+      if (fetched && fetched.ok) {
+        indexResp = fetched;
+        const tag = await computeResponseVersionTag(fetched.clone());
+        targetCache = `${CACHE_PREFIX}${tag}`;
+      }
+    } catch (_) {}
+
+    await setActiveCacheName(targetCache);
+    await populateShellCache(targetCache, indexResp);
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    const activeName = await getActiveCacheName();
+    await pruneOldCaches(activeName);
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', event => {
@@ -43,34 +130,85 @@ self.addEventListener('fetch', event => {
   const isNavigation = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
   const isManifest = url.pathname.endsWith('/manifest.webmanifest') || url.pathname.endsWith('/manifest.json');
 
-  if (isNavigation || isManifest) {
-    const cacheKey = isManifest ? './manifest.webmanifest' : './index.html';
+  if (isNavigation) {
+    event.respondWith(
+      fetch(req.url, { cache: 'no-store' })
+        .then(resp => {
+          if (resp && resp.ok && resp.type === 'basic') {
+            const bgCopy = resp.clone();
+            event.waitUntil((async () => {
+              try {
+                const tag = await computeResponseVersionTag(bgCopy.clone());
+                const nextCache = `${CACHE_PREFIX}${tag}`;
+                const prevCache = await getActiveCacheName();
+                if (nextCache !== prevCache) {
+                  await setActiveCacheName(nextCache);
+                  await populateShellCache(nextCache, bgCopy);
+                  await pruneOldCaches(nextCache);
+                } else {
+                  const cache = await caches.open(nextCache);
+                  await Promise.all([
+                    cache.put('./index.html', bgCopy.clone()),
+                    cache.put('./', bgCopy)
+                  ]);
+                }
+              } catch (_) {}
+            })());
+          }
+          return resp;
+        })
+        .catch(async () => {
+          const activeName = await getActiveCacheName();
+          const cache = await caches.open(activeName);
+          return (
+            (await cache.match('./index.html')) ||
+            (await cache.match('./')) ||
+            (await caches.match('./index.html')) ||
+            (await caches.match('./'))
+          );
+        })
+    );
+    return;
+  }
+
+  if (isManifest) {
     event.respondWith(
       fetch(req.url, { cache: 'no-store' })
         .then(resp => {
           if (resp && resp.ok && resp.type === 'basic') {
             const copy = resp.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(cacheKey, copy)).catch(() => {});
+            event.waitUntil((async () => {
+              try {
+                const activeName = await getActiveCacheName();
+                const cache = await caches.open(activeName);
+                await cache.put('./manifest.webmanifest', copy);
+              } catch (_) {}
+            })());
           }
           return resp;
         })
-        .catch(() => caches.match(cacheKey).then(hit => hit || (isNavigation ? caches.match('./') : undefined)))
+        .catch(async () => {
+          const activeName = await getActiveCacheName();
+          const cache = await caches.open(activeName);
+          return (await cache.match('./manifest.webmanifest')) || (await caches.match('./manifest.webmanifest'));
+        })
     );
     return;
   }
 
-  event.respondWith(
-    caches.match(req).then(cached => {
-      const networkFetch = fetch(req)
-        .then(resp => {
-          if (resp && resp.ok && resp.type === 'basic') {
-            const copy = resp.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(req, copy)).catch(() => {});
-          }
-          return resp;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
-  );
+  event.respondWith((async () => {
+    const activeName = await getActiveCacheName();
+    const cache = await caches.open(activeName);
+    const cached = (await cache.match(req)) || (await caches.match(req));
+    const networkFetch = fetch(req)
+      .then(resp => {
+        if (resp && resp.ok && resp.type === 'basic') {
+          const copy = resp.clone();
+          cache.put(req, copy).catch(() => {});
+        }
+        return resp;
+      })
+      .catch(() => cached);
+    return cached || networkFetch;
+  })());
 });

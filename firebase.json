@@ -6,9 +6,22 @@
     }
   ],
   "hosting": {
-    "public": "public",
+    "public": ".",
     "ignore": [
       "firebase.json",
+      "firebase-blueprint.json",
+      "firestore.*",
+      "firestore.test.js",
+      "metadata.json",
+      "build.gradle.kts",
+      "settings.gradle.kts",
+      "gradle.properties",
+      "gradlew",
+      "debug.keystore*",
+      "app/**",
+      "gradle/**",
+      "src/**",
+      "public/**",
       "**/.*",
       "**/node_modules/**"
     ],
