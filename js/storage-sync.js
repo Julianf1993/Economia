@@ -754,9 +754,41 @@ function setPendingCalendarSync(userId, flag) {
   } catch (_) {}
 }
 
+async function runFirestoreWithTimeout(opName, docPath, fn, timeoutMs = 10000) {
+  const opId = `op_${++syncDiagSeq}_${Date.now()}`;
+  const startTs = Date.now();
+  console.log(`[SyncDiag] START ${opName} @ ${docPath} [opId: ${opId}]`);
+  activePendingCloudOps.set(opId, { op: opName, path: docPath, startedAt: startTs, status: 'running' });
+
+  let timer = null;
+  try {
+    const timeoutPromise = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error(`Timeout de sincronización (${timeoutMs}ms) en ${docPath}`));
+      }, timeoutMs);
+    });
+
+    const res = await Promise.race([fn(), timeoutPromise]);
+    const elapsed = Date.now() - startTs;
+    activePendingCloudOps.delete(opId);
+    console.log(`[SyncDiag] SUCCESS ${opName} @ ${docPath} in ${elapsed}ms`);
+    return res;
+  } catch (err) {
+    const elapsed = Date.now() - startTs;
+    activePendingCloudOps.delete(opId);
+    console.warn(`[SyncDiag] ERROR/TIMEOUT ${opName} @ ${docPath} after ${elapsed}ms:`, err?.code || 'ERR', err?.message || err);
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function flushAppearanceToCloud() {
   if (!fb.ready || !fb.db || !cloudState.user || !cloudState.user.uid) return false;
-  if (appearanceCloudInFlight) return false;
+  if (appearanceCloudInFlight) {
+    appearanceCloudQueued = true;
+    return false;
+  }
   if (appearanceCloudTimer) {
     clearTimeout(appearanceCloudTimer);
     appearanceCloudTimer = null;
@@ -764,71 +796,112 @@ async function flushAppearanceToCloud() {
   const userId = cloudState.user.uid;
   const fns = fb.fns;
   const docRef = fns.doc(fb.db, 'users', userId, 'profile', 'appearance');
+  const docPath = `users/${userId}/profile/appearance`;
   const cloudCustom = sanitizeCloudCustomization(customization);
   const cloudPrefs = sanitizeCloudUiPrefs(uiPrefs);
+  const revAtStart = latestAppearanceSaveRev;
+
   appearanceCloudInFlight = true;
   try {
     let exists = appearanceCloudExists;
     if (!exists) {
-      const snap = await fns.getDoc(docRef);
+      const snap = await runFirestoreWithTimeout('getAppearance', docPath, () => fns.getDoc(docRef), 8000);
       exists = snap.exists();
       appearanceCloudExists = exists;
     }
-    if (exists) {
-      try {
-        await fns.updateDoc(docRef, {
-          customization: cloudCustom,
-          uiPrefs: cloudPrefs,
-          updatedAt: fns.serverTimestamp()
-        });
-      } catch (updErr) {
-        const code = String(updErr?.code || '');
-        const msg = String(updErr?.message || '').toLowerCase();
-        if (code === 'not-found' || msg.includes('no document to update')) {
-          await fns.setDoc(docRef, {
-            userId,
+
+    await runFirestoreWithTimeout('saveAppearance', docPath, async () => {
+      if (exists) {
+        try {
+          await fns.updateDoc(docRef, {
             customization: cloudCustom,
             uiPrefs: cloudPrefs,
-            createdAt: fns.serverTimestamp(),
             updatedAt: fns.serverTimestamp()
           });
-          appearanceCloudExists = true;
-        } else {
-          throw updErr;
+        } catch (updErr) {
+          const code = String(updErr?.code || '');
+          const msg = String(updErr?.message || '').toLowerCase();
+          if (code === 'not-found' || msg.includes('no document to update')) {
+            await fns.setDoc(docRef, {
+              userId,
+              customization: cloudCustom,
+              uiPrefs: cloudPrefs,
+              createdAt: fns.serverTimestamp(),
+              updatedAt: fns.serverTimestamp()
+            });
+            appearanceCloudExists = true;
+          } else {
+            throw updErr;
+          }
         }
+      } else {
+        await fns.setDoc(docRef, {
+          userId,
+          customization: cloudCustom,
+          uiPrefs: cloudPrefs,
+          createdAt: fns.serverTimestamp(),
+          updatedAt: fns.serverTimestamp()
+        });
+        appearanceCloudExists = true;
       }
-    } else {
-      await fns.setDoc(docRef, {
-        userId,
-        customization: cloudCustom,
-        uiPrefs: cloudPrefs,
-        createdAt: fns.serverTimestamp(),
-        updatedAt: fns.serverTimestamp()
-      });
-      appearanceCloudExists = true;
+    }, 10000);
+
+    syncedAppearanceSaveRev = Math.max(syncedAppearanceSaveRev, revAtStart);
+    if (syncedAppearanceSaveRev >= latestAppearanceSaveRev) {
+      setPendingAppearanceSync(userId, false);
     }
-    setPendingAppearanceSync(userId, false);
     appearanceCloudErrorAt = 0;
+    appearanceCloudErrorMsg = '';
+    appearanceRetryCount = 0;
+    if (cloudState.status === 'error' && !hasPendingFinanceSyncForScope(userId, cloudState.householdCode)) {
+      cloudState.status = 'synced';
+      cloudState.error = '';
+    }
+    renderAuthAndSyncUI();
     if (window._redrawCustomSheet && document.getElementById('sheet-backdrop')) {
       window._redrawCustomSheet();
     }
     return true;
   } catch (err) {
-    console.error('Error guardando apariencia en Firestore:', err);
+    console.error('[SyncDiag] Error guardando apariencia en Firestore:', err);
     appearanceCloudErrorAt = Date.now();
+    appearanceCloudErrorMsg = err?.message || 'Error al sincronizar apariencia';
+    cloudState.status = 'error';
+    cloudState.error = `Apariencia · ${appearanceCloudErrorMsg}`;
+    renderAuthAndSyncUI();
+    
+    // Bounded retry with exponential backoff (max 3 retries)
+    if (appearanceRetryCount < 3) {
+      appearanceRetryCount++;
+      const backoffMs = Math.min(15000, 2000 * Math.pow(2, appearanceRetryCount - 1));
+      console.log(`[SyncDiag] Reintentando apariencia en ${backoffMs}ms (intento ${appearanceRetryCount})`);
+      clearTimeout(appearanceRetryTimer);
+      appearanceRetryTimer = setTimeout(() => {
+        appearanceRetryTimer = null;
+        flushAppearanceToCloud();
+      }, backoffMs);
+    }
     return false;
   } finally {
     appearanceCloudInFlight = false;
+    if (appearanceCloudQueued || latestAppearanceSaveRev > syncedAppearanceSaveRev) {
+      appearanceCloudQueued = false;
+      setTimeout(() => flushAppearanceToCloud(), 120);
+    }
   }
 }
 
 function scheduleAppearanceCloudSave(immediate = false) {
   if (!cloudState.user || !cloudState.user.uid) return;
+  latestAppearanceSaveRev++;
+  setPendingAppearanceSync(cloudState.user.uid, true);
+  appearanceCloudErrorAt = 0;
+  appearanceCloudErrorMsg = '';
   clearTimeout(appearanceCloudTimer);
   appearanceCloudTimer = setTimeout(() => {
     appearanceCloudTimer = null;
     flushAppearanceToCloud();
-  }, immediate ? 80 : 650);
+  }, immediate ? 50 : 500);
 }
 
 async function flushCalendarToCloud() {

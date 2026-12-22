@@ -427,8 +427,14 @@ function openCustomizationSheet() {
       });
 
       document.querySelectorAll('[data-font-scale]').forEach(b => b.onclick = () => {
-        customization.fontScale = b.dataset.fontScale;
-        saveCustomization(); applyCustomizationStyles(); drawSheet();
+        const req = b.dataset.fontScale;
+        const val = typeof normalizeFontScale === 'function' ? normalizeFontScale(req) : req;
+        console.log('[FontScaleDiag] Clicked font scale button:', { requested: req, normalized: val, previous: customization.fontScale });
+        customization.fontScale = val;
+        saveCustomization();
+        applyCustomizationStyles();
+        drawSheet();
+        console.log('[FontScaleDiag] Applied font scale in sheet:', { fontScale: customization.fontScale, rootSize: getComputedStyle(document.documentElement).fontSize });
       });
 
       document.querySelectorAll('[data-accent-preset]').forEach(b => b.onclick = () => {

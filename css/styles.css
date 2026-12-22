@@ -9579,7 +9579,7 @@ html.is-dark .card {
 
 /* A. Density & font scale */
 html[data-font-scale="sm"] {
-  font-size: 14.5px;
+  font-size: 14px;
 }
 
 html[data-font-scale="md"] {
@@ -9587,7 +9587,7 @@ html[data-font-scale="md"] {
 }
 
 html[data-font-scale="lg"] {
-  font-size: 17.5px;
+  font-size: 19px;
 }
 
 html[data-font-scale="lg"] .home-hero-main-row,

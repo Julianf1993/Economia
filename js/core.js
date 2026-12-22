@@ -753,6 +753,12 @@ function isSectionShared(sectionKey, sharedOverride = null) {
   return Boolean(map[sectionKey]);
 }
 
+function normalizeFontScale(raw) {
+  const s = String(raw || '').trim().toUpperCase();
+  if (s === 'SM' || s === 'MD' || s === 'LG') return s;
+  return 'MD';
+}
+
 // Firebase runtime & sync state
 let fb = { ready: false, auth: null, db: null, fns: null };
 let cloudState = {
@@ -776,11 +782,23 @@ let calendarUnsub = null;
 let appearanceCloudTimer = null;
 let appearanceCloudExists = false;
 let appearanceCloudInFlight = false;
+let appearanceCloudQueued = false;
 let appearanceCloudErrorAt = 0;
+let appearanceCloudErrorMsg = '';
+let appearanceRetryCount = 0;
+let appearanceRetryTimer = null;
+let latestAppearanceSaveRev = 0;
+let syncedAppearanceSaveRev = 0;
 let calendarCloudTimer = null;
 let calendarCloudExists = false;
 let calendarCloudInFlight = false;
+let calendarCloudQueued = false;
 let calendarCloudErrorAt = 0;
+let calendarCloudErrorMsg = '';
+let calendarRetryCount = 0;
+let calendarRetryTimer = null;
+let latestCalendarSaveRev = 0;
+let syncedCalendarSaveRev = 0;
 let cloudUnsubs = [];
 let cloudSyncTimer = null;
 let suppressCloudPushUntil = 0;
@@ -792,7 +810,15 @@ let currentCloudWriteQueued = false;
 let collectionsFlushInFlight = false;
 let lastFinanceCloudErrorAt = 0;
 let financeCloudErrorPermanent = false;
+let financeRetryCount = 0;
+let financeRetryTimer = null;
 let lastCollectionCloudErrorAt = 0;
+let lastCollectionCloudErrorMsg = '';
+let profileSyncWatchdogTimer = null;
+let currentSyncWatchdogTimer = null;
+let activePendingCloudOps = new Map();
+let syncDiagSeq = 0;
+let syncDiagHistory = [];
 
 // =========================================================
 // NORMALIZATION & MATH

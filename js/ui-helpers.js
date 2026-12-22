@@ -117,13 +117,14 @@ function applyCustomizationStyles() {
   const root = document.documentElement.style;
   document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
   document.documentElement.classList.toggle('is-dark', isDark);
-  const densityAttr = customization.densityMode === 'COMPACT' ? 'compact' : 'comfortable';
-  const fontScaleAttr = customization.fontScale === 'SM' ? 'sm' : (customization.fontScale === 'LG' ? 'lg' : 'md');
+  const fontScaleRaw = normalizeFontScale ? normalizeFontScale(customization.fontScale) : (customization.fontScale || 'MD');
+  const fontScaleAttr = fontScaleRaw === 'SM' ? 'sm' : (fontScaleRaw === 'LG' ? 'lg' : 'md');
   const fontKey = (typeof FONT_FAMILIES !== 'undefined' && FONT_FAMILIES[customization.fontFamily]) ? customization.fontFamily : 'DEFAULT';
   const fontMeta = typeof FONT_FAMILIES !== 'undefined' ? FONT_FAMILIES[fontKey] : null;
   const seasonalKey = (typeof SEASONAL_THEMES !== 'undefined' && SEASONAL_THEMES[customization.seasonalTheme]) ? customization.seasonalTheme : 'NONE';
   document.documentElement.setAttribute('data-density', densityAttr);
   document.documentElement.setAttribute('data-font-scale', fontScaleAttr);
+  console.log('[FontScaleDiag] applyCustomizationStyles:', { raw: customization.fontScale, attr: fontScaleAttr, computedRootSize: typeof getComputedStyle !== 'undefined' ? getComputedStyle(document.documentElement).fontSize : 'unknown' });
   document.documentElement.setAttribute('data-font-family', fontKey.toLowerCase());
   document.documentElement.setAttribute('data-seasonal-theme', seasonalKey.toLowerCase());
   if (fontMeta && fontMeta.stack) {
