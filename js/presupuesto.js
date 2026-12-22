@@ -1186,6 +1186,7 @@ function bindBudgetEvents() {
         enableLongPress: financeState.categories.length > 1,
         holdMs: 280,
         enableReorder: financeState.categories.length > 1,
+        dragHandleSelector: '.cat-drag-handle',
         onSwipeEdit: () => openBudgetCategoryModal(cIdx),
         onSwipeDelete: () => confirmDeleteBudgetCategory(cIdx),
         onReorderComplete: (fromIdx, toIdx) => {
