@@ -3295,8 +3295,15 @@ function attachCloudListeners(user) {
 
 function setAuthHint(isSignedIn) {
   try {
-    if (isSignedIn) localStorage.setItem(KEYS.AUTH_HINT, '1');
-    else localStorage.removeItem(KEYS.AUTH_HINT);
+    if (isSignedIn) {
+      localStorage.setItem(KEYS.AUTH_HINT, '1');
+    } else if (guestSessionActive) {
+      // Firebase's signed-out callback also fires for local guest sessions.
+      // Keep the guest marker so repeated reloads never return to the entry gate.
+      localStorage.setItem(KEYS.AUTH_HINT, 'guest');
+    } else {
+      localStorage.removeItem(KEYS.AUTH_HINT);
+    }
   } catch (_) {}
 }
 
