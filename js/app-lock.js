@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const KEY = 'finanzas_local_app_lock_v1';
-  const state = { cfg: null, locked: false, hiddenAt: 0, busy: false, attempts: 0, until: 0 };
+  const state = { cfg: null, locked: false, hiddenAt: 0, busy: false, attempts: 0, until: 0, autoAttempted: false };
   const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   const unb64 = s => Uint8Array.from(atob(String(s).replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
   const random = n => { const a=new Uint8Array(n); crypto.getRandomValues(a); return a; };
@@ -76,17 +76,32 @@
     return el;
   }
   function message(s) { const n=document.getElementById('app-lock-message'); if(n)n.textContent=s; }
-  function show() { const el=ensureScreen(); state.locked=true; document.body.classList.add('app-lock-active'); el.classList.remove('hidden'); message('Verificá tu identidad para continuar.'); }
+  function show() {
+    const el=ensureScreen();
+    const wasLocked=state.locked;
+    state.locked=true;
+    document.body.classList.add('app-lock-active');
+    el.classList.remove('hidden');
+    message('Verificá tu identidad para continuar.');
+    if(!wasLocked){
+      state.autoAttempted=false;
+      requestAnimationFrame(()=>{
+        if(!state.locked||state.autoAttempted)return;
+        state.autoAttempted=true;
+        unlockBio(true);
+      });
+    }
+  }
   function hide() { state.locked=false; document.body.classList.remove('app-lock-active'); document.getElementById('app-lock-screen')?.classList.add('hidden'); }
   function lockNow() { if(state.cfg?.enabled) show(); }
   function persistThrottle() { if(!state.cfg)return; state.cfg.pinAttempts=state.attempts; state.cfg.pinBlockedUntil=state.until; try{localStorage.setItem(KEY,JSON.stringify(state.cfg));}catch(_){} }
   function clearLockConfig() { try{localStorage.removeItem(KEY);}catch(_){} state.cfg=null; state.attempts=0; state.until=0; hide(); }
   function onGoogleAuthenticated() { if(!state.recoveryRequested)return; state.recoveryRequested=false; clearLockConfig(); showToast('Acceso recuperado con Google. El bloqueo local se ha desactivado; podés configurarlo de nuevo.'); }
-  async function unlockBio() {
+  async function unlockBio(silent=false) {
     if(state.busy||!state.cfg)return; state.busy=true;
     const btn=document.getElementById('app-lock-biometric'); if(btn)btn.disabled=true;
     try { if(await verifyBiometric()) { state.attempts=0; state.until=0; hide(); } else message('No se pudo validar la huella. Probá con el PIN.'); }
-    catch(e) { if(e.name!=='NotAllowedError'&&e.name!=='AbortError') message(e.message||'Huella no disponible. Probá con el PIN.'); else message('Huella cancelada. Podés usar el PIN.'); }
+    catch(e) { if(e.name!=='NotAllowedError'&&e.name!=='AbortError') { if(!silent) message(e.message||'Huella no disponible. Probá con el PIN.'); } else if(!silent) message('Huella cancelada. Podés usar el PIN.'); }
     finally { state.busy=false; if(btn)btn.disabled=false; }
   }
   async function unlockPin() {
