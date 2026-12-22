@@ -4,10 +4,23 @@
 function openCustomizationSheet() {
   const root = document.getElementById('modal-root');
   let sheetOpen = true;
-  // A stale async callback must never recreate this sheet after closeModal().
+  let sheetMounted = false;
+  const sheetLifecycleId = (window.__customSheetLifecycleId || 0) + 1;
+  window.__customSheetLifecycleId = sheetLifecycleId;
+  console.debug('[modal lifecycle] opening Ajustes', { lifecycleId: sheetLifecycleId, rootChildrenBefore: root?.children.length || 0 });
+
+  // Any redraw callback from this opening is invalid once the sheet is closed,
+  // replaced by another modal, or a newer settings sheet is mounted.
   function drawSheet() {
-    if (!sheetOpen) {
-      console.warn('[modal lifecycle] blocked stale Ajustes redraw after close');
+    const activeSheet = root?.querySelector('#sheet-backdrop');
+    if (!sheetOpen || window.__customSheetLifecycleId !== sheetLifecycleId || (sheetMounted && !activeSheet)) {
+      console.warn('[modal lifecycle] blocked stale Ajustes redraw', {
+        lifecycleId: sheetLifecycleId,
+        currentLifecycleId: window.__customSheetLifecycleId,
+        sheetOpen,
+        activeSheetPresent: Boolean(activeSheet),
+        rootChildren: root?.children.length || 0
+      });
       console.trace('[modal lifecycle] stale Ajustes redraw caller');
       return;
     }
@@ -387,6 +400,12 @@ function openCustomizationSheet() {
       </div>
     `;
 
+    sheetMounted = true;
+    console.debug('[modal lifecycle] Ajustes mounted', {
+      lifecycleId: sheetLifecycleId,
+      rootChildren: root.children.length,
+      sheetBackdrops: root.querySelectorAll('#sheet-backdrop').length
+    });
     const newSheetCard = root.querySelector('.sheet-card');
     if (newSheetCard && prevScroll > 0) newSheetCard.scrollTop = prevScroll;
 
@@ -659,7 +678,15 @@ function openCustomizationSheet() {
     }
     drawSheet();
   };
-  window._closeCustomSheet = () => { sheetOpen = false; };
+  window._closeCustomSheet = () => {
+    if (!sheetOpen) return;
+    sheetOpen = false;
+    console.debug('[modal lifecycle] Ajustes invalidated', {
+      lifecycleId: sheetLifecycleId,
+      rootChildren: root?.children.length || 0,
+      sheetBackdrops: root?.querySelectorAll('#sheet-backdrop').length || 0
+    });
+  };
 
   function updateAppearanceSheetStatusBadge() {
     const badge = document.getElementById('sheet-appearance-status-badge');
