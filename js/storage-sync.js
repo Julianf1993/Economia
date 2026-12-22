@@ -3412,6 +3412,7 @@ async function initFirebaseCloud() {
       clearTimeout(initialAuthCheckTimer);
       initialAuthCheckTimer = null;
       if (user) {
+        window.AppLocalLock?.onGoogleAuthenticated?.();
         setAuthHint(true);
         financeCloudErrorPermanent = false;
         lastFinanceCloudErrorAt = 0;
