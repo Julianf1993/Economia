@@ -166,7 +166,7 @@
     document.addEventListener('visibilitychange',()=>{
       if(!state.cfg)return;
       if(document.hidden){state.hiddenAt=Date.now();lockNow();}
-      else if(state.hiddenAt){const elapsed=(Date.now()-state.hiddenAt)/1000;state.hiddenAt=0;if(elapsed>=Number(state.cfg.timeoutSec||0))lockNow();else hide();}
+      else if(state.hiddenAt){const elapsed=(Date.now()-state.hiddenAt)/1000;state.hiddenAt=0;if(elapsed>=Number(state.cfg.timeoutSec||0)){state.autoAttempted=false;state.gestureAttempted=false;lockNow();}else hide();}
     });
     window.addEventListener('pagehide',()=>{if(state.cfg)lockNow();});
 
