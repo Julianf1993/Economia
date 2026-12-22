@@ -679,6 +679,21 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
+  const modalRoot = document.getElementById('modal-root');
+  if (modalRoot) {
+    const handleModalCloseAction = e => {
+      const closeBtn = e.target.closest('#sheet-close');
+      const backdrop = e.target.closest('.modal-backdrop');
+      if (closeBtn || (backdrop && e.target === backdrop)) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof closeModal === 'function') closeModal();
+      }
+    };
+    modalRoot.addEventListener('click', handleModalCloseAction);
+    modalRoot.addEventListener('touchend', handleModalCloseAction, { passive: false });
+  }
+
   initPwaSupport();
   initFirebaseCloud();
   initBottomSheetGestures();
