@@ -4,6 +4,7 @@
 function openCustomizationSheet() {
   const root = document.getElementById('modal-root');
   let sheetOpen = true;
+  window.__customSheetOpen = true;
   let sheetMounted = false;
   const sheetLifecycleId = (window.__customSheetLifecycleId || 0) + 1;
   window.__customSheetLifecycleId = sheetLifecycleId;
@@ -681,6 +682,7 @@ function openCustomizationSheet() {
   window._closeCustomSheet = () => {
     if (!sheetOpen) return;
     sheetOpen = false;
+    window.__customSheetOpen = false;
     console.debug('[modal lifecycle] Ajustes invalidated', {
       lifecycleId: sheetLifecycleId,
       rootChildren: root?.children.length || 0,
