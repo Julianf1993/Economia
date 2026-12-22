@@ -12178,3 +12178,43 @@ main.container:has(.overflow-menu-popover.is-open, .budget-options-popover:not(.
 }
 
 
+
+
+/* Local app lock: opaque cover prevents financial content from appearing while locked. */
+body.app-lock-active > *:not(#app-lock-screen) {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+#app-lock-screen.app-lock-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+  background: #101827;
+  color: #f8fafc;
+  visibility: visible;
+  pointer-events: auto;
+}
+#app-lock-screen.hidden { display: none !important; }
+.app-lock-card {
+  width: 100%;
+  max-width: 390px;
+  display: flex;
+  flex-direction: column;
+  gap: .85rem;
+  padding: 1.5rem;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 22px;
+  background: #182436;
+  box-shadow: 0 24px 70px rgba(0,0,0,.4);
+  text-align: center;
+}
+.app-lock-card h1 { margin: 0; font-size: 1.25rem; }
+.app-lock-mark { font-size: 2.8rem; line-height: 1; }
+.app-lock-subtitle { margin: 0; color: #cbd5e1; font-weight: 700; }
+#app-lock-message { min-height: 2.5em; margin: 0; color: #cbd5e1; font-size: .88rem; }
+.app-lock-card label { text-align: left; font-size: .8rem; font-weight: 700; }
+.app-lock-card .input { color: #111827; background: #fff; text-align: center; letter-spacing: .5em; font-size: 1.25rem; }
