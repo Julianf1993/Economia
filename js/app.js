@@ -694,17 +694,56 @@ document.addEventListener('DOMContentLoaded', () => {
     // Mobile browsers may retarget the synthetic click to a control underneath
     // the modal after touchend removed the backdrop. Suppress that first click
     // regardless of its new target/coordinates.
-    if (Date.now() - previousTouch.time < 900) {
+    const elapsedMs = Date.now() - previousTouch.time;
+    const clickX = Number(e.clientX) || 0;
+    const clickY = Number(e.clientY) || 0;
+    const hasClickCoordinates = clickX !== 0 || clickY !== 0;
+    const distance = hasClickCoordinates
+      ? Math.hypot(clickX - previousTouch.x, clickY - previousTouch.y)
+      : 0;
+    // Retargeted synthetic clicks keep the touch coordinates even when their
+    // target changes to the menu button underneath the dismissed backdrop.
+    // A genuinely new tap elsewhere must not be swallowed if no synthetic
+    // click was emitted by the browser.
+    if (elapsedMs < 900 && (!hasClickCoordinates || distance < 90)) {
       e.preventDefault();
       e.stopPropagation();
       if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
       console.debug('[modal lifecycle] suppressed synthetic click after modal close', {
-        elapsedMs: Date.now() - previousTouch.time,
+        elapsedMs,
+        distance,
+        target: e.target?.id || e.target?.className || e.target?.tagName
+      });
+    } else {
+      console.debug('[modal lifecycle] preserved subsequent user click', {
+        elapsedMs,
+        distance,
         target: e.target?.id || e.target?.className || e.target?.tagName
       });
     }
   }, true);
   if (modalRoot) {
+    // Observe the actual modal root so a sheet inserted after dismissal is
+    // visible in the console, including its DOM identity and lifecycle state.
+    const modalLifecycleObserver = new MutationObserver(records => {
+      records.forEach(record => {
+        record.addedNodes.forEach(node => {
+          if (node.nodeType !== 1) return;
+          const insertedSettings = node.id === 'sheet-backdrop' || Boolean(node.querySelector?.('#sheet-backdrop'));
+          if (insertedSettings) {
+            console.warn('[modal lifecycle] Ajustes inserted into modal-root', {
+              expectedOpen: Boolean(window.__customSheetOpen),
+              lifecycleId: window.__customSheetLifecycleId || null,
+              nodeId: node.id || null,
+              rootChildren: modalRoot.children.length
+            });
+            console.trace('[modal lifecycle] DOM insertion observer');
+          }
+        });
+      });
+    });
+    modalLifecycleObserver.observe(modalRoot, { childList: true, subtree: true });
+
     const handleModalCloseAction = e => {
       const closeBtn = e.target.closest('#sheet-close');
       const backdrop = e.target.closest('.modal-backdrop');
@@ -715,6 +754,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         e.preventDefault();
         e.stopPropagation();
+        console.debug('[modal lifecycle] close gesture received', {
+          eventType: e.type,
+          target: e.target?.id || e.target?.className || e.target?.tagName,
+          closeButton: Boolean(closeBtn),
+          backdrop: Boolean(backdrop),
+          rootChildrenBeforeClose: modalRoot.children.length
+        });
         if (typeof closeModal === 'function') closeModal();
       }
     };
