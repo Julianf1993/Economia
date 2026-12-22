@@ -150,8 +150,8 @@ svg.ico {
   top: 0;
   z-index: 40;
   padding-top: env(safe-area-inset-top, 0px);
-  background: color-mix(in srgb, var(--bg-card) 94%, transparent);
-  backdrop-filter: blur(12px);
+  background: var(--bg-card);
+  backdrop-filter: none;
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
   box-shadow: var(--shadow-sm);
@@ -10442,7 +10442,8 @@ body.app-gated .fab-root,
   display: none !important;
 }
 
-.fab-root.is-hidden {
+ .fab-root.is-hidden,
+body.nav-more-open .fab-root {
   transform: translate3d(0, 120px, 0);
   opacity: 0;
   pointer-events: none;
@@ -10706,6 +10707,10 @@ body.app-gated .fab-root,
     transition: none !important;
   }
 }
+
+/* Savings category pills: keep labels complete and wrap cleanly. */
+.savings-category-pills { display:flex; flex-wrap:wrap; align-items:stretch; gap:.55rem; }
+.savings-category-pills .choice-pill { flex:1 1 104px; min-width:max-content; white-space:normal; line-height:1.25; padding:.62rem .8rem; }
 
 /* 11. Visual bug fixes: Sueldo overflow stacking, Deudas grid containment, Calendar non-overlapping headers */
 .salary-grid > *,
