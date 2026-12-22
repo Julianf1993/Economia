@@ -1036,6 +1036,13 @@ function saveCalendarState(immediateCloud = false, skipCloud = false) {
 }
 
 function loadPreferencesFromStorage(uidOverride = null) {
+  // Restore the guest scope from durable storage before selecting the
+  // customization key; this also covers later calls outside DOMContentLoaded.
+  if (!uidOverride && !cloudState?.user?.uid) {
+    try {
+      if (localStorage.getItem(KEYS.AUTH_HINT) === 'guest') guestSessionActive = true;
+    } catch (_) {}
+  }
   try {
     const rawRules = localStorage.getItem(KEYS.IRPF_RULES);
     if (rawRules) {
@@ -3297,9 +3304,14 @@ function setAuthHint(isSignedIn) {
   try {
     if (isSignedIn) {
       localStorage.setItem(KEYS.AUTH_HINT, '1');
-    } else if (guestSessionActive) {
-      // Firebase's signed-out callback also fires for local guest sessions.
-      // Keep the guest marker so repeated reloads never return to the entry gate.
+      return;
+    }
+    // The Firebase signed-out callback can run before/after other startup
+    // work. Preserve an already persisted guest session even if the in-memory
+    // flag has not been restored yet.
+    const storedHint = localStorage.getItem(KEYS.AUTH_HINT);
+    if (guestSessionActive || storedHint === 'guest') {
+      guestSessionActive = true;
       localStorage.setItem(KEYS.AUTH_HINT, 'guest');
     } else {
       localStorage.removeItem(KEYS.AUTH_HINT);
