@@ -91,12 +91,13 @@ function renderPayslipsTab() {
           <div class="accordion-inner">
             <div class="card-body">
               ${payslips.length === 0 ? `
-                <div class="empty-box" style="display:flex;flex-direction:column;align-items:center;gap:0.65rem">
-                  <span>Aún no has registrado ninguna nómina.</span>
-                  <button class="btn btn-tonal" id="btn-empty-add-manual-payslip" type="button" style="min-height:44px">
-                    <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-                    Añadir nómina manual
-                  </button>
+                <div class="empty-state-box">
+                  <div class="empty-state-icon" aria-hidden="true">
+                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg>
+                  </div>
+                  <div class="empty-state-title">Sin nóminas registradas</div>
+                  <p class="empty-state-sub">Sube una nómina o cárgala manualmente para ver tu media e historial anual.</p>
+                  <button class="btn btn-primary" id="btn-empty-add-manual-payslip" type="button">+ Añadir nómina manual</button>
                 </div>
               ` : payslips.map((p, idx) => {
                 const hasBreakdown = Boolean(payslipBreakdowns[p.id]);
@@ -584,12 +585,12 @@ function buildPayslipAveragesHtml(avg) {
 
       <div style="display:flex;flex-direction:column;gap:6px">
         <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--text-muted);gap:8px;flex-wrap:wrap">
-          <span>Fijo <strong class="tabular" style="color:var(--primary)">${avg.fixedPct}%</strong> · ${formatEuro(avg.avgFixedTotal)}/mes</span>
-          <span>Variable <strong class="tabular" style="color:var(--violet)">${avg.varPct}%</strong> · ${formatEuro(avg.avgVariableTotal)}/mes</span>
+          <span>Fijo <strong class="tabular" style="color:var(--primary)">${avg.fixedPct}%</strong> · <span class="tabular">${formatEuro(avg.avgFixedTotal)}/mes</span></span>
+          <span>Variable <strong class="tabular" style="color:var(--text-main)">${avg.varPct}%</strong> · <span class="tabular">${formatEuro(avg.avgVariableTotal)}/mes</span></span>
         </div>
         <div style="height:8px;border-radius:999px;overflow:hidden;display:flex;background:var(--bg-subtle);border:1px solid var(--border)">
           <div style="width:${avg.fixedPct}%;background:var(--primary);transition:width 0.25s"></div>
-          <div style="width:${avg.varPct}%;background:var(--violet);transition:width 0.25s"></div>
+          <div style="width:${avg.varPct}%;background:var(--chart-c3);transition:width 0.25s"></div>
         </div>
       </div>
 
@@ -605,8 +606,8 @@ function buildPayslipAveragesHtml(avg) {
 
       <div class="pay-avg-group">
         <div class="pay-avg-group-head">
-          <span style="color:var(--violet)">Ítems variables (${avg.variableItems.length})</span>
-          <span class="tabular" style="color:var(--violet)">${formatEuro(avg.avgVariableTotal)}/mes · ${formatEuro(avg.annualProjection.variable)}/año</span>
+          <span style="color:var(--text-main)">Ítems variables (${avg.variableItems.length})</span>
+          <span class="tabular" style="color:var(--text-muted)">${formatEuro(avg.avgVariableTotal)}/mes · ${formatEuro(avg.annualProjection.variable)}/año</span>
         </div>
         <div class="pay-avg-list">
           ${renderGroupList(avg.variableItems, 'Sin conceptos variables detectados.', 'var(--text)')}
@@ -837,8 +838,8 @@ function buildAiExtractionHtml(ext) {
       ${varList.length > 0 ? `
         <div class="pay-avg-group">
           <div class="pay-avg-group-head">
-            <span style="color:var(--violet)">Ítems variables (${varList.length})</span>
-            <span class="tabular" style="color:var(--violet)">${formatEuro(varList.reduce((s, x) => s + x.amount, 0))}</span>
+            <span style="color:var(--text-main)">Ítems variables (${varList.length})</span>
+            <span class="tabular" style="color:var(--text-muted)">${formatEuro(varList.reduce((s, x) => s + x.amount, 0))}</span>
           </div>
           <div class="pay-avg-list">${renderMiniList(varList)}</div>
         </div>
@@ -1000,7 +1001,7 @@ function buildIrpfRecommendationHtml(rec) {
         </div>
         <div class="ledger-line">
           <span class="ledger-line-label">Retención media en tus nóminas</span>
-          <span class="ledger-line-val tabular" style="color:var(--violet-vibrant)">${formatPercent(rec.currentAverageIrpfRate)}%</span>
+          <span class="ledger-line-val tabular" style="color:var(--ledger-text)">${formatPercent(rec.currentAverageIrpfRate)}%</span>
         </div>
         <div class="ledger-line">
           <span class="ledger-line-label">Resultado Renta si sigues con ${formatPercent(rec.currentAverageIrpfRate)}%</span>

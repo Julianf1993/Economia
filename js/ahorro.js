@@ -741,12 +741,12 @@ function renderSavingsTab() {
 
   const goalsSectionHtml = savingsGoals.length === 0
     ? `
-      <div class="savings-empty-state">
-        <div class="savings-empty-icon">🏦</div>
-        <div style="font-size:1.08rem;font-weight:800;color:var(--text-main)">Organiza tus ahorros y metas en un solo lugar</div>
-        <p style="font-size:0.86rem;color:var(--text-muted);max-width:460px;line-height:1.45;margin:0">
-          Crea huchas separadas para tu fondo de emergencia, viajes, hogar o inversión. Registra aportes en un toque y mira cuánto conviene separar cada mes.
-        </p>
+      <div class="savings-empty-state empty-state-box">
+        <div class="empty-state-icon" aria-hidden="true">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/></svg>
+        </div>
+        <div class="empty-state-title">Sin metas de ahorro todavía</div>
+        <p class="empty-state-sub">Crea tu primera hucha para fondo de emergencia, viajes o proyectos y sigue tu avance.</p>
         <button class="btn btn-primary" id="btn-add-savings-empty" type="button">+ Crear mi primera meta</button>
         <div class="savings-template-grid">
           ${SAVINGS_TEMPLATES.map(t => `

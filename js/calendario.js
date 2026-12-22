@@ -879,10 +879,10 @@ function renderCalendarTab() {
             </div>
           </div>
           <div class="cal-header-actions">
-            ${!isCurrentMonthYear ? `<button class="btn" type="button" id="btn-cal-today" style="min-height:38px;padding:0.3rem 0.7rem;font-size:0.8rem">Hoy</button>` : ''}
-            <button class="btn ${isMultiMode ? 'btn-primary' : ''}" type="button" id="btn-cal-toggle-multi" style="min-height:38px;padding:0.3rem 0.7rem;font-size:0.8rem">${isMultiMode ? 'Salir selección' : 'Varios días'}</button>
-            <button class="btn btn-tonal" type="button" id="btn-cal-manage-tags" style="min-height:38px;padding:0.3rem 0.75rem;font-size:0.8rem">Etiquetas</button>
-            <button class="btn cal-btn-danger" type="button" id="btn-cal-clear-all" style="min-height:38px;padding:0.3rem 0.7rem;font-size:0.8rem" ${stats.totalEntriesAll === 0 ? 'disabled' : ''}>Borrar todo</button>
+            ${!isCurrentMonthYear ? `<button class="btn" type="button" id="btn-cal-today" style="min-height:44px;padding:0.35rem 0.85rem;font-size:0.82rem">Hoy</button>` : ''}
+            <button class="btn ${isMultiMode ? 'btn-primary' : ''}" type="button" id="btn-cal-toggle-multi" style="min-height:44px;padding:0.35rem 0.8rem;font-size:0.82rem">${isMultiMode ? 'Salir selección' : 'Varios días'}</button>
+            <button class="btn btn-tonal" type="button" id="btn-cal-manage-tags" style="min-height:44px;padding:0.35rem 0.85rem;font-size:0.82rem">Etiquetas</button>
+            <button class="btn cal-btn-danger" type="button" id="btn-cal-clear-all" style="min-height:44px;padding:0.35rem 0.8rem;font-size:0.82rem" ${stats.totalEntriesAll === 0 ? 'disabled' : ''}>Borrar todo</button>
           </div>
         </div>
 
@@ -1156,8 +1156,13 @@ function renderCalendarTab() {
         ${listOpen ? `
           <div class="cal-collapse-body">
             ${markedMonthEntries.length === 0 ? `
-              <div style="font-size:0.84rem;color:var(--text-muted);padding:0.15rem 0">
-                ${calendarUiState.filterTagId ? 'No hay días marcados con esa etiqueta en este mes.' : 'Aún no has marcado días este mes. Elige una etiqueta arriba o toca cualquier día.'}
+              <div class="empty-state-box empty-state-compact">
+                <div class="empty-state-icon" aria-hidden="true">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                </div>
+                <div class="empty-state-title">${calendarUiState.filterTagId ? 'Sin días con esa etiqueta' : 'Sin registros este mes'}</div>
+                <p class="empty-state-sub">${calendarUiState.filterTagId ? 'Prueba quitando el filtro o marca un día nuevo.' : 'Marca turnos, festivos o recordatorios para verlos acá.'}</p>
+                <button class="btn btn-tonal" type="button" id="btn-cal-empty-add-today">+ Anotar un día</button>
               </div>
             ` : `
               <div class="cal-marked-list">
@@ -1490,6 +1495,17 @@ function renderCalendarTab() {
   container.querySelectorAll('[data-cal-edit-row]').forEach(btn => {
     btn.onclick = () => openCalendarDayModal(btn.dataset.calEditRow);
   });
+
+  const emptyAddTodayBtn = document.getElementById('btn-cal-empty-add-today');
+  if (emptyAddTodayBtn) {
+    emptyAddTodayBtn.onclick = () => {
+      const nowD = new Date();
+      const targetIso = (nowD.getFullYear() === year && nowD.getMonth() === month)
+        ? formatIsoDateLocal(year, month, nowD.getDate())
+        : formatIsoDateLocal(year, month, 1);
+      openCalendarDayModal(targetIso);
+    };
+  }
 }
 
 

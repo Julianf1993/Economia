@@ -1290,11 +1290,12 @@ function renderDebtsTab() {
   const sortedDebts = [...debts].sort(compareDebtsByFinish);
 
   const cardsHtml = sortedDebts.length === 0 ? `
-    <div class="debt-empty-state">
-      <div style="font-size:1.05rem;font-weight:700;color:var(--text-main)">Todavía no tienes deudas registradas</div>
-      <p style="font-size:0.86rem;color:var(--text-muted);max-width:420px;line-height:1.45">
-        Añade tus préstamos, tarjetas o financiaciones con una cantidad fija de reducción para que bajen automáticamente cada mes o con un solo toque. También puedes desglosar una deuda en varios conceptos independientes.
-      </p>
+    <div class="debt-empty-state empty-state-box">
+      <div class="empty-state-icon" aria-hidden="true">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+      </div>
+      <div class="empty-state-title">Sin deudas registradas</div>
+      <p class="empty-state-sub">Añade préstamos, tarjetas o financiaciones para seguir cada cuota y fecha de cierre.</p>
       <button class="btn btn-primary" id="btn-add-debt-empty" type="button">+ Añadir primera deuda</button>
     </div>
   ` : sortedDebts.map(d => {

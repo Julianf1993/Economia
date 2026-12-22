@@ -59,7 +59,7 @@ const PALETTES = {
   },
   OCEAN_BLUE: {
     label: 'Océano y Cian',
-    light: { primary: '#0284C7', primaryHover: '#0369A1', tint: '#E0F2FE', border: '#BAE6FD', pageBg: '#F0F9FF', secondary: '#0D9488', secondaryBg: '#CCFBF1', secondaryBorder: '#99F6E4' },
+    light: { primary: '#0369A1', primaryHover: '#075985', tint: '#E0F2FE', border: '#BAE6FD', pageBg: '#F0F9FF', secondary: '#0D9488', secondaryBg: '#CCFBF1', secondaryBorder: '#99F6E4' },
     dark: { primary: '#38BDF8', tint: '#0C4A6E', border: '#0369A1', secondary: '#2DD4BF' }
   },
   FOREST_MINT: {
@@ -74,7 +74,7 @@ const PALETTES = {
   },
   AMBER_TERRACOTTA: {
     label: 'Ámbar y Terracota',
-    light: { primary: '#D97706', primaryHover: '#B45309', tint: '#FEF3C7', border: '#FDE68A', pageBg: '#FFFBEB', secondary: '#0F766E', secondaryBg: '#CCFBF1', secondaryBorder: '#99F6E4' },
+    light: { primary: '#B45309', primaryHover: '#92400E', tint: '#FEF3C7', border: '#FDE68A', pageBg: '#FFFBEB', secondary: '#0F766E', secondaryBg: '#CCFBF1', secondaryBorder: '#99F6E4' },
     dark: { primary: '#FBBF24', tint: '#451A03', border: '#B45309', secondary: '#2DD4BF' }
   },
   SLATE_MONO: {
@@ -113,6 +113,17 @@ const PALETTES = {
     dark: { primary: '#60A5FA', tint: '#1E3A8A', border: '#1E40AF', secondary: '#22D3EE' }
   }
 };
+
+const ACCENT_PRESETS = [
+  { key: 'INDIGO_EMERALD', label: 'Índigo', lightHex: '#4F46E5', darkHex: '#818CF8' },
+  { key: 'OCEAN_BLUE', label: 'Océano', lightHex: '#0369A1', darkHex: '#38BDF8' },
+  { key: 'TEAL_CORAL', label: 'Turquesa', lightHex: '#0F766E', darkHex: '#2DD4BF' },
+  { key: 'FOREST_MINT', label: 'Esmeralda', lightHex: '#15803D', darkHex: '#4ADE80' },
+  { key: 'VIOLET_BERRY', label: 'Violeta', lightHex: '#7E22CE', darkHex: '#C084FC' },
+  { key: 'AMBER_TERRACOTTA', label: 'Ámbar', lightHex: '#B45309', darkHex: '#FBBF24' },
+  { key: 'CRIMSON_GOLD', label: 'Carmesí', lightHex: '#BE123C', darkHex: '#FB7185' },
+  { key: 'SLATE_MONO', label: 'Grafito', lightHex: '#334155', darkHex: '#CBD5E1' }
+];
 
 const CURATED_BUTTON_COLORS = [
   { hex: '#4F46E5', name: 'Índigo Real' },

@@ -552,13 +552,13 @@ function renderSimulatorTab() {
                   })()}" placeholder="Ej. 3" aria-label="Porcentaje de subida manual" />
                   <span class="sim-raise-suffix">%</span>
                 </div>
-                <button class="btn btn-tonal" id="btn-sim-apply-raise-pct" type="button" style="min-height:38px;padding:0.35rem 0.78rem;font-size:0.8rem">Aplicar</button>
+                <button class="btn btn-tonal" id="btn-sim-apply-raise-pct" type="button" style="min-height:44px;padding:0.4rem 0.9rem;font-size:0.82rem">Aplicar</button>
               </div>
               <div id="sim-raise-impact-hint" class="tabular" style="font-size:0.72rem;color:var(--text-muted);margin-top:0.35rem;line-height:1.35"></div>
 
               <div class="sim-baremo-offer-box">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-                  <span style="font-size:0.75rem;font-weight:700;color:var(--violet)">Suba de baremo</span>
+                  <span style="font-size:0.75rem;font-weight:700;color:var(--primary)">Suba de baremo</span>
                   <div class="sim-bd-quick-chips">
                     <button type="button" class="sim-bd-quick-chip" data-sim-baremo-preset="2">+2%</button>
                     <button type="button" class="sim-bd-quick-chip" data-sim-baremo-preset="3">+3%</button>

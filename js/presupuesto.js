@@ -18,8 +18,8 @@ function renderBudgetTab() {
           ${sm.partnerBreakdown.length > 0 ? `<span class="subtle-meta-text">${financeState.incomeMode === 'solo' ? 'Solo' : 'Conjunto'}</span>` : ''}
         </div>
         <div class="budget-menu-wrap">
-          <button class="btn btn-ghost" id="btn-budget-more" type="button" aria-haspopup="true" aria-expanded="false" style="min-height:36px;padding:0.25rem 0.65rem;border:1px solid var(--border);font-size:0.8rem">
-            <svg class="ico" style="width:16px;height:16px" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+          <button class="btn btn-ghost" id="btn-budget-more" type="button" aria-haspopup="true" aria-expanded="false" style="min-height:44px;padding:0.35rem 0.75rem;border:1px solid var(--border);font-size:0.82rem">
+            <svg class="ico" style="width:17px;height:17px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
             <span>Meses</span>
           </button>
           <div class="budget-options-popover hidden" id="budget-options-menu" role="menu">
@@ -54,7 +54,7 @@ function renderBudgetTab() {
       </div>
       <div class="budget-toolbar-row">
         <div class="budget-toolbar-actions">
-          <button class="btn btn-primary" id="btn-add-concept" type="button" style="min-height:38px;padding:0.35rem 0.8rem">+ Concepto</button>
+          <button class="btn btn-primary" id="btn-add-concept" type="button" style="min-height:44px;padding:0.45rem 0.95rem">+ Concepto</button>
         </div>
         ${numMonths > 1 && isFocusMode ? `
           <div class="budget-month-nav">
@@ -63,7 +63,7 @@ function renderBudgetTab() {
             <button type="button" class="budget-month-arrow" id="btn-budget-next-month" aria-label="Mes siguiente" ${focusIdx >= numMonths - 1 ? 'disabled' : ''}>›</button>
           </div>
         ` : (numMonths > 1 ? `
-          <button type="button" class="btn btn-ghost" data-budget-view="FOCUS" style="min-height:36px;padding:0.25rem 0.65rem;font-size:0.78rem;border:1px solid var(--border)">Mes actual</button>
+          <button type="button" class="btn btn-ghost" data-budget-view="FOCUS" style="min-height:44px;padding:0.35rem 0.75rem;font-size:0.8rem;border:1px solid var(--border)">Mes actual</button>
         ` : '')}
       </div>
 
@@ -71,6 +71,16 @@ function renderBudgetTab() {
         ${buildBudgetDistHtml(bm, focusIdx, sm.activeSyncedIncome)}
       </div>
 
+      ${financeState.categories.length === 0 ? `
+        <div class="empty-state-box">
+          <div class="empty-state-icon" aria-hidden="true">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+          </div>
+          <div class="empty-state-title">Tu presupuesto aún está vacío</div>
+          <p class="empty-state-sub">Añade tu primer concepto (vivienda, comida, transporte…) para planificar tus meses.</p>
+          <button class="btn btn-primary" type="button" id="btn-add-concept-empty">+ Añadir primer concepto</button>
+        </div>
+      ` : `
       <div class="table-scroll">
         <table class="budget-table ${isFocusMode ? 'is-focus' : ''}">
           <thead>
@@ -172,6 +182,7 @@ function renderBudgetTab() {
           </tfoot>
         </table>
       </div>
+      `}
     </div>
   `;
 
@@ -188,7 +199,7 @@ function buildBudgetDistHtml(bm, focusIdx, netIncome) {
     return `<div class="budget-dist-empty">Reparto · ${esc(monthName)}: añade importes en Sueldo o Presupuesto para ver la distribución visual.</div>`;
   }
 
-  const palette = ['var(--primary)', '#0EA5E9', '#F59E0B', '#8B5CF6'];
+  const palette = ['var(--primary)', 'var(--chart-c2)', 'var(--chart-c3)', 'var(--chart-c4)'];
   const nonZero = financeState.categories
     .map(cat => ({ name: (cat.name || '').trim() || 'Concepto', val: round2(Math.max(0, Number(cat.values?.[focusIdx] ?? 0))) }))
     .filter(x => x.val > 0.005)
@@ -201,7 +212,7 @@ function buildBudgetDistHtml(bm, focusIdx, netIncome) {
   }));
   const restSum = round2(nonZero.slice(4).reduce((s, x) => s + x.val, 0));
   if (restSum > 0.005) {
-    top.push({ label: 'Otros', val: restSum, color: '#94A3B8' });
+    top.push({ label: 'Otros', val: restSum, color: 'var(--chart-c5)' });
   }
 
   const free = round2(net - monthTotal);
@@ -1002,7 +1013,8 @@ function bindBudgetEvents() {
     };
   }
 
-  document.getElementById('btn-add-concept').onclick = () => {
+  const addConceptBtn = document.getElementById('btn-add-concept');
+  const addConceptHandler = () => {
     closeBudgetMenu();
     if (financeState.categories.length >= 50) { showToast('Máximo de 50 conceptos alcanzado'); return; }
     commitPendingTypingSnapshot();
@@ -1017,6 +1029,9 @@ function bindBudgetEvents() {
     renderBudgetTab();
     showToast('Nuevo concepto añadido');
   };
+  if (addConceptBtn) addConceptBtn.onclick = addConceptHandler;
+  const addConceptEmptyBtn = document.getElementById('btn-add-concept-empty');
+  if (addConceptEmptyBtn) addConceptEmptyBtn.onclick = addConceptHandler;
 
   const copyMonthBtn = document.getElementById('btn-copy-month');
   if (copyMonthBtn) {

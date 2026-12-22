@@ -774,7 +774,7 @@ function buildLedgerHtml(m) {
         ${m.partnerBreakdown.map(p => `
           <div class="ledger-line">
             <span class="ledger-line-label">(+) ${esc((p.name || '').trim() || 'Nómina adicional')}</span>
-            <span class="ledger-line-val tabular" style="color:var(--violet-vibrant)">+ ${formatEuro(p.amount)}</span>
+            <span class="ledger-line-val tabular" style="color:var(--secondary-vibrant)">+ ${formatEuro(p.amount)}</span>
           </div>
         `).join('')}
         <div class="ledger-hero">

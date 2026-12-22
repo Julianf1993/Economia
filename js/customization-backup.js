@@ -33,20 +33,38 @@ function openCustomizationSheet() {
           <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Tema</div>
           <div class="pill-row">
             ${[['SYSTEM', 'Sistema'], ['LIGHT', 'Claro'], ['DARK', 'Oscuro']].map(([k, lbl]) => `
-              <button class="choice-pill ${customization.themeMode === k ? 'selected' : ''}" data-theme-mode="${k}">${lbl}</button>
+              <button type="button" class="choice-pill ${customization.themeMode === k ? 'selected' : ''}" data-theme-mode="${k}">${lbl}</button>
             `).join('')}
+          </div>
+        </div>
+
+        <!-- ACCENT COLOR PICKER (8 SINGLE-ACCENT PRESETS) -->
+        <div class="field-group">
+          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Color de acento</div>
+          <div class="accent-preset-grid" role="radiogroup" aria-label="Color de acento">
+            ${(typeof ACCENT_PRESETS !== 'undefined' ? ACCENT_PRESETS : []).map(a => {
+              const swatchHex = t.isDark ? a.darkHex : a.lightHex;
+              const isSelected = !parseHexColor(customization.customButtonColorHex) && customization.palette === a.key;
+              return `
+                <button type="button" class="accent-preset-btn ${isSelected ? 'selected' : ''}" data-accent-preset="${a.key}" role="radio" aria-checked="${isSelected ? 'true' : 'false'}">
+                  <span class="accent-preset-dot" style="background:${swatchHex};color:${isColorLight(swatchHex) ? '#0F172A' : '#FFFFFF'}">
+                    ${isSelected ? '<svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>' : ''}
+                  </span>
+                  <span class="accent-preset-label">${esc(a.label)}</span>
+                </button>
+              `;
+            }).join('')}
           </div>
         </div>
 
         <!-- PALETTES COMPACT STRIP -->
         <div class="field-group">
-          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Paleta base</div>
+          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Otras paletas</div>
           <div class="palette-strip">
             ${Object.entries(PALETTES).map(([key, p]) => `
-              <button class="palette-pill ${customization.palette === key ? 'selected' : ''}" data-palette="${key}">
-                <span class="swatch-pair" style="width:20px;height:20px">
-                  <span class="swatch-main" style="display:block;width:13px;height:13px;background:${p.light.primary}"></span>
-                  <span class="swatch-sub" style="width:11px;height:11px;background:${p.light.secondary}"></span>
+              <button type="button" class="palette-pill ${customization.palette === key ? 'selected' : ''}" data-palette="${key}">
+                <span class="swatch-pair" style="width:18px;height:18px">
+                  <span class="swatch-main" style="display:block;width:16px;height:16px;background:${t.isDark ? p.dark.primary : p.light.primary}"></span>
                 </span>
                 <span>${esc(p.label)}</span>
               </button>
@@ -260,8 +278,8 @@ function openCustomizationSheet() {
               </div>
               <div style="font-size:0.78rem;color:var(--text-muted)">Colores, pestañas, IA y copia de seguridad</div>
             </div>
-            <button class="icon-btn" id="sheet-close" title="Cerrar ajustes">
-              <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            <button class="icon-btn" id="sheet-close" type="button" title="Cerrar ajustes" aria-label="Cerrar ajustes">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
             </button>
           </div>
 
@@ -294,8 +312,16 @@ function openCustomizationSheet() {
         saveCustomization(); applyCustomizationStyles(); drawSheet();
       });
 
+      document.querySelectorAll('[data-accent-preset]').forEach(b => b.onclick = () => {
+        customization.palette = b.dataset.accentPreset;
+        customization.customButtonColorHex = null;
+        customization.customAccentColorHex = null;
+        saveCustomization(); applyCustomizationStyles(); drawSheet();
+      });
+
       document.querySelectorAll('[data-palette]').forEach(b => b.onclick = () => {
         customization.palette = b.dataset.palette;
+        customization.customButtonColorHex = null;
         saveCustomization(); applyCustomizationStyles(); drawSheet();
       });
 

@@ -2,52 +2,55 @@
   --primary: #4f46e5;
   --primary-hover: #4338ca;
   --on-primary: #ffffff;
-  --primary-tint: #eef2ff;
-  --primary-border: #c7d2fe;
+  --primary-tint: rgba(79, 70, 229, 0.1);
+  --primary-border: rgba(79, 70, 229, 0.26);
 
   --secondary: #059669;
   --secondary-vibrant: #34d399;
   --secondary-bg: #ecfdf5;
   --secondary-border: #a7f3d0;
 
-  --rose: #e11d48;
-  --rose-vibrant: #fb7185;
-  --rose-bg: #fff1f2;
+  --rose: #dc2626;
+  --rose-vibrant: #f87171;
+  --rose-bg: #fef2f2;
 
-  --violet: #7c3aed;
-  --violet-vibrant: #c084fc;
-  --violet-bg: #f3e8ff;
-  --violet-text: #6d28d9;
+  --violet: #4f46e5;
+  --violet-vibrant: #4f46e5;
+  --violet-bg: rgba(79, 70, 229, 0.1);
+  --violet-text: #4f46e5;
 
   --bg-page: #f4f6f9;
   --bg-card: #ffffff;
-  --bg-subtle: #f8fafc;
+  --bg-subtle: #f6f8fb;
   --border: #e2e8f0;
   --border-strong: #cbd5e1;
 
   --text-main: #0f172a;
-  --text-muted: #64748b;
-  --text-subtle: #94a3b8;
+  --text-muted: #475569;
+  --text-subtle: #5b6b82;
 
   --ledger-bg: #0f172a;
   --ledger-secondary: #1e293b;
   --ledger-text: #f8fafc;
   --ledger-text-muted: #cbd5e1;
 
-  --radius-sm: 8px;
+  --radius-sm: 10px;
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 20px;
+  --radius-card: 16px;
+  --card-pad: 1.15rem;
+  --touch-min: 44px;
 
   --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
   --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.05);
   --chrome-alpha: 0.96;
 
-  --chart-c2: #475569;
-  --chart-c3: #0284c7;
-  --chart-c4: #d97706;
-  --chart-c5: #7c3aed;
-  --chart-c6: #94a3b8;
+  --chart-c2: color-mix(in srgb, var(--primary) 68%, #cbd5e1);
+  --chart-c3: #475569;
+  --chart-c4: #64748b;
+  --chart-c5: #94a3b8;
+  --chart-c6: #cbd5e1;
 }
 
 * {
@@ -176,8 +179,8 @@ svg.ico {
   width: 40px;
   height: 40px;
   border-radius: 11px;
-  background: linear-gradient(135deg, var(--primary), var(--secondary));
-  color: #ffffff;
+  background: var(--primary);
+  color: var(--on-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3410,7 +3413,7 @@ body.app-gated .bg-layer-overlay {
 }
 
 .sim-bd-split-var {
-  background: #F59E0B;
+  background: var(--chart-c3);
   transition: width 0.22s ease;
 }
 
@@ -3483,7 +3486,7 @@ body.app-gated .bg-layer-overlay {
 }
 
 .sim-item-dot.is-var {
-  background: #F59E0B;
+  background: var(--chart-c3);
 }
 
 .sim-item-text {
@@ -3613,7 +3616,7 @@ body.app-gated .bg-layer-overlay {
 }
 
 .sim-bd-seg button.active.is-var {
-  color: #D97706;
+  color: var(--text-main);
 }
 
 .sim-bd-ed-foot {
@@ -4011,7 +4014,7 @@ body.app-gated .bg-layer-overlay {
 }
 
 .earn-mode-dot.is-qty {
-  background: #F59E0B;
+  background: var(--chart-c3);
 }
 
 .earn-sub-text {
@@ -4147,9 +4150,9 @@ body.app-gated .bg-layer-overlay {
 }
 
 .earn-mode-tag.is-qty {
-  background: color-mix(in srgb, #F59E0B 14%, transparent);
-  color: #D97706;
-  border-color: color-mix(in srgb, #F59E0B 34%, transparent);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  border-color: var(--border-strong);
 }
 
 .earn-calc-box {
@@ -9185,4 +9188,345 @@ body.has-wallpaper .salary-profiles-card {
   max-height: 52vh;
   object-fit: contain;
 }
+
+/* =========================================================
+   UNIFIED VISUAL POLISH PASS (2026-12)
+   - Tabular figures on all monetary/numeric values
+   - Semantic colors: single accent, green=positive, red=alert
+   - Consistent card radius, spacing & 44px touch targets
+   - Subtle micro-animations + reduced-motion respect
+   ========================================================= */
+
+/* 1. Tabular numerals & number hierarchy across all modules */
+:where(
+  .tabular,
+  .home-hero-value,
+  .home-kpi-val,
+  .home-legend-amt,
+  .home-legend-pct,
+  .home-goal-vals,
+  .home-due-amt,
+  .home-donut-total,
+  .summary-metric-val,
+  .ledger-hero-amount,
+  .ledger-line-val,
+  .budget-cell-input,
+  .budget-cell-sum,
+  .budget-sub-row-amt,
+  .budget-cat-pct,
+  .debt-balance-big,
+  .debt-sub-val,
+  .debt-kpi-val,
+  .savings-kpi-val,
+  .savings-goal-amount,
+  .loan-kpi-val,
+  .stat-value,
+  .sim-item-amt,
+  .sim-item-monthly,
+  .earn-sub-amt,
+  .earn-modal-total,
+  .header-inline-total,
+  input[type="number"]
+) {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.home-hero-value.is-positive {
+  color: var(--secondary);
+}
+
+/* 2. Consistent icon stroke weight across topbar & UI */
+svg.ico,
+.tab-btn .tab-ico {
+  stroke-width: 1.85;
+}
+
+/* 3. Consistent card radius & padding */
+.card,
+.home-card,
+.home-hero-card,
+.home-kpi-card,
+.cal-collapse-card,
+.summary-strip-bar {
+  border-radius: var(--radius-card);
+}
+
+.home-card,
+.home-kpi-card,
+.home-hero-card,
+.card-body {
+  padding: var(--card-pad);
+}
+
+/* 4. Minimum 44px accessible touch targets on interactive controls */
+.topbar .icon-btn,
+.topbar .privacy-btn,
+.topbar .status-pill,
+.status-pill,
+.privacy-btn,
+.icon-btn,
+.btn,
+.choice-pill,
+.palette-pill,
+.sheet-tab-btn,
+.budget-month-arrow,
+.home-card-action,
+.sim-item-del-btn,
+.btn-google-signin,
+.btn-household-pill {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media (max-width: 720px) {
+  .topbar .status-pill,
+  .topbar .privacy-btn,
+  .topbar .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .topbar .status-pill .ico,
+  .topbar .privacy-btn .ico,
+  .topbar .icon-btn .ico {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.btn-primary:hover:not(:disabled),
+.btn-emerald:hover:not(:disabled),
+.btn-danger:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+/* 5. Ensure secondary/subtle text stays readable in dark mode */
+html.is-dark .home-bar-axis,
+html.is-dark .home-bar-label,
+html.is-dark .card-header-sub,
+html.is-dark .subtle-meta-text,
+html.is-dark .field-label,
+html.is-dark .entry-note {
+  color: var(--text-muted);
+}
+
+html.is-dark .home-donut-kicker {
+  fill: var(--text-muted);
+}
+
+html.is-dark .home-hero-card,
+html.is-dark .home-kpi-card,
+html.is-dark .home-card,
+html.is-dark .card {
+  border-color: var(--border);
+}
+
+/* 6. Accent color preset grid in Ajustes > Apariencia */
+.accent-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (max-width: 420px) {
+  .accent-preset-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.accent-preset-btn {
+  appearance: none;
+  min-height: 48px;
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+}
+
+.accent-preset-btn:hover {
+  border-color: var(--border-strong);
+}
+
+.accent-preset-btn:active {
+  transform: scale(0.97);
+}
+
+.accent-preset-btn.selected {
+  border-color: var(--primary);
+  background: var(--primary-tint);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.accent-preset-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.12);
+}
+
+.accent-preset-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 7. Unified empty state component */
+.empty-state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.65rem;
+  padding: 2rem 1.25rem;
+  margin: 0.25rem;
+  border-radius: var(--radius-card);
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border-strong);
+}
+
+.empty-state-box.empty-state-compact {
+  padding: 1.35rem 1rem;
+  margin: 0;
+}
+
+.empty-state-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--primary-tint);
+  color: var(--primary);
+  border: 1px solid var(--primary-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-state-icon .ico {
+  width: 22px;
+  height: 22px;
+}
+
+.empty-state-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.3;
+}
+
+.empty-state-sub {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  max-width: 380px;
+  line-height: 1.45;
+  margin: 0;
+}
+
+/* 8. Animated sliding active pill in bottom & desktop nav bar */
+.main-tabs {
+  position: relative;
+}
+
+.nav-active-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
+  pointer-events: none;
+  opacity: 0;
+  z-index: 0;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), width 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+  will-change: transform, width;
+}
+
+.tab-btn {
+  position: relative;
+  z-index: 1;
+}
+
+.tab-btn.active {
+  background: transparent;
+  box-shadow: none;
+}
+
+.tab-btn .tab-ico {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tab-btn.active .tab-ico {
+  transform: translateY(-1px) scale(1.06);
+}
+
+@media (max-width: 720px) {
+  .nav-active-pill {
+    border-radius: 12px;
+    background: var(--primary-tint);
+    box-shadow: none;
+  }
+  .tab-btn.active {
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+/* 9. Subtle entrance micro-animations */
+@keyframes uiCardFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.home-reveal {
+  animation: uiCardFadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--stagger, 0) * 42ms);
+}
+
+.tab-enter {
+  animation: uiCardFadeUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 10. Respect system reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .home-reveal,
+  .tab-enter,
+  .nav-active-pill,
+  .tab-btn .tab-ico,
+  .home-hero-bar-fill,
+  .home-progress-fill,
+  .accordion-body,
+  .collapse-chevron,
+  .btn,
+  .accent-preset-btn,
+  .bg-layer {
+    animation: none !important;
+    transition: none !important;
+  }
+  .tab-btn.active .tab-ico {
+    transform: none;
+  }
+}
+
+
 

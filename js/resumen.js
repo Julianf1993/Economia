@@ -3,14 +3,55 @@
 // =========================================================
 
 const HOME_ICONS = {
-  home: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9 20v-6h6v6"/></svg>',
-  income: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20"/><path d="M17 6.5c0-1.93-2.24-3.5-5-3.5S7 4.57 7 6.5 9.24 10 12 10s5 1.57 5 3.5S14.76 17 12 17s-5-1.57-5-3.5"/></svg>',
-  budget: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>',
-  balance: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M16 14h2"/></svg>',
-  savings: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/></svg>',
-  due: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h4"/></svg>',
-  chevron: '<svg class="ico home-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>'
+  home: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9 20v-6h6v6"/></svg>',
+  income: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20"/><path d="M17 6.5c0-1.93-2.24-3.5-5-3.5S7 4.57 7 6.5 9.24 10 12 10s5 1.57 5 3.5S14.76 17 12 17s-5-1.57-5-3.5"/></svg>',
+  budget: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>',
+  balance: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M16 14h2"/></svg>',
+  savings: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/></svg>',
+  due: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h4"/></svg>',
+  chevron: '<svg class="ico home-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>'
 };
+
+let homeCountUpPlayed = false;
+
+function animateHomeCountUp(container) {
+  if (!container || homeCountUpPlayed) return;
+  if (document.body.classList.contains('app-gated')) return;
+  if (document.body.classList.contains('privacy-mode')) return;
+  if (typeof prefersReducedMotion === 'function' && prefersReducedMotion()) {
+    homeCountUpPlayed = true;
+    return;
+  }
+  const nodes = Array.from(container.querySelectorAll('[data-countup]'));
+  if (!nodes.length) return;
+  const targets = nodes.map(el => ({
+    el,
+    value: Number(el.dataset.countup) || 0,
+    signed: el.dataset.countupSigned === '1',
+    finalText: el.textContent
+  }));
+  if (!targets.some(t => Math.abs(t.value) > 0.01)) {
+    homeCountUpPlayed = true;
+    return;
+  }
+  homeCountUpPlayed = true;
+  const duration = 520;
+  const start = performance.now();
+  function tick(now) {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    targets.forEach(item => {
+      if (t >= 1) {
+        item.el.textContent = item.finalText;
+      } else {
+        const cur = round2(item.value * eased);
+        item.el.textContent = item.signed ? formatSignedEuro(cur) : formatEuro(cur);
+      }
+    });
+    if (t < 1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
 
 const HOME_CHART_SLICE_COLORS = [
   'var(--primary)',
@@ -322,19 +363,19 @@ function renderResumenTab() {
             </button>
           ` : ''}
           <button type="button" class="btn btn-tonal home-share-btn" id="btn-share-summary">
-            <svg class="ico" style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+            <svg class="ico" style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
             <span>Compartir resumen</span>
           </button>
         </div>
       </div>
 
       <!-- HERO FREE BALANCE CARD -->
-      <button type="button" class="home-hero-card ${isFreePositive ? '' : 'is-alert'}" data-home-jump="PRESUPUESTO">
+      <button type="button" class="home-hero-card ${isFreePositive ? '' : 'is-alert'} home-reveal" style="--stagger:0" data-home-jump="PRESUPUESTO">
         <div class="home-hero-top">
           <span class="home-hero-kicker">Libre después del presupuesto</span>
           <span class="home-hero-link">Ver presupuesto ${HOME_ICONS.chevron}</span>
         </div>
-        <div class="home-hero-value tabular ${isFreePositive ? '' : 'is-danger'}">${formatSignedEuro(data.free)}</div>
+        <div class="home-hero-value tabular ${data.free > 0.005 ? 'is-positive' : (isFreePositive ? '' : 'is-danger')}" data-countup="${data.free}" data-countup-signed="1">${formatSignedEuro(data.free)}</div>
         <div class="home-hero-meta">
           ${!hasIncome && !hasBudget
             ? 'Carga tu sueldo y tu presupuesto planeado para ver cuánto te queda libre.'
@@ -351,28 +392,28 @@ function renderResumenTab() {
 
       <!-- TWO PRIMARY KPI CARDS -->
       <div class="home-kpi-grid">
-        <button type="button" class="home-kpi-card" data-home-jump="SUELDO">
+        <button type="button" class="home-kpi-card home-reveal" style="--stagger:1" data-home-jump="SUELDO">
           <div class="home-kpi-top">
-            <span class="home-kpi-icon is-income">${HOME_ICONS.income}</span>
+            <span class="home-kpi-icon ${hasIncome ? 'is-income' : ''}">${HOME_ICONS.income}</span>
             <span class="home-kpi-label">Cobro este mes</span>
           </div>
-          <div class="home-kpi-val tabular is-income">${formatEuro(data.netIncome)}</div>
+          <div class="home-kpi-val tabular ${hasIncome ? 'is-income' : ''}" data-countup="${data.netIncome}">${formatEuro(data.netIncome)}</div>
           <div class="home-kpi-sub">${data.hasPartner ? (data.incomeMode === 'solo' ? 'Solo tu nómina' : 'Sueldo neto conjunto') : 'Sueldo neto mensual'}</div>
         </button>
 
-        <button type="button" class="home-kpi-card" data-home-jump="PRESUPUESTO">
+        <button type="button" class="home-kpi-card home-reveal" style="--stagger:2" data-home-jump="PRESUPUESTO">
           <div class="home-kpi-top">
             <span class="home-kpi-icon">${HOME_ICONS.budget}</span>
             <span class="home-kpi-label">Presupuestado</span>
           </div>
-          <div class="home-kpi-val tabular">${formatEuro(data.budgeted)}</div>
+          <div class="home-kpi-val tabular" data-countup="${data.budgeted}">${formatEuro(data.budgeted)}</div>
           <div class="home-kpi-sub">${esc(data.monthLabel)} · ${esc(pctLabel)}</div>
         </button>
       </div>
 
       <!-- CHARTS GRID -->
       <div class="home-charts-grid">
-        <section class="home-card">
+        <section class="home-card home-reveal" style="--stagger:3">
           <div class="home-card-head">
             <div>
               <h2 class="home-card-title">Presupuesto por categoría</h2>
@@ -403,7 +444,7 @@ function renderResumenTab() {
           `}
         </section>
 
-        <section class="home-card">
+        <section class="home-card home-reveal" style="--stagger:4">
           <div class="home-card-head">
             <div>
               <h2 class="home-card-title">Ingresos vs. presupuesto</h2>
@@ -429,7 +470,7 @@ function renderResumenTab() {
 
       <!-- SAVINGS & UPCOMING GRID -->
       <div class="home-bottom-grid">
-        <section class="home-card">
+        <section class="home-card home-reveal" style="--stagger:5">
           <div class="home-card-head">
             <div class="home-card-title-group">
               <span class="home-kpi-icon">${HOME_ICONS.savings}</span>
@@ -481,7 +522,7 @@ function renderResumenTab() {
           `}
         </section>
 
-        <section class="home-card">
+        <section class="home-card home-reveal" style="--stagger:6">
           <div class="home-card-head">
             <div class="home-card-title-group">
               <span class="home-kpi-icon">${HOME_ICONS.due}</span>
@@ -536,4 +577,6 @@ function renderResumenTab() {
       if (target) switchTab(target);
     };
   });
+
+  animateHomeCountUp(container);
 }

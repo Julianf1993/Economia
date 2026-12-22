@@ -29,8 +29,45 @@ function applyTabVisibility() {
   }
   if (!visible.some(t => t.key === uiPrefs.activeTab)) {
     switchTab(visible[0].key);
+  } else {
+    const activeBtn = document.querySelector('.main-tabs .tab-btn.active');
+    if (activeBtn) requestAnimationFrame(() => updateNavActivePill(activeBtn, true));
   }
 }
+
+function updateNavActivePill(activeBtn, instant = false) {
+  const pill = document.getElementById('nav-active-pill');
+  const tabsEl = pill?.parentElement;
+  if (!pill || !tabsEl || !activeBtn || activeBtn.classList.contains('hidden')) {
+    if (pill) pill.style.opacity = '0';
+    return;
+  }
+  const w = activeBtn.offsetWidth;
+  const h = activeBtn.offsetHeight;
+  const x = activeBtn.offsetLeft;
+  const y = activeBtn.offsetTop;
+  if (w <= 0 || h <= 0) return;
+
+  const noAnim = instant || (typeof prefersReducedMotion === 'function' && prefersReducedMotion());
+  if (noAnim) {
+    pill.style.transition = 'none';
+  } else {
+    pill.style.transition = '';
+  }
+  pill.style.width = `${w}px`;
+  pill.style.height = `${h}px`;
+  pill.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  pill.style.opacity = '1';
+  if (noAnim) {
+    void pill.offsetWidth;
+    pill.style.transition = '';
+  }
+}
+
+window.addEventListener('resize', () => {
+  const activeBtn = document.querySelector('.main-tabs .tab-btn.active');
+  if (activeBtn) updateNavActivePill(activeBtn, true);
+}, { passive: true });
 
 function switchTab(tab) {
   const visible = getVisibleTabs();
@@ -41,24 +78,45 @@ function switchTab(tab) {
   document.querySelectorAll('.tab-btn').forEach(b => {
     const isMatch = b.dataset.tab === targetTab;
     b.classList.toggle('active', isMatch);
+    b.setAttribute('aria-selected', isMatch ? 'true' : 'false');
     if (isMatch) activeTabBtn = b;
   });
-  document.getElementById('tab-resumen')?.classList.toggle('hidden', targetTab !== 'RESUMEN');
-  document.getElementById('tab-sueldo')?.classList.toggle('hidden', targetTab !== 'SUELDO');
-  document.getElementById('tab-presupuesto')?.classList.toggle('hidden', targetTab !== 'PRESUPUESTO');
-  document.getElementById('tab-ahorros')?.classList.toggle('hidden', targetTab !== 'AHORROS');
-  document.getElementById('tab-deudas')?.classList.toggle('hidden', targetTab !== 'DEUDAS');
-  document.getElementById('tab-nominas')?.classList.toggle('hidden', targetTab !== 'NOMINAS');
-  document.getElementById('tab-simulador')?.classList.toggle('hidden', targetTab !== 'SIMULADOR');
-  document.getElementById('tab-calendario')?.classList.toggle('hidden', targetTab !== 'CALENDARIO');
+
+  const sections = {
+    RESUMEN: 'tab-resumen',
+    SUELDO: 'tab-sueldo',
+    PRESUPUESTO: 'tab-presupuesto',
+    AHORROS: 'tab-ahorros',
+    DEUDAS: 'tab-deudas',
+    NOMINAS: 'tab-nominas',
+    SIMULADOR: 'tab-simulador',
+    CALENDARIO: 'tab-calendario'
+  };
+  let activeSection = null;
+  Object.entries(sections).forEach(([key, id]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const isActive = key === targetTab;
+    el.classList.toggle('hidden', !isActive);
+    if (isActive) activeSection = el;
+  });
+
   renderActiveTab();
 
+  if (activeSection && !(typeof prefersReducedMotion === 'function' && prefersReducedMotion())) {
+    activeSection.classList.remove('tab-enter');
+    void activeSection.offsetWidth;
+    activeSection.classList.add('tab-enter');
+  }
+
   if (activeTabBtn) {
+    requestAnimationFrame(() => updateNavActivePill(activeTabBtn));
     const tabsScrollEl = activeTabBtn.closest('.main-tabs');
     if (tabsScrollEl && tabsScrollEl.scrollWidth > tabsScrollEl.clientWidth + 2) {
       const targetLeft = Math.max(0, activeTabBtn.offsetLeft - (tabsScrollEl.clientWidth - activeTabBtn.offsetWidth) / 2);
+      const reduced = typeof prefersReducedMotion === 'function' && prefersReducedMotion();
       if (typeof tabsScrollEl.scrollTo === 'function') {
-        tabsScrollEl.scrollTo({ left: targetLeft, behavior: 'smooth' });
+        tabsScrollEl.scrollTo({ left: targetLeft, behavior: reduced ? 'auto' : 'smooth' });
       } else {
         tabsScrollEl.scrollLeft = targetLeft;
       }
@@ -94,7 +152,7 @@ function renderSummaryStrip() {
         </button>
         <button class="summary-metric-btn" type="button" data-summary-jump="PRESUPUESTO" title="Ir a Presupuesto">
           <span class="summary-metric-label">Libre</span>
-          <span class="summary-metric-val tabular" style="color:${isPos ? 'var(--primary)' : 'var(--rose)'}">${formatSignedEuro(free)}</span>
+          <span class="summary-metric-val tabular" style="color:${free > 0.005 ? 'var(--secondary)' : (isPos ? 'var(--text-main)' : 'var(--rose)')}">${formatSignedEuro(free)}</span>
         </button>
       </div>
     </div>

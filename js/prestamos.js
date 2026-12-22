@@ -388,7 +388,7 @@ function renderLoanResultsForSlot(slot, validation, metrics) {
       </div>
       <div class="loan-kpi-tile" style="grid-column:1 / -1">
         <div class="loan-kpi-label">TAE aproximada</div>
-        <div class="loan-kpi-val" style="color:var(--violet)">${taeText}</div>
+        <div class="loan-kpi-val tabular" style="color:var(--primary)">${taeText}</div>
         <div class="loan-kpi-sub">Estimación anualizada con intereses y comisión de apertura</div>
       </div>
     `;
