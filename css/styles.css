@@ -11918,19 +11918,132 @@ body.has-wallpaper .primary-surface {
   overflow: visible;
 }
 
-/* 6. Popover & overflow elevation */
-.allow-popover-overflow,
+/* 6. Popover & overflow elevation + app-wide z-index layer map */
+.allow-popover-overflow {
+  overflow: visible !important;
+}
+
+.card.allow-popover-overflow > .card-header:first-child {
+  z-index: 18;
+}
+
+.salary-profiles-card {
+  z-index: 20;
+}
+
+.main-tabs-shell {
+  z-index: 180;
+}
+
+.main-tabs-shell:has(.nav-more-popover:not(.hidden)) {
+  z-index: 220;
+}
+
+.topbar {
+  z-index: 200;
+}
+
+.topbar:has(#toolbar-dropdown:not(.hidden)) {
+  z-index: 240;
+}
+
+main.container.has-open-overflow-menu,
+main.container:has(.overflow-menu-popover.is-open, .budget-options-popover:not(.hidden)) {
+  z-index: 320 !important;
+}
+
+.salary-profiles-card.has-open-overflow-menu,
+.salary-profiles-card:has(.overflow-menu-popover.is-open),
+.salary-profiles-meta-row.has-open-overflow-menu,
+.salary-profiles-meta-row:has(.overflow-menu-popover.is-open),
+.salary-profiles-actions.has-open-overflow-menu,
+.salary-profiles-actions:has(.overflow-menu-popover.is-open),
+.card.has-open-overflow-menu,
+.card:has(.overflow-menu-popover.is-open, .budget-options-popover:not(.hidden)),
+.card-header.has-open-overflow-menu,
+.card-header:has(.overflow-menu-popover.is-open, .budget-options-popover:not(.hidden)),
 .flat-section.has-open-overflow-menu,
 .flat-section:has(.overflow-menu-popover.is-open),
+.accordion-body.has-open-overflow-menu,
+.accordion-body:has(.overflow-menu-popover.is-open),
+.earn-row-group.has-open-overflow-menu,
+.earn-row-group:has(.overflow-menu-popover.is-open),
+.item-row.has-open-overflow-menu,
+.item-row:has(.overflow-menu-popover.is-open),
+.swipe-card-shell.has-open-overflow-menu,
+.swipe-card-shell:has(.overflow-menu-popover.is-open),
+.debt-card.has-open-overflow-menu,
+.debt-card:has(.overflow-menu-popover.is-open),
+.subdebt-item.has-open-overflow-menu,
+.subdebt-item:has(.overflow-menu-popover.is-open),
 .savings-goal-item.has-open-overflow-menu,
 .savings-goal-item:has(.overflow-menu-popover.is-open),
 .payslip-card.has-open-overflow-menu,
 .payslip-card:has(.overflow-menu-popover.is-open),
+.loan-saved-item.has-open-overflow-menu,
+.loan-saved-item:has(.overflow-menu-popover.is-open),
 .cal-grid-card.has-open-overflow-menu,
-.cal-grid-card:has(.overflow-menu-popover.is-open) {
+.cal-grid-card:has(.overflow-menu-popover.is-open),
+.ledger-card.has-open-overflow-menu,
+.ledger-card:has(.overflow-menu-popover.is-open),
+.budget-menu-wrap.has-open-overflow-menu,
+.budget-menu-wrap:has(.budget-options-popover:not(.hidden)),
+.overflow-menu-wrap.has-open-overflow-menu,
+.overflow-menu-wrap:has(.overflow-menu-popover.is-open) {
   position: relative;
-  z-index: 95 !important;
+  z-index: 500 !important;
   overflow: visible !important;
+}
+
+.accordion-body.has-open-overflow-menu > .accordion-inner,
+.accordion-body:has(.overflow-menu-popover.is-open) > .accordion-inner {
+  overflow: visible !important;
+}
+
+.overflow-menu-popover.is-open,
+.budget-options-popover:not(.hidden) {
+  z-index: 550 !important;
+}
+
+.dropdown-menu:not(.hidden),
+.nav-more-popover:not(.hidden) {
+  z-index: 600 !important;
+}
+
+.overflow-menu-popover,
+.budget-options-popover,
+.dropdown-menu,
+.nav-more-popover {
+  background: var(--bg-card) !important;
+  color: var(--text-main) !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--border-strong, var(--border)) !important;
+  box-shadow:
+    0 20px 44px -8px rgba(15, 23, 42, 0.36),
+    0 6px 16px rgba(15, 23, 42, 0.14) !important;
+}
+
+.long-press-preview {
+  z-index: 800 !important;
+}
+
+.fab-root {
+  z-index: 900 !important;
+}
+
+.modal-backdrop,
+.modal-backdrop.sheet-backdrop {
+  z-index: 1000 !important;
+}
+
+.toast {
+  z-index: 1300 !important;
+}
+
+.confetti-layer {
+  z-index: 2200 !important;
 }
 
 /* 7. Discrete muted metadata & single-alignment headers */

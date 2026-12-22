@@ -948,9 +948,19 @@ function openCopyBudgetMonthModal() {
 function bindBudgetEvents() {
   const moreBtn = document.getElementById('btn-budget-more');
   const moreMenu = document.getElementById('budget-options-menu');
+  const setBudgetMenuLayer = open => {
+    const wrap = moreBtn?.closest('.budget-menu-wrap');
+    const hdr = moreBtn?.closest('.card-header');
+    const card = moreBtn?.closest('.card');
+    const container = moreBtn?.closest('.container');
+    [wrap, hdr, card, container].forEach(el => {
+      if (el) el.classList.toggle('has-open-overflow-menu', open);
+    });
+  };
   const closeBudgetMenu = () => {
     if (moreMenu) moreMenu.classList.add('hidden');
     if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
+    setBudgetMenuLayer(false);
     if (window._budgetMenuOutsideClick) {
       document.removeEventListener('click', window._budgetMenuOutsideClick);
       window._budgetMenuOutsideClick = null;
@@ -967,8 +977,12 @@ function bindBudgetEvents() {
       if (isOpen) {
         closeBudgetMenu();
       } else {
+        if (typeof closeAllOverflowMenus === 'function') closeAllOverflowMenus();
+        document.getElementById('toolbar-dropdown')?.classList.add('hidden');
+        if (typeof closeNavMorePopover === 'function') closeNavMorePopover();
         moreMenu.classList.remove('hidden');
         moreBtn.setAttribute('aria-expanded', 'true');
+        setBudgetMenuLayer(true);
         window._budgetMenuOutsideClick = () => closeBudgetMenu();
         document.addEventListener('click', window._budgetMenuOutsideClick);
       }

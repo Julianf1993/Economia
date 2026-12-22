@@ -705,6 +705,8 @@ document.addEventListener('DOMContentLoaded', () => {
   if (tabsMoreBtn && tabsMorePop) {
     tabsMoreBtn.onclick = e => {
       e.stopPropagation();
+      if (typeof closeAllOverflowMenus === 'function') closeAllOverflowMenus();
+      dropdown?.classList.add('hidden');
       const willOpen = tabsMorePop.classList.contains('hidden');
       tabsMorePop.classList.toggle('hidden', !willOpen);
       tabsMoreBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
@@ -761,6 +763,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   moreBtn.onclick = e => {
     e.stopPropagation();
+    if (typeof closeAllOverflowMenus === 'function') closeAllOverflowMenus();
     closeNavMorePopover();
     dropdown.classList.toggle('hidden');
   };

@@ -32,6 +32,12 @@ function closeAllOverflowMenus() {
     const btn = pop.parentElement?.querySelector('[data-overflow-toggle]');
     if (btn) btn.setAttribute('aria-expanded', 'false');
   });
+  const budgetMenu = document.getElementById('budget-options-menu');
+  const budgetBtn = document.getElementById('btn-budget-more');
+  if (budgetMenu && !budgetMenu.classList.contains('hidden')) {
+    budgetMenu.classList.add('hidden');
+    if (budgetBtn) budgetBtn.setAttribute('aria-expanded', 'false');
+  }
   document.querySelectorAll('.has-open-overflow-menu').forEach(el => {
     el.classList.remove('has-open-overflow-menu');
   });
@@ -50,6 +56,8 @@ document.addEventListener('click', e => {
     if (!pop) return;
     const willOpen = !pop.classList.contains('is-open');
     closeAllOverflowMenus();
+    document.getElementById('toolbar-dropdown')?.classList.add('hidden');
+    if (typeof closeNavMorePopover === 'function') closeNavMorePopover();
     if (willOpen) {
       pop.classList.add('is-open');
       toggleBtn.setAttribute('aria-expanded', 'true');
@@ -58,13 +66,23 @@ document.addEventListener('click', e => {
       while (node && node !== document.body) {
         if (
           node.classList.contains('salary-profiles-card') ||
+          node.classList.contains('salary-profiles-meta-row') ||
+          node.classList.contains('salary-profiles-actions') ||
           node.classList.contains('card') ||
+          node.classList.contains('card-header') ||
+          node.classList.contains('accordion-body') ||
+          node.classList.contains('earn-row-group') ||
+          node.classList.contains('item-row') ||
           node.classList.contains('debt-card') ||
+          node.classList.contains('swipe-card-shell') ||
+          node.classList.contains('subdebt-item') ||
           node.classList.contains('ledger-card') ||
           node.classList.contains('savings-goal-item') ||
           node.classList.contains('payslip-card') ||
+          node.classList.contains('loan-saved-item') ||
           node.classList.contains('cal-grid-card') ||
-          node.classList.contains('flat-section')
+          node.classList.contains('flat-section') ||
+          node.classList.contains('container')
         ) {
           node.classList.add('has-open-overflow-menu');
         }
