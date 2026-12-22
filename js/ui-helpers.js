@@ -122,6 +122,8 @@ function applyCustomizationStyles() {
   const fontKey = (typeof FONT_FAMILIES !== 'undefined' && FONT_FAMILIES[customization.fontFamily]) ? customization.fontFamily : 'DEFAULT';
   const fontMeta = typeof FONT_FAMILIES !== 'undefined' ? FONT_FAMILIES[fontKey] : null;
   const seasonalKey = (typeof SEASONAL_THEMES !== 'undefined' && SEASONAL_THEMES[customization.seasonalTheme]) ? customization.seasonalTheme : 'NONE';
+  const densityRaw = String(customization?.densityMode || 'COMFORTABLE').toUpperCase();
+  const densityAttr = densityRaw === 'COMPACT' ? 'compact' : 'comfortable';
   document.documentElement.setAttribute('data-density', densityAttr);
   document.documentElement.setAttribute('data-font-scale', fontScaleAttr);
   console.log('[FontScaleDiag] applyCustomizationStyles:', { raw: customization.fontScale, attr: fontScaleAttr, computedRootSize: typeof getComputedStyle !== 'undefined' ? getComputedStyle(document.documentElement).fontSize : 'unknown' });
