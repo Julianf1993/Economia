@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-22-sync-pill-v1';
+const SW_ASSET_VERSION = '2026-12-22-share-v1';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
@@ -19,6 +19,8 @@ const APP_SHELL = [
   './js/ahorro.js',
   './js/prestamos.js',
   './js/calendario.js',
+  './js/qr-code.js',
+  './js/share.js',
   './js/app.js',
   './manifest.webmanifest',
   './icon-192.png',

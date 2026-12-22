@@ -210,6 +210,13 @@ function openCustomizationSheet() {
           </div>
         </div>
 
+        <!-- SHARE APP -->
+        <div class="field-group">
+          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Compartir aplicación</div>
+          <div style="font-size:0.78rem;color:var(--text-muted)">Comparte el enlace público para que otra persona la abra e instale desde su navegador, sin incluir tus datos ni tu código de hogar.</div>
+          <button class="btn btn-tonal btn-block" id="sheet-share-app" type="button" style="min-height:48px">Compartir app</button>
+        </div>
+
         <!-- GEMINI API KEY -->
         <div class="field-group">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
@@ -451,6 +458,12 @@ function openCustomizationSheet() {
       };
 
       document.getElementById('sheet-export-json').onclick = exportBackupJson;
+      const sheetShareBtn = document.getElementById('sheet-share-app');
+      if (sheetShareBtn) {
+        sheetShareBtn.onclick = () => {
+          if (typeof shareApp === 'function') shareApp();
+        };
+      }
       document.getElementById('sheet-import-json').onclick = () => document.getElementById('json-import-input').click();
     }
   }

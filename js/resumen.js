@@ -313,13 +313,19 @@ function renderResumenTab() {
       <div class="home-head">
         <div>
           <h1 class="home-title">Resumen del mes</h1>
-          <p class="home-sub">${esc(data.monthLabel)} · Vista de tu presupuesto planeado</p>
+          <p class="home-sub">${esc(data.monthLabel)} · Vista de tu presupuesto planeado${(typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance')) ? ' · <span class="readonly-pill">Solo ver</span>' : ''}</p>
         </div>
-        ${data.draftCount > 0 ? `
-          <button type="button" class="home-draft-pill" data-home-jump="SUELDO">
-            ${data.draftCount === 1 ? '1 borrador de sueldo' : `${data.draftCount} borradores de sueldo`}
+        <div class="home-head-actions">
+          ${data.draftCount > 0 ? `
+            <button type="button" class="home-draft-pill" data-home-jump="SUELDO">
+              ${data.draftCount === 1 ? '1 borrador de sueldo' : `${data.draftCount} borradores de sueldo`}
+            </button>
+          ` : ''}
+          <button type="button" class="btn btn-tonal home-share-btn" id="btn-share-summary">
+            <svg class="ico" style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+            <span>Compartir resumen</span>
           </button>
-        ` : ''}
+        </div>
       </div>
 
       <!-- HERO FREE BALANCE CARD -->
@@ -516,6 +522,13 @@ function renderResumenTab() {
       </div>
     </div>
   `;
+
+  const shareSumBtn = document.getElementById('btn-share-summary');
+  if (shareSumBtn) {
+    shareSumBtn.onclick = () => {
+      if (typeof openShareSummaryModal === 'function') openShareSummaryModal();
+    };
+  }
 
   container.querySelectorAll('[data-home-jump]').forEach(btn => {
     btn.onclick = () => {

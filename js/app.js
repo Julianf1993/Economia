@@ -372,6 +372,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   initPwaSupport();
   initFirebaseCloud();
+  if (typeof processPendingInviteIfReady === 'function' && typeof pendingInviteToken === 'string' && pendingInviteToken) {
+    setTimeout(() => processPendingInviteIfReady(), 600);
+  }
 
   if (window.matchMedia) {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -440,6 +443,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const action = item.dataset.menu;
       if (action === 'settings') {
         openCustomizationSheet();
+      } else if (action === 'share-app') {
+        if (typeof shareApp === 'function') shareApp();
       } else if (action === 'install-pwa') {
         handleInstallAppClick();
       } else if (action === 'check-update') {

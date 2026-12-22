@@ -1,0 +1,1194 @@
+// =========================================================
+// SHARING: PUBLIC APP LINK, SECURE HOUSEHOLD INVITES & QR,
+// AND MONTHLY SUMMARY PNG GENERATOR
+// =========================================================
+
+let pendingInviteToken = '';
+let pendingInvitePromptShown = false;
+
+const SHARE_APP_TEXT = 'Te comparto mi app de finanzas personales. Se abre e instala desde el navegador.';
+const INVITE_TOKEN_REGEX = /^[A-Za-z0-9_-]{24,64}$/;
+
+// =========================================================
+// 1. PUBLIC APP URL & NATIVE SHARE
+// =========================================================
+function getPublicAppUrl(loc = (typeof window !== 'undefined' ? window.location : null)) {
+  if (!loc) return '';
+  try {
+    const origin = String(loc.origin || '').trim();
+    const pathname = String(loc.pathname || '/').trim() || '/';
+    if (!origin || origin === 'null') return '';
+    return `${origin}${pathname}`;
+  } catch (_) {
+    return '';
+  }
+}
+
+async function copyTextWithFallback(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    await navigator.clipboard.writeText(text);
+    return true;
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  const ok = document.execCommand('copy');
+  document.body.removeChild(ta);
+  if (!ok) throw new Error('No se pudo copiar al portapapeles.');
+  return true;
+}
+
+async function shareApp() {
+  const url = getPublicAppUrl();
+  if (!url) {
+    showToast('Publica la app en una URL web para poder compartir el enlace.');
+    return { mode: 'unavailable', url: '' };
+  }
+  if (navigator.share && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({
+        title: 'Finanzas Personales',
+        text: SHARE_APP_TEXT,
+        url
+      });
+      return { mode: 'share', url };
+    } catch (err) {
+      if (err && err.name === 'AbortError') return { mode: 'cancelled', url };
+    }
+  }
+  try {
+    await copyTextWithFallback(url);
+    showToast('Enlace de la app copiado al portapapeles');
+    return { mode: 'clipboard', url };
+  } catch (_) {
+    showToast(`Enlace público: ${url}`);
+    return { mode: 'fallback_toast', url };
+  }
+}
+
+// =========================================================
+// 2. HOUSEHOLD PERMISSIONS & SECURE INVITES
+// =========================================================
+function isValidInviteTokenClient(token) {
+  return typeof token === 'string' && INVITE_TOKEN_REGEX.test(token);
+}
+
+function generateInviteToken() {
+  const bytes = new Uint8Array(32);
+  if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+    window.crypto.getRandomValues(bytes);
+  } else {
+    throw new Error('Tu navegador no admite generación segura de enlaces.');
+  }
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function buildInviteUrl(token) {
+  const base = getPublicAppUrl();
+  if (!base || !isValidInviteTokenClient(token)) return '';
+  return `${base}?invite=${encodeURIComponent(token)}`;
+}
+
+function extractPendingInviteFromUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const raw = (params.get('invite') || '').trim();
+    if (!raw) return '';
+    params.delete('invite');
+    const cleanQuery = params.toString();
+    const cleanUrl = window.location.pathname + (cleanQuery ? `?${cleanQuery}` : '') + window.location.hash;
+    history.replaceState(null, '', cleanUrl);
+    if (isValidInviteTokenClient(raw)) {
+      pendingInviteToken = raw;
+      return raw;
+    }
+    showToast('El enlace de invitación no tiene un formato válido.');
+  } catch (_) {}
+  return '';
+}
+
+function isHouseholdMetaProtected() {
+  return Boolean(cloudState.user && cloudState.householdCode && cloudState.householdMetaExists);
+}
+
+function isCurrentUserHouseholdOwner() {
+  if (!cloudState.user || !cloudState.householdCode) return false;
+  if (!cloudState.householdMetaExists) return true;
+  return cloudState.householdOwnerUid === cloudState.user.uid;
+}
+
+function isCurrentSectionReadOnly(sectionKey) {
+  if (!cloudState.user || !cloudState.householdCode) return false;
+  if (!isSectionShared(sectionKey)) return false;
+  if (!cloudState.householdMetaExists) return false;
+  if (cloudState.householdOwnerUid === cloudState.user.uid) return false;
+  return cloudState.householdRole === 'viewer';
+}
+
+function getOwnerDisplayLabel(user) {
+  if (!user) return 'Titular del hogar';
+  const name = String(user.displayName || '').trim();
+  if (name) return name.slice(0, 80);
+  const email = String(user.email || '').trim();
+  if (email && email.includes('@')) {
+    return email.split('@')[0].slice(0, 80);
+  }
+  return 'Titular del hogar';
+}
+
+function getRoleLabelEs(role) {
+  if (role === 'owner') return 'Titular';
+  if (role === 'editor') return 'Puede editar';
+  return 'Solo ver';
+}
+
+function formatSectionsSummaryEs(sectionsMap) {
+  const norm = normalizeSharedSections(sectionsMap);
+  const labels = SHAREABLE_SECTIONS.filter(s => norm[s.key]).map(s => s.label);
+  if (labels.length === 0) return 'Ninguna sección';
+  if (labels.length === SHAREABLE_SECTIONS.length) return 'Todas las secciones';
+  return labels.join(', ');
+}
+
+function formatInviteExpiryEs(expiresAt) {
+  const ms = expiresAt?.toMillis ? expiresAt.toMillis() : (expiresAt instanceof Date ? expiresAt.getTime() : Number(expiresAt) || 0);
+  if (!ms) return '';
+  const diff = ms - Date.now();
+  if (diff <= 0) return 'Vencida';
+  const hours = Math.round(diff / 3600000);
+  if (hours < 24) return hours <= 1 ? 'Vence en menos de 1 h' : `Vence en ${hours} h`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? 'Vence en 1 día' : `Vence en ${days} días`;
+}
+
+async function ensureHouseholdMetaAndOwner(householdCode) {
+  if (!fb.ready || !fb.db || !cloudState.user) {
+    throw new Error('Debes iniciar sesión con Google.');
+  }
+  const cleanCode = normalizeHouseholdCode(householdCode);
+  if (!isValidHouseholdCode(cleanCode)) {
+    throw new Error('Código de Hogar inválido.');
+  }
+  const fns = fb.fns;
+  const user = cloudState.user;
+  const metaRef = fns.doc(fb.db, 'households', cleanCode, 'meta', 'config');
+  const memberRef = fns.doc(fb.db, 'households', cleanCode, 'members', user.uid);
+  const metaSnap = await fns.getDoc(metaRef);
+
+  if (metaSnap.exists()) {
+    const data = metaSnap.data() || {};
+    cloudState.householdMetaExists = true;
+    cloudState.householdOwnerUid = data.ownerUid || '';
+    if (data.ownerUid !== user.uid) {
+      throw new Error('Solo la persona titular del espacio compartido puede gestionar invitaciones y accesos.');
+    }
+    return data;
+  }
+
+  const batch = fns.writeBatch(fb.db);
+  const ownerLabel = getOwnerDisplayLabel(user);
+  batch.set(metaRef, {
+    ownerUid: user.uid,
+    ownerLabel,
+    createdAt: fns.serverTimestamp(),
+    updatedAt: fns.serverTimestamp()
+  });
+  batch.set(memberRef, {
+    userId: user.uid,
+    displayName: ownerLabel,
+    email: String(user.email || '').slice(0, 120),
+    role: 'owner',
+    sections: defaultSharedSections(),
+    inviteToken: '',
+    status: 'active',
+    joinedAt: fns.serverTimestamp(),
+    updatedAt: fns.serverTimestamp()
+  });
+  await batch.commit();
+
+  cloudState.householdMetaExists = true;
+  cloudState.householdOwnerUid = user.uid;
+  cloudState.householdRole = 'owner';
+  return { ownerUid: user.uid, ownerLabel };
+}
+
+async function createHouseholdInvite({ role, sections, singleUse, expiresHours }) {
+  if (!fb.ready || !fb.db || !cloudState.user) {
+    throw new Error('Debes iniciar sesión con Google para crear invitaciones.');
+  }
+  const householdCode = cloudState.householdCode;
+  if (!isValidHouseholdCode(householdCode)) {
+    throw new Error('Primero activa un Espacio Compartido / Hogar.');
+  }
+  const cleanSections = {};
+  let anyEnabled = false;
+  SHAREABLE_SECTIONS.forEach(sec => {
+    const on = Boolean(sections && sections[sec.key]);
+    cleanSections[sec.key] = on;
+    if (on) anyEnabled = true;
+  });
+  if (!anyEnabled) {
+    throw new Error('Selecciona al menos una sección para compartir en la invitación.');
+  }
+
+  await ensureHouseholdMetaAndOwner(householdCode);
+
+  const fns = fb.fns;
+  const user = cloudState.user;
+  const token = generateInviteToken();
+  const safeRole = role === 'editor' ? 'editor' : 'viewer';
+  const safeSingle = Boolean(singleUse);
+  const safeMaxUses = safeSingle ? 1 : 5;
+  const safeHours = clamp(Math.round(Number(expiresHours) || 48), 1, 24 * 30);
+  const expiresAtDate = new Date(Date.now() + safeHours * 3600000);
+
+  const inviteRef = fns.doc(fb.db, 'householdInvites', token);
+  await fns.setDoc(inviteRef, {
+    householdId: householdCode,
+    ownerUid: user.uid,
+    ownerLabel: getOwnerDisplayLabel(user),
+    role: safeRole,
+    sections: cleanSections,
+    singleUse: safeSingle,
+    maxUses: safeMaxUses,
+    usedCount: 0,
+    status: 'active',
+    lastAcceptedBy: '',
+    expiresAt: fns.Timestamp.fromDate(expiresAtDate),
+    createdAt: fns.serverTimestamp(),
+    updatedAt: fns.serverTimestamp()
+  });
+
+  return {
+    token,
+    url: buildInviteUrl(token),
+    role: safeRole,
+    sections: cleanSections,
+    singleUse: safeSingle,
+    maxUses: safeMaxUses,
+    expiresAt: expiresAtDate
+  };
+}
+
+async function listOwnerInvites(householdCode) {
+  if (!fb.ready || !fb.db || !cloudState.user || !isValidHouseholdCode(householdCode)) return [];
+  const fns = fb.fns;
+  const q = fns.query(
+    fns.collection(fb.db, 'householdInvites'),
+    fns.where('ownerUid', '==', cloudState.user.uid)
+  );
+  const snap = await fns.getDocs(q);
+  const list = [];
+  snap.forEach(d => {
+    const data = d.data() || {};
+    if (data.householdId === householdCode) {
+      list.push({ token: d.id, ...data });
+    }
+  });
+  return list.sort((a, b) => {
+    const am = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
+    const bm = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+    return bm - am;
+  });
+}
+
+async function revokeHouseholdInvite(token) {
+  if (!fb.ready || !fb.db || !cloudState.user || !isValidInviteTokenClient(token)) {
+    throw new Error('Invitación no válida.');
+  }
+  const fns = fb.fns;
+  const ref = fns.doc(fb.db, 'householdInvites', token);
+  await fns.updateDoc(ref, {
+    status: 'revoked',
+    updatedAt: fns.serverTimestamp()
+  });
+}
+
+async function listHouseholdMembers(householdCode) {
+  if (!fb.ready || !fb.db || !cloudState.user || !isValidHouseholdCode(householdCode)) return [];
+  const fns = fb.fns;
+  const col = fns.collection(fb.db, 'households', householdCode, 'members');
+  const snap = await fns.getDocs(col);
+  const list = [];
+  snap.forEach(d => list.push({ id: d.id, ...(d.data() || {}) }));
+  return list.sort((a, b) => {
+    if (a.role === 'owner' && b.role !== 'owner') return -1;
+    if (b.role === 'owner' && a.role !== 'owner') return 1;
+    if (a.status === 'active' && b.status !== 'active') return -1;
+    if (b.status === 'active' && a.status !== 'active') return 1;
+    return String(a.displayName || '').localeCompare(String(b.displayName || ''));
+  });
+}
+
+async function updateHouseholdMemberAccess(householdCode, memberUid, updates) {
+  if (!fb.ready || !fb.db || !cloudState.user) throw new Error('Sesión requerida.');
+  const fns = fb.fns;
+  const ref = fns.doc(fb.db, 'households', householdCode, 'members', memberUid);
+  const payload = { updatedAt: fns.serverTimestamp() };
+  if (updates.role === 'viewer' || updates.role === 'editor') payload.role = updates.role;
+  if (updates.status === 'active' || updates.status === 'revoked') payload.status = updates.status;
+  if (updates.sections) payload.sections = normalizeSharedSections(updates.sections);
+  await fns.updateDoc(ref, payload);
+}
+
+async function removeHouseholdMember(householdCode, memberUid) {
+  await updateHouseholdMemberAccess(householdCode, memberUid, { status: 'revoked' });
+}
+
+function renderInviteShareResultModal(invite) {
+  const root = document.getElementById('modal-root');
+  let qrSvg = '';
+  try {
+    qrSvg = window.QRCodeGen ? window.QRCodeGen.renderSvg(invite.url, 210) : '';
+  } catch (err) {
+    qrSvg = `<div style="font-size:0.78rem;color:var(--rose);padding:12px">No se pudo generar el QR: ${esc(err.message)}</div>`;
+  }
+
+  root.innerHTML = `
+    <div class="modal-backdrop" id="inv-res-backdrop">
+      <div class="modal-card share-modal-card" role="dialog" aria-modal="true">
+        <div class="share-modal-head">
+          <div>
+            <div class="modal-title">Invitación lista</div>
+            <div class="share-modal-sub">${esc(getRoleLabelEs(invite.role))} · ${esc(formatInviteExpiryEs(invite.expiresAt))} · ${invite.singleUse ? 'Un solo uso' : `Hasta ${invite.maxUses} usos`}</div>
+          </div>
+          <button class="icon-btn" id="inv-res-close" type="button" aria-label="Cerrar">
+            <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+          </button>
+        </div>
+
+        <div class="invite-qr-frame">
+          ${qrSvg}
+        </div>
+
+        <div class="invite-summary-chips">
+          <span class="pill-badge badge-emerald">${esc(getRoleLabelEs(invite.role))}</span>
+          <span class="pill-badge" style="background:var(--bg-subtle);color:var(--text-main);border:1px solid var(--border)">${esc(formatSectionsSummaryEs(invite.sections))}</span>
+        </div>
+
+        <div class="invite-url-note">
+          Este enlace usa un token privado y <strong>no expone tu código de hogar</strong>. Quien lo abra deberá iniciar sesión con Google y aceptar la invitación.
+        </div>
+
+        <input class="input" type="text" readonly value="${esc(invite.url)}" id="inv-res-url" aria-label="Enlace de invitación" style="font-size:0.78rem" />
+
+        <div class="modal-actions share-actions-stack">
+          <button class="btn btn-primary" id="inv-res-share" type="button">Compartir enlace</button>
+          <button class="btn btn-tonal" id="inv-res-copy" type="button">Copiar enlace</button>
+          <button class="btn btn-ghost" id="inv-res-manage" type="button">Ver invitaciones y accesos</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('inv-res-close').onclick = closeModal;
+  document.getElementById('inv-res-backdrop').onclick = e => { if (e.target.id === 'inv-res-backdrop') closeModal(); };
+  document.getElementById('inv-res-url').onclick = e => e.target.select();
+  document.getElementById('inv-res-copy').onclick = async () => {
+    try {
+      await copyTextWithFallback(invite.url);
+      showToast('Enlace de invitación copiado');
+    } catch (_) {
+      showToast('No se pudo copiar el enlace.');
+    }
+  };
+  document.getElementById('inv-res-share').onclick = async () => {
+    if (navigator.share && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: 'Invitación a espacio compartido',
+          text: `Te invito a mi espacio compartido en Finanzas Personales (${getRoleLabelEs(invite.role)}).`,
+          url: invite.url
+        });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    try {
+      await copyTextWithFallback(invite.url);
+      showToast('Enlace de invitación copiado');
+    } catch (_) {}
+  };
+  document.getElementById('inv-res-manage').onclick = () => openHouseholdModal();
+}
+
+function openCreateInviteModal() {
+  if (!cloudState.user || !cloudState.householdCode) {
+    showToast('Activa primero un Espacio Compartido / Hogar.');
+    return;
+  }
+  const root = document.getElementById('modal-root');
+  const activeShared = normalizeSharedSections(cloudState.sharedSections);
+  const draftSections = { ...activeShared };
+  let draftRole = 'viewer';
+  let draftSingleUse = true;
+  let draftExpiryHours = 48;
+
+  const sectionsHtml = SHAREABLE_SECTIONS.map(sec => `
+    <label class="hh-share-row" data-inv-sec="${sec.key}">
+      <input type="checkbox" class="inv-sec-cb" data-section="${sec.key}" ${draftSections[sec.key] ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--primary);flex-shrink:0" />
+      <div style="flex:1;min-width:0">
+        <div style="font-size:0.84rem;font-weight:700;color:var(--text-main)">${esc(sec.label)}</div>
+      </div>
+    </label>
+  `).join('');
+
+  root.innerHTML = `
+    <div class="modal-backdrop" id="inv-cfg-backdrop">
+      <div class="modal-card share-modal-card" role="dialog" aria-modal="true">
+        <div class="share-modal-head">
+          <div>
+            <div class="modal-title">Invitar a mi espacio</div>
+            <div class="share-modal-sub">Crea un enlace seguro con código QR</div>
+          </div>
+          <button class="icon-btn" id="inv-cfg-close" type="button" aria-label="Cerrar">
+            <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+          </button>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label" style="color:var(--text-main)">Permiso de la persona invitada</div>
+          <div class="pill-row">
+            <button type="button" class="choice-pill selected" data-inv-role="viewer">Solo ver</button>
+            <button type="button" class="choice-pill" data-inv-role="editor">Editar</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label" style="color:var(--text-main)">Secciones permitidas</div>
+          <div style="display:flex;flex-direction:column;gap:6px">${sectionsHtml}</div>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label" style="color:var(--text-main)">Vencimiento y uso</div>
+          <div class="pill-row">
+            <button type="button" class="choice-pill" data-inv-exp="24">24 h</button>
+            <button type="button" class="choice-pill selected" data-inv-exp="48">48 h</button>
+            <button type="button" class="choice-pill" data-inv-exp="168">7 días</button>
+          </div>
+          <label class="share-toggle-row">
+            <input type="checkbox" id="inv-single-use" checked style="width:20px;height:20px;accent-color:var(--primary)" />
+            <span>Un solo uso (se desactiva al aceptarse)</span>
+          </label>
+        </div>
+
+        <div id="inv-cfg-err" class="alert-box alert-error hidden"></div>
+
+        <div class="modal-actions">
+          <button class="btn btn-ghost" id="inv-cfg-back" type="button">Volver</button>
+          <button class="btn btn-primary" id="inv-cfg-create" type="button">Generar enlace y QR</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const errBox = document.getElementById('inv-cfg-err');
+  const showErr = msg => { errBox.textContent = msg; errBox.classList.remove('hidden'); };
+
+  document.getElementById('inv-cfg-close').onclick = closeModal;
+  document.getElementById('inv-cfg-back').onclick = () => openHouseholdModal();
+  document.getElementById('inv-cfg-backdrop').onclick = e => { if (e.target.id === 'inv-cfg-backdrop') closeModal(); };
+
+  root.querySelectorAll('[data-inv-role]').forEach(btn => {
+    btn.onclick = () => {
+      draftRole = btn.dataset.invRole === 'editor' ? 'editor' : 'viewer';
+      root.querySelectorAll('[data-inv-role]').forEach(b => b.classList.toggle('selected', b === btn));
+    };
+  });
+
+  root.querySelectorAll('[data-inv-exp]').forEach(btn => {
+    btn.onclick = () => {
+      draftExpiryHours = Number(btn.dataset.invExp) || 48;
+      root.querySelectorAll('[data-inv-exp]').forEach(b => b.classList.toggle('selected', b === btn));
+    };
+  });
+
+  root.querySelectorAll('.inv-sec-cb').forEach(cb => {
+    cb.onchange = () => {
+      draftSections[cb.dataset.section] = cb.checked;
+      errBox.classList.add('hidden');
+    };
+  });
+
+  const singleCb = document.getElementById('inv-single-use');
+  singleCb.onchange = () => { draftSingleUse = singleCb.checked; };
+
+  const createBtn = document.getElementById('inv-cfg-create');
+  createBtn.onclick = async () => {
+    createBtn.disabled = true;
+    createBtn.textContent = 'Generando...';
+    errBox.classList.add('hidden');
+    try {
+      const invite = await createHouseholdInvite({
+        role: draftRole,
+        sections: draftSections,
+        singleUse: draftSingleUse,
+        expiresHours: draftExpiryHours
+      });
+      renderInviteShareResultModal(invite);
+    } catch (err) {
+      createBtn.disabled = false;
+      createBtn.textContent = 'Generar enlace y QR';
+      showErr(err?.message || 'No se pudo generar la invitación.');
+    }
+  };
+}
+
+async function acceptPendingInvite(token, inviteData) {
+  if (!fb.ready || !fb.db || !cloudState.user) {
+    throw new Error('Debes iniciar sesión con Google para aceptar la invitación.');
+  }
+  const fns = fb.fns;
+  const user = cloudState.user;
+  const householdId = inviteData.householdId;
+  const inviteRef = fns.doc(fb.db, 'householdInvites', token);
+  const memberRef = fns.doc(fb.db, 'households', householdId, 'members', user.uid);
+  const settingsRef = fns.doc(fb.db, 'users', user.uid, 'profile', 'settings');
+
+  const existingMember = await fns.getDoc(memberRef);
+  if (existingMember.exists()) {
+    const md = existingMember.data() || {};
+    if (md.status === 'revoked') {
+      throw new Error('Tu acceso a este espacio fue quitado anteriormente. Pide al titular que te vuelva a habilitar.');
+    }
+    throw new Error('Ya formas parte de este espacio compartido.');
+  }
+
+  const settingsSnap = await fns.getDoc(settingsRef);
+  const nextUsed = (Number(inviteData.usedCount) || 0) + 1;
+  const nextStatus = (inviteData.singleUse || nextUsed >= (Number(inviteData.maxUses) || 1)) ? 'used' : 'active';
+  const cleanSections = normalizeSharedSections(inviteData.sections);
+
+  const batch = fns.writeBatch(fb.db);
+  batch.update(inviteRef, {
+    usedCount: nextUsed,
+    status: nextStatus,
+    lastAcceptedBy: user.uid,
+    updatedAt: fns.serverTimestamp()
+  });
+  batch.set(memberRef, {
+    userId: user.uid,
+    displayName: getOwnerDisplayLabel(user),
+    email: String(user.email || '').slice(0, 120),
+    role: inviteData.role === 'editor' ? 'editor' : 'viewer',
+    sections: cleanSections,
+    inviteToken: token,
+    status: 'active',
+    joinedAt: fns.serverTimestamp(),
+    updatedAt: fns.serverTimestamp()
+  });
+  if (!settingsSnap.exists()) {
+    batch.set(settingsRef, {
+      userId: user.uid,
+      householdCode: householdId,
+      sharedSections: cleanSections,
+      createdAt: fns.serverTimestamp(),
+      updatedAt: fns.serverTimestamp()
+    });
+  } else {
+    batch.update(settingsRef, {
+      householdCode: householdId,
+      sharedSections: cleanSections,
+      updatedAt: fns.serverTimestamp()
+    });
+  }
+
+  cloudState.pendingTransitionMode = 'switch_to_household';
+  await batch.commit();
+  pendingInviteToken = '';
+  pendingInvitePromptShown = false;
+  return { householdId, role: inviteData.role, sections: cleanSections };
+}
+
+function showInviteUnavailableModal(message) {
+  const root = document.getElementById('modal-root');
+  root.innerHTML = `
+    <div class="modal-backdrop" id="inv-err-backdrop">
+      <div class="modal-card share-modal-card" role="dialog" aria-modal="true">
+        <div class="modal-title">Invitación no disponible</div>
+        <div class="alert-box alert-error" style="line-height:1.45">${esc(message)}</div>
+        <div class="modal-actions">
+          <button class="btn btn-primary" id="inv-err-ok" type="button">Entendido</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById('inv-err-ok').onclick = closeModal;
+  document.getElementById('inv-err-backdrop').onclick = e => { if (e.target.id === 'inv-err-backdrop') closeModal(); };
+}
+
+async function processPendingInviteIfReady() {
+  if (!pendingInviteToken || pendingInvitePromptShown) return;
+  const token = pendingInviteToken;
+
+  if (!cloudState.user) {
+    pendingInvitePromptShown = true;
+    const root = document.getElementById('modal-root');
+    root.innerHTML = `
+      <div class="modal-backdrop" id="inv-auth-backdrop">
+        <div class="modal-card share-modal-card" role="dialog" aria-modal="true">
+          <div class="modal-title">Te invitaron a un espacio compartido</div>
+          <p style="font-size:0.86rem;color:var(--text-muted);line-height:1.45">
+            Para ver y aceptar esta invitación necesitas iniciar sesión con tu cuenta de Google. No se permite entrar sin cuenta.
+          </p>
+          <div class="modal-actions">
+            <button class="btn btn-ghost" id="inv-auth-cancel" type="button">Cancelar</button>
+            <button class="btn btn-primary" id="inv-auth-google" type="button">Iniciar sesión con Google</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById('inv-auth-cancel').onclick = () => {
+      pendingInviteToken = '';
+      pendingInvitePromptShown = false;
+      closeModal();
+    };
+    document.getElementById('inv-auth-google').onclick = async () => {
+      pendingInvitePromptShown = false;
+      closeModal();
+      await handleGoogleSignIn();
+    };
+    return;
+  }
+
+  if (!fb.ready || !fb.db) return;
+  pendingInvitePromptShown = true;
+
+  try {
+    const fns = fb.fns;
+    const invRef = fns.doc(fb.db, 'householdInvites', token);
+    const snap = await fns.getDoc(invRef);
+    if (!snap.exists()) {
+      pendingInviteToken = '';
+      showInviteUnavailableModal('Esta invitación no existe, ya fue utilizada, cancelada o venció.');
+      return;
+    }
+    const data = snap.data() || {};
+    const expMs = data.expiresAt?.toMillis ? data.expiresAt.toMillis() : 0;
+    if (data.status !== 'active' || (expMs && expMs <= Date.now()) || (Number(data.usedCount) || 0) >= (Number(data.maxUses) || 1)) {
+      pendingInviteToken = '';
+      showInviteUnavailableModal('Esta invitación ya venció, fue cancelada o ya alcanzó su límite de usos.');
+      return;
+    }
+    if (data.ownerUid === cloudState.user.uid) {
+      pendingInviteToken = '';
+      showToast('Esta invitación fue creada por tu propia cuenta.');
+      return;
+    }
+
+    const root = document.getElementById('modal-root');
+    root.innerHTML = `
+      <div class="modal-backdrop" id="inv-acc-backdrop">
+        <div class="modal-card share-modal-card" role="dialog" aria-modal="true">
+          <div class="modal-title">Invitación a espacio compartido</div>
+          <p style="font-size:0.86rem;color:var(--text-muted);line-height:1.45">
+            <strong>${esc(data.ownerLabel || 'Un usuario')}</strong> te invitó a su espacio compartido en Finanzas Personales.
+          </p>
+          <div class="invite-detail-box">
+            <div class="invite-detail-row">
+              <span>Permiso</span>
+              <strong>${esc(getRoleLabelEs(data.role))}</strong>
+            </div>
+            <div class="invite-detail-row">
+              <span>Secciones</span>
+              <strong>${esc(formatSectionsSummaryEs(data.sections))}</strong>
+            </div>
+            <div class="invite-detail-row">
+              <span>Vigencia</span>
+              <strong>${esc(formatInviteExpiryEs(data.expiresAt))}</strong>
+            </div>
+          </div>
+          <div id="inv-acc-err" class="alert-box alert-error hidden"></div>
+          <div class="modal-actions">
+            <button class="btn btn-ghost" id="inv-acc-decline" type="button">Rechazar</button>
+            <button class="btn btn-primary" id="inv-acc-accept" type="button">Aceptar invitación</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const errBox = document.getElementById('inv-acc-err');
+    document.getElementById('inv-acc-decline').onclick = () => {
+      pendingInviteToken = '';
+      closeModal();
+      showToast('Invitación rechazada');
+    };
+    const acceptBtn = document.getElementById('inv-acc-accept');
+    acceptBtn.onclick = async () => {
+      acceptBtn.disabled = true;
+      acceptBtn.textContent = 'Entrando...';
+      errBox.classList.add('hidden');
+      try {
+        const res = await acceptPendingInvite(token, data);
+        closeModal();
+        showToast(`Te uniste al espacio compartido (${getRoleLabelEs(res.role)})`);
+      } catch (err) {
+        acceptBtn.disabled = false;
+        acceptBtn.textContent = 'Aceptar invitación';
+        errBox.textContent = err?.message || 'No se pudo aceptar la invitación. Puede haber vencido o haber sido cancelada.';
+        errBox.classList.remove('hidden');
+      }
+    };
+  } catch (err) {
+    pendingInviteToken = '';
+    showInviteUnavailableModal('Esta invitación no es válida, ha vencido, fue cancelada o ya fue utilizada.');
+  }
+}
+
+async function hydrateHouseholdAccessPanel(householdCode) {
+  const panel = document.getElementById('hh-access-panel');
+  if (!panel || !cloudState.user || !householdCode) return;
+
+  if (!cloudState.householdMetaExists || !isCurrentUserHouseholdOwner()) {
+    const roleText = cloudState.householdMetaExists ? getRoleLabelEs(cloudState.householdRole) : 'Titular / legado';
+    panel.innerHTML = cloudState.householdMetaExists
+      ? `<div class="hh-role-note">Tu acceso en este espacio: <strong>${esc(roleText)}</strong> · Secciones: ${esc(formatSectionsSummaryEs(cloudState.sharedSections))}</div>`
+      : '';
+    return;
+  }
+
+  panel.innerHTML = `<div style="font-size:0.78rem;color:var(--text-muted);padding:6px 0">Cargando invitaciones y personas con acceso...</div>`;
+  try {
+    const [invites, members] = await Promise.all([
+      listOwnerInvites(householdCode),
+      listHouseholdMembers(householdCode)
+    ]);
+
+    const activeInvites = invites.filter(inv => {
+      const expMs = inv.expiresAt?.toMillis ? inv.expiresAt.toMillis() : 0;
+      return inv.status === 'active' && (!expMs || expMs > Date.now()) && (inv.usedCount || 0) < (inv.maxUses || 1);
+    });
+
+    const membersHtml = members.length === 0
+      ? `<div class="hh-empty-line">Todavía no hay otras personas con acceso.</div>`
+      : members.map(m => {
+          const isOwner = m.role === 'owner' || m.id === cloudState.user.uid;
+          const isRevoked = m.status === 'revoked';
+          return `
+            <div class="hh-person-row ${isRevoked ? 'is-revoked' : ''}">
+              <div style="flex:1;min-width:0">
+                <div class="hh-person-name">${esc(m.displayName || m.email || 'Usuario')} ${isOwner ? '<span class="pill-badge badge-emerald" style="font-size:0.65rem">Tú</span>' : ''}</div>
+                <div class="hh-person-sub">
+                  ${isRevoked ? 'Acceso quitado' : esc(getRoleLabelEs(m.role))} · ${esc(formatSectionsSummaryEs(m.sections))}
+                </div>
+              </div>
+              ${!isOwner && !isRevoked ? `
+                <button type="button" class="btn hh-remove-btn" data-remove-member="${esc(m.id)}">Quitar</button>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+
+    const invitesHtml = activeInvites.length === 0
+      ? `<div class="hh-empty-line">Sin invitaciones activas.</div>`
+      : activeInvites.map(inv => `
+          <div class="hh-person-row">
+            <div style="flex:1;min-width:0">
+              <div class="hh-person-name">${esc(getRoleLabelEs(inv.role))} · ${inv.singleUse ? '1 uso' : `${inv.usedCount || 0}/${inv.maxUses} usos`}</div>
+              <div class="hh-person-sub">${esc(formatInviteExpiryEs(inv.expiresAt))} · ${esc(formatSectionsSummaryEs(inv.sections))}</div>
+            </div>
+            <button type="button" class="btn hh-remove-btn" data-revoke-invite="${esc(inv.token)}">Cancelar</button>
+          </div>
+        `).join('');
+
+    panel.innerHTML = `
+      <div class="hh-access-section">
+        <div class="hh-access-title">Personas con acceso</div>
+        <div class="hh-access-list">${membersHtml}</div>
+      </div>
+      <div class="hh-access-section">
+        <div class="hh-access-title">Invitaciones activas</div>
+        <div class="hh-access-list">${invitesHtml}</div>
+      </div>
+    `;
+
+    panel.querySelectorAll('[data-revoke-invite]').forEach(btn => {
+      btn.onclick = async () => {
+        const tok = btn.dataset.revokeInvite;
+        btn.disabled = true;
+        btn.textContent = '...';
+        try {
+          await revokeHouseholdInvite(tok);
+          showToast('Invitación cancelada');
+          hydrateHouseholdAccessPanel(householdCode);
+        } catch (err) {
+          btn.disabled = false;
+          btn.textContent = 'Cancelar';
+          showToast(err?.message || 'No se pudo cancelar la invitación.');
+        }
+      };
+    });
+
+    panel.querySelectorAll('[data-remove-member]').forEach(btn => {
+      btn.onclick = () => {
+        const memberUid = btn.dataset.removeMember;
+        showConfirmDialog({
+          title: '¿Quitar acceso a esta persona?',
+          message: 'Perderá inmediatamente el acceso para ver o editar las secciones compartidas de este hogar.',
+          confirmLabel: 'Quitar acceso',
+          isDestructive: true,
+          onConfirm: async () => {
+            try {
+              await removeHouseholdMember(householdCode, memberUid);
+              showToast('Acceso revocado correctamente');
+              hydrateHouseholdAccessPanel(householdCode);
+            } catch (err) {
+              showToast(err?.message || 'No se pudo quitar el acceso.');
+            }
+          }
+        });
+      };
+    });
+  } catch (err) {
+    panel.innerHTML = `<div style="font-size:0.76rem;color:var(--text-muted)">No se pudo cargar la lista de accesos en este momento.</div>`;
+  }
+}
+
+// =========================================================
+// 3. MONTHLY SUMMARY IMAGE GENERATOR (PNG)
+// =========================================================
+function buildSummaryCardData(showAmounts = true, sourceData = null) {
+  const data = sourceData || computeHomeSummaryData();
+  const savOv = data.savingsOverview || { totalSaved: 0, withTargetSum: 0, withTargetSaved: 0 };
+  const savPct = savOv.withTargetSum > 0
+    ? clamp(round2((savOv.withTargetSaved / savOv.withTargetSum) * 100), 0, 100)
+    : 0;
+  const maskMoney = val => (showAmounts ? val : '•••• €');
+
+  const rawFmtSigned = typeof formatSignedEuroRaw === 'function'
+    ? formatSignedEuroRaw(data.free)
+    : formatSignedEuro(data.free);
+  const rawFmt = n => (typeof formatEuroRaw === 'function' ? formatEuroRaw(n) : formatEuro(n));
+
+  // Ensure privacyMode doesn't accidentally double-mask when user explicitly toggled showAmounts = true
+  const safeSigned = rawFmtSigned.includes('•') ? `${data.free >= 0 ? '+' : '-'}${Math.abs(data.free).toFixed(2).replace('.', ',')} €` : rawFmtSigned;
+  const safeEuro = n => {
+    const s = rawFmt(n);
+    return s.includes('•') ? `${Number(n || 0).toFixed(2).replace('.', ',')} €` : s;
+  };
+
+  return {
+    monthLabel: data.monthLabel || 'Mes actual',
+    showAmounts: Boolean(showAmounts),
+    netIncomeNum: data.netIncome,
+    budgetedNum: data.budgeted,
+    freeNum: data.free,
+    usedPct: clamp(round2(data.usedPct || 0), 0, 999),
+    savingsPct: savPct,
+    hasSavingsTarget: savOv.withTargetSum > 0,
+    netIncomeText: maskMoney(safeEuro(data.netIncome)),
+    budgetedText: maskMoney(safeEuro(data.budgeted)),
+    freeText: maskMoney(safeSigned),
+    savingsDetailText: savOv.withTargetSum > 0
+      ? (showAmounts
+        ? `${safeEuro(savOv.totalSaved)} de ${safeEuro(savOv.withTargetSum)}`
+        : 'Importes ocultos')
+      : (showAmounts
+        ? `${safeEuro(savOv.totalSaved)} ahorrados`
+        : 'Importes ocultos'),
+    isFreePositive: data.free >= 0
+  };
+}
+
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+function renderSummaryShareCanvas(canvas, showAmounts = true, sourceData = null) {
+  const card = buildSummaryCardData(showAmounts, sourceData);
+  const w = 1080;
+  const h = 1350;
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  // Read active theme palette cleanly without exposing private info
+  const styles = getComputedStyle(document.documentElement);
+  const primary = (styles.getPropertyValue('--primary') || '').trim() || '#4F46E5';
+  const secondary = (styles.getPropertyValue('--secondary') || '').trim() || '#059669';
+  const rose = (styles.getPropertyValue('--rose') || '').trim() || '#E11D48';
+  const isDark = document.documentElement.classList.contains('dark');
+
+  const bgTop = isDark ? '#0F172A' : '#EEF2FF';
+  const bgBot = isDark ? '#1E293B' : '#F8FAFC';
+  const surface = isDark ? '#1E293B' : '#FFFFFF';
+  const surfaceAlt = isDark ? '#0F172A' : '#F1F5F9';
+  const textMain = isDark ? '#F8FAFC' : '#0F172A';
+  const textMuted = isDark ? '#94A3B8' : '#64748B';
+  const borderCol = isDark ? '#334155' : '#E2E8F0';
+  const accentFree = card.isFreePositive ? secondary : rose;
+
+  // Background gradient
+  const grad = ctx.createLinearGradient(0, 0, w, h);
+  grad.addColorStop(0, bgTop);
+  grad.addColorStop(1, bgBot);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle decorative glow
+  ctx.save();
+  ctx.globalAlpha = isDark ? 0.18 : 0.12;
+  ctx.fillStyle = primary;
+  ctx.beginPath();
+  ctx.arc(920, 140, 260, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = secondary;
+  ctx.beginPath();
+  ctx.arc(140, 1220, 240, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  const pad = 72;
+  const innerW = w - pad * 2;
+
+  // Header badge + app title
+  drawRoundedRect(ctx, pad, 76, 72, 72, 20);
+  ctx.fillStyle = primary;
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 42px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('€', pad + 36, 114);
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = textMain;
+  ctx.font = '800 38px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.fillText('Resumen del mes', pad + 96, 78);
+
+  ctx.fillStyle = textMuted;
+  ctx.font = '600 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.fillText(`${card.monthLabel} · Presupuesto planeado`, pad + 96, 124);
+
+  // Hero card: Free after budget
+  const heroY = 200;
+  const heroH = 310;
+  drawRoundedRect(ctx, pad, heroY, innerW, heroH, 34);
+  ctx.fillStyle = surface;
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = card.isFreePositive ? borderCol : rose;
+  ctx.stroke();
+
+  ctx.fillStyle = textMuted;
+  ctx.font = '700 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.fillText('LIBRE DESPUÉS DEL PRESUPUESTO', pad + 48, heroY + 48);
+
+  ctx.fillStyle = accentFree;
+  ctx.font = '800 88px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.fillText(card.freeText, pad + 48, heroY + 106);
+
+  const usedLabel = card.netIncomeNum > 0
+    ? `${card.usedPct.toFixed(1).replace('.', ',')}% del cobro asignado`
+    : 'Sin cobro registrado este mes';
+  ctx.fillStyle = textMuted;
+  ctx.font = '600 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.fillText(usedLabel, pad + 48, heroY + 216);
+
+  // Progress bar inside hero
+  const barX = pad + 48;
+  const barY = heroY + 262;
+  const barW = innerW - 96;
+  drawRoundedRect(ctx, barX, barY, barW, 18, 9);
+  ctx.fillStyle = surfaceAlt;
+  ctx.fill();
+  const fillFrac = Math.min(1, Math.max(0, card.usedPct / 100));
+  if (fillFrac > 0) {
+    drawRoundedRect(ctx, barX, barY, Math.max(18, barW * fillFrac), 18, 9);
+    ctx.fillStyle = card.isFreePositive ? primary : rose;
+    ctx.fill();
+  }
+
+  // Two KPI cards: Cobro & Presupuestado
+  const kpiY = heroY + heroH + 38;
+  const kpiGap = 32;
+  const kpiW = (innerW - kpiGap) / 2;
+  const kpiH = 228;
+
+  const drawKpi = (x, title, val, sub, valColor) => {
+    drawRoundedRect(ctx, x, kpiY, kpiW, kpiH, 30);
+    ctx.fillStyle = surface;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = borderCol;
+    ctx.stroke();
+
+    ctx.fillStyle = textMuted;
+    ctx.font = '700 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText(title, x + 38, kpiY + 40);
+
+    ctx.fillStyle = valColor;
+    ctx.font = '800 50px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText(val, x + 38, kpiY + 96);
+
+    ctx.fillStyle = textMuted;
+    ctx.font = '600 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText(sub, x + 38, kpiY + 168);
+  };
+
+  drawKpi(pad, 'COBRO DEL MES', card.netIncomeText, 'Ingreso neto planeado', secondary);
+  drawKpi(pad + kpiW + kpiGap, 'PRESUPUESTADO', card.budgetedText, card.monthLabel, textMain);
+
+  // Savings Progress Card
+  const savY = kpiY + kpiH + 38;
+  const savH = 264;
+  drawRoundedRect(ctx, pad, savY, innerW, savH, 32);
+  ctx.fillStyle = surface;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = borderCol;
+  ctx.stroke();
+
+  ctx.fillStyle = textMuted;
+  ctx.font = '700 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.fillText('PROGRESO DE AHORRO', pad + 48, savY + 44);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = primary;
+  ctx.font = '800 56px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.fillText(card.hasSavingsTarget ? `${card.savingsPct.toFixed(1).replace('.', ',')}%` : '—', w - pad - 48, savY + 38);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = textMain;
+  ctx.font = '700 32px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.fillText(card.savingsDetailText, pad + 48, savY + 118);
+
+  // Savings bar
+  const sBarY = savY + 190;
+  drawRoundedRect(ctx, barX, sBarY, barW, 24, 12);
+  ctx.fillStyle = surfaceAlt;
+  ctx.fill();
+  const sFrac = Math.min(1, Math.max(0, card.savingsPct / 100));
+  if (sFrac > 0) {
+    drawRoundedRect(ctx, barX, sBarY, Math.max(24, barW * sFrac), 24, 12);
+    ctx.fillStyle = secondary;
+    ctx.fill();
+  }
+
+  // Privacy / Footer strip
+  ctx.textAlign = 'center';
+  ctx.fillStyle = textMuted;
+  ctx.font = '600 23px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.fillText(
+    card.showAmounts
+      ? 'Finanzas Personales · Sin nóminas, deudas ni datos personales'
+      : 'Finanzas Personales · Importes ocultos · Sin datos personales',
+    w / 2,
+    h - 118
+  );
+  ctx.font = '500 20px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.fillText('Presupuesto mensual planeado', w / 2, h - 80);
+
+  return card;
+}
+
+function openShareSummaryModal() {
+  const root = document.getElementById('modal-root');
+  let showAmounts = !Boolean(uiPrefs.privacyMode);
+
+  root.innerHTML = `
+    <div class="modal-backdrop" id="sum-share-backdrop">
+      <div class="modal-card share-modal-card" role="dialog" aria-modal="true">
+        <div class="share-modal-head">
+          <div>
+            <div class="modal-title">Compartir resumen</div>
+            <div class="share-modal-sub">Imagen lista para compartir sin nóminas ni datos personales</div>
+          </div>
+          <button class="icon-btn" id="sum-share-close" type="button" aria-label="Cerrar">
+            <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+          </button>
+        </div>
+
+        <div class="pill-row">
+          <button type="button" class="choice-pill ${showAmounts ? 'selected' : ''}" id="sum-opt-show">Mostrar importes</button>
+          <button type="button" class="choice-pill ${!showAmounts ? 'selected' : ''}" id="sum-opt-hide">Ocultar importes</button>
+        </div>
+
+        <div class="summary-share-preview-wrap">
+          <canvas id="summary-share-canvas" class="summary-share-canvas"></canvas>
+        </div>
+
+        <div class="modal-actions share-actions-stack">
+          <button class="btn btn-primary" id="sum-share-send" type="button">Compartir imagen</button>
+          <button class="btn btn-tonal" id="sum-share-download" type="button">Descargar PNG</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const canvas = document.getElementById('summary-share-canvas');
+  const btnShow = document.getElementById('sum-opt-show');
+  const btnHide = document.getElementById('sum-opt-hide');
+  const redraw = () => {
+    renderSummaryShareCanvas(canvas, showAmounts);
+    btnShow.classList.toggle('selected', showAmounts);
+    btnHide.classList.toggle('selected', !showAmounts);
+  };
+  redraw();
+
+  document.getElementById('sum-share-close').onclick = closeModal;
+  document.getElementById('sum-share-backdrop').onclick = e => { if (e.target.id === 'sum-share-backdrop') closeModal(); };
+  btnShow.onclick = () => { showAmounts = true; redraw(); };
+  btnHide.onclick = () => { showAmounts = false; redraw(); };
+
+  const getFileName = () => {
+    const slug = String(computeHomeSummaryData().monthLabel || 'mes').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'mes';
+    return `resumen-${slug}.png`;
+  };
+
+  const toBlob = () => new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+
+  const downloadPng = async () => {
+    const blob = await toBlob();
+    if (!blob) { showToast('No se pudo generar la imagen.'); return; }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = getFileName();
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showToast('Imagen descargada');
+  };
+
+  document.getElementById('sum-share-download').onclick = downloadPng;
+  document.getElementById('sum-share-send').onclick = async () => {
+    const blob = await toBlob();
+    if (!blob) { showToast('No se pudo generar la imagen.'); return; }
+    const file = new File([blob], getFileName(), { type: 'image/png' });
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          title: 'Resumen del mes',
+          text: `Mi resumen de presupuesto planeado (${computeHomeSummaryData().monthLabel}).`,
+          files: [file]
+        });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    await downloadPng();
+  };
+}
+
+// Extract pending invite token immediately so URL bar stays clean
+if (typeof window !== 'undefined') {
+  extractPendingInviteFromUrl();
+}

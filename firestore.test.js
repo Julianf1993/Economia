@@ -1254,6 +1254,373 @@ test("Savings goals: owner and household CRUD allowed with strict validation and
   await assertSucceeds(hhGoalRef.delete());
 });
 
+// =========================================================
+// SHARING, SECURE INVITES & MEMBER ACCESS CONTROL TESTS
+// =========================================================
+const INV_TOKEN_VIEW = "Tok_ViewOnly_1234567890abcdef1234567890ABCD";
+const INV_TOKEN_EDIT = "Tok_EditOnly_1234567890abcdef1234567890EFGH";
+const INV_TOKEN_REVOKED = "Tok_Revoked__1234567890abcdef1234567890IJKL";
+const INV_TOKEN_EXPIRED = "Tok_Expired__1234567890abcdef1234567890MNOP";
+
+function makeMemberDoc(uid, role, sections, inviteToken, now, status = "active") {
+  return {
+    userId: uid,
+    displayName: uid,
+    email: `${uid}@example.com`,
+    role,
+    sections,
+    inviteToken,
+    status,
+    joinedAt: now,
+    updatedAt: now,
+  };
+}
+
+function makeInviteDoc(ownerUid, householdId, role, sections, now, overrides = {}) {
+  return {
+    householdId,
+    ownerUid,
+    ownerLabel: "Alice",
+    role,
+    sections,
+    singleUse: true,
+    maxUses: 1,
+    usedCount: 0,
+    status: "active",
+    lastAcceptedBy: "",
+    expiresAt: new Date(now.getTime() + 48 * 3600 * 1000),
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+test("Protected household invites: expired, revoked, used, and unauthenticated attempts are blocked; outsiders cannot guess householdCode or list invites", async () => {
+  const HH_CODE = "HOGAR-PROT1";
+  const CHARLIE_UID = "charlie_789";
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const charlieDb = testEnv.authenticatedContext(CHARLIE_UID).firestore();
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const now = new Date(Date.now() - 5000);
+  const allSections = { finance: true, payslips: true, debts: true, savings: true, loans: true };
+  const viewSections = { finance: true, payslips: false, debts: false, savings: true, loans: false };
+
+  // Alice creates protected household meta + owner member atomically
+  const initBatch = aliceDb.batch();
+  initBatch.set(aliceDb.collection("households").doc(HH_CODE).collection("meta").doc("config"), {
+    ownerUid: ALICE_UID,
+    ownerLabel: "Alice",
+    createdAt: now,
+    updatedAt: now,
+  });
+  initBatch.set(
+    aliceDb.collection("households").doc(HH_CODE).collection("members").doc(ALICE_UID),
+    makeMemberDoc(ALICE_UID, "owner", allSections, "", now)
+  );
+  await assertSucceeds(initBatch.commit());
+
+  // Alice creates finance config and private payslip inside protected household
+  await assertSucceeds(
+    aliceDb.collection("households").doc(HH_CODE).collection("financeConfigs").doc("current").set(validConfigPayload(ALICE_UID, now))
+  );
+
+  // Outsider Charlie sets householdCode in his OWN profile/settings trying to bypass invite -> STILL DENIED!
+  await assertSucceeds(
+    charlieDb.collection("users").doc(CHARLIE_UID).collection("profile").doc("settings").set({
+      userId: CHARLIE_UID,
+      householdCode: HH_CODE,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(
+    charlieDb.collection("households").doc(HH_CODE).collection("financeConfigs").doc("current").get()
+  );
+  await assertFails(
+    charlieDb.collection("households").doc(HH_CODE).collection("meta").doc("config").get()
+  );
+
+  // Alice creates valid invite, revoked invite, and pre-seeds expired invite
+  await assertSucceeds(
+    aliceDb.collection("householdInvites").doc(INV_TOKEN_VIEW).set(
+      makeInviteDoc(ALICE_UID, HH_CODE, "viewer", viewSections, now)
+    )
+  );
+  await assertSucceeds(
+    aliceDb.collection("householdInvites").doc(INV_TOKEN_REVOKED).set(
+      makeInviteDoc(ALICE_UID, HH_CODE, "viewer", viewSections, now)
+    )
+  );
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("householdInvites").doc(INV_TOKEN_EXPIRED).set(
+      makeInviteDoc(ALICE_UID, HH_CODE, "viewer", viewSections, now, {
+        expiresAt: new Date(Date.now() - 60000),
+      })
+    );
+  });
+
+  // Unauthenticated cannot read invite
+  await assertFails(unauthDb.collection("householdInvites").doc(INV_TOKEN_VIEW).get());
+
+  // Outsider cannot list invites (only owner can list own invites)
+  await assertFails(bobDb.collection("householdInvites").get());
+  await assertSucceeds(aliceDb.collection("householdInvites").where("ownerUid", "==", ALICE_UID).get());
+
+  // Non-owner cannot revoke Alice's invite
+  await assertFails(
+    bobDb.collection("householdInvites").doc(INV_TOKEN_REVOKED).update({
+      status: "revoked",
+      updatedAt: now,
+    })
+  );
+
+  // Owner revokes invite
+  await assertSucceeds(
+    aliceDb.collection("householdInvites").doc(INV_TOKEN_REVOKED).update({
+      status: "revoked",
+      updatedAt: now,
+    })
+  );
+
+  // Revoked and expired invites cannot even be read by non-owners
+  await assertFails(bobDb.collection("householdInvites").doc(INV_TOKEN_REVOKED).get());
+  await assertFails(bobDb.collection("householdInvites").doc(INV_TOKEN_EXPIRED).get());
+
+  // Revoked invite cannot create member
+  const badRevokedBatch = bobDb.batch();
+  badRevokedBatch.update(bobDb.collection("householdInvites").doc(INV_TOKEN_REVOKED), {
+    usedCount: 1,
+    status: "used",
+    lastAcceptedBy: BOB_UID,
+    updatedAt: now,
+  });
+  badRevokedBatch.set(
+    bobDb.collection("households").doc(HH_CODE).collection("members").doc(BOB_UID),
+    makeMemberDoc(BOB_UID, "viewer", viewSections, INV_TOKEN_REVOKED, now)
+  );
+  await assertFails(badRevokedBatch.commit());
+
+  // Expired invite cannot create member
+  const badExpiredBatch = bobDb.batch();
+  badExpiredBatch.update(bobDb.collection("householdInvites").doc(INV_TOKEN_EXPIRED), {
+    usedCount: 1,
+    status: "used",
+    lastAcceptedBy: BOB_UID,
+    updatedAt: now,
+  });
+  badExpiredBatch.set(
+    bobDb.collection("households").doc(HH_CODE).collection("members").doc(BOB_UID),
+    makeMemberDoc(BOB_UID, "viewer", viewSections, INV_TOKEN_EXPIRED, now)
+  );
+  await assertFails(badExpiredBatch.commit());
+
+  // Redeeming valid invite WITHOUT updating invite doc is blocked
+  await assertFails(
+    bobDb.collection("households").doc(HH_CODE).collection("members").doc(BOB_UID).set(
+      makeMemberDoc(BOB_UID, "viewer", viewSections, INV_TOKEN_VIEW, now)
+    )
+  );
+
+  // Redeeming valid invite WITH privilege escalation (viewer -> editor) is blocked
+  const escRoleBatch = bobDb.batch();
+  escRoleBatch.update(bobDb.collection("householdInvites").doc(INV_TOKEN_VIEW), {
+    usedCount: 1,
+    status: "used",
+    lastAcceptedBy: BOB_UID,
+    updatedAt: now,
+  });
+  escRoleBatch.set(
+    bobDb.collection("households").doc(HH_CODE).collection("members").doc(BOB_UID),
+    makeMemberDoc(BOB_UID, "editor", viewSections, INV_TOKEN_VIEW, now)
+  );
+  await assertFails(escRoleBatch.commit());
+
+  // Redeeming valid invite WITH extra section (payslips: true) is blocked
+  const escSecBatch = bobDb.batch();
+  escSecBatch.update(bobDb.collection("householdInvites").doc(INV_TOKEN_VIEW), {
+    usedCount: 1,
+    status: "used",
+    lastAcceptedBy: BOB_UID,
+    updatedAt: now,
+  });
+  escSecBatch.set(
+    bobDb.collection("households").doc(HH_CODE).collection("members").doc(BOB_UID),
+    makeMemberDoc(BOB_UID, "viewer", allSections, INV_TOKEN_VIEW, now)
+  );
+  await assertFails(escSecBatch.commit());
+
+  // Valid atomic acceptance by Bob succeeds
+  const okBatch = bobDb.batch();
+  okBatch.update(bobDb.collection("householdInvites").doc(INV_TOKEN_VIEW), {
+    usedCount: 1,
+    status: "used",
+    lastAcceptedBy: BOB_UID,
+    updatedAt: now,
+  });
+  okBatch.set(
+    bobDb.collection("households").doc(HH_CODE).collection("members").doc(BOB_UID),
+    makeMemberDoc(BOB_UID, "viewer", viewSections, INV_TOKEN_VIEW, now)
+  );
+  await assertSucceeds(okBatch.commit());
+
+  // Already-used single-use invite cannot be reused by Charlie
+  const reuseBatch = charlieDb.batch();
+  reuseBatch.update(charlieDb.collection("householdInvites").doc(INV_TOKEN_VIEW), {
+    usedCount: 2,
+    status: "used",
+    lastAcceptedBy: CHARLIE_UID,
+    updatedAt: now,
+  });
+  reuseBatch.set(
+    charlieDb.collection("households").doc(HH_CODE).collection("members").doc(CHARLIE_UID),
+    makeMemberDoc(CHARLIE_UID, "viewer", viewSections, INV_TOKEN_VIEW, now)
+  );
+  await assertFails(reuseBatch.commit());
+});
+
+test("Invite role & section enforcement + immediate access revocation", async () => {
+  const HH_CODE = "HOGAR-ROLE1";
+  const CHARLIE_UID = "charlie_789";
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const charlieDb = testEnv.authenticatedContext(CHARLIE_UID).firestore();
+  const now = new Date(Date.now() - 5000);
+
+  const allSections = { finance: true, payslips: true, debts: true, savings: true, loans: true };
+  const viewerSections = { finance: true, payslips: false, debts: false, savings: true, loans: false };
+  const editorSections = { finance: true, payslips: false, debts: true, savings: false, loans: false };
+
+  // Setup protected household & owner docs
+  const initBatch = aliceDb.batch();
+  initBatch.set(aliceDb.collection("households").doc(HH_CODE).collection("meta").doc("config"), {
+    ownerUid: ALICE_UID,
+    ownerLabel: "Alice",
+    createdAt: now,
+    updatedAt: now,
+  });
+  initBatch.set(
+    aliceDb.collection("households").doc(HH_CODE).collection("members").doc(ALICE_UID),
+    makeMemberDoc(ALICE_UID, "owner", allSections, "", now)
+  );
+  await assertSucceeds(initBatch.commit());
+
+  await assertSucceeds(
+    aliceDb.collection("households").doc(HH_CODE).collection("financeConfigs").doc("current").set(validConfigPayload(ALICE_UID, now))
+  );
+  await assertSucceeds(
+    aliceDb.collection("households").doc(HH_CODE).collection("payslips").doc("p_priv").set({
+      userId: ALICE_UID,
+      fileName: "nomina_alice.pdf",
+      periodLabel: "Mayo 2026",
+      grossSalary: 3000,
+      irpfRateApplied: 18,
+      irpfWithheldAmount: 540,
+      socialSecurityAmount: 190,
+      netSalary: 2270,
+      payPeriodsPerYear: 12,
+      notes: "Privada",
+      createdAt: now,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("households").doc(HH_CODE).collection("debts").doc("d_shared").set({
+      userId: ALICE_UID,
+      name: "Préstamo hogar",
+      remainingAmount: 1000,
+      originalAmount: 2000,
+      reductionAmount: 100,
+      frequency: "monthly",
+      payDay: 5,
+      lastAppliedMonth: "2026-12",
+      notes: "",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Create viewer invite for Bob and editor invite for Charlie
+  await assertSucceeds(
+    aliceDb.collection("householdInvites").doc(INV_TOKEN_VIEW).set(
+      makeInviteDoc(ALICE_UID, HH_CODE, "viewer", viewerSections, now)
+    )
+  );
+  await assertSucceeds(
+    aliceDb.collection("householdInvites").doc(INV_TOKEN_EDIT).set(
+      makeInviteDoc(ALICE_UID, HH_CODE, "editor", editorSections, now)
+    )
+  );
+
+  // Bob accepts viewer invite
+  const bobJoin = bobDb.batch();
+  bobJoin.update(bobDb.collection("householdInvites").doc(INV_TOKEN_VIEW), {
+    usedCount: 1, status: "used", lastAcceptedBy: BOB_UID, updatedAt: now,
+  });
+  bobJoin.set(
+    bobDb.collection("households").doc(HH_CODE).collection("members").doc(BOB_UID),
+    makeMemberDoc(BOB_UID, "viewer", viewerSections, INV_TOKEN_VIEW, now)
+  );
+  await assertSucceeds(bobJoin.commit());
+
+  // Bob (viewer) CAN read financeConfigs/current, CANNOT write it, CANNOT read payslips or debts
+  await assertSucceeds(bobDb.collection("households").doc(HH_CODE).collection("financeConfigs").doc("current").get());
+  await assertFails(
+    bobDb.collection("households").doc(HH_CODE).collection("financeConfigs").doc("current").update({
+      incomeMode: "solo",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertFails(bobDb.collection("households").doc(HH_CODE).collection("payslips").get());
+  await assertFails(bobDb.collection("households").doc(HH_CODE).collection("debts").get());
+
+  // Bob cannot list other members or self-promote to editor
+  await assertFails(bobDb.collection("households").doc(HH_CODE).collection("members").get());
+  await assertFails(
+    bobDb.collection("households").doc(HH_CODE).collection("members").doc(BOB_UID).update({
+      role: "editor",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Charlie accepts editor invite (finance + debts only, NO payslips)
+  const charlieJoin = charlieDb.batch();
+  charlieJoin.update(charlieDb.collection("householdInvites").doc(INV_TOKEN_EDIT), {
+    usedCount: 1, status: "used", lastAcceptedBy: CHARLIE_UID, updatedAt: now,
+  });
+  charlieJoin.set(
+    charlieDb.collection("households").doc(HH_CODE).collection("members").doc(CHARLIE_UID),
+    makeMemberDoc(CHARLIE_UID, "editor", editorSections, INV_TOKEN_EDIT, now)
+  );
+  await assertSucceeds(charlieJoin.commit());
+
+  // Charlie CAN read/update finance and debts, CANNOT read payslips
+  await assertSucceeds(
+    charlieDb.collection("households").doc(HH_CODE).collection("debts").doc("d_shared").update({
+      remainingAmount: 900,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertFails(charlieDb.collection("households").doc(HH_CODE).collection("payslips").get());
+
+  // Alice removes Charlie's access (status = 'revoked')
+  await assertSucceeds(
+    aliceDb.collection("households").doc(HH_CODE).collection("members").doc(CHARLIE_UID).update({
+      status: "revoked",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Charlie is IMMEDIATELY blocked from reading or writing even though he was an editor
+  await assertFails(charlieDb.collection("households").doc(HH_CODE).collection("financeConfigs").doc("current").get());
+  await assertFails(
+    charlieDb.collection("households").doc(HH_CODE).collection("debts").doc("d_shared").update({
+      remainingAmount: 500,
+      updatedAt: new Date(Date.now() - 100),
+    })
+  );
+});
+
+
 
 
 

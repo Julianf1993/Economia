@@ -1418,8 +1418,11 @@ function renderAuthAndSyncUI() {
     }
 
     if (subtitle) {
+      const viewerTag = (isShared && cloudState.householdMetaExists && cloudState.householdOwnerUid !== cloudState.user.uid && cloudState.householdRole === 'viewer')
+        ? ' · Solo ver'
+        : '';
       subtitle.textContent = isShared
-        ? `Espacio Compartido · ${cloudState.householdCode} (${sharedCount}/${SHAREABLE_SECTIONS.length})`
+        ? `Espacio Compartido · ${cloudState.householdCode} (${sharedCount}/${SHAREABLE_SECTIONS.length})${viewerTag}`
         : `Sincronizado con tu cuenta Google`;
     }
 
@@ -1463,6 +1466,54 @@ async function saveUserHouseholdCode(newCode, sharedSections = null) {
   const nextShared = sharedSections !== null
     ? normalizeSharedSections(sharedSections)
     : normalizeSharedSections(cloudState.sharedSections);
+
+  // Protect existing households and automatically secure newly created ones
+  if (cleanCode && cleanCode !== cloudState.householdCode) {
+    const metaRef = fns.doc(fb.db, 'households', cleanCode, 'meta', 'config');
+    try {
+      const metaSnap = await fns.getDoc(metaRef);
+      if (metaSnap.exists()) {
+        const meta = metaSnap.data() || {};
+        if (meta.ownerUid !== userId) {
+          const memberRef = fns.doc(fb.db, 'households', cleanCode, 'members', userId);
+          const memberSnap = await fns.getDoc(memberRef);
+          if (!memberSnap.exists() || memberSnap.data()?.status !== 'active') {
+            throw new Error('Este espacio compartido está protegido. Pide un enlace de invitación o código QR al titular.');
+          }
+        }
+      } else {
+        const batch = fns.writeBatch(fb.db);
+        const ownerLabel = typeof getOwnerDisplayLabel === 'function' ? getOwnerDisplayLabel(cloudState.user) : 'Titular';
+        batch.set(metaRef, {
+          ownerUid: userId,
+          ownerLabel,
+          createdAt: fns.serverTimestamp(),
+          updatedAt: fns.serverTimestamp()
+        });
+        batch.set(fns.doc(fb.db, 'households', cleanCode, 'members', userId), {
+          userId,
+          displayName: ownerLabel,
+          email: String(cloudState.user.email || '').slice(0, 120),
+          role: 'owner',
+          sections: defaultSharedSections(),
+          inviteToken: '',
+          status: 'active',
+          joinedAt: fns.serverTimestamp(),
+          updatedAt: fns.serverTimestamp()
+        });
+        await batch.commit();
+        cloudState.householdMetaExists = true;
+        cloudState.householdOwnerUid = userId;
+        cloudState.householdRole = 'owner';
+      }
+    } catch (err) {
+      if (err?.code === 'permission-denied') {
+        throw new Error('Este espacio compartido está protegido. Necesitas aceptar un enlace de invitación o código QR para entrar.');
+      }
+      throw err;
+    }
+  }
+
   const settingsRef = fns.doc(fb.db, 'users', userId, 'profile', 'settings');
   const snap = await fns.getDoc(settingsRef);
   if (!snap.exists()) {
@@ -1546,14 +1597,24 @@ function openHouseholdModal() {
           ${activeCode ? `<button class="btn btn-tonal" id="btn-copy-household" type="button" style="min-height:48px;padding:0.35rem 0.75rem;font-size:0.76rem">Copiar código</button>` : ''}
         </div>
 
+        ${activeCode && (typeof isCurrentUserHouseholdOwner !== 'function' || isCurrentUserHouseholdOwner()) ? `
+          <button class="btn btn-primary btn-block" id="btn-open-invite-modal" type="button" style="min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px">
+            <svg class="ico" style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3M14 20h6"/></svg>
+            <span>Invitar con enlace y QR</span>
+          </button>
+        ` : ''}
+
+        ${activeCode ? `<div id="hh-access-panel"></div>` : ''}
+
+        ${(!activeCode || typeof isCurrentUserHouseholdOwner !== 'function' || isCurrentUserHouseholdOwner()) ? `
         <div class="field-group">
-          <label class="field-label" style="color:var(--text-main)">Código de Hogar (para crear o unirse)</label>
+          <label class="field-label" style="color:var(--text-main)">Código de Hogar (para crear un espacio)</label>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <input class="input" id="household-code-input" type="text" maxlength="32" placeholder="Ej: HOGAR-7K4M" value="${esc(activeCode)}" style="flex:1;min-width:170px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase" />
             <button class="btn btn-tonal" id="btn-gen-household" type="button" style="min-height:48px">Generar código</button>
           </div>
           <div style="font-size:0.76rem;color:var(--text-muted);line-height:1.4">
-            Comparte este código con tu pareja o familiar. Solo las secciones que marques abajo se compartirán bajo <code>households/CÓDIGO</code>.
+            Para invitar a otra persona de forma segura, usa <strong>Invitar con enlace y QR</strong>. Solo las secciones marcadas abajo se compartirán bajo <code>households/CÓDIGO</code>.
           </div>
         </div>
 
@@ -1575,6 +1636,7 @@ function openHouseholdModal() {
             <strong>Siempre privados (no se comparten):</strong> Calendario, apariencia y preferencias, clave API de Gemini, borrador del Simulador de salario y tablas de IRPF locales.
           </div>
         </div>
+        ` : ''}
 
         <div id="household-modal-err" class="alert-box alert-error hidden"></div>
 
@@ -1601,11 +1663,16 @@ function openHouseholdModal() {
     errBox.classList.remove('hidden');
   };
 
+  const isOwnerView = !activeCode || typeof isCurrentUserHouseholdOwner !== 'function' || isCurrentUserHouseholdOwner();
   const getPrimaryLabel = () => {
     if (!activeCode) return 'Activar Hogar';
-    const typed = normalizeHouseholdCode(codeInput.value);
+    const typed = codeInput ? normalizeHouseholdCode(codeInput.value) : activeCode;
     return (typed && typed !== activeCode) ? 'Cambiar / Activar' : 'Guardar cambios';
   };
+
+  if (activateBtn && !isOwnerView) {
+    activateBtn.classList.add('hidden');
+  }
 
   const syncShareUi = () => {
     const n = countSharedSections(draftShared);
@@ -1621,7 +1688,7 @@ function openHouseholdModal() {
       row.style.borderColor = on ? 'color-mix(in srgb, var(--primary) 45%, var(--border))' : 'var(--border)';
       row.style.background = on ? 'color-mix(in srgb, var(--primary) 7%, var(--bg-card))' : 'var(--bg-subtle)';
     });
-    activateBtn.textContent = getPrimaryLabel();
+    if (activateBtn && isOwnerView) activateBtn.textContent = getPrimaryLabel();
   };
 
   syncShareUi();
@@ -1630,11 +1697,24 @@ function openHouseholdModal() {
   document.getElementById('m-close-x').onclick = closeModal;
   document.getElementById('m-backdrop').onclick = e => { if (e.target.id === 'm-backdrop') closeModal(); };
 
-  codeInput.oninput = e => {
-    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-    errBox.classList.add('hidden');
-    activateBtn.textContent = getPrimaryLabel();
-  };
+  const inviteModalBtn = document.getElementById('btn-open-invite-modal');
+  if (inviteModalBtn) {
+    inviteModalBtn.onclick = () => {
+      if (typeof openCreateInviteModal === 'function') openCreateInviteModal();
+    };
+  }
+
+  if (activeCode && typeof hydrateHouseholdAccessPanel === 'function') {
+    hydrateHouseholdAccessPanel(activeCode);
+  }
+
+  if (codeInput) {
+    codeInput.oninput = e => {
+      e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      errBox.classList.add('hidden');
+      if (activateBtn) activateBtn.textContent = getPrimaryLabel();
+    };
+  }
 
   document.querySelectorAll('.hh-section-cb').forEach(cb => {
     cb.onchange = () => {
@@ -1644,23 +1724,32 @@ function openHouseholdModal() {
     };
   });
 
-  document.getElementById('btn-hh-share-all').onclick = () => {
-    SHAREABLE_SECTIONS.forEach(sec => { draftShared[sec.key] = true; });
-    errBox.classList.add('hidden');
-    syncShareUi();
-  };
+  const shareAllBtn = document.getElementById('btn-hh-share-all');
+  if (shareAllBtn) {
+    shareAllBtn.onclick = () => {
+      SHAREABLE_SECTIONS.forEach(sec => { draftShared[sec.key] = true; });
+      errBox.classList.add('hidden');
+      syncShareUi();
+    };
+  }
 
-  document.getElementById('btn-hh-share-none').onclick = () => {
-    SHAREABLE_SECTIONS.forEach(sec => { draftShared[sec.key] = false; });
-    errBox.classList.add('hidden');
-    syncShareUi();
-  };
+  const shareNoneBtn = document.getElementById('btn-hh-share-none');
+  if (shareNoneBtn) {
+    shareNoneBtn.onclick = () => {
+      SHAREABLE_SECTIONS.forEach(sec => { draftShared[sec.key] = false; });
+      errBox.classList.add('hidden');
+      syncShareUi();
+    };
+  }
 
-  document.getElementById('btn-gen-household').onclick = () => {
-    codeInput.value = generateHouseholdCode();
-    errBox.classList.add('hidden');
-    activateBtn.textContent = getPrimaryLabel();
-  };
+  const genBtn = document.getElementById('btn-gen-household');
+  if (genBtn && codeInput) {
+    genBtn.onclick = () => {
+      codeInput.value = generateHouseholdCode();
+      errBox.classList.add('hidden');
+      if (activateBtn) activateBtn.textContent = getPrimaryLabel();
+    };
+  }
 
   const copyBtn = document.getElementById('btn-copy-household');
   if (copyBtn) {
@@ -1674,38 +1763,40 @@ function openHouseholdModal() {
     };
   }
 
-  activateBtn.onclick = async () => {
-    const code = normalizeHouseholdCode(codeInput.value);
-    if (!isValidHouseholdCode(code)) {
-      showModalErr('Introduce un código válido de entre 4 y 32 caracteres (letras, números o guiones).');
-      return;
-    }
-    const nextShared = normalizeSharedSections(draftShared);
-    const hasSharedChanged = getSharedSectionsSignature(nextShared) !== initialSig;
-    const sharedCount = countSharedSections(nextShared);
-
-    if (code === activeCode && !hasSharedChanged) {
-      closeModal();
-      showToast(`Sin cambios en el hogar ${code}`);
-      return;
-    }
-    activateBtn.disabled = true;
-    activateBtn.textContent = code === activeCode ? 'Guardando...' : 'Conectando...';
-    try {
-      cloudState.pendingTransitionMode = (code === activeCode) ? 'update_shared_sections' : 'switch_to_household';
-      await saveUserHouseholdCode(code, nextShared);
-      closeModal();
-      if (code === activeCode) {
-        showToast(`Preferencias guardadas · ${sharedCount} de ${SHAREABLE_SECTIONS.length} compartidas`);
-      } else {
-        showToast(`Espacio Compartido ${code} activado (${sharedCount}/${SHAREABLE_SECTIONS.length} compartidas)`);
+  if (activateBtn && isOwnerView && codeInput) {
+    activateBtn.onclick = async () => {
+      const code = normalizeHouseholdCode(codeInput.value);
+      if (!isValidHouseholdCode(code)) {
+        showModalErr('Introduce un código válido de entre 4 y 32 caracteres (letras, números o guiones).');
+        return;
       }
-    } catch (err) {
-      activateBtn.disabled = false;
-      activateBtn.textContent = getPrimaryLabel();
-      showModalErr(err?.message || 'No se pudo guardar la configuración del hogar.');
-    }
-  };
+      const nextShared = normalizeSharedSections(draftShared);
+      const hasSharedChanged = getSharedSectionsSignature(nextShared) !== initialSig;
+      const sharedCount = countSharedSections(nextShared);
+
+      if (code === activeCode && !hasSharedChanged) {
+        closeModal();
+        showToast(`Sin cambios en el hogar ${code}`);
+        return;
+      }
+      activateBtn.disabled = true;
+      activateBtn.textContent = code === activeCode ? 'Guardando...' : 'Conectando...';
+      try {
+        cloudState.pendingTransitionMode = (code === activeCode) ? 'update_shared_sections' : 'switch_to_household';
+        await saveUserHouseholdCode(code, nextShared);
+        closeModal();
+        if (code === activeCode) {
+          showToast(`Preferencias guardadas · ${sharedCount} de ${SHAREABLE_SECTIONS.length} compartidas`);
+        } else {
+          showToast(`Espacio Compartido ${code} activado (${sharedCount}/${SHAREABLE_SECTIONS.length} compartidas)`);
+        }
+      } catch (err) {
+        activateBtn.disabled = false;
+        activateBtn.textContent = getPrimaryLabel();
+        showModalErr(err?.message || 'No se pudo guardar la configuración del hogar.');
+      }
+    };
+  }
 
   const leaveBtn = document.getElementById('btn-leave-household');
   if (leaveBtn) {
@@ -1728,6 +1819,9 @@ function openHouseholdModal() {
 
 async function saveConfigToCloud(configId, state, scopeOverride = null, targetRev = null, sharedOverride = null) {
   if (!fb.ready || !cloudState.user || !fb.db) return false;
+  if (scopeOverride === null && typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance')) {
+    return false;
+  }
   const userId = cloudState.user.uid;
   const fns = fb.fns;
   const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
@@ -1894,6 +1988,7 @@ function buildPayslipMutablePayload(record) {
 
 async function savePayslipToCloud(record, scopeOverride = null, sharedOverride = null) {
   if (!cloudState.user || !record) return false;
+  if (scopeOverride === null && typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('payslips')) return false;
   const userId = cloudState.user.uid;
   const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
   const safeId = String(record.id || uid('pay')).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120) || `pay_${Date.now()}`;
@@ -1962,6 +2057,7 @@ async function savePayslipToCloud(record, scopeOverride = null, sharedOverride =
 
 async function deletePayslipFromCloud(payslipId, scopeOverride = null, sharedOverride = null) {
   if (!cloudState.user || !payslipId) return false;
+  if (scopeOverride === null && typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('payslips')) return false;
   clearTimeout(payslipCloudTimers[payslipId]);
   delete payslipCloudTimers[payslipId];
   delete payslipCloudMeta[payslipId];
@@ -2013,6 +2109,7 @@ function buildDebtMutablePayload(debt) {
 
 async function saveDebtToCloud(debt, scopeOverride = null, sharedOverride = null) {
   if (!cloudState.user || !debt) return false;
+  if (scopeOverride === null && typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('debts')) return false;
   const userId = cloudState.user.uid;
   const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
   const safeId = String(debt.id || uid('debt')).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120) || `debt_${Date.now()}`;
@@ -2100,6 +2197,7 @@ function scheduleDebtCloudSave(debt, immediate = false) {
 
 async function deleteDebtFromCloud(debtId, scopeOverride = null, sharedOverride = null) {
   if (!cloudState.user || !debtId) return false;
+  if (scopeOverride === null && typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('debts')) return false;
   clearTimeout(debtCloudTimers[debtId]);
   delete debtCloudTimers[debtId];
   delete debtCloudMeta[debtId];
@@ -2172,6 +2270,7 @@ function buildSavingsGoalMutablePayload(goal) {
 
 async function saveSavingsGoalToCloud(goal, scopeOverride = null, sharedOverride = null) {
   if (!cloudState.user || !goal) return false;
+  if (scopeOverride === null && typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('savings')) return false;
   const userId = cloudState.user.uid;
   const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
   const safeId = String(goal.id || uid('sav')).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120) || `sav_${Date.now()}`;
@@ -2259,6 +2358,7 @@ function scheduleSavingsCloudSave(goal, immediate = false) {
 
 async function deleteSavingsGoalFromCloud(goalId, scopeOverride = null, sharedOverride = null) {
   if (!cloudState.user || !goalId) return false;
+  if (scopeOverride === null && typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('savings')) return false;
   clearTimeout(savingsCloudTimers[goalId]);
   delete savingsCloudTimers[goalId];
   delete savingsCloudMeta[goalId];
@@ -2329,6 +2429,7 @@ function buildLoanSimulationMutablePayload(sim) {
 
 async function saveLoanSimulationToCloud(sim, scopeOverride = null, sharedOverride = null) {
   if (!cloudState.user || !sim) return false;
+  if (scopeOverride === null && typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('loans')) return false;
   const mutable = buildLoanSimulationMutablePayload(sim);
   if (!mutable) return false;
   const userId = cloudState.user.uid;
@@ -2396,6 +2497,7 @@ async function saveLoanSimulationToCloud(sim, scopeOverride = null, sharedOverri
 
 async function deleteLoanSimulationFromCloud(loanId, scopeOverride = null, sharedOverride = null) {
   if (!cloudState.user || !loanId) return false;
+  if (scopeOverride === null && typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('loans')) return false;
   delete loanCloudMeta[loanId];
   const userId = cloudState.user.uid;
   const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
@@ -2549,6 +2651,50 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
   const loansSegs = getSectionScopeSegments(userId, householdCode, 'loans', activeShared);
   const savingsSegs = getSectionScopeSegments(userId, householdCode, 'savings', activeShared);
   const isInHousehold = key => Boolean(householdCode && isValidHouseholdCode(householdCode) && activeShared[key]);
+
+  // Watch household metadata & current user's membership doc for live role/revocation updates
+  if (householdCode && isValidHouseholdCode(householdCode)) {
+    const metaRef = fns.doc(fb.db, 'households', householdCode, 'meta', 'config');
+    cloudUnsubs.push(fns.onSnapshot(metaRef, metaSnap => {
+      if (gen !== scopeAttachGen) return;
+      if (metaSnap.exists()) {
+        const md = metaSnap.data() || {};
+        cloudState.householdMetaExists = true;
+        cloudState.householdOwnerUid = md.ownerUid || '';
+        if (md.ownerUid === userId) {
+          cloudState.householdRole = 'owner';
+        }
+      } else {
+        cloudState.householdMetaExists = false;
+        cloudState.householdOwnerUid = '';
+        cloudState.householdRole = 'owner';
+      }
+      renderAuthAndSyncUI();
+    }, () => {}));
+
+    const myMemberRef = fns.doc(fb.db, 'households', householdCode, 'members', userId);
+    cloudUnsubs.push(fns.onSnapshot(myMemberRef, memSnap => {
+      if (gen !== scopeAttachGen) return;
+      if (!memSnap.exists()) return;
+      const md = memSnap.data() || {};
+      if (md.status === 'revoked') {
+        showToast('Tu acceso al espacio compartido fue quitado. Volviste al modo individual.');
+        cloudState.pendingTransitionMode = 'switch_to_individual';
+        saveUserHouseholdCode('', defaultSharedSections()).catch(() => {});
+        return;
+      }
+      if (md.role === 'owner' || md.role === 'editor' || md.role === 'viewer') {
+        cloudState.householdRole = md.role;
+      }
+      renderAuthAndSyncUI();
+      if (uiPrefs.activeTab === 'RESUMEN') renderResumenTab();
+    }, () => {}));
+  } else {
+    cloudState.householdMetaExists = false;
+    cloudState.householdOwnerUid = '';
+    cloudState.householdRole = 'owner';
+  }
+
   const seedPayslipsSnapshot = [...payslips];
   const seedDebtsSnapshot = debts.map(d => ({ ...d }));
   const seedSavingsSnapshot = savingsGoals.map(g => ({ ...g }));
@@ -3103,6 +3249,9 @@ async function initFirebaseCloud() {
           currentExists: false,
           baseExists: false,
           householdCode: '',
+          householdMetaExists: false,
+          householdOwnerUid: '',
+          householdRole: 'owner',
           sharedSections: defaultSharedSections(),
           profileLoaded: false,
           activeScope: null,
@@ -3112,6 +3261,9 @@ async function initFirebaseCloud() {
         renderAuthAndSyncUI();
         enterAppSession('google');
         attachCloudListeners(user);
+        if (typeof processPendingInviteIfReady === 'function') {
+          setTimeout(() => processPendingInviteIfReady(), 350);
+        }
       } else {
         setAuthHint(false);
         clearCloudListeners();
@@ -3124,6 +3276,9 @@ async function initFirebaseCloud() {
           currentExists: false,
           baseExists: false,
           householdCode: '',
+          householdMetaExists: false,
+          householdOwnerUid: '',
+          householdRole: 'owner',
           sharedSections: defaultSharedSections(),
           profileLoaded: false,
           activeScope: null,

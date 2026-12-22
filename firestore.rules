@@ -30,11 +30,83 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isValidInviteToken(token) {
+      return token is string && token.size() >= 24 && token.size() <= 64 && token.matches('^[A-Za-z0-9_\\-]+$');
+    }
+
     function isHouseholdMember(householdId) {
       return isSignedIn() &&
              isValidHouseholdCode(householdId) &&
              exists(/databases/$(database)/documents/users/$(request.auth.uid)/profile/settings) &&
              get(/databases/$(database)/documents/users/$(request.auth.uid)/profile/settings).data.householdCode == householdId;
+    }
+
+    function hasHouseholdMeta(householdId) {
+      return exists(/databases/$(database)/documents/households/$(householdId)/meta/config);
+    }
+
+    function isHouseholdOwner(householdId) {
+      return isSignedIn() &&
+             isValidHouseholdCode(householdId) &&
+             hasHouseholdMeta(householdId) &&
+             get(/databases/$(database)/documents/households/$(householdId)/meta/config).data.ownerUid == request.auth.uid;
+    }
+
+    function isHouseholdOwnerAfter(householdId) {
+      return isSignedIn() &&
+             isValidHouseholdCode(householdId) &&
+             existsAfter(/databases/$(database)/documents/households/$(householdId)/meta/config) &&
+             getAfter(/databases/$(database)/documents/households/$(householdId)/meta/config).data.ownerUid == request.auth.uid;
+    }
+
+    function isActiveMemberAllowed(householdId, sectionKey, needWrite) {
+      let m = get(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid)).data;
+      return m.status == 'active' &&
+             m.sections[sectionKey] == true &&
+             (!needWrite || m.role in ['owner', 'editor']);
+    }
+
+    function canAccessHouseholdSection(householdId, sectionKey, needWrite) {
+      return isSignedIn() &&
+             isValidHouseholdCode(householdId) && (
+               hasHouseholdMeta(householdId)
+                 ? (
+                     get(/databases/$(database)/documents/households/$(householdId)/meta/config).data.ownerUid == request.auth.uid ||
+                     (
+                       exists(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid)) &&
+                       isActiveMemberAllowed(householdId, sectionKey, needWrite)
+                     )
+                   )
+                 : isHouseholdMember(householdId)
+             );
+    }
+
+    function isValidInviteForRedeem(inv, householdId, req) {
+      return inv.householdId == householdId &&
+             inv.status == 'active' &&
+             inv.expiresAt > request.time &&
+             inv.usedCount < inv.maxUses &&
+             req.role == inv.role &&
+             req.sections == inv.sections;
+    }
+
+    function isValidInviteAfterRedeem(token, inv) {
+      let invAfter = getAfter(/databases/$(database)/documents/householdInvites/$(token)).data;
+      return invAfter.usedCount == inv.usedCount + 1 &&
+             invAfter.lastAcceptedBy == request.auth.uid &&
+             invAfter.status == ((inv.singleUse || inv.usedCount + 1 >= inv.maxUses) ? 'used' : 'active');
+    }
+
+    function canRedeemMemberCreate(householdId, memberUid) {
+      let req = incoming();
+      let inv = get(/databases/$(database)/documents/householdInvites/$(req.inviteToken)).data;
+      return isOwner(memberUid) &&
+             req.role in ['viewer', 'editor'] &&
+             req.status == 'active' &&
+             isValidInviteToken(req.inviteToken) &&
+             exists(/databases/$(database)/documents/householdInvites/$(req.inviteToken)) &&
+             isValidInviteForRedeem(inv, householdId, req) &&
+             isValidInviteAfterRedeem(req.inviteToken, inv);
     }
 
     function isValidSharedSections(m) {
@@ -512,9 +584,171 @@ service cloud.firestore {
       allow delete: if isOwner(userId) && isValidId(goalId);
     }
 
+    // Household ownership & membership access control
+    match /households/{householdId}/meta/{docId} {
+      allow get: if isSignedIn() &&
+                    isValidHouseholdCode(householdId) &&
+                    docId == 'config' && (
+                      resource == null ||
+                      existing().ownerUid == request.auth.uid ||
+                      (
+                        exists(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid)) &&
+                        get(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid)).data.status == 'active'
+                      )
+                    );
+      allow list: if false;
+      allow create: if isSignedIn() &&
+                       isValidHouseholdCode(householdId) &&
+                       docId == 'config' &&
+                       incoming().keys().hasAll(['ownerUid', 'ownerLabel', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'ownerLabel', 'createdAt', 'updatedAt']) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().ownerLabel is string && incoming().ownerLabel.size() <= 80 &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow update: if isHouseholdOwner(householdId) &&
+                       docId == 'config' &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().ownerLabel is string && incoming().ownerLabel.size() <= 80 &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['ownerLabel', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /households/{householdId}/members/{memberUid} {
+      allow get: if isSignedIn() &&
+                    isValidHouseholdCode(householdId) &&
+                    (isOwner(memberUid) || isHouseholdOwner(householdId));
+      allow list: if isHouseholdOwner(householdId);
+
+      allow create: if isSignedIn() &&
+                       isValidHouseholdCode(householdId) &&
+                       isValidId(memberUid) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'email', 'role', 'sections',
+                         'inviteToken', 'status', 'joinedAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'role', 'sections',
+                         'inviteToken', 'status', 'joinedAt', 'updatedAt'
+                       ]) &&
+                       incoming().userId == memberUid &&
+                       incoming().displayName is string && incoming().displayName.size() <= 80 &&
+                       incoming().email is string && incoming().email.size() <= 120 &&
+                       incoming().inviteToken is string && incoming().inviteToken.size() <= 64 &&
+                       isValidSharedSections(incoming().sections) &&
+                       incoming().joinedAt is timestamp && incoming().joinedAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time && (
+                         (
+                           isOwner(memberUid) &&
+                           isHouseholdOwnerAfter(householdId) &&
+                           incoming().role == 'owner' &&
+                           incoming().status == 'active' &&
+                           incoming().inviteToken == ''
+                         ) ||
+                         canRedeemMemberCreate(householdId, memberUid)
+                       );
+
+      allow update: if isHouseholdOwner(householdId) &&
+                       existing().role != 'owner' &&
+                       incoming().userId == existing().userId &&
+                       incoming().joinedAt == existing().joinedAt &&
+                       incoming().inviteToken == existing().inviteToken &&
+                       incoming().role in ['viewer', 'editor'] &&
+                       incoming().status in ['active', 'revoked'] &&
+                       isValidSharedSections(incoming().sections) &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['role', 'sections', 'status', 'updatedAt']);
+
+      allow delete: if isSignedIn() &&
+                       isValidHouseholdCode(householdId) &&
+                       existing().role != 'owner' &&
+                       (isHouseholdOwner(householdId) || isOwner(memberUid));
+    }
+
+    // Secure invite links (never listed by outsiders, never exposing householdCode in URLs)
+    match /householdInvites/{token} {
+      allow get: if isSignedIn() &&
+                    isValidInviteToken(token) && (
+                      existing().ownerUid == request.auth.uid ||
+                      (
+                        existing().status == 'active' &&
+                        existing().expiresAt > request.time &&
+                        existing().usedCount < existing().maxUses
+                      )
+                    );
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidInviteToken(token) &&
+                       incoming().keys().hasAll([
+                         'householdId', 'ownerUid', 'ownerLabel', 'role', 'sections',
+                         'singleUse', 'maxUses', 'usedCount', 'status', 'lastAcceptedBy',
+                         'expiresAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'householdId', 'ownerUid', 'ownerLabel', 'role', 'sections',
+                         'singleUse', 'maxUses', 'usedCount', 'status', 'lastAcceptedBy',
+                         'expiresAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().ownerLabel is string && incoming().ownerLabel.size() <= 80 &&
+                       isValidHouseholdCode(incoming().householdId) &&
+                       isHouseholdOwnerAfter(incoming().householdId) &&
+                       incoming().role in ['viewer', 'editor'] &&
+                       isValidSharedSections(incoming().sections) &&
+                       incoming().singleUse is bool &&
+                       incoming().maxUses is int && incoming().maxUses >= 1 && incoming().maxUses <= 20 &&
+                       (!incoming().singleUse || incoming().maxUses == 1) &&
+                       incoming().usedCount == 0 &&
+                       incoming().status == 'active' &&
+                       incoming().lastAcceptedBy == '' &&
+                       incoming().expiresAt is timestamp &&
+                       incoming().expiresAt > request.time &&
+                       incoming().expiresAt <= request.time + duration.value(30, 'd') &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isSignedIn() &&
+                       isValidInviteToken(token) &&
+                       incoming().householdId == existing().householdId &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().ownerLabel == existing().ownerLabel &&
+                       incoming().role == existing().role &&
+                       incoming().sections == existing().sections &&
+                       incoming().singleUse == existing().singleUse &&
+                       incoming().maxUses == existing().maxUses &&
+                       incoming().expiresAt == existing().expiresAt &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time && (
+                         (
+                           existing().ownerUid == request.auth.uid &&
+                           incoming().status == 'revoked' &&
+                           incoming().usedCount == existing().usedCount &&
+                           incoming().lastAcceptedBy == existing().lastAcceptedBy &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                         ) ||
+                         (
+                           existing().status == 'active' &&
+                           existing().expiresAt > request.time &&
+                           existing().usedCount < existing().maxUses &&
+                           incoming().usedCount == existing().usedCount + 1 &&
+                           incoming().lastAcceptedBy == request.auth.uid &&
+                           incoming().status == ((existing().singleUse || existing().usedCount + 1 >= existing().maxUses) ? 'used' : 'active') &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['usedCount', 'status', 'lastAcceptedBy', 'updatedAt']) &&
+                           existsAfter(/databases/$(database)/documents/households/$(existing().householdId)/members/$(request.auth.uid)) &&
+                           getAfter(/databases/$(database)/documents/households/$(existing().householdId)/members/$(request.auth.uid)).data.inviteToken == token &&
+                           getAfter(/databases/$(database)/documents/households/$(existing().householdId)/members/$(request.auth.uid)).data.status == 'active'
+                         )
+                       );
+
+      allow delete: if isSignedIn() && existing().ownerUid == request.auth.uid;
+    }
+
     function canCreateHouseholdFinanceConfig(householdId, configId) {
       let req = incoming();
-      return isHouseholdMember(householdId) &&
+      return canAccessHouseholdSection(householdId, 'finance', true) &&
              configId in ['current', 'base'] &&
              (!('userId' in req) || req.userId == request.auth.uid) &&
              req.keys().size() <= 11 &&
@@ -526,7 +760,7 @@ service cloud.firestore {
     function canUpdateHouseholdFinanceConfig(householdId, configId) {
       let req = incoming();
       let cur = existing();
-      return isHouseholdMember(householdId) &&
+      return canAccessHouseholdSection(householdId, 'finance', true) &&
              configId in ['current', 'base'] &&
              (!('userId' in req) || !('userId' in cur) || req.userId == cur.userId) &&
              (!('createdAt' in req) || !('createdAt' in cur) || req.createdAt == cur.createdAt) &&
@@ -536,18 +770,18 @@ service cloud.firestore {
     }
 
     match /households/{householdId}/financeConfigs/{configId} {
-      allow get: if isHouseholdMember(householdId) && configId in ['current', 'base'];
-      allow list: if isHouseholdMember(householdId);
+      allow get: if canAccessHouseholdSection(householdId, 'finance', false) && configId in ['current', 'base'];
+      allow list: if canAccessHouseholdSection(householdId, 'finance', false);
       allow create: if canCreateHouseholdFinanceConfig(householdId, configId);
       allow update: if canUpdateHouseholdFinanceConfig(householdId, configId);
-      allow delete: if isHouseholdMember(householdId) && configId in ['current', 'base'];
+      allow delete: if canAccessHouseholdSection(householdId, 'finance', true) && configId in ['current', 'base'];
     }
 
     match /households/{householdId}/payslips/{payslipId} {
-      allow get: if isHouseholdMember(householdId) && isValidId(payslipId);
-      allow list: if isHouseholdMember(householdId);
+      allow get: if canAccessHouseholdSection(householdId, 'payslips', false) && isValidId(payslipId);
+      allow list: if canAccessHouseholdSection(householdId, 'payslips', false);
 
-      allow create: if isHouseholdMember(householdId) &&
+      allow create: if canAccessHouseholdSection(householdId, 'payslips', true) &&
                        isValidId(payslipId) &&
                        incoming().userId == request.auth.uid &&
                        incoming().keys().hasAll([
@@ -564,7 +798,7 @@ service cloud.firestore {
                        (!('updatedAt' in incoming()) || (incoming().updatedAt is timestamp && incoming().updatedAt <= request.time)) &&
                        isValidHouseholdPayslip(incoming());
 
-      allow update: if isHouseholdMember(householdId) &&
+      allow update: if canAccessHouseholdSection(householdId, 'payslips', true) &&
                        isValidId(payslipId) &&
                        isValidHouseholdPayslip(incoming()) &&
                        incoming().userId == existing().userId &&
@@ -576,14 +810,14 @@ service cloud.firestore {
                          'netSalary', 'payPeriodsPerYear', 'notes', 'updatedAt'
                        ]);
 
-      allow delete: if isHouseholdMember(householdId) && isValidId(payslipId);
+      allow delete: if canAccessHouseholdSection(householdId, 'payslips', true) && isValidId(payslipId);
     }
 
     match /households/{householdId}/debts/{debtId} {
-      allow get: if isHouseholdMember(householdId) && isValidId(debtId);
-      allow list: if isHouseholdMember(householdId);
+      allow get: if canAccessHouseholdSection(householdId, 'debts', false) && isValidId(debtId);
+      allow list: if canAccessHouseholdSection(householdId, 'debts', false);
 
-      allow create: if isHouseholdMember(householdId) &&
+      allow create: if canAccessHouseholdSection(householdId, 'debts', true) &&
                        isValidId(debtId) &&
                        incoming().userId == request.auth.uid &&
                        incoming().keys().hasAll([
@@ -600,7 +834,7 @@ service cloud.firestore {
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        isValidHouseholdDebt(incoming());
 
-      allow update: if isHouseholdMember(householdId) &&
+      allow update: if canAccessHouseholdSection(householdId, 'debts', true) &&
                        isValidId(debtId) &&
                        isValidHouseholdDebt(incoming()) &&
                        incoming().userId == existing().userId &&
@@ -611,14 +845,14 @@ service cloud.firestore {
                          'frequency', 'payDay', 'lastAppliedMonth', 'notes', 'subDebts', 'updatedAt'
                        ]);
 
-      allow delete: if isHouseholdMember(householdId) && isValidId(debtId);
+      allow delete: if canAccessHouseholdSection(householdId, 'debts', true) && isValidId(debtId);
     }
 
     match /households/{householdId}/loanSimulations/{loanId} {
-      allow get: if isHouseholdMember(householdId) && isValidId(loanId);
-      allow list: if isHouseholdMember(householdId);
+      allow get: if canAccessHouseholdSection(householdId, 'loans', false) && isValidId(loanId);
+      allow list: if canAccessHouseholdSection(householdId, 'loans', false);
 
-      allow create: if isHouseholdMember(householdId) &&
+      allow create: if canAccessHouseholdSection(householdId, 'loans', true) &&
                        isValidId(loanId) &&
                        incoming().userId == request.auth.uid &&
                        incoming().keys().hasAll(['userId', 'name', 'offerA', 'createdAt', 'updatedAt']) &&
@@ -627,7 +861,7 @@ service cloud.firestore {
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        isValidHouseholdLoanSimulation(incoming());
 
-      allow update: if isHouseholdMember(householdId) &&
+      allow update: if canAccessHouseholdSection(householdId, 'loans', true) &&
                        isValidId(loanId) &&
                        isValidHouseholdLoanSimulation(incoming()) &&
                        incoming().userId == existing().userId &&
@@ -635,14 +869,14 @@ service cloud.firestore {
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'offerA', 'offerB', 'isComparing', 'updatedAt']);
 
-      allow delete: if isHouseholdMember(householdId) && isValidId(loanId);
+      allow delete: if canAccessHouseholdSection(householdId, 'loans', true) && isValidId(loanId);
     }
 
     match /households/{householdId}/savingsGoals/{goalId} {
-      allow get: if isHouseholdMember(householdId) && isValidId(goalId);
-      allow list: if isHouseholdMember(householdId);
+      allow get: if canAccessHouseholdSection(householdId, 'savings', false) && isValidId(goalId);
+      allow list: if canAccessHouseholdSection(householdId, 'savings', false);
 
-      allow create: if isHouseholdMember(householdId) &&
+      allow create: if canAccessHouseholdSection(householdId, 'savings', true) &&
                        isValidId(goalId) &&
                        incoming().userId == request.auth.uid &&
                        incoming().keys().hasAll([
@@ -657,7 +891,7 @@ service cloud.firestore {
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        isValidHouseholdSavingsGoal(incoming());
 
-      allow update: if isHouseholdMember(householdId) &&
+      allow update: if canAccessHouseholdSection(householdId, 'savings', true) &&
                        isValidId(goalId) &&
                        isValidHouseholdSavingsGoal(incoming()) &&
                        incoming().userId == existing().userId &&
@@ -668,7 +902,7 @@ service cloud.firestore {
                          'monthlyContribution', 'priority', 'targetDate', 'notes', 'updatedAt'
                        ]);
 
-      allow delete: if isHouseholdMember(householdId) && isValidId(goalId);
+      allow delete: if canAccessHouseholdSection(householdId, 'savings', true) && isValidId(goalId);
     }
   }
 }
