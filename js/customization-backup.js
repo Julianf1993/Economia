@@ -281,6 +281,8 @@ function openCustomizationSheet() {
           </div>
         </div>
 
+        <div class="field-group" id="app-lock-settings"></div>
+
         <button class="btn btn-ghost btn-block" id="btn-reset-customization" style="color:var(--rose)">Restablecer apariencia original</button>
       `;
     } else if (customSheetTab === 'TABS') {
