@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-22-sync-fontscale-fix-v10';
+const SW_ASSET_VERSION = '2026-12-22-guest-modal-lifecycle-fix-v11';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
