@@ -421,13 +421,26 @@ function showToast(msg) {
 }
 
 function closeModal() {
-  const root = document.getElementById('modal-root');
-  if (root) root.innerHTML = '';
+  // Invalidate the settings sheet before touching the DOM. This prevents a
+  // pending cloud/UI callback from resurrecting it after another modal opens.
+  if (typeof window._closeCustomSheet === 'function') {
+    try { window._closeCustomSheet(); } catch (err) {
+      console.warn('[modal lifecycle] settings close cleanup failed', err);
+    }
+  }
+  window._closeCustomSheet = null;
   window._redrawCustomSheet = null;
   window.updateAppearanceSheetStatusBadge = null;
+  const root = document.getElementById('modal-root');
+  if (root) root.replaceChildren();
   try {
-    document.querySelectorAll('.modal-backdrop, .sheet-backdrop').forEach(el => el.remove());
+    document.querySelectorAll('#modal-root > .modal-backdrop, #modal-root > .sheet-backdrop, .modal-backdrop, .sheet-backdrop')
+      .forEach(el => el.remove());
   } catch (_) {}
+  console.debug('[modal lifecycle] all modal layers removed', {
+    remainingBackdrops: document.querySelectorAll('.modal-backdrop, .sheet-backdrop').length,
+    remainingRootChildren: root?.children.length || 0
+  });
 }
 
 function showConfirmDialog({ title, message, confirmLabel = 'Confirmar', isDestructive = true, onConfirm }) {

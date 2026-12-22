@@ -691,12 +691,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!lastModalCloseTouch) return;
     const previousTouch = lastModalCloseTouch;
     lastModalCloseTouch = null;
-    const elapsed = Date.now() - previousTouch.time;
-    const distance = Math.hypot((Number(e.clientX) || 0) - previousTouch.x, (Number(e.clientY) || 0) - previousTouch.y);
-    if (elapsed < 800 && distance < 60) {
+    // Mobile browsers may retarget the synthetic click to a control underneath
+    // the modal after touchend removed the backdrop. Suppress that first click
+    // regardless of its new target/coordinates.
+    if (Date.now() - previousTouch.time < 900) {
       e.preventDefault();
       e.stopPropagation();
       if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+      console.debug('[modal lifecycle] suppressed synthetic click after modal close', {
+        elapsedMs: Date.now() - previousTouch.time,
+        target: e.target?.id || e.target?.className || e.target?.tagName
+      });
     }
   }, true);
   if (modalRoot) {

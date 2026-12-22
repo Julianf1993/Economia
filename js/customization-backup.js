@@ -3,8 +3,14 @@
 // =========================================================
 function openCustomizationSheet() {
   const root = document.getElementById('modal-root');
-
+  let sheetOpen = true;
+  // A stale async callback must never recreate this sheet after closeModal().
   function drawSheet() {
+    if (!sheetOpen) {
+      console.warn('[modal lifecycle] blocked stale Ajustes redraw after close');
+      console.trace('[modal lifecycle] stale Ajustes redraw caller');
+      return;
+    }
     const prevScroll = root.querySelector('.sheet-card')?.scrollTop || 0;
     const t = resolveThemePaletteSnapshot();
     const hasWallpaper = Boolean(customization.wallpaperDataUrl || customization.wallpaperSourceUrl);
@@ -641,8 +647,19 @@ function openCustomizationSheet() {
     }
   }
 
+  // Replace any stale modal before mounting exactly one settings sheet.
+  root.querySelectorAll('.modal-backdrop, .sheet-backdrop').forEach(el => el.remove());
+  root.innerHTML = '';
   drawSheet();
-  window._redrawCustomSheet = drawSheet;
+  window._redrawCustomSheet = () => {
+    if (!sheetOpen || !document.getElementById('sheet-backdrop')) {
+      console.warn('[modal lifecycle] ignored Ajustes redraw without an active sheet');
+      console.trace('[modal lifecycle] redraw request caller');
+      return;
+    }
+    drawSheet();
+  };
+  window._closeCustomSheet = () => { sheetOpen = false; };
 
   function updateAppearanceSheetStatusBadge() {
     const badge = document.getElementById('sheet-appearance-status-badge');
