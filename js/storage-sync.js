@@ -896,8 +896,9 @@ function saveCustomization(skipCloud = false) {
     const serialized = JSON.stringify(customization);
     if (cloudState.user && cloudState.user.uid) {
       localStorage.setItem(getUserStorageKey(KEYS.CUSTOMIZATION, cloudState.user.uid), serialized);
+    } else {
+      localStorage.setItem(KEYS.CUSTOMIZATION, serialized);
     }
-    localStorage.setItem(KEYS.CUSTOMIZATION, serialized);
   } catch (_) {}
   if (!skipCloud && cloudState.user && cloudState.user.uid) {
     setPendingAppearanceSync(cloudState.user.uid, true);
@@ -957,16 +958,29 @@ function loadPreferencesFromStorage(uidOverride = null) {
   const localApiKey = String(customization?.geminiApiKey || '');
 
   try {
-    const rawCust = (activeUid && localStorage.getItem(getUserStorageKey(KEYS.CUSTOMIZATION, activeUid)))
-      || localStorage.getItem(KEYS.CUSTOMIZATION);
-    if (rawCust) {
-      const parsedCust = JSON.parse(rawCust);
-      customization = {
-        ...defaultCustomization(),
-        ...parsedCust,
-        geminiApiKey: parsedCust?.geminiApiKey || localApiKey
-      };
-      if (!PALETTES[customization.palette]) customization.palette = 'INDIGO_EMERALD';
+    if (!activeUid && !guestSessionActive) {
+      customization = { ...defaultCustomization(), geminiApiKey: localApiKey };
+    } else {
+      const userCustKey = activeUid ? getUserStorageKey(KEYS.CUSTOMIZATION, activeUid) : null;
+      const userRawCust = userCustKey ? localStorage.getItem(userCustKey) : null;
+      const legacyRawCust = localStorage.getItem(KEYS.CUSTOMIZATION);
+      const rawCust = userRawCust || legacyRawCust;
+      if (rawCust) {
+        const parsedCust = JSON.parse(rawCust);
+        customization = {
+          ...defaultCustomization(),
+          ...parsedCust,
+          geminiApiKey: parsedCust?.geminiApiKey || localApiKey
+        };
+        if (!PALETTES[customization.palette]) customization.palette = 'INDIGO_EMERALD';
+        // Migrate legacy global customization into the signed-in user's own key
+        if (activeUid && !userRawCust && legacyRawCust) {
+          localStorage.setItem(userCustKey, JSON.stringify(customization));
+          localStorage.removeItem(KEYS.CUSTOMIZATION);
+        }
+      } else {
+        customization = { ...defaultCustomization(), geminiApiKey: localApiKey };
+      }
     }
   } catch (_) { customization = { ...defaultCustomization(), geminiApiKey: localApiKey }; }
 
@@ -3165,6 +3179,16 @@ function showEntryGate(mode = 'choose') {
   const subEl = document.getElementById('entry-gate-sub');
   const noteEl = document.getElementById('entry-gate-note');
   document.body.classList.add('app-gated');
+  document.body.classList.remove('has-wallpaper');
+  const bgImg = document.getElementById('bg-layer-image');
+  const bgOverlay = document.getElementById('bg-layer-overlay');
+  if (bgImg) {
+    bgImg.style.backgroundImage = '';
+    bgImg.style.display = 'none';
+  }
+  if (bgOverlay) {
+    bgOverlay.style.display = 'none';
+  }
   if (gate) gate.classList.remove('hidden');
   renderBrandLogo(document.getElementById('entry-gate-logo'));
 
@@ -3386,10 +3410,20 @@ function handleGoogleSignOut() {
         setAuthHint(false);
         clearCloudListeners();
         if (fb.ready && fb.auth) await fb.fns.signOut(fb.auth);
+        if (uid) {
+          try {
+            localStorage.setItem(getUserStorageKey(KEYS.CUSTOMIZATION, uid), JSON.stringify(customization));
+          } catch (_) {}
+        }
+        try {
+          localStorage.removeItem(KEYS.CUSTOMIZATION);
+        } catch (_) {}
         cloudState.user = null;
         cloudState.sharedSections = defaultSharedSections();
+        customization = defaultCustomization();
         loadPreferencesFromStorage(null);
         loadGuestSessionData(true);
+        showEntryGate('choose');
         applyCustomizationStyles();
         applyPrivacyModeUi();
         applyTabVisibility();
@@ -3398,7 +3432,6 @@ function handleGoogleSignOut() {
         else if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
         else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
         else if (uiPrefs.activeTab === 'CALENDARIO') renderCalendarTab();
-        showEntryGate('choose');
         showToast('Sesión cerrada.');
       } catch (err) {
         showToast(err?.message || 'No se pudo cerrar sesión');

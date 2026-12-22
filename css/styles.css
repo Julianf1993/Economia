@@ -2638,6 +2638,12 @@ body.app-gated main.container {
   display: none !important;
 }
 
+body.app-gated .bg-layer-image,
+body.app-gated .bg-layer-overlay {
+  display: none !important;
+  background-image: none !important;
+}
+
 .entry-gate {
   min-height: 100vh;
   min-height: 100dvh;

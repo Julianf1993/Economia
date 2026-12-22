@@ -145,13 +145,15 @@ function applyCustomizationStyles() {
   bgImg.style.display = 'none';
   bgOverlay.style.display = 'none';
 
-  const hasWallpaperActive = customization.backgroundMode === 'IMAGE' && Boolean(customization.wallpaperDataUrl || customization.wallpaperSourceUrl);
+  const isGated = document.body.classList.contains('app-gated');
+  const hasWallpaperActive = !isGated && customization.backgroundMode === 'IMAGE' && Boolean(customization.wallpaperDataUrl || customization.wallpaperSourceUrl);
   document.body.classList.toggle('has-wallpaper', hasWallpaperActive);
 
-  if (customization.backgroundMode === 'GRADIENT') {
+  if (customization.backgroundMode === 'GRADIENT' && !isGated) {
     const c1 = hexAlpha(primary, isDark ? 0.25 : 0.14);
     const c3 = hexAlpha(secondary, isDark ? 0.18 : 0.12);
     bgLayer.style.background = `linear-gradient(180deg, ${c1} 0%, ${pageBg} 50%, ${c3} 100%)`;
+    bgImg.style.backgroundImage = '';
   } else if (hasWallpaperActive) {
     bgLayer.style.background = '';
     const src = customization.wallpaperDataUrl || customization.wallpaperSourceUrl;
@@ -161,6 +163,7 @@ function applyCustomizationStyles() {
     bgOverlay.style.opacity = String(clamp(customization.wallpaperOverlayAlpha, 0, 0.92));
   } else {
     bgLayer.style.background = '';
+    bgImg.style.backgroundImage = '';
   }
 
   // Header & entry gate logo + PWA theme-color
