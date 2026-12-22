@@ -72,13 +72,16 @@
     el.querySelector('#app-lock-biometric').onclick=unlockBio;
     el.querySelector('#app-lock-pin-toggle').onclick=()=>{el.querySelector('#app-lock-pin-area').classList.remove('hidden');el.querySelector('#app-lock-pin').focus();};
     el.querySelector('#app-lock-pin-submit').onclick=unlockPin;
-    el.querySelector('#app-lock-google').onclick=()=>{ if(typeof handleGoogleSignIn==='function') handleGoogleSignIn(); else message('La recuperación con Google no está disponible en este momento.'); };
+    el.querySelector('#app-lock-google').onclick=async()=>{ if(typeof handleGoogleSignIn==='function'){state.recoveryRequested=true;await handleGoogleSignIn();}else message('La recuperación con Google no está disponible en este momento.'); };
     return el;
   }
   function message(s) { const n=document.getElementById('app-lock-message'); if(n)n.textContent=s; }
   function show() { const el=ensureScreen(); state.locked=true; document.body.classList.add('app-lock-active'); el.classList.remove('hidden'); message('Verificá tu identidad para continuar.'); }
   function hide() { state.locked=false; document.body.classList.remove('app-lock-active'); document.getElementById('app-lock-screen')?.classList.add('hidden'); }
   function lockNow() { if(state.cfg?.enabled) show(); }
+  function persistThrottle() { if(!state.cfg)return; state.cfg.pinAttempts=state.attempts; state.cfg.pinBlockedUntil=state.until; try{localStorage.setItem(KEY,JSON.stringify(state.cfg));}catch(_){} }
+  function clearLockConfig() { try{localStorage.removeItem(KEY);}catch(_){} state.cfg=null; state.attempts=0; state.until=0; hide(); }
+  function onGoogleAuthenticated() { if(!state.recoveryRequested)return; state.recoveryRequested=false; clearLockConfig(); showToast('Acceso recuperado con Google. El bloqueo local se ha desactivado; podés configurarlo de nuevo.'); }
   async function unlockBio() {
     if(state.busy||!state.cfg)return; state.busy=true;
     const btn=document.getElementById('app-lock-biometric'); if(btn)btn.disabled=true;
@@ -94,8 +97,8 @@
     state.busy=true;
     try {
       const actual=await hashPin(pin,state.cfg.pinSalt,state.cfg.pinIterations);
-      if(actual===state.cfg.pinHash){state.attempts=0;state.until=0;hide();}
-      else { state.attempts++; const delay=state.attempts<3?0:Math.min(300000,15000*Math.pow(2,state.attempts-3)); state.until=Date.now()+delay; message(delay?'PIN incorrecto. Esperá '+Math.ceil(delay/1000)+' segundos.':'PIN incorrecto. Volvé a intentarlo.'); }
+      if(actual===state.cfg.pinHash){state.attempts=0;state.until=0;persistThrottle();hide();}
+      else { state.attempts++; const delay=state.attempts<3?0:Math.min(300000,15000*Math.pow(2,state.attempts-3)); state.until=Date.now()+delay; persistThrottle(); message(delay?'PIN incorrecto. Esperá '+Math.ceil(delay/1000)+' segundos.':'PIN incorrecto. Volvé a intentarlo.'); }
     } catch(_) { message('No se pudo comprobar el PIN.'); }
     finally { state.busy=false; if(input)input.value=''; }
   }
@@ -116,13 +119,10 @@
   }
   async function disableFromSettings() {
     if(!state.cfg)return;
-    try { await verifyBiometric(); } catch(e) { if(e.name!=='NotAllowedError'&&e.name!=='AbortError') message(e.message); }
-    // Require PIN confirmation as a fallback; biometric success unlocks the disable confirmation.
-    const pin=prompt('Confirmá tu PIN de respaldo para desactivar el bloqueo.');
-    if(pin===null)return;
-    const actual=await hashPin(pin,state.cfg.pinSalt,state.cfg.pinIterations);
-    if(actual!==state.cfg.pinHash){alert('PIN incorrecto. El bloqueo sigue activo.');return;}
-    localStorage.removeItem(KEY); state.cfg=null; hide(); renderSettingsControl(); showToast('Bloqueo desactivado.');
+    let authorized=false;
+    try { authorized=await verifyBiometric(); } catch(e) { if(e.name!=='NotAllowedError'&&e.name!=='AbortError') message(e.message); }
+    if(!authorized){const pin=prompt('Confirmá tu PIN de respaldo para desactivar el bloqueo.');if(pin===null)return;const actual=await hashPin(pin,state.cfg.pinSalt,state.cfg.pinIterations);if(actual!==state.cfg.pinHash){alert('PIN incorrecto. El bloqueo sigue activo.');return;}}
+    clearLockConfig(); renderSettingsControl(); showToast('Bloqueo desactivado.');
   }
   function renderSettingsControl() {
     const host=document.getElementById('app-lock-settings'); if(!host)return;
@@ -132,14 +132,14 @@
     host.querySelector('#app-lock-disable')?.addEventListener('click',disableFromSettings);
     host.querySelectorAll('[data-lock-time]').forEach(b=>b.onclick=()=>{state.cfg.timeoutSec=Number(b.dataset.lockTime);write(state.cfg);renderSettingsControl();});
   }
-  window.AppLocalLock={lock:lockNow,isLocked:()=>state.locked};
+  window.AppLocalLock={lock:lockNow,isLocked:()=>state.locked,onGoogleAuthenticated};
   document.addEventListener('DOMContentLoaded',()=>{
     state.cfg=read();
-    if(state.cfg) lockNow();
+    if(state.cfg){state.attempts=Number(state.cfg.pinAttempts)||0;state.until=Number(state.cfg.pinBlockedUntil)||0;lockNow();}
     document.addEventListener('visibilitychange',()=>{
       if(!state.cfg)return;
-      if(document.hidden){state.hiddenAt=Date.now();if(state.cfg.timeoutSec===0)lockNow();}
-      else if(state.hiddenAt){const elapsed=(Date.now()-state.hiddenAt)/1000;state.hiddenAt=0;if(elapsed>=Number(state.cfg.timeoutSec||0))lockNow();}
+      if(document.hidden){state.hiddenAt=Date.now();lockNow();}
+      else if(state.hiddenAt){const elapsed=(Date.now()-state.hiddenAt)/1000;state.hiddenAt=0;if(elapsed>=Number(state.cfg.timeoutSec||0))lockNow();else hide();}
     });
     window.addEventListener('pagehide',()=>{if(state.cfg)lockNow();});
     window.addEventListener('pageshow',()=>{if(state.cfg)lockNow();});
