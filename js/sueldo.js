@@ -32,7 +32,14 @@ function closeAllOverflowMenus() {
     const btn = pop.parentElement?.querySelector('[data-overflow-toggle]');
     if (btn) btn.setAttribute('aria-expanded', 'false');
   });
+  document.querySelectorAll('.has-open-overflow-menu').forEach(el => {
+    el.classList.remove('has-open-overflow-menu');
+  });
 }
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeAllOverflowMenus();
+});
 
 document.addEventListener('click', e => {
   const toggleBtn = e.target.closest('[data-overflow-toggle]');
@@ -46,6 +53,19 @@ document.addEventListener('click', e => {
     if (willOpen) {
       pop.classList.add('is-open');
       toggleBtn.setAttribute('aria-expanded', 'true');
+      wrap.classList.add('has-open-overflow-menu');
+      let node = wrap.parentElement;
+      while (node && node !== document.body) {
+        if (
+          node.classList.contains('salary-profiles-card') ||
+          node.classList.contains('card') ||
+          node.classList.contains('debt-card') ||
+          node.classList.contains('ledger-card')
+        ) {
+          node.classList.add('has-open-overflow-menu');
+        }
+        node = node.parentElement;
+      }
     }
     return;
   }

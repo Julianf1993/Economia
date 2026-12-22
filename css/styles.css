@@ -10020,9 +10020,8 @@ html.is-dark .cal-day-cell.cal-heat-3 .cal-day-num {
   animation: skelPulse 1.35s ease-in-out infinite;
 }
 
-/* F. Sticky translucent section headers */
-.card > .card-header:first-child,
-.cal-top-row {
+/* F. Sticky translucent section headers (exclude calendar top row so it never overlaps month/weekdays/days) */
+.card > .card-header:first-child {
   position: sticky;
   top: var(--sticky-top);
   z-index: 18;
@@ -10036,10 +10035,15 @@ html.is-dark .cal-day-cell.cal-heat-3 .cal-day-num {
 }
 
 .cal-top-row {
-  padding: 0.6rem 0.2rem;
-  margin: -0.25rem -0.2rem 0.25rem;
+  position: static;
+  top: auto;
+  z-index: auto;
+  padding: 0.15rem 0 0.45rem;
+  margin: 0;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
-  background: color-mix(in srgb, var(--bg-card) 86%, transparent);
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 /* G. Navigation notification badge dot */
@@ -10155,11 +10159,16 @@ body.has-ambient-glass.is-dark .cal-collapse-card {
 
 /* 3. Horizontal scrollable Debt Timeline */
 .debt-timeline-card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   padding: var(--card-pad);
-  margin-bottom: 0.9rem;
+  margin-bottom: 0;
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
@@ -10186,8 +10195,13 @@ body.has-ambient-glass.is-dark .cal-collapse-card {
 }
 
 .debt-timeline-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   overflow-x: auto;
   overflow-y: hidden;
+  overscroll-behavior-x: contain;
   padding: 0.35rem 0.15rem 0.55rem;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
@@ -10199,7 +10213,9 @@ body.has-ambient-glass.is-dark .cal-collapse-card {
   align-items: flex-start;
   gap: 0.65rem;
   min-width: 100%;
+  width: max-content;
   padding: 0.25rem 0.2rem 0.15rem;
+  box-sizing: border-box;
 }
 
 .debt-timeline-track::before {
@@ -10685,3 +10701,66 @@ body.app-gated .fab-root,
     transition: none !important;
   }
 }
+
+/* 11. Visual bug fixes: Sueldo overflow stacking, Deudas grid containment, Calendar non-overlapping headers */
+.salary-grid > *,
+.stack,
+.stack > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.salary-profiles-card {
+  position: relative;
+  z-index: 25;
+  overflow: visible;
+}
+
+.salary-profiles-meta-row,
+.salary-profiles-actions {
+  overflow: visible;
+}
+
+.salary-profiles-card.has-open-overflow-menu,
+.salary-profiles-card:has(.overflow-menu-popover.is-open),
+.card.has-open-overflow-menu,
+.card:has(.overflow-menu-popover.is-open),
+.debt-card.has-open-overflow-menu,
+.debt-card:has(.overflow-menu-popover.is-open),
+.ledger-card.has-open-overflow-menu,
+.ledger-card:has(.overflow-menu-popover.is-open) {
+  position: relative;
+  z-index: 95 !important;
+  overflow: visible !important;
+}
+
+.overflow-menu-wrap.has-open-overflow-menu,
+.overflow-menu-wrap:has(.overflow-menu-popover.is-open) {
+  position: relative;
+  z-index: 100;
+}
+
+.overflow-menu-popover.is-open {
+  z-index: 120;
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong, var(--border));
+  box-shadow:
+    0 18px 36px -8px rgba(15, 23, 42, 0.34),
+    0 4px 12px rgba(15, 23, 42, 0.14);
+}
+
+.cal-grid-card {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.cal-month-bar,
+.cal-weekdays,
+.cal-weekday {
+  position: static;
+  top: auto;
+  z-index: auto;
+}
+
