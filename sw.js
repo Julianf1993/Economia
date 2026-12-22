@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-22-local-webauthn-app-lock-v12';
+const SW_ASSET_VERSION = '2026-12-22-local-webauthn-app-lock-v13';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
@@ -21,6 +21,7 @@ const APP_SHELL = [
   './js/calendario.js',
   './js/qr-code.js',
   './js/share.js',
+  './js/app-lock.js',
   './js/app.js',
   './manifest.webmanifest',
   './icon-192.png',
