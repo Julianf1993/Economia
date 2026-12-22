@@ -73,8 +73,8 @@ function renderBudgetTab() {
 
       ${financeState.categories.length === 0 ? `
         <div class="empty-state-box">
-          <div class="empty-state-icon" aria-hidden="true">
-            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+          <div class="empty-state-illust" aria-hidden="true">
+            ${typeof buildEmptyStateIllustrationSvg === 'function' ? buildEmptyStateIllustrationSvg('presupuesto') : ''}
           </div>
           <div class="empty-state-title">Tu presupuesto aún está vacío</div>
           <p class="empty-state-sub">Añade tu primer concepto (vivienda, comida, transporte…) para planificar tus meses.</p>

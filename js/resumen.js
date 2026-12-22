@@ -241,6 +241,40 @@ function computeHomeSummaryData() {
   };
 }
 
+function buildSparklineSvg(values, strokeColor = 'var(--primary)', gradId = 'spk', ariaLabel = 'Tendencia') {
+  const nums = (Array.isArray(values) ? values : []).map(v => Number(v) || 0);
+  if (nums.length < 2) return '';
+  const w = 96;
+  const h = 28;
+  const padY = 4;
+  const minVal = Math.min(...nums);
+  const maxVal = Math.max(...nums);
+  const span = Math.max(0.01, maxVal - minVal);
+  const pts = nums.map((v, i) => {
+    const x = (i / (nums.length - 1)) * w;
+    const y = (maxVal === minVal)
+      ? h / 2
+      : (h - padY) - ((v - minVal) / span) * (h - padY * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const linePts = pts.join(' ');
+  const areaPts = `0,${h} ${linePts} ${w},${h}`;
+  const lastPt = pts[pts.length - 1].split(',');
+  return `
+    <svg class="home-sparkline" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(ariaLabel)}">
+      <defs>
+        <linearGradient id="${esc(gradId)}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.26" />
+          <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.02" />
+        </linearGradient>
+      </defs>
+      <polygon points="${areaPts}" fill="url(#${esc(gradId)})" />
+      <polyline points="${linePts}" fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      <circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="2.6" fill="${strokeColor}" />
+    </svg>
+  `;
+}
+
 function buildHomeProgressRingSvg(usedPct, free, hasIncome) {
   const size = 116;
   const stroke = 10;
@@ -433,6 +467,15 @@ function renderResumenTab() {
     ? clamp(round2((data.savingsOverview.withTargetSaved / data.savingsOverview.withTargetSum) * 100), 0, 100)
     : 0;
 
+  const freeSeries = data.barSeries.map(d => round2(d.income - d.budget));
+  const incomeSeries = data.barSeries.map(d => round2(d.income));
+  const budgetSeries = data.barSeries.map(d => round2(d.budget));
+  const freeSparkColor = data.free < -0.005
+    ? 'var(--rose)'
+    : (freeSeries.length >= 2 && freeSeries[freeSeries.length - 1] >= freeSeries[0] ? 'var(--secondary)' : 'var(--primary)');
+  const incomeSparkColor = hasIncome ? 'var(--secondary)' : 'var(--primary)';
+  const budgetSparkColor = (hasIncome && data.budgeted > data.netIncome + 0.005) ? 'var(--rose)' : 'var(--primary)';
+
   container.innerHTML = `
     <div class="home-wrap">
       <div class="home-head">
@@ -469,6 +512,7 @@ function renderResumenTab() {
                   ? `${esc(pctLabel)} asignado en ${esc(data.monthLabel)}`
                   : `Tu presupuesto supera tus ingresos en ${formatEuro(Math.abs(data.free))}`)}
             </div>
+            ${(hasIncome || hasBudget) ? `<div class="home-spark-row">${buildSparklineSvg(freeSeries, freeSparkColor, 'spkFree', 'Tendencia de importe libre')}</div>` : ''}
           </div>
           ${buildHomeProgressRingSvg(data.usedPct, data.free, hasIncome)}
         </div>
@@ -480,6 +524,7 @@ function renderResumenTab() {
           <div class="home-kpi-top">
             <span class="home-kpi-icon ${hasIncome ? 'is-income' : ''}">${HOME_ICONS.income}</span>
             <span class="home-kpi-label">Cobro este mes</span>
+            ${hasIncome ? `<span class="home-kpi-spark">${buildSparklineSvg(incomeSeries, incomeSparkColor, 'spkInc', 'Tendencia de cobro')}</span>` : ''}
           </div>
           <div class="home-kpi-val tabular ${hasIncome ? 'is-income' : ''}" data-countup="${data.netIncome}">${formatEuro(data.netIncome)}</div>
           <div class="home-kpi-sub">${data.hasPartner ? (data.incomeMode === 'solo' ? 'Solo tu nómina' : 'Sueldo neto conjunto') : 'Sueldo neto mensual'}</div>
@@ -489,6 +534,7 @@ function renderResumenTab() {
           <div class="home-kpi-top">
             <span class="home-kpi-icon">${HOME_ICONS.budget}</span>
             <span class="home-kpi-label">Presupuestado</span>
+            ${hasBudget ? `<span class="home-kpi-spark">${buildSparklineSvg(budgetSeries, budgetSparkColor, 'spkBud', 'Tendencia de presupuesto')}</span>` : ''}
           </div>
           <div class="home-kpi-val tabular" data-countup="${data.budgeted}">${formatEuro(data.budgeted)}</div>
           <div class="home-kpi-sub">${esc(data.monthLabel)} · ${esc(pctLabel)}</div>

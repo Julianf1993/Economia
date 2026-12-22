@@ -178,19 +178,18 @@ function applyCustomizationStyles() {
   const isGated = document.body.classList.contains('app-gated');
   const hasWallpaperActive = !isGated && customization.backgroundMode === 'IMAGE' && Boolean(customization.wallpaperDataUrl || customization.wallpaperSourceUrl);
   document.body.classList.toggle('has-wallpaper', hasWallpaperActive);
+  document.body.classList.toggle('has-ambient-glass', !isGated && !hasWallpaperActive);
 
-  if (customization.backgroundMode === 'GRADIENT' && !isGated) {
-    const c1 = hexAlpha(primary, isDark ? 0.22 : 0.12);
-    const c3 = hexAlpha(primary, isDark ? 0.10 : 0.05);
-    bgLayer.style.background = `linear-gradient(180deg, ${c1} 0%, ${pageBg} 52%, ${c3} 100%)`;
-    bgImg.style.backgroundImage = '';
-  } else if (hasWallpaperActive) {
+  if (hasWallpaperActive) {
     bgLayer.style.background = '';
     const src = customization.wallpaperDataUrl || customization.wallpaperSourceUrl;
     bgImg.style.backgroundImage = `url("${src.replace(/"/g, '%22')}")`;
     bgImg.style.display = 'block';
     bgOverlay.style.display = 'block';
     bgOverlay.style.opacity = String(clamp(customization.wallpaperOverlayAlpha, 0, 0.92));
+  } else if (!isGated) {
+    bgLayer.style.background = buildTimeOfDayAmbientGradient(primary, secondary, pageBg, isDark, customization.backgroundMode === 'GRADIENT');
+    bgImg.style.backgroundImage = '';
   } else {
     bgLayer.style.background = '';
     bgImg.style.backgroundImage = '';
@@ -212,6 +211,33 @@ function applyCustomizationStyles() {
   }
 }
 
+function buildTimeOfDayAmbientGradient(primaryHex, secondaryHex, pageBgHex, isDark, strongMode = false, hourOverride = null) {
+  const hour = (hourOverride !== null && Number.isFinite(Number(hourOverride)))
+    ? Number(hourOverride)
+    : new Date().getHours();
+  // Subtle shift by time of day: morning (6-11), afternoon (12-17), evening (18-21), night (22-5)
+  let x1 = 16, y1 = 12, x2 = 86, y2 = 86, tintBoost = 1;
+  if (hour >= 6 && hour < 12) {
+    x1 = 14; y1 = 8; x2 = 88; y2 = 72; tintBoost = 1.0;
+  } else if (hour >= 12 && hour < 18) {
+    x1 = 82; y1 = 10; x2 = 18; y2 = 88; tintBoost = 1.06;
+  } else if (hour >= 18 && hour < 22) {
+    x1 = 22; y1 = 18; x2 = 84; y2 = 78; tintBoost = 1.12;
+  } else {
+    x1 = 50; y1 = 6; x2 = 82; y2 = 92; tintBoost = 0.85;
+  }
+  const baseA = (isDark ? (strongMode ? 0.24 : 0.16) : (strongMode ? 0.16 : 0.10)) * tintBoost;
+  const secA = (isDark ? (strongMode ? 0.12 : 0.08) : (strongMode ? 0.09 : 0.055)) * tintBoost;
+  const cPrimary = hexAlpha(primaryHex, Math.min(0.28, baseA));
+  const cSec = hexAlpha(secondaryHex, Math.min(0.16, secA));
+  const cTrail = hexAlpha(primaryHex, Math.min(0.14, baseA * 0.48));
+  return [
+    `radial-gradient(68% 48% at ${x1}% ${y1}%, ${cPrimary} 0%, transparent 72%)`,
+    `radial-gradient(56% 42% at ${x2}% ${y2}%, ${cSec} 0%, transparent 70%)`,
+    `linear-gradient(180deg, ${cTrail} 0%, ${pageBgHex} 56%, ${pageBgHex} 100%)`
+  ].join(', ');
+}
+
 function buildThemedFaviconDataUrl(primaryHex, inkHex = '#FFFFFF', isCircle = false) {
   const safePrimary = parseHexColor(primaryHex) || '#4F46E5';
   const safeInk = parseHexColor(inkHex) || '#FFFFFF';
@@ -220,6 +246,130 @@ function buildThemedFaviconDataUrl(primaryHex, inkHex = '#FFFFFF', isCircle = fa
   const endHex = `#${Math.max(0, Math.round(r * 0.72)).toString(16).padStart(2, '0')}${Math.max(0, Math.round(g * 0.72)).toString(16).padStart(2, '0')}${Math.max(0, Math.round(b * 0.72)).toString(16).padStart(2, '0')}`.toUpperCase();
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${safePrimary}"/><stop offset="100%" stop-color="${endHex}"/></linearGradient></defs><rect width="64" height="64" rx="${radius}" fill="url(#g)"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="34" fill="${safeInk}">€</text></svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+function buildEmptyStateIllustrationSvg(kind) {
+  const baseStart = '<svg class="empty-illust-svg" viewBox="0 0 120 84" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">';
+  const end = '</svg>';
+  if (kind === 'presupuesto') {
+    return `${baseStart}
+      <ellipse cx="60" cy="70" rx="44" ry="8" fill="var(--primary)" opacity="0.1"/>
+      <rect x="24" y="18" width="72" height="48" rx="10" fill="var(--bg-card)" stroke="var(--primary)" stroke-width="2" stroke-opacity="0.35"/>
+      <circle cx="48" cy="42" r="14" fill="var(--primary)" opacity="0.18"/>
+      <path d="M48 28a14 14 0 0 1 13.4 10H48V28z" fill="var(--primary)" opacity="0.72"/>
+      <rect x="68" y="31" width="18" height="5" rx="2.5" fill="var(--primary)" opacity="0.5"/>
+      <rect x="68" y="41" width="14" height="5" rx="2.5" fill="var(--text-muted)" opacity="0.3"/>
+      <rect x="68" y="51" width="16" height="5" rx="2.5" fill="var(--text-muted)" opacity="0.22"/>
+    ${end}`;
+  }
+  if (kind === 'deudas') {
+    return `${baseStart}
+      <ellipse cx="60" cy="70" rx="44" ry="8" fill="var(--primary)" opacity="0.1"/>
+      <rect x="22" y="22" width="76" height="42" rx="9" fill="var(--bg-card)" stroke="var(--primary)" stroke-width="2" stroke-opacity="0.35"/>
+      <rect x="22" y="32" width="76" height="8" fill="var(--primary)" opacity="0.2"/>
+      <rect x="31" y="48" width="24" height="5" rx="2.5" fill="var(--primary)" opacity="0.55"/>
+      <circle cx="84" cy="50" r="8" fill="var(--secondary)" opacity="0.22"/>
+      <path d="M80 50l2.8 2.8L88 47.5" stroke="var(--secondary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    ${end}`;
+  }
+  if (kind === 'ahorro') {
+    return `${baseStart}
+      <ellipse cx="60" cy="70" rx="44" ry="8" fill="var(--primary)" opacity="0.1"/>
+      <path d="M36 52c0-13 10.7-22 24-22s24 9 24 22c0 8-5 14-14 14H50c-9 0-14-6-14-14z" fill="var(--bg-card)" stroke="var(--primary)" stroke-width="2" stroke-opacity="0.4"/>
+      <rect x="50" y="36" width="20" height="4" rx="2" fill="var(--primary)" opacity="0.45"/>
+      <circle cx="60" cy="19" r="8" fill="var(--primary)" opacity="0.82"/>
+      <text x="60" y="22.5" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="10" fill="var(--on-primary)">€</text>
+      <circle cx="48" cy="49" r="2.2" fill="var(--primary)" opacity="0.5"/>
+    ${end}`;
+  }
+  if (kind === 'nominas') {
+    return `${baseStart}
+      <ellipse cx="60" cy="70" rx="42" ry="8" fill="var(--primary)" opacity="0.1"/>
+      <rect x="34" y="14" width="52" height="54" rx="8" fill="var(--bg-card)" stroke="var(--primary)" stroke-width="2" stroke-opacity="0.35"/>
+      <path d="M68 14v14h18" fill="var(--primary)" opacity="0.16"/>
+      <rect x="43" y="32" width="34" height="4.5" rx="2.2" fill="var(--primary)" opacity="0.55"/>
+      <rect x="43" y="42" width="26" height="4" rx="2" fill="var(--text-muted)" opacity="0.3"/>
+      <rect x="43" y="51" width="30" height="4" rx="2" fill="var(--text-muted)" opacity="0.22"/>
+      <circle cx="80" cy="54" r="10" fill="var(--primary)" opacity="0.88"/>
+      <path d="M76 54h8M80 50v8" stroke="var(--on-primary)" stroke-width="2" stroke-linecap="round"/>
+    ${end}`;
+  }
+  // calendario
+  return `${baseStart}
+    <ellipse cx="60" cy="70" rx="44" ry="8" fill="var(--primary)" opacity="0.1"/>
+    <rect x="26" y="20" width="68" height="46" rx="9" fill="var(--bg-card)" stroke="var(--primary)" stroke-width="2" stroke-opacity="0.35"/>
+    <rect x="26" y="20" width="68" height="12" rx="9" fill="var(--primary)" opacity="0.22"/>
+    <line x1="44" y1="15" x2="44" y2="25" stroke="var(--primary)" stroke-width="2.6" stroke-linecap="round"/>
+    <line x1="76" y1="15" x2="76" y2="25" stroke="var(--primary)" stroke-width="2.6" stroke-linecap="round"/>
+    <rect x="36" y="40" width="9" height="8" rx="2.5" fill="var(--primary)" opacity="0.25"/>
+    <rect x="50" y="40" width="9" height="8" rx="2.5" fill="var(--primary)" opacity="0.65"/>
+    <rect x="64" y="40" width="9" height="8" rx="2.5" fill="var(--text-muted)" opacity="0.2"/>
+    <rect x="36" y="52" width="9" height="8" rx="2.5" fill="var(--text-muted)" opacity="0.2"/>
+    <rect x="50" y="52" width="9" height="8" rx="2.5" fill="var(--secondary)" opacity="0.5"/>
+    <rect x="64" y="52" width="9" height="8" rx="2.5" fill="var(--primary)" opacity="0.4"/>
+  ${end}`;
+}
+
+const CELEBRATIONS_SEEN_KEY = 'finanzas_celebrations_seen_v1';
+
+function readSeenCelebrations() {
+  try {
+    const raw = localStorage.getItem(CELEBRATIONS_SEEN_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function triggerAchievementCelebration(achievementKey, message) {
+  if (!achievementKey) return false;
+  const seen = readSeenCelebrations();
+  if (seen.includes(achievementKey)) return false;
+  seen.push(achievementKey);
+  try {
+    localStorage.setItem(CELEBRATIONS_SEEN_KEY, JSON.stringify(seen.slice(-120)));
+  } catch (_) {}
+
+  showToast(message || '¡Logro completado!');
+
+  if (typeof prefersReducedMotion === 'function' && prefersReducedMotion()) return true;
+  if (typeof document === 'undefined' || !document.body) return true;
+
+  let host = document.getElementById('confetti-layer');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'confetti-layer';
+    host.className = 'confetti-layer';
+    host.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(host);
+  }
+  const styles = typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement) : null;
+  const primaryCol = (styles?.getPropertyValue('--primary') || '').trim() || '#4F46E5';
+  const secCol = (styles?.getPropertyValue('--secondary') || '').trim() || '#10B981';
+  const palette = [primaryCol, secCol, '#F59E0B', '#38BDF8', '#E2E8F0'];
+
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < 28; i++) {
+    const p = document.createElement('span');
+    p.className = 'confetti-piece';
+    const leftPct = 10 + (i / 27) * 80 + ((i % 3) - 1) * 2.5;
+    const dx = ((i % 2 === 0 ? 1 : -1) * (18 + (i % 5) * 14)).toFixed(0);
+    const rot = (180 + (i % 6) * 95).toFixed(0);
+    const delay = (i * 18).toFixed(0);
+    p.style.left = `${leftPct.toFixed(1)}%`;
+    p.style.background = palette[i % palette.length];
+    p.style.setProperty('--dx', `${dx}px`);
+    p.style.setProperty('--rot', `${rot}deg`);
+    p.style.animationDelay = `${delay}ms`;
+    frag.appendChild(p);
+  }
+  host.innerHTML = '';
+  host.appendChild(frag);
+  setTimeout(() => {
+    if (host) host.innerHTML = '';
+  }, 1850);
+  return true;
 }
 
 function renderBrandLogo(el) {

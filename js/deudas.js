@@ -440,9 +440,17 @@ function applySingleDebtReduction(debtId) {
     }
     renderDebtsTab();
     if (purged.deletedDebtIds.includes(d.id)) {
-      showToast(`"${d.name}" saldada y eliminada automáticamente (−${formatEuro(totalSub)})`);
+      if (typeof triggerAchievementCelebration === 'function') {
+        triggerAchievementCelebration(`debt_${d.id}`, `¡Deuda "${d.name}" saldada por completo!`);
+      } else {
+        showToast(`"${d.name}" saldada y eliminada automáticamente (−${formatEuro(totalSub)})`);
+      }
     } else if (purged.deletedSubNames.length > 0) {
-      showToast(`−${formatEuro(totalSub)} descontados en "${d.name}" · ${purged.deletedSubNames.length} ítem(s) saldado(s) eliminado(s)`);
+      if (typeof triggerAchievementCelebration === 'function') {
+        triggerAchievementCelebration(`subdebt_${d.id}_${purged.deletedSubNames.join('_')}`, `¡"${purged.deletedSubNames[0]}" liquidada en "${d.name}"!`);
+      } else {
+        showToast(`−${formatEuro(totalSub)} descontados en "${d.name}" · ${purged.deletedSubNames.length} ítem(s) saldado(s) eliminado(s)`);
+      }
     } else {
       showToast(`−${formatEuro(totalSub)} descontados en "${d.name}" (${activeSubs.length} ${activeSubs.length === 1 ? 'concepto' : 'conceptos'})`);
     }
@@ -467,9 +475,13 @@ function applySingleDebtReduction(debtId) {
     scheduleDebtCloudSave(d, true);
   }
   renderDebtsTab();
-  showToast(deleted
-    ? `"${d.name}" saldada y eliminada automáticamente (−${formatEuro(sub)})`
-    : `−${formatEuro(sub)} descontados en "${d.name}"`);
+  if (deleted && typeof triggerAchievementCelebration === 'function') {
+    triggerAchievementCelebration(`debt_${d.id}`, `¡Deuda "${d.name}" saldada por completo!`);
+  } else {
+    showToast(deleted
+      ? `"${d.name}" saldada y eliminada automáticamente (−${formatEuro(sub)})`
+      : `−${formatEuro(sub)} descontados en "${d.name}"`);
+  }
 }
 
 function applySubDebtReduction(debtId, subId) {
@@ -497,9 +509,17 @@ function applySubDebtReduction(debtId, subId) {
   }
   renderDebtsTab();
   if (parentDeleted) {
-    showToast(`"${subName}" y "${parentName}" saldadas y eliminadas automáticamente`);
+    if (typeof triggerAchievementCelebration === 'function') {
+      triggerAchievementCelebration(`debt_${d.id}`, `¡Deuda "${parentName}" saldada por completo!`);
+    } else {
+      showToast(`"${subName}" y "${parentName}" saldadas y eliminadas automáticamente`);
+    }
   } else if (purged.deletedSubNames.length > 0) {
-    showToast(`"${subName}" saldada y eliminada automáticamente de "${parentName}"`);
+    if (typeof triggerAchievementCelebration === 'function') {
+      triggerAchievementCelebration(`subdebt_${s.id}`, `¡"${subName}" liquidada en "${parentName}"!`);
+    } else {
+      showToast(`"${subName}" saldada y eliminada automáticamente de "${parentName}"`);
+    }
   } else {
     showToast(`−${formatEuro(sub)} descontados en "${subName}"`);
   }
@@ -518,9 +538,16 @@ function markSubDebtPaid(debtId, subId) {
   const purged = purgeSettledDebts(true);
   const parentDeleted = purged.deletedDebtIds.includes(d.id);
   renderDebtsTab();
-  showToast(parentDeleted
-    ? `"${subName}" y "${parentName}" saldadas y eliminadas automáticamente`
-    : `"${subName}" saldada y eliminada automáticamente`);
+  if (typeof triggerAchievementCelebration === 'function') {
+    triggerAchievementCelebration(
+      parentDeleted ? `debt_${d.id}` : `subdebt_${s.id}`,
+      parentDeleted ? `¡Deuda "${parentName}" saldada por completo!` : `¡"${subName}" liquidada!`
+    );
+  } else {
+    showToast(parentDeleted
+      ? `"${subName}" y "${parentName}" saldadas y eliminadas automáticamente`
+      : `"${subName}" saldada y eliminada automáticamente`);
+  }
 }
 
 function undoLastDebtReduction() {
@@ -1282,6 +1309,118 @@ function openEditSubDebtModal(debtId, subId) {
   setTimeout(() => document.getElementById('edit-sub-name')?.focus(), 40);
 }
 
+function buildDebtTimelineData(debtList = debts, refDate = new Date()) {
+  const today = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate());
+  const nodes = [];
+  let maxFinishMonths = 0;
+  let maxFinishLabel = '';
+
+  const safeList = Array.isArray(debtList) ? debtList : [];
+  safeList.forEach(raw => {
+    const d = normalizeDebt(raw);
+    if (d.remainingAmount <= 0.005) return;
+    if (d.subDebts && d.subDebts.length > 0) {
+      d.subDebts.forEach(sub => {
+        if (sub.remainingAmount <= 0.005 || sub.frequency !== 'monthly' || sub.reductionAmount <= 0) return;
+        const safeDay = Math.round(clamp(Number(sub.payDay) || 1, 1, 28));
+        let due = new Date(today.getFullYear(), today.getMonth(), safeDay);
+        if (due < today) due = new Date(today.getFullYear(), today.getMonth() + 1, safeDay);
+        const diffDays = Math.round((due - today) / 86400000);
+        const steps = Math.ceil(sub.remainingAmount / sub.reductionAmount);
+        if (steps > maxFinishMonths) {
+          maxFinishMonths = steps;
+          const t = new Date(today.getFullYear(), today.getMonth() + steps, 1);
+          maxFinishLabel = `${MONTH_SUGGESTIONS[t.getMonth()] || ''} ${t.getFullYear()}`;
+        }
+        nodes.push({
+          id: `${d.id}__${sub.id}`,
+          kind: 'due',
+          name: `${d.name} · ${sub.name}`,
+          amount: round2(Math.min(sub.reductionAmount, sub.remainingAmount)),
+          remaining: sub.remainingAmount,
+          dateShort: `${safeDay} ${(MONTH_SUGGESTIONS[due.getMonth()] || '').slice(0, 3)}`,
+          diffDays,
+          stepsLeft: steps,
+          payDay: safeDay
+        });
+      });
+    } else if (d.frequency === 'monthly' && d.reductionAmount > 0) {
+      const safeDay = Math.round(clamp(Number(d.payDay) || 1, 1, 28));
+      let due = new Date(today.getFullYear(), today.getMonth(), safeDay);
+      if (due < today) due = new Date(today.getFullYear(), today.getMonth() + 1, safeDay);
+      const diffDays = Math.round((due - today) / 86400000);
+      const steps = Math.ceil(d.remainingAmount / d.reductionAmount);
+      if (steps > maxFinishMonths) {
+        maxFinishMonths = steps;
+        const t = new Date(today.getFullYear(), today.getMonth() + steps, 1);
+        maxFinishLabel = `${MONTH_SUGGESTIONS[t.getMonth()] || ''} ${t.getFullYear()}`;
+      }
+      nodes.push({
+        id: d.id,
+        kind: 'due',
+        name: d.name,
+        amount: round2(Math.min(d.reductionAmount, d.remainingAmount)),
+        remaining: d.remainingAmount,
+        dateShort: `${safeDay} ${(MONTH_SUGGESTIONS[due.getMonth()] || '').slice(0, 3)}`,
+        diffDays,
+        stepsLeft: steps,
+        payDay: safeDay
+      });
+    }
+  });
+
+  nodes.sort((a, b) => (a.diffDays - b.diffDays) || a.name.localeCompare(b.name));
+  if (nodes.length > 0 && maxFinishMonths > 0) {
+    nodes.push({
+      id: '__debt_free__',
+      kind: 'free',
+      name: 'Libre de deudas',
+      amount: 0,
+      remaining: 0,
+      dateShort: maxFinishLabel || `${maxFinishMonths} m`,
+      diffDays: maxFinishMonths * 30,
+      stepsLeft: maxFinishMonths,
+      payDay: null
+    });
+  }
+  return nodes;
+}
+
+function buildDebtTimelineHtml(debtList = debts) {
+  const nodes = buildDebtTimelineData(debtList);
+  if (!nodes.length) return '';
+  return `
+    <div class="debt-timeline-card">
+      <div class="debt-timeline-head">
+        <span class="debt-timeline-title">Línea de tiempo de vencimientos</span>
+        <span class="debt-timeline-hint">Desliza y toca un punto</span>
+      </div>
+      <div class="debt-timeline-scroll" role="list" aria-label="Próximos vencimientos de deudas">
+        <div class="debt-timeline-track">
+          ${nodes.map((n, idx) => `
+            <button type="button"
+              class="debt-tl-node ${n.kind === 'free' ? 'is-free' : (n.diffDays <= 7 ? 'is-soon' : '')}"
+              role="listitem"
+              data-tl-idx="${idx}"
+              data-tl-name="${esc(n.name)}"
+              data-tl-kind="${n.kind}"
+              data-tl-date="${esc(n.dateShort)}"
+              data-tl-amt="${esc(n.kind === 'free' ? '0,00 €' : formatEuro(n.amount))}"
+              data-tl-rem="${esc(formatEuro(n.remaining))}"
+              data-tl-steps="${n.stepsLeft}">
+              <span class="debt-tl-date tabular">${esc(n.dateShort)}</span>
+              <span class="debt-tl-dot" aria-hidden="true"></span>
+              <span class="debt-tl-amt tabular">${n.kind === 'free' ? '0 €' : esc(formatEuro(n.amount))}</span>
+              <span class="debt-tl-name">${esc(n.name)}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+      <div class="debt-tl-detail hidden" id="debt-tl-detail" role="status" aria-live="polite"></div>
+    </div>
+  `;
+}
+
 function renderDebtsTab() {
   const container = document.getElementById('tab-deudas');
   if (!container) return;
@@ -1291,9 +1430,7 @@ function renderDebtsTab() {
 
   const cardsHtml = sortedDebts.length === 0 ? `
     <div class="debt-empty-state empty-state-box">
-      <div class="empty-state-icon" aria-hidden="true">
-        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
-      </div>
+      ${typeof buildEmptyStateIllustrationSvg === 'function' ? buildEmptyStateIllustrationSvg('deudas') : ''}
       <div class="empty-state-title">Sin deudas registradas</div>
       <p class="empty-state-sub">Añade préstamos, tarjetas o financiaciones para seguir cada cuota y fecha de cierre.</p>
       <button class="btn btn-primary" id="btn-add-debt-empty" type="button">+ Añadir primera deuda</button>
@@ -1474,6 +1611,7 @@ function renderDebtsTab() {
   container.innerHTML = `
     <div class="salary-grid">
       <div class="stack">
+        ${buildDebtTimelineHtml(debts)}
         <div class="card allow-popover-overflow">
           <div class="card-header collapsible ${debtsSectionOpen ? 'open' : ''}" id="toggle-debts-list">
             <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
@@ -1494,7 +1632,7 @@ function renderDebtsTab() {
                   <button type="button" class="${uiPrefs.debtSortMode !== 'AMOUNT' ? 'active' : ''}" data-debt-sort="FINISH">Plazo</button>
                   <button type="button" class="${uiPrefs.debtSortMode === 'AMOUNT' ? 'active' : ''}" data-debt-sort="AMOUNT" title="Ordenar de menor a mayor saldo restante">Menor importe</button>
                 </div>
-                <button class="btn btn-primary" id="btn-add-debt" type="button" style="min-height:38px;padding:0.35rem 0.8rem">+ Nueva deuda</button>
+                <button class="btn btn-primary" id="btn-add-debt" type="button" style="min-height:44px;padding:0.35rem 0.85rem">+ Nueva deuda</button>
               </div>
               <div class="debt-flat-list">
                 ${cardsHtml}
@@ -1506,6 +1644,30 @@ function renderDebtsTab() {
       <div id="debt-ledger-host">${buildDebtLedgerHtml()}</div>
     </div>
   `;
+
+  // Interactive debt timeline detail popover
+  const tlDetail = document.getElementById('debt-tl-detail');
+  let activeTlIdx = -1;
+  container.querySelectorAll('.debt-tl-node').forEach(node => {
+    node.onclick = () => {
+      const idx = Number(node.dataset.tlIdx);
+      if (!tlDetail) return;
+      if (activeTlIdx === idx) {
+        activeTlIdx = -1;
+        container.querySelectorAll('.debt-tl-node').forEach(n => n.classList.remove('is-selected'));
+        tlDetail.classList.add('hidden');
+        return;
+      }
+      activeTlIdx = idx;
+      container.querySelectorAll('.debt-tl-node').forEach(n => n.classList.toggle('is-selected', Number(n.dataset.tlIdx) === idx));
+      if (node.dataset.tlKind === 'free') {
+        tlDetail.innerHTML = `<strong>${esc(node.dataset.tlName)}</strong><span class="tabular">Fecha estimada: ${esc(node.dataset.tlDate)} (${esc(node.dataset.tlSteps)} cuotas restantes)</span>`;
+      } else {
+        tlDetail.innerHTML = `<strong>${esc(node.dataset.tlName)}</strong><span class="tabular">Próxima cuota: ${esc(node.dataset.tlAmt)} · ${esc(node.dataset.tlDate)} · Pendiente: ${esc(node.dataset.tlRem)}</span>`;
+      }
+      tlDetail.classList.remove('hidden');
+    };
+  });
 
   const toggleDebtsBtn = document.getElementById('toggle-debts-list');
   if (toggleDebtsBtn) {

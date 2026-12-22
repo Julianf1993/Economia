@@ -919,17 +919,19 @@ function renderSummaryShareCanvas(canvas, showAmounts = true, sourceData = null)
   // Read active theme palette cleanly without exposing private info
   const styles = getComputedStyle(document.documentElement);
   const primary = (styles.getPropertyValue('--primary') || '').trim() || '#4F46E5';
+  const onPrimary = (styles.getPropertyValue('--on-primary') || '').trim() || '#FFFFFF';
   const secondary = (styles.getPropertyValue('--secondary') || '').trim() || '#059669';
-  const rose = (styles.getPropertyValue('--rose') || '').trim() || '#E11D48';
-  const isDark = document.documentElement.classList.contains('dark');
+  const rose = (styles.getPropertyValue('--rose') || '').trim() || '#DC2626';
+  const isDark = document.documentElement.classList.contains('is-dark')
+    || document.documentElement.getAttribute('data-theme') === 'dark';
 
-  const bgTop = isDark ? '#0F172A' : '#EEF2FF';
-  const bgBot = isDark ? '#1E293B' : '#F8FAFC';
-  const surface = isDark ? '#1E293B' : '#FFFFFF';
-  const surfaceAlt = isDark ? '#0F172A' : '#F1F5F9';
-  const textMain = isDark ? '#F8FAFC' : '#0F172A';
-  const textMuted = isDark ? '#94A3B8' : '#64748B';
-  const borderCol = isDark ? '#334155' : '#E2E8F0';
+  const bgTop = (styles.getPropertyValue('--bg-page') || '').trim() || (isDark ? '#0B1120' : '#F4F6F9');
+  const bgBot = (styles.getPropertyValue('--bg-card') || '').trim() || (isDark ? '#111827' : '#FFFFFF');
+  const surface = (styles.getPropertyValue('--bg-card') || '').trim() || (isDark ? '#111827' : '#FFFFFF');
+  const surfaceAlt = (styles.getPropertyValue('--bg-subtle') || '').trim() || (isDark ? '#1A2436' : '#F6F8FB');
+  const textMain = (styles.getPropertyValue('--text-main') || '').trim() || (isDark ? '#F8FAFC' : '#0F172A');
+  const textMuted = (styles.getPropertyValue('--text-muted') || '').trim() || (isDark ? '#A9B7CA' : '#475569');
+  const borderCol = (styles.getPropertyValue('--border') || '').trim() || (isDark ? '#243247' : '#E2E8F0');
   const accentFree = card.isFreePositive ? secondary : rose;
 
   // Background gradient
@@ -959,7 +961,7 @@ function renderSummaryShareCanvas(canvas, showAmounts = true, sourceData = null)
   drawRoundedRect(ctx, pad, 76, 72, 72, 20);
   ctx.fillStyle = primary;
   ctx.fill();
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = onPrimary;
   ctx.font = '800 42px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -1124,7 +1126,7 @@ function openShareSummaryModal() {
         </div>
 
         <div class="modal-actions share-actions-stack">
-          <button class="btn btn-primary" id="sum-share-send" type="button">Compartir imagen</button>
+          <button class="btn btn-primary" id="sum-share-send" type="button">Compartir imagen (WhatsApp / apps)</button>
           <button class="btn btn-tonal" id="sum-share-download" type="button">Descargar PNG</button>
         </div>
       </div>

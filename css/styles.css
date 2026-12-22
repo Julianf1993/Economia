@@ -10089,3 +10089,599 @@ html.is-dark .cal-day-cell.cal-heat-3 .cal-day-num {
 
 
 
+
+
+/* =========================================================
+   THIRD VISUAL PASS: AMBIENT GLASS, SPARKLINES, TIMELINE,
+   CONFETTI, BOTTOM SHEETS, FAB, ILLUSTRATIONS, PROFILE &
+   WIDE/LANDSCAPE 2-COLUMN LAYOUT
+   ========================================================= */
+
+/* 1. Ambient living gradient glass cards (high contrast >= AA) */
+body.has-ambient-glass .card,
+body.has-ambient-glass .home-card,
+body.has-ambient-glass .home-hero-card,
+body.has-ambient-glass .home-kpi-card,
+body.has-ambient-glass .debt-timeline-card,
+body.has-ambient-glass .cal-grid-card,
+body.has-ambient-glass .cal-collapse-card {
+  background: color-mix(in srgb, var(--bg-card) 89%, transparent);
+  backdrop-filter: blur(14px) saturate(118%);
+  -webkit-backdrop-filter: blur(14px) saturate(118%);
+  border-color: color-mix(in srgb, var(--border) 82%, rgba(255, 255, 255, 0.35));
+  box-shadow:
+    0 10px 30px -16px color-mix(in srgb, var(--primary) 16%, rgba(15, 23, 42, 0.2)),
+    0 1px 0 0 rgba(255, 255, 255, 0.08) inset;
+}
+
+body.has-ambient-glass.is-dark .card,
+body.has-ambient-glass.is-dark .home-card,
+body.has-ambient-glass.is-dark .home-hero-card,
+body.has-ambient-glass.is-dark .home-kpi-card,
+body.has-ambient-glass.is-dark .debt-timeline-card,
+body.has-ambient-glass.is-dark .cal-grid-card,
+body.has-ambient-glass.is-dark .cal-collapse-card {
+  background: color-mix(in srgb, var(--bg-card) 88%, transparent);
+  border-color: color-mix(in srgb, var(--border) 85%, color-mix(in srgb, var(--primary) 22%, transparent));
+  box-shadow:
+    0 14px 36px -18px rgba(0, 0, 0, 0.52),
+    0 1px 0 0 rgba(255, 255, 255, 0.05) inset;
+}
+
+/* 2. Mini trend sparklines in summary cards */
+.home-spark-row {
+  margin-top: 0.45rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  max-width: 152px;
+}
+
+.home-kpi-spark {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 0.32rem;
+  width: 100%;
+  max-width: 118px;
+}
+
+.home-sparkline {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* 3. Horizontal scrollable Debt Timeline */
+.debt-timeline-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--card-pad);
+  margin-bottom: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.debt-timeline-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.debt-timeline-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--text-main);
+  letter-spacing: -0.01em;
+}
+
+.debt-timeline-hint {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.debt-timeline-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.35rem 0.15rem 0.55rem;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.debt-timeline-track {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  min-width: 100%;
+  padding: 0.25rem 0.2rem 0.15rem;
+}
+
+.debt-timeline-track::before {
+  content: "";
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: 34px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--primary) 55%, var(--border)),
+    color-mix(in srgb, var(--secondary) 60%, var(--border))
+  );
+  pointer-events: none;
+}
+
+.debt-tl-node {
+  position: relative;
+  z-index: 1;
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  padding: 0.28rem 0.55rem 0.45rem;
+  min-width: 96px;
+  max-width: 124px;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.28rem;
+  text-align: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.debt-tl-node:hover,
+.debt-tl-node:focus-visible {
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+  outline: none;
+}
+
+.debt-tl-node.is-selected {
+  background: color-mix(in srgb, var(--primary) 11%, var(--bg-subtle));
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--border));
+  transform: translateY(-1px);
+}
+
+.debt-tl-date {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.debt-tl-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--primary);
+  border: 3px solid var(--bg-card);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 42%, transparent);
+  margin: 0.08rem 0;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.debt-tl-node.is-soon .debt-tl-dot {
+  background: var(--rose);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--rose) 42%, transparent);
+}
+
+.debt-tl-node.is-free .debt-tl-dot {
+  background: var(--secondary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--secondary) 36%, transparent);
+}
+
+.debt-tl-node.is-selected .debt-tl-dot {
+  transform: scale(1.18);
+}
+
+.debt-tl-amt {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.debt-tl-node.is-free .debt-tl-amt {
+  color: var(--secondary);
+}
+
+.debt-tl-name {
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 108px;
+}
+
+.debt-tl-detail {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.65rem 0.85rem;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--text-main);
+}
+
+/* 4. Achievement confetti burst */
+.confetti-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2200;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -16px;
+  width: 9px;
+  height: 14px;
+  border-radius: 3px;
+  opacity: 0;
+  animation: confettiFall 1.45s cubic-bezier(0.22, 0.7, 0.35, 1) forwards;
+}
+
+@keyframes confettiFall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.9);
+  }
+  12% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dx, 24px), 78vh, 0) rotate(var(--rot, 360deg)) scale(0.85);
+  }
+}
+
+/* 5. Bottom-sheet modals & swipe handle */
+.sheet-grab-handle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0.2rem 0 0.55rem;
+  margin: -0.35rem -0.5rem 0.15rem;
+  touch-action: none;
+  cursor: grab;
+}
+
+.sheet-grab-handle > span {
+  display: block;
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-muted) 42%, transparent);
+}
+
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0.65;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (max-width: 720px) {
+  .modal-backdrop {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+  }
+  .modal-card {
+    width: 100%;
+    max-width: 100% !important;
+    max-height: 92vh;
+    max-height: 92dvh;
+    border-radius: 22px 22px 0 0;
+    border-bottom: none;
+    padding-top: 0.7rem;
+    padding-bottom: max(1.15rem, env(safe-area-inset-bottom, 1.15rem));
+    animation: sheetSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .sheet-grab-handle {
+    display: flex;
+  }
+}
+
+/* 6. Floating Quick-Action Button (FAB) */
+.fab-root {
+  position: fixed;
+  right: 18px;
+  bottom: 24px;
+  z-index: 920;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.6rem;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+body.app-gated .fab-root,
+.fab-root.is-unavailable {
+  display: none !important;
+}
+
+.fab-root.is-hidden {
+  transform: translate3d(0, 120px, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fab-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.34);
+  z-index: -1;
+}
+
+.fab-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.48rem;
+  margin-bottom: 0.1rem;
+  animation: fabPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes fabPopIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.fab-action-item {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 46px;
+  padding: 0.45rem 0.55rem 0.45rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-main);
+  box-shadow: 0 10px 26px -10px rgba(15, 23, 42, 0.32);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.fab-action-item.is-contextual {
+  border-color: color-mix(in srgb, var(--primary) 52%, var(--border));
+  background: color-mix(in srgb, var(--primary) 10%, var(--bg-card));
+}
+
+.fab-action-item:hover {
+  transform: translateY(-1px);
+  border-color: var(--primary);
+}
+
+.fab-action-label-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.15;
+}
+
+.fab-action-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.fab-action-sub {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.fab-action-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--primary) 14%, var(--bg-subtle));
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+.fab-action-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.fab-main-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  border: none;
+  background: var(--primary);
+  color: var(--on-primary, #ffffff);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    0 12px 26px -8px color-mix(in srgb, var(--primary) 58%, rgba(15, 23, 42, 0.35)),
+    0 2px 6px rgba(15, 23, 42, 0.18);
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease;
+}
+
+.fab-main-btn:hover {
+  filter: brightness(1.06);
+}
+
+.fab-main-btn:active {
+  transform: scale(0.95);
+}
+
+.fab-plus-ico {
+  width: 24px;
+  height: 24px;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fab-main-btn.is-open .fab-plus-ico {
+  transform: rotate(45deg);
+}
+
+@media (max-width: 720px) {
+  .fab-root {
+    right: 16px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* 7. Empty-state inline SVG illustrations */
+.empty-state-illust {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.25rem;
+}
+
+.empty-illust-svg {
+  width: 120px;
+  height: 84px;
+  display: block;
+}
+
+/* 8. Profile card with avatar & live sync status */
+.user-avatar-guest {
+  width: 36px;
+  height: 36px;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.dropdown-profile-card.is-guest {
+  margin-bottom: 0.25rem;
+}
+
+.dropdown-profile-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: 0.1rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sync-dot-inline {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.dropdown-profile-sync.is-synced {
+  color: var(--secondary);
+}
+
+.dropdown-profile-sync.is-synced .sync-dot-inline {
+  background: var(--secondary);
+}
+
+.dropdown-profile-sync.is-syncing {
+  color: var(--primary);
+}
+
+.dropdown-profile-sync.is-syncing .sync-dot-inline {
+  background: var(--primary);
+  animation: skelPulse 1.1s ease-in-out infinite;
+}
+
+.dropdown-profile-sync.is-error {
+  color: var(--rose);
+}
+
+.dropdown-profile-sync.is-error .sync-dot-inline {
+  background: var(--rose);
+}
+
+/* 9. Wide & landscape 2-column centered layout */
+@media (min-width: 960px), (orientation: landscape) and (min-width: 760px) {
+  .app-shell,
+  .container,
+  main.container {
+    max-width: 1180px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .home-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-charts-grid,
+  .home-bottom-grid,
+  .salary-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    align-items: start;
+  }
+
+  .debt-flat-list,
+  .savings-goals-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+    align-items: start;
+  }
+
+  .savings-goals-list > div:not(.savings-goal-item),
+  .debt-flat-list > .empty-state-box {
+    grid-column: 1 / -1;
+  }
+}
+
+/* 10. Reduced motion safeguards for third visual pass */
+@media (prefers-reduced-motion: reduce) {
+  .confetti-piece,
+  .modal-card,
+  .fab-menu,
+  .dropdown-profile-sync.is-syncing .sync-dot-inline {
+    animation: none !important;
+  }
+  .fab-root,
+  .fab-main-btn,
+  .fab-plus-ico,
+  .debt-tl-node,
+  .debt-tl-dot {
+    transition: none !important;
+  }
+}

@@ -1388,6 +1388,15 @@ function renderAuthAndSyncUI() {
       householdBtn.title = 'Espacio Compartido / Hogar (inicia sesión con Google primero)';
     }
     slot.innerHTML = `
+      <div class="dropdown-profile-card is-guest">
+        <div class="user-avatar user-avatar-guest" aria-hidden="true">
+          <svg class="ico" style="width:20px;height:20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+        </div>
+        <div class="dropdown-profile-info">
+          <span class="dropdown-profile-name">Invitado</span>
+          <span class="dropdown-profile-email">Guardado en este dispositivo</span>
+        </div>
+      </div>
       <button class="dropdown-item" id="btn-google-signin" type="button" title="Iniciar sesión con Google para sincronizar en la nube">
         <svg style="width:18px;height:18px;flex-shrink:0" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
         <span>Iniciar sesión con Google</span>
@@ -1451,18 +1460,30 @@ function renderAuthAndSyncUI() {
     }
 
     const displayName = cloudState.user.displayName || cloudState.user.email || 'Cuenta Google';
-    const emailLine = cloudState.user.email || 'Sesión iniciada con Google';
     const initial = (displayName.trim()[0] || 'U').toUpperCase();
     const avatarHtml = cloudState.user.photoURL
-      ? `<img src="${esc(cloudState.user.photoURL)}" alt="Avatar" referrerpolicy="no-referrer" />`
+      ? `<img src="${esc(cloudState.user.photoURL)}" alt="${esc(displayName)}" referrerpolicy="no-referrer" />`
       : esc(initial);
+    const syncStateLine = cloudState.status === 'syncing'
+      ? 'Sincronizando...'
+      : cloudState.status === 'error'
+        ? 'Error al sincronizar'
+        : (!fb.ready || !fb.db)
+          ? 'Sin conexión (local)'
+          : (isShared ? `Hogar activo (${sharedCount}/${SHAREABLE_SECTIONS.length})` : 'Sincronizado con la nube');
+    const syncToneClass = cloudState.status === 'error'
+      ? 'is-error'
+      : (cloudState.status === 'syncing' ? 'is-syncing' : 'is-synced');
 
     slot.innerHTML = `
       <div class="dropdown-profile-card" title="${esc(cloudState.user.email || displayName)}">
-        <div class="user-avatar" style="width:32px;height:32px">${avatarHtml}</div>
+        <div class="user-avatar" style="width:36px;height:36px">${avatarHtml}</div>
         <div class="dropdown-profile-info">
           <span class="dropdown-profile-name">${esc(displayName)}</span>
-          <span class="dropdown-profile-email">${esc(emailLine)}</span>
+          <span class="dropdown-profile-sync ${syncToneClass}">
+            <span class="sync-dot-inline" aria-hidden="true"></span>
+            ${esc(syncStateLine)}
+          </span>
         </div>
       </div>
     `;

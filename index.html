@@ -207,6 +207,20 @@
   <!-- Toast -->
   <div class="toast" id="toast"></div>
 
+  <!-- Confetti overlay for achievement celebrations -->
+  <div class="confetti-layer" id="confetti-layer" aria-hidden="true"></div>
+
+  <!-- Floating Quick Actions (FAB) -->
+  <div class="fab-root" id="fab-root" aria-label="Accesos rápidos">
+    <div class="fab-backdrop hidden" id="fab-backdrop" aria-hidden="true"></div>
+    <div class="fab-menu hidden" id="fab-menu" role="menu" aria-label="Crear nuevo elemento"></div>
+    <button type="button" class="fab-main-btn" id="fab-main-btn" aria-expanded="false" aria-controls="fab-menu" aria-label="Añadir rápido" title="Añadir rápido">
+      <svg class="fab-plus-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 5v14M5 12h14"/>
+      </svg>
+    </button>
+  </div>
+
 
   <script defer src="./js/core.js"></script>
   <script defer src="./js/storage-sync.js"></script>

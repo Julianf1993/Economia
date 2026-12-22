@@ -104,6 +104,8 @@ function switchTab(tab) {
   dismissNavBadgeForTab(targetTab);
   renderActiveTab();
   refreshNavBadges();
+  if (typeof closeQuickFabMenu === 'function') closeQuickFabMenu();
+  if (typeof refreshQuickFabVisibility === 'function') refreshQuickFabVisibility();
 
   if (activeSection && !(typeof prefersReducedMotion === 'function' && prefersReducedMotion())) {
     activeSection.classList.remove('tab-enter');
@@ -367,6 +369,7 @@ function renderActiveTab() {
     lastRenderedWasSkeleton = false;
   }
   refreshNavBadges();
+  if (typeof refreshQuickFabVisibility === 'function') refreshQuickFabVisibility();
 }
 
 // =========================================================
@@ -619,6 +622,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   initPwaSupport();
   initFirebaseCloud();
+  initBottomSheetGestures();
+  initQuickFab();
   if (typeof processPendingInviteIfReady === 'function' && typeof pendingInviteToken === 'string' && pendingInviteToken) {
     setTimeout(() => processPendingInviteIfReady(), 600);
   }
@@ -752,3 +757,315 @@ document.addEventListener('DOMContentLoaded', () => {
     e.target.value = '';
   };
 });
+
+// =========================================================
+// THIRD VISUAL PASS: BOTTOM SHEET GESTURES & QUICK FAB
+// =========================================================
+function enhanceModalAsBottomSheet(backdrop) {
+  if (!backdrop || backdrop.dataset.sheetBound === '1') return;
+  const card = backdrop.querySelector('.modal-card');
+  if (!card) return;
+  backdrop.dataset.sheetBound = '1';
+
+  if (!card.querySelector('.sheet-grab-handle')) {
+    const handle = document.createElement('div');
+    handle.className = 'sheet-grab-handle';
+    handle.setAttribute('aria-hidden', 'true');
+    handle.innerHTML = '<span></span>';
+    card.insertBefore(handle, card.firstChild);
+  }
+
+  let startY = 0;
+  let startX = 0;
+  let startTime = 0;
+  let dragY = 0;
+  let dragging = false;
+  let fromHandle = false;
+
+  const isMobileSheetViewport = () => window.matchMedia && window.matchMedia('(max-width: 720px)').matches;
+
+  const onTouchStart = e => {
+    if (!isMobileSheetViewport()) return;
+    if (!e.touches || e.touches.length !== 1) return;
+    const target = e.target;
+    fromHandle = Boolean(target && target.closest && target.closest('.sheet-grab-handle'));
+    if (!fromHandle) {
+      if (card.scrollTop > 2) return;
+      if (target && target.closest && target.closest('input, textarea, select, button, [role="slider"], .share-canvas-wrap, .debt-timeline-scroll')) {
+        return;
+      }
+    }
+    startY = e.touches[0].clientY;
+    startX = e.touches[0].clientX;
+    startTime = Date.now();
+    dragY = 0;
+    dragging = false;
+  };
+
+  const onTouchMove = e => {
+    if (!startY || !e.touches || e.touches.length !== 1) return;
+    const dy = e.touches[0].clientY - startY;
+    const dx = e.touches[0].clientX - startX;
+    if (!dragging) {
+      if (dy < 8) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.15 && !fromHandle) {
+        startY = 0;
+        return;
+      }
+      dragging = true;
+      card.style.transition = 'none';
+      backdrop.style.transition = 'none';
+    }
+    if (dy > 0) {
+      dragY = dy;
+      card.style.transform = `translate3d(0, ${dy}px, 0)`;
+      const fade = Math.max(0.25, 1 - dy / 340);
+      backdrop.style.backgroundColor = `rgba(15, 23, 42, ${(0.52 * fade).toFixed(3)})`;
+      if (e.cancelable) e.preventDefault();
+    }
+  };
+
+  const onTouchEnd = () => {
+    if (!startY) return;
+    const elapsed = Math.max(1, Date.now() - startTime);
+    const velocity = dragY / elapsed;
+    const shouldClose = dragging && (dragY > 90 || (dragY > 52 && velocity > 0.45));
+    const wasDragging = dragging;
+    startY = 0;
+    dragging = false;
+    fromHandle = false;
+
+    if (!wasDragging) return;
+    const reduced = typeof prefersReducedMotion === 'function' && prefersReducedMotion();
+    if (shouldClose) {
+      if (reduced) {
+        card.style.transform = '';
+        backdrop.style.backgroundColor = '';
+        if (typeof closeModal === 'function') closeModal();
+        else backdrop.remove();
+        return;
+      }
+      card.style.transition = 'transform 0.2s cubic-bezier(0.32, 0.72, 0, 1)';
+      card.style.transform = 'translate3d(0, 100%, 0)';
+      backdrop.style.transition = 'opacity 0.18s ease';
+      backdrop.style.opacity = '0';
+      setTimeout(() => {
+        if (typeof closeModal === 'function') closeModal();
+        else backdrop.remove();
+      }, 190);
+    } else {
+      card.style.transition = reduced ? 'none' : 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
+      card.style.transform = '';
+      backdrop.style.transition = reduced ? 'none' : 'background-color 0.2s ease';
+      backdrop.style.backgroundColor = '';
+      setTimeout(() => {
+        card.style.transition = '';
+        backdrop.style.transition = '';
+      }, 240);
+    }
+    dragY = 0;
+  };
+
+  card.addEventListener('touchstart', onTouchStart, { passive: true });
+  card.addEventListener('touchmove', onTouchMove, { passive: false });
+  card.addEventListener('touchend', onTouchEnd, { passive: true });
+  card.addEventListener('touchcancel', onTouchEnd, { passive: true });
+}
+
+function initBottomSheetGestures() {
+  const root = document.getElementById('modal-root');
+  if (!root || typeof MutationObserver === 'undefined') return;
+  root.querySelectorAll('.modal-backdrop').forEach(enhanceModalAsBottomSheet);
+  const observer = new MutationObserver(() => {
+    root.querySelectorAll('.modal-backdrop').forEach(enhanceModalAsBottomSheet);
+  });
+  observer.observe(root, { childList: true });
+}
+
+let fabMenuOpen = false;
+let fabLastScrollY = 0;
+let fabScrollHidden = false;
+
+function getFabQuickActions() {
+  const hiddenMap = uiPrefs.hiddenTabs && typeof uiPrefs.hiddenTabs === 'object' ? uiPrefs.hiddenTabs : {};
+  const isReadOnly = sec => typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly(sec);
+  const all = [
+    {
+      id: 'concept',
+      tab: 'PRESUPUESTO',
+      section: 'finance',
+      label: 'Nueva categoría',
+      sub: 'Presupuesto',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>',
+      run: () => {
+        switchTab('PRESUPUESTO');
+        setTimeout(() => {
+          const btn = document.getElementById('btn-add-concept') || document.getElementById('btn-add-concept-empty');
+          if (btn) btn.click();
+        }, 40);
+      }
+    },
+    {
+      id: 'debt',
+      tab: 'DEUDAS',
+      section: 'debts',
+      label: 'Nueva deuda',
+      sub: 'Deudas',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>',
+      run: () => {
+        switchTab('DEUDAS');
+        setTimeout(() => {
+          if (typeof openAddDebtModal === 'function') openAddDebtModal();
+        }, 40);
+      }
+    },
+    {
+      id: 'goal',
+      tab: 'AHORROS',
+      section: 'savings',
+      label: 'Nuevo objetivo',
+      sub: 'Ahorro',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
+      run: () => {
+        switchTab('AHORROS');
+        setTimeout(() => {
+          if (typeof openSavingsGoalModal === 'function') openSavingsGoalModal();
+        }, 40);
+      }
+    },
+    {
+      id: 'payslip',
+      tab: 'NOMINAS',
+      section: 'payslips',
+      label: 'Nueva nómina',
+      sub: 'Nóminas',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 14h6M9 17h4"/></svg>',
+      run: () => {
+        switchTab('NOMINAS');
+        setTimeout(() => {
+          if (typeof openManualPayslipModal === 'function') openManualPayslipModal();
+        }, 40);
+      }
+    }
+  ];
+
+  const available = all.filter(item => !hiddenMap[item.tab] && !isReadOnly(item.section));
+  const activeTab = uiPrefs.activeTab;
+  available.sort((a, b) => (a.tab === activeTab ? 1 : (b.tab === activeTab ? -1 : 0)));
+  return available;
+}
+
+function renderQuickFabMenu() {
+  const menu = document.getElementById('fab-menu');
+  if (!menu) return;
+  const actions = getFabQuickActions();
+  const activeTab = uiPrefs.activeTab;
+  menu.innerHTML = actions.map(item => `
+    <button type="button" class="fab-action-item ${item.tab === activeTab ? 'is-contextual' : ''}" data-fab-action="${item.id}" role="menuitem">
+      <span class="fab-action-label-wrap">
+        <span class="fab-action-label">${esc(item.label)}</span>
+        <span class="fab-action-sub">${esc(item.tab === activeTab ? 'Sección actual' : item.sub)}</span>
+      </span>
+      <span class="fab-action-icon" aria-hidden="true">${item.icon}</span>
+    </button>
+  `).join('');
+
+  menu.querySelectorAll('[data-fab-action]').forEach(btn => {
+    btn.onclick = () => {
+      const target = actions.find(a => a.id === btn.dataset.fabAction);
+      closeQuickFabMenu();
+      if (target && typeof target.run === 'function') target.run();
+    };
+  });
+}
+
+function closeQuickFabMenu() {
+  fabMenuOpen = false;
+  const mainBtn = document.getElementById('fab-main-btn');
+  const menu = document.getElementById('fab-menu');
+  const backdrop = document.getElementById('fab-backdrop');
+  if (mainBtn) {
+    mainBtn.classList.remove('is-open');
+    mainBtn.setAttribute('aria-expanded', 'false');
+  }
+  if (menu) menu.classList.add('hidden');
+  if (backdrop) backdrop.classList.add('hidden');
+}
+
+function toggleQuickFabMenu() {
+  if (fabMenuOpen) {
+    closeQuickFabMenu();
+    return;
+  }
+  renderQuickFabMenu();
+  const actions = getFabQuickActions();
+  if (!actions.length) return;
+  fabMenuOpen = true;
+  fabScrollHidden = false;
+  const root = document.getElementById('fab-root');
+  const mainBtn = document.getElementById('fab-main-btn');
+  const menu = document.getElementById('fab-menu');
+  const backdrop = document.getElementById('fab-backdrop');
+  if (root) root.classList.remove('is-hidden');
+  if (mainBtn) {
+    mainBtn.classList.add('is-open');
+    mainBtn.setAttribute('aria-expanded', 'true');
+  }
+  if (menu) menu.classList.remove('hidden');
+  if (backdrop) backdrop.classList.remove('hidden');
+}
+
+function refreshQuickFabVisibility() {
+  const root = document.getElementById('fab-root');
+  if (!root) return;
+  const gated = document.body.classList.contains('app-gated');
+  const hasActions = getFabQuickActions().length > 0;
+  const hide = gated || !hasActions || (fabScrollHidden && !fabMenuOpen);
+  root.classList.toggle('is-unavailable', gated || !hasActions);
+  root.classList.toggle('is-hidden', hide);
+}
+
+function initQuickFab() {
+  const mainBtn = document.getElementById('fab-main-btn');
+  const backdrop = document.getElementById('fab-backdrop');
+  if (!mainBtn) return;
+
+  mainBtn.onclick = e => {
+    e.stopPropagation();
+    toggleQuickFabMenu();
+  };
+  if (backdrop) {
+    backdrop.onclick = () => closeQuickFabMenu();
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && fabMenuOpen) closeQuickFabMenu();
+  });
+
+  fabLastScrollY = window.scrollY || 0;
+  window.addEventListener('scroll', () => {
+    if (fabMenuOpen) return;
+    const currentY = window.scrollY || 0;
+    const delta = currentY - fabLastScrollY;
+    if (currentY < 60) {
+      if (fabScrollHidden) {
+        fabScrollHidden = false;
+        refreshQuickFabVisibility();
+      }
+      fabLastScrollY = currentY;
+      return;
+    }
+    if (delta > 12 && !fabScrollHidden) {
+      fabScrollHidden = true;
+      refreshQuickFabVisibility();
+      fabLastScrollY = currentY;
+    } else if (delta < -10 && fabScrollHidden) {
+      fabScrollHidden = false;
+      refreshQuickFabVisibility();
+      fabLastScrollY = currentY;
+    } else if (Math.abs(delta) > 20) {
+      fabLastScrollY = currentY;
+    }
+  }, { passive: true });
+
+  refreshQuickFabVisibility();
+}

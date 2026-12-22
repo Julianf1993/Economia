@@ -333,7 +333,11 @@ function applySavingsMovement(goalId, delta) {
 
   const st = computeSavingsGoalStats(updated);
   if (amount > 0 && st.isCompleted && cur.currentAmount < cur.targetAmount - 0.005) {
-    showToast(`🎉 ¡Objetivo "${updated.name}" completado!`);
+    if (typeof triggerAchievementCelebration === 'function') {
+      triggerAchievementCelebration(`goal_${updated.id}`, `¡Objetivo "${updated.name}" completado al 100 %!`);
+    } else {
+      showToast(`¡Objetivo "${updated.name}" completado!`);
+    }
   } else {
     showToast(amount > 0
       ? `+${formatEuro(round2(nextAmount - cur.currentAmount))} añadidos a "${updated.name}"`
@@ -742,9 +746,7 @@ function renderSavingsTab() {
   const goalsSectionHtml = savingsGoals.length === 0
     ? `
       <div class="savings-empty-state empty-state-box">
-        <div class="empty-state-icon" aria-hidden="true">
-          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/></svg>
-        </div>
+        ${typeof buildEmptyStateIllustrationSvg === 'function' ? buildEmptyStateIllustrationSvg('ahorro') : ''}
         <div class="empty-state-title">Sin metas de ahorro todavía</div>
         <p class="empty-state-sub">Crea tu primera hucha para fondo de emergencia, viajes o proyectos y sigue tu avance.</p>
         <button class="btn btn-primary" id="btn-add-savings-empty" type="button">+ Crear mi primera meta</button>

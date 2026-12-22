@@ -1188,8 +1188,8 @@ function renderCalendarTab() {
           <div class="cal-collapse-body">
             ${markedMonthEntries.length === 0 ? `
               <div class="empty-state-box empty-state-compact">
-                <div class="empty-state-icon" aria-hidden="true">
-                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                <div class="empty-state-illust" aria-hidden="true">
+                  ${typeof buildEmptyStateIllustrationSvg === 'function' ? buildEmptyStateIllustrationSvg('calendario') : ''}
                 </div>
                 <div class="empty-state-title">${calendarUiState.filterTagId ? 'Sin días con esa etiqueta' : 'Sin registros este mes'}</div>
                 <p class="empty-state-sub">${calendarUiState.filterTagId ? 'Prueba quitando el filtro o marca un día nuevo.' : 'Marca turnos, festivos o recordatorios para verlos acá.'}</p>
