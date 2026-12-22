@@ -14,6 +14,57 @@ function getCalendarTagMap() {
   return map;
 }
 
+function getCalendarToolIconSvg(kind, size = 14, color = 'currentColor') {
+  const paths = {
+    briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M2 13h20"/>',
+    moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+    holiday: '<path d="M12 3v3M12 18v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M3 12h3M18 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/><circle cx="12" cy="12" r="3.5"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+    rest: '<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v3M10 2v3M14 2v3"/>',
+    medical: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+    bolt: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/>',
+    school: '<path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+    plane: '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
+    euro: '<path d="M17 7.5A6.5 6.5 0 0 0 6.5 12 6.5 6.5 0 0 0 17 16.5"/><path d="M4 10h9M4 14h9"/>',
+    car: '<path d="M5 17h14v-5l-2-5H7l-2 5v5Z"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/>',
+    star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/>',
+    check: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m9 12 2 2 4-4"/>',
+    erase: '<path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4L15 3a1 1 0 0 1 1.4 0l4.9 4.9a1 1 0 0 1 0 1.4L11 20H7Z"/><path d="M22 21H7"/>',
+    tag: '<path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"/><line x1="7" y1="7" x2="7.01" y2="7"/>'
+  };
+  const body = paths[kind] || paths.tag;
+  const safeColor = String(color || 'currentColor');
+  return `<svg class="cal-tag-svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${esc(safeColor)}" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+}
+
+function resolveCalendarTagIconKind(tag) {
+  if (!tag) return 'tag';
+  const id = String(tag.id || '').toLowerCase();
+  const name = String(tag.name || '').toLowerCase();
+  const em = String(tag.emoji || '').trim();
+  if (id === 'tag_worked' || /trabaj|turno|jornad/.test(name)) return 'briefcase';
+  if (/nocturn|noche/.test(name) || /🌙|🌜|🌛|🌃/.test(em)) return 'moon';
+  if (id === 'tag_holiday' || /festiv|feriad/.test(name)) return 'holiday';
+  if (id === 'tag_vacation' || /vacac/.test(name)) return 'sun';
+  if (id === 'tag_off' || /libre|descans/.test(name)) return 'rest';
+  if (id === 'tag_medical' || /medic|médic|baja|salud/.test(name)) return 'medical';
+  if (id === 'tag_overtime' || /extra/.test(name)) return 'bolt';
+  const emMap = {
+    '💼': 'briefcase', '🏖️': 'sun', '🎉': 'holiday', '🛋️': 'rest', '🩺': 'medical',
+    '⚡': 'bolt', '🏠': 'home', '🎓': 'school', '✈️': 'plane', '💶': 'euro', '🚗': 'car', '⭐': 'star'
+  };
+  if (emMap[em]) return emMap[em];
+  return 'tag';
+}
+
+function getCalendarTagIconSvg(tag, size = 14, colorOverride = null) {
+  const kind = resolveCalendarTagIconKind(tag);
+  const tint = colorOverride || tag?.color || 'var(--primary)';
+  return getCalendarToolIconSvg(kind, size, tint);
+}
+
 const CALENDAR_HOURS_PER_DAY = 7.75;
 
 function normalizeDateRange(startRaw, endRaw) {
@@ -401,8 +452,7 @@ function openCalendarDayModal(isoDate) {
                       class="cal-day-tag-toggle ${isSel ? 'selected' : ''}"
                       data-cal-day-tag="${esc(t.id)}"
                       style="--tag-color:${esc(t.color)}">
-                      <span class="cal-tag-dot" style="background:${esc(t.color)}"></span>
-                      ${t.emoji ? `<span>${esc(t.emoji)}</span>` : ''}
+                      ${getCalendarTagIconSvg(t, 14, t.color)}
                       <span>${esc(t.name)}</span>
                     </button>
                   `;
@@ -678,8 +728,8 @@ function openCalendarTagsManagerModal(onCloseBack = null) {
             ` : tags.map(t => `
               <div class="cal-tag-manage-row">
                 <div style="display:flex;align-items:center;gap:0.55rem;min-width:0">
-                  <span class="cal-tag-dot" style="width:14px;height:14px;background:${esc(t.color)}"></span>
-                  ${t.emoji ? `<span>${esc(t.emoji)}</span>` : ''}
+                  <span class="cal-tag-dot" style="width:12px;height:12px;background:${esc(t.color)}"></span>
+                  ${getCalendarTagIconSvg(t, 15, t.color)}
                   <span style="font-weight:700;font-size:0.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.name)}</span>
                 </div>
                 <div style="display:flex;align-items:center;gap:0.25rem;flex-shrink:0">
@@ -820,7 +870,7 @@ function renderCalendarTab() {
     const isDimmedByTag = Boolean(calendarUiState.filterTagId && (!dayObj || !dayObj.tagIds?.includes(calendarUiState.filterTagId)));
     const isDimmedByRange = Boolean(!isMultiMode && stats.tagRange.active && !inActiveRange);
     const isDimmed = isDimmedByTag || isDimmedByRange;
-    const emojis = dayTags.map(t => t.emoji).filter(Boolean).slice(0, 3);
+    const cellIcons = dayTags.slice(0, 3);
     const barColors = [];
     if (dayTags.length > 0) {
       dayTags.slice(0, 4).forEach(t => barColors.push(t.color));
@@ -845,7 +895,7 @@ function renderCalendarTab() {
           ${isSelected ? '<span class="cal-select-check" aria-hidden="true">✓</span>' : (dayObj?.note ? '<span class="cal-note-dot" title="Tiene nota"></span>' : '')}
         </div>
         <div class="cal-day-badges">
-          ${emojis.length > 0 ? `<div class="cal-day-emoji-row">${emojis.map(e => `<span>${esc(e)}</span>`).join('')}</div>` : ''}
+          ${cellIcons.length > 0 ? `<div class="cal-day-emoji-row">${cellIcons.map(t => `<span class="cal-day-icon-chip">${getCalendarTagIconSvg(t, 11, t.color || 'var(--primary)')}</span>`).join('')}</div>` : ''}
           ${barColors.length > 0 ? `
             <div class="cal-day-bars">
               ${barColors.map(c => `<span class="cal-day-bar-seg" style="background:${esc(c)}"></span>`).join('')}
@@ -869,7 +919,7 @@ function renderCalendarTab() {
   const activeBrushLabel = isMultiMode
     ? `Varios (${selectedSet.size})`
     : calendarUiState.brushMode === 'TAG' && activeBrushTag
-      ? `${activeBrushTag.emoji ? `${activeBrushTag.emoji} ` : ''}${activeBrushTag.name}`
+      ? `${activeBrushTag.name}`
       : calendarUiState.brushMode === 'ERASE'
         ? 'Borrador'
         : 'Editar día';
@@ -958,8 +1008,7 @@ function renderCalendarTab() {
                       class="cal-paint-chip ${sel ? 'active' : ''}"
                       data-cal-multi-tag="${esc(t.id)}"
                       style="--chip-color:${esc(t.color)}">
-                      <span class="cal-tag-dot" style="background:${esc(t.color)}"></span>
-                      ${t.emoji ? `<span>${esc(t.emoji)}</span>` : ''}
+                      ${getCalendarTagIconSvg(t, 14, t.color)}
                       <span>${esc(t.name)}</span>
                     </button>
                   `;
@@ -1001,13 +1050,15 @@ function renderCalendarTab() {
                 class="cal-paint-chip ${calendarUiState.brushMode === 'EDIT' ? 'active' : ''}"
                 data-cal-brush="EDIT"
                 style="--chip-color:var(--primary)">
-                ✏️ Editar día
+                ${getCalendarToolIconSvg('edit', 14, 'var(--primary)')}
+                <span>Editar día</span>
               </button>
               <button type="button"
                 class="cal-paint-chip ${isMultiMode ? 'active' : ''}"
                 data-cal-brush="MULTI"
                 style="--chip-color:var(--primary)">
-                ☑️ Varios días
+                ${getCalendarToolIconSvg('check', 14, 'var(--primary)')}
+                <span>Varios días</span>
               </button>
               ${tags.map(t => {
                 const active = calendarUiState.brushMode === 'TAG' && calendarUiState.brushTagId === t.id;
@@ -1017,8 +1068,7 @@ function renderCalendarTab() {
                     data-cal-brush="TAG"
                     data-cal-tag-id="${esc(t.id)}"
                     style="--chip-color:${esc(t.color)}">
-                    <span class="cal-tag-dot" style="background:${esc(t.color)}"></span>
-                    ${t.emoji ? `<span>${esc(t.emoji)}</span>` : ''}
+                    ${getCalendarTagIconSvg(t, 14, t.color)}
                     <span>${esc(t.name)}</span>
                   </button>
                 `;
@@ -1027,7 +1077,8 @@ function renderCalendarTab() {
                 class="cal-paint-chip ${calendarUiState.brushMode === 'ERASE' ? 'active' : ''}"
                 data-cal-brush="ERASE"
                 style="--chip-color:var(--rose)">
-                🧹 Borrar
+                ${getCalendarToolIconSvg('erase', 14, 'var(--rose)')}
+                <span>Borrar</span>
               </button>
             </div>
           </div>
@@ -1056,8 +1107,8 @@ function renderCalendarTab() {
                 ${activeHoursData.countableDays} día${activeHoursData.countableDays === 1 ? '' : 's'} × 7,75 h
               </div>
               <div class="cal-hours-breakdown">
-                <span class="cal-hours-pill tabular">💼 Trabajados: ${activeHoursData.workedDays}</span>
-                <span class="cal-hours-pill tabular">🎉 Festivos: ${activeHoursData.holidayDays}</span>
+                <span class="cal-hours-pill tabular">${getCalendarToolIconSvg('briefcase', 13, 'var(--primary)')} Trabajados: ${activeHoursData.workedDays}</span>
+                <span class="cal-hours-pill tabular">${getCalendarToolIconSvg('holiday', 13, 'var(--rose)')} Festivos: ${activeHoursData.holidayDays}</span>
                 ${activeHoursData.bothDays > 0 ? `<span class="cal-hours-pill tabular">Ambos (cuentan 1×): ${activeHoursData.bothDays}</span>` : ''}
               </div>
             </div>
@@ -1157,8 +1208,7 @@ function renderCalendarTab() {
                       style="--tile-color:${esc(t.color)}">
                       <div class="cal-stat-head">
                         <span style="display:inline-flex;align-items:center;gap:0.35rem;min-width:0">
-                          <span class="cal-tag-dot" style="background:${esc(t.color)}"></span>
-                          ${t.emoji ? `<span>${esc(t.emoji)}</span>` : ''}
+                          ${getCalendarTagIconSvg(t, 14, t.color)}
                           <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.name)}</span>
                         </span>
                       </div>
@@ -1206,8 +1256,8 @@ function renderCalendarTab() {
                       <div style="display:flex;align-items:center;gap:0.65rem;min-width:0">
                         <span class="cal-tag-dot" style="width:12px;height:12px;background:${esc(dotColor)}"></span>
                         <div style="min-width:0">
-                          <div style="font-size:0.85rem;font-weight:800;color:var(--text-main)">
-                            Día ${dayNum} · ${dTags.length ? dTags.map(t => `${t.emoji ? `${t.emoji} ` : ''}${t.name}`).join(' · ') : 'Color personalizado'}
+                          <div style="font-size:0.85rem;font-weight:800;color:var(--text-main);overflow-wrap:break-word">
+                            Día ${dayNum} · ${dTags.length ? dTags.map(t => t.name).join(' · ') : 'Color personalizado'}
                           </div>
                           ${day.note ? `<div style="font-size:0.77rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(day.note)}</div>` : ''}
                         </div>

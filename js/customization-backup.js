@@ -154,12 +154,13 @@ function openCustomizationSheet() {
               ${hasWallpaper ? `<button class="btn" id="btn-clear-wallpaper" style="color:var(--rose)">Quitar</button>` : ''}
             </div>
             ${hasWallpaper ? `
-              <div style="margin-top:6px">
-                <div style="display:flex;justify-content:space-between;font-size:0.78rem">
-                  <span>Velo de legibilidad</span>
-                  <strong>${Math.round(clamp(customization.wallpaperOverlayAlpha, 0, 0.85) * 100)}%</strong>
+              <div style="margin-top:8px">
+                <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:0.8rem;gap:8px">
+                  <span>Velo del fondo (oscurecer)</span>
+                  <strong class="tabular">${Math.round(clamp(customization.wallpaperOverlayAlpha, 0, 0.9) * 100)}%</strong>
                 </div>
-                <input type="range" id="wallpaper-alpha-slider" min="0" max="85" value="${Math.round(clamp(customization.wallpaperOverlayAlpha, 0, 0.85) * 100)}" style="width:100%" />
+                <input type="range" id="wallpaper-alpha-slider" aria-label="Velo del fondo para oscurecer la foto" min="0" max="90" value="${Math.round(clamp(customization.wallpaperOverlayAlpha, 0, 0.9) * 100)}" style="width:100%;min-height:44px" />
+                <div style="font-size:0.72rem;color:var(--text-muted);margin-top:-2px">Se guarda en tu perfil y se aplica al instante.</div>
               </div>
             ` : ''}
           ` : ''}
@@ -422,10 +423,10 @@ function openCustomizationSheet() {
 
       const slider = document.getElementById('wallpaper-alpha-slider');
       if (slider) slider.oninput = e => {
-        customization.wallpaperOverlayAlpha = Number(e.target.value) / 100;
+        customization.wallpaperOverlayAlpha = clamp(Number(e.target.value) / 100, 0, 0.9);
         saveCustomization(); applyCustomizationStyles();
         const pctLbl = slider.previousElementSibling?.querySelector('strong');
-        if (pctLbl) pctLbl.textContent = `${e.target.value}%`;
+        if (pctLbl) pctLbl.textContent = `${Math.round(customization.wallpaperOverlayAlpha * 100)}%`;
       };
 
       document.querySelectorAll('[data-icon-mode]').forEach(b => b.onclick = () => {

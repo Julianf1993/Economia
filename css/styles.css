@@ -10764,3 +10764,316 @@ body.app-gated .fab-root,
   z-index: auto;
 }
 
+
+/* =========================================================
+   FOURTH VISUAL PASS: FAB CLEARANCE, TACTILE FEEDBACK,
+   DEBT PROGRESS LABELS, CALENDAR ICONS, SAFE TOAST,
+   UNIFORM RHYTHM & CLEAN TEXT WRAPPING
+   ========================================================= */
+
+:root {
+  --page-gutter: 1rem;
+  --section-gap: 1.05rem;
+}
+
+@media (min-width: 721px) {
+  :root {
+    --page-gutter: 1.25rem;
+    --section-gap: 1.2rem;
+  }
+}
+
+/* 1. Uniform side margins, consistent vertical rhythm & extra bottom clearance for FAB */
+main.container {
+  padding-left: var(--page-gutter);
+  padding-right: var(--page-gutter);
+  padding-bottom: 6.25rem;
+}
+
+@media (max-width: 720px) {
+  main.container {
+    padding-bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+section[id^="tab-"] > .stack,
+.stack {
+  gap: var(--section-gap);
+}
+
+.salary-grid {
+  gap: var(--section-gap);
+}
+
+.salary-profiles-card,
+.debt-timeline-card,
+.cal-grid-card,
+.cal-collapse-card,
+.home-card,
+.home-hero-card {
+  margin-bottom: 0;
+}
+
+section[id^="tab-"] > .salary-profiles-card {
+  margin-bottom: var(--section-gap);
+}
+
+.home-section,
+.home-kpi-grid,
+.home-charts-grid,
+.home-bottom-grid {
+  gap: var(--section-gap);
+}
+
+/* Smooth shrink + hide for FAB on scroll down */
+.fab-root.is-hidden {
+  transform: translate3d(0, 96px, 0) scale(0.75);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 2. Subtle, fast tactile feedback on press */
+.btn,
+.choice-pill,
+.tab-btn,
+.icon-btn,
+.card-header.collapsible,
+.debt-head-main,
+.debt-summary-toggle,
+.savings-goal-summary,
+.payslip-card-head,
+.cal-day-cell,
+.cal-marked-row,
+.cal-stat-tile,
+.cal-paint-chip,
+.cal-collapse-head,
+.cal-day-tag-toggle,
+.home-kpi-card,
+.debt-tl-node,
+.fab-action-item,
+.overflow-menu-item,
+.summary-metric-btn,
+.salary-profile-chip {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 0.12s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    opacity 0.12s ease,
+    box-shadow 0.15s ease;
+}
+
+.btn:not(:disabled):active,
+.choice-pill:not(:disabled):active,
+.icon-btn:not(:disabled):active,
+.fab-action-item:active,
+.overflow-menu-item:active,
+.salary-profile-chip:active,
+.cal-paint-chip:active,
+.cal-day-tag-toggle:active {
+  transform: scale(0.97);
+}
+
+.card-header.collapsible:active,
+.debt-head-main:active,
+.debt-summary-toggle:active,
+.savings-goal-summary:active,
+.payslip-card-head:active,
+.cal-marked-row:active,
+.cal-stat-tile:active,
+.cal-collapse-head:active,
+.home-kpi-card:active,
+.debt-tl-node:active,
+.summary-metric-btn:active,
+.cal-day-cell:active {
+  transform: scale(0.985);
+  opacity: 0.92;
+}
+
+/* 3. Always-visible debt progress bar & percentage text */
+.debt-progress-right-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.debt-progress-pct-inline {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  padding: 0.12rem 0.48rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.debt-card.is-paid .debt-progress-pct-inline {
+  color: var(--secondary);
+  background: color-mix(in srgb, var(--secondary) 14%, transparent);
+}
+
+.debt-progress-bar {
+  height: 8px;
+  background: color-mix(in srgb, var(--text-muted) 14%, var(--bg-subtle));
+}
+
+.debt-progress-fill {
+  min-width: 0;
+  background: linear-gradient(90deg, var(--primary), var(--secondary));
+}
+
+/* 4. Calendar inline SVG icons replacing emojis */
+.cal-tag-svg {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.cal-day-icon-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bg-card) 72%, transparent);
+}
+
+.cal-hours-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* 5. Safe non-overlapping toast placement above bottom nav & clear of FAB */
+.toast {
+  z-index: 1200;
+  bottom: 1.5rem;
+  max-width: min(440px, calc(100vw - 10.5rem));
+  border-radius: 16px;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+  word-break: normal;
+  white-space: normal;
+}
+
+@media (max-width: 720px) {
+  .toast {
+    bottom: calc(9.35rem + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 2rem);
+    width: max-content;
+  }
+}
+
+/* 6. Clean text wrapping & neat 2-line clamp / ellipsis across tabs */
+.card-header-title,
+.cal-collapse-title,
+.cal-collapse-sub,
+.debt-name-text,
+.subdebt-name-text,
+.savings-card-name,
+.home-kpi-label,
+.home-kpi-sub,
+.debt-tl-name {
+  word-break: normal;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.debt-tl-node {
+  min-width: 100px;
+  max-width: 132px;
+}
+
+.debt-tl-name {
+  max-width: 118px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.debt-tl-amt,
+.debt-tl-date {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.debt-name-text,
+.savings-card-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cal-top-row > div:first-child {
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.cal-collapse-title-wrap {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cal-marked-row > div:first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+/* 7. Reduced motion overrides for fourth visual pass */
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .choice-pill,
+  .tab-btn,
+  .icon-btn,
+  .card-header.collapsible,
+  .debt-head-main,
+  .debt-summary-toggle,
+  .savings-goal-summary,
+  .payslip-card-head,
+  .cal-day-cell,
+  .cal-marked-row,
+  .cal-stat-tile,
+  .cal-paint-chip,
+  .cal-collapse-head,
+  .cal-day-tag-toggle,
+  .home-kpi-card,
+  .debt-tl-node,
+  .fab-action-item,
+  .overflow-menu-item,
+  .summary-metric-btn,
+  .salary-profile-chip,
+  .debt-progress-fill,
+  .toast {
+    transition: none !important;
+  }
+  .btn:not(:disabled):active,
+  .choice-pill:not(:disabled):active,
+  .icon-btn:not(:disabled):active,
+  .fab-action-item:active,
+  .overflow-menu-item:active,
+  .salary-profile-chip:active,
+  .cal-paint-chip:active,
+  .cal-day-tag-toggle:active,
+  .card-header.collapsible:active,
+  .debt-head-main:active,
+  .debt-summary-toggle:active,
+  .savings-goal-summary:active,
+  .payslip-card-head:active,
+  .cal-marked-row:active,
+  .cal-stat-tile:active,
+  .cal-collapse-head:active,
+  .home-kpi-card:active,
+  .debt-tl-node:active,
+  .summary-metric-btn:active,
+  .cal-day-cell:active {
+    transform: none !important;
+  }
+}

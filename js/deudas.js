@@ -655,6 +655,8 @@ function refreshDebtLiveTotals() {
     if (etaEl) etaEl.textContent = st.payoffLabel;
     const fillEl = card.querySelector(':scope > .debt-progress-wrap .debt-progress-fill');
     if (fillEl) fillEl.style.width = `${st.pct}%`;
+    const pctInlineEl = card.querySelector(':scope > .debt-progress-wrap .debt-progress-pct-inline');
+    if (pctInlineEl) pctInlineEl.textContent = `${formatPercent(st.pct)}% pagado`;
     const metaPctEl = card.querySelector('.debt-meta-pct');
     if (metaPctEl) metaPctEl.textContent = `${formatPercent(st.pct)}% pagado (${formatEuro(st.paid)} de ${formatEuro(d.originalAmount)})`;
 
@@ -1543,9 +1545,12 @@ function renderDebtsTab() {
         <div class="debt-progress-wrap debt-summary-toggle" data-debt-toggle-area="${esc(d.id)}" title="Toca para desplegar o contraer">
           <div class="debt-progress-top">
             <div class="debt-balance-big tabular">${formatEuro(d.remainingAmount)}</div>
-            ${hasSubs ? `<span class="debt-meta-inline">${d.subDebts.length} ${d.subDebts.length === 1 ? 'ítem' : 'ítems'}</span>` : ''}
+            <div class="debt-progress-right-meta">
+              <span class="debt-progress-pct-inline tabular">${formatPercent(st.pct)}% pagado</span>
+              ${hasSubs ? `<span class="debt-meta-inline">${d.subDebts.length} ${d.subDebts.length === 1 ? 'ítem' : 'ítems'}</span>` : ''}
+            </div>
           </div>
-          <div class="debt-progress-bar">
+          <div class="debt-progress-bar" role="progressbar" aria-valuenow="${Math.round(st.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(d.name)}: ${formatPercent(st.pct)}% pagado">
             <div class="debt-progress-fill" style="width:${st.pct}%"></div>
           </div>
         </div>
