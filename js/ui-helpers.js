@@ -412,12 +412,19 @@ function renderBrandLogo(el) {
 // HELPERS & TOAST / DIALOGS
 // =========================================================
 let toastTimer = null;
+function hideToast() {
+  const el = document.getElementById('toast');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = null;
+  if (el) el.classList.remove('show');
+}
 function showToast(msg) {
   const el = document.getElementById('toast');
+  if (!el) return;
+  if (toastTimer) clearTimeout(toastTimer);
   el.textContent = msg;
   el.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+  toastTimer = setTimeout(hideToast, 3000);
 }
 
 function closeModal() {
