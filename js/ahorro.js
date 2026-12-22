@@ -504,7 +504,7 @@ function openSavingsGoalModal({ goalId = null, template = null } = {}) {
 
         <div class="field-group">
           <span class="field-label">Categoría</span>
-          <div class="pill-row">
+          <div class="pill-row savings-category-pills">
             ${VALID_SAVINGS_CATEGORIES.map(catKey => {
               const meta = SAVINGS_CATEGORY_META[catKey];
               return `<button class="choice-pill ${selCat === catKey ? 'selected' : ''}" type="button" data-sav-cat="${catKey}">${meta.icon} ${esc(meta.label)}</button>`;
