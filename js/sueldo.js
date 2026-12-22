@@ -579,7 +579,7 @@ function renderSalaryTab() {
                   const isOpen = hasSubs && Boolean(uiPrefs.expandedEarningIds && uiPrefs.expandedEarningIds[item.id]);
                   return `
                   <div class="earn-row-group ${isOpen ? 'is-open' : ''}">
-                    <div class="item-row">
+                    <div class="item-row" data-earn-row-edit="${idx}" role="button" tabindex="0" aria-label="Editar ${esc(itemName)}">
                       <div class="item-row-info">
                         ${hasSubs ? `
                           <button class="earn-row-trigger" type="button" data-earn-toggle="${esc(item.id)}" aria-expanded="${isOpen ? 'true' : 'false'}" title="${isOpen ? 'Contraer ítems' : 'Desplegar ítems'}">
@@ -597,7 +597,7 @@ function renderSalaryTab() {
                         `}
                       </div>
                       <div class="item-row-right">
-                        <span class="item-row-amount emerald tabular" data-earn-row-amt="${idx}">${formatEuro(subtotal)}</span>
+                        <span class="item-row-amount emerald tabular" data-earn-row-amt="${idx}" data-earn-edit="${idx}">${formatEuro(subtotal)}</span>
                         <div class="overflow-menu-wrap">
                           <button type="button" class="overflow-menu-btn" data-overflow-toggle aria-haspopup="true" aria-expanded="false" aria-label="Opciones de ${esc(itemName)}">${DOTS_ICON_SVG}</button>
                           <div class="overflow-menu-popover" role="menu">
@@ -1579,7 +1579,15 @@ function bindSalaryEvents() {
     btn.onclick = () => openEarningModal({ idx: Number(btn.dataset.earnSubAdd), startSplit: true, addNewSub: true });
   });
   document.querySelectorAll('[data-earn-edit]').forEach(btn => {
-    btn.onclick = () => openEditEarningModal(Number(btn.dataset.earnEdit));
+    btn.onclick = e => { e.stopPropagation(); openEditEarningModal(Number(btn.dataset.earnEdit)); };
+  });
+  document.querySelectorAll('[data-earn-row-edit]').forEach(row => {
+    const open = e => {
+      if (e.target.closest('button, a, input, [data-overflow-toggle], .overflow-menu-wrap, [data-earn-edit]')) return;
+      openEditEarningModal(Number(row.dataset.earnRowEdit));
+    };
+    row.addEventListener('click', open);
+    row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } });
   });
   document.querySelectorAll('[data-earn-del]').forEach(btn => {
     btn.onclick = () => {
