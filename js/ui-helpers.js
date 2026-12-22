@@ -421,9 +421,13 @@ function showToast(msg) {
 }
 
 function closeModal() {
-  document.getElementById('modal-root').innerHTML = '';
+  const root = document.getElementById('modal-root');
+  if (root) root.innerHTML = '';
   window._redrawCustomSheet = null;
   window.updateAppearanceSheetStatusBadge = null;
+  try {
+    document.querySelectorAll('.modal-backdrop, .sheet-backdrop').forEach(el => el.remove());
+  } catch (_) {}
 }
 
 function showConfirmDialog({ title, message, confirmLabel = 'Confirmar', isDestructive = true, onConfirm }) {

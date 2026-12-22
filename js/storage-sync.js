@@ -3336,9 +3336,11 @@ function enterAppSession(via) {
   initialAuthCheckTimer = null;
   if (via === 'guest') {
     guestSessionActive = true;
+    try { localStorage.setItem(KEYS.AUTH_HINT, 'guest'); } catch (_) {}
     loadGuestSessionData();
   } else if (via === 'google') {
     guestSessionActive = false;
+    try { localStorage.setItem(KEYS.AUTH_HINT, '1'); } catch (_) {}
   }
 
   document.body.classList.remove('app-gated');

@@ -125,6 +125,7 @@ function renderBudgetTab() {
                       ` : ''}
                       <button type="button" class="budget-cat-trigger" id="budget-cat-trig-${cIdx}" style="--cat-pct:${pctNum}%" ${hasSubs ? `data-cat-toggle="${cIdx}" aria-expanded="${isCatExpanded ? 'true' : 'false'}"` : `data-cat-open="${cIdx}"`} title="${hasSubs ? (isCatExpanded ? `Ocultar subítems de ${esc(cat.name)}` : `Desplegar ${subCount} subítem(s) de ${esc(cat.name)}`) : `Editar ${esc(cat.name)} o añadir subítems`}">
                         <span style="display:inline-flex;align-items:center;gap:0.32rem;min-width:0;flex:1">
+                          ${financeState.categories.length > 1 ? `<span class="cat-drag-handle" title="Mantén apretado y arrastra para reordenar" style="color:var(--text-muted);opacity:0.6;display:inline-flex;align-items:center;cursor:grab;padding:2px"><svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>` : ''}
                           ${chevronHtml}
                           <span class="budget-cat-trigger-name">${esc(cat.name)}</span>
                         </span>
@@ -1172,19 +1173,18 @@ function bindBudgetEvents() {
   if (!isReadOnlyFinance && budgetTbody && typeof bindCardGestureSuite === 'function') {
     budgetTbody.querySelectorAll('tr[data-cat-row]').forEach(rowEl => {
       const cIdx = Number(rowEl.dataset.catRow);
-      const triggerEl = rowEl.querySelector('.budget-cat-trigger');
-      if (!triggerEl || !financeState.categories[cIdx]) return;
+      if (!financeState.categories[cIdx]) return;
       bindCardGestureSuite({
-        surfaceEl: triggerEl,
+        surfaceEl: rowEl,
         rowEl,
         listContainerEl: budgetTbody,
         siblingSelector: 'tr[data-cat-row]',
-        ignoreClosest: '',
+        ignoreClosest: 'input, textarea, select, a, .overflow-menu-wrap, .row-action-btns',
         enableSwipe: true,
         swipeThreshold: 54,
         swipeMaxOffset: 94,
         enableLongPress: financeState.categories.length > 1,
-        holdMs: 360,
+        holdMs: 280,
         enableReorder: financeState.categories.length > 1,
         onSwipeEdit: () => openBudgetCategoryModal(cIdx),
         onSwipeDelete: () => confirmDeleteBudgetCategory(cIdx),

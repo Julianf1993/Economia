@@ -620,8 +620,12 @@ document.addEventListener('DOMContentLoaded', () => {
   applyTabVisibility();
   updateUndoButton();
 
-  const hasAuthHint = (() => { try { return localStorage.getItem(KEYS.AUTH_HINT) === '1'; } catch (_) { return false; } })();
-  if (hasAuthHint && navigator.onLine !== false && window.location.protocol !== 'file:') {
+  const authHint = (() => { try { return localStorage.getItem(KEYS.AUTH_HINT); } catch (_) { return null; } })();
+  if (authHint === 'guest') {
+    guestSessionActive = true;
+    loadGuestSessionData();
+    enterAppSession('guest');
+  } else if (authHint === '1' && navigator.onLine !== false && window.location.protocol !== 'file:') {
     showEntryGate('checking');
     initialAuthCheckTimer = setTimeout(() => {
       if (!cloudState.user && !guestSessionActive) {

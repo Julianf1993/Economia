@@ -125,11 +125,10 @@ function computeDebtStats(debt) {
         .reduce((mx, s) => Math.max(mx, Math.ceil(s.remainingAmount / s.reductionAmount)), 0);
       if (maxMonthly > 0) {
         stepsLeft = maxMonthly;
-        const target = new Date();
-        target.setDate(1);
-        target.setMonth(target.getMonth() + maxMonthly);
-        const monthName = MONTH_SUGGESTIONS[target.getMonth()] || '';
-        payoffLabel = `${activeSubsCount}/${d.subDebts.length} activas · última aprox. ${monthName} ${target.getFullYear()}`;
+        const today = new Date();
+        const t = new Date(today.getFullYear(), today.getMonth() + maxMonthly, 1);
+        const monthName = MONTH_SUGGESTIONS[t.getMonth()] || '';
+        payoffLabel = `${activeSubsCount}/${d.subDebts.length} activas · última aprox. ${monthName} ${t.getFullYear()}`;
       } else {
         payoffLabel = `${activeSubsCount} de ${d.subDebts.length} sub-deudas activas`;
       }
@@ -140,11 +139,10 @@ function computeDebtStats(debt) {
       payoffLabel = '¡Liquidada!';
     } else if (stepsLeft > 0) {
       if (d.frequency === 'monthly') {
-        const target = new Date();
-        target.setDate(1);
-        target.setMonth(target.getMonth() + stepsLeft);
-        const monthName = MONTH_SUGGESTIONS[target.getMonth()] || '';
-        payoffLabel = `${stepsLeft} ${stepsLeft === 1 ? 'cuota' : 'cuotas'} · aprox. ${monthName} ${target.getFullYear()}`;
+        const today = new Date();
+        const t = new Date(today.getFullYear(), today.getMonth() + stepsLeft, 1);
+        const monthName = MONTH_SUGGESTIONS[t.getMonth()] || '';
+        payoffLabel = `${stepsLeft} ${stepsLeft === 1 ? 'cuota' : 'cuotas'} · aprox. ${monthName} ${t.getFullYear()}`;
       } else {
         payoffLabel = `${stepsLeft} ${stepsLeft === 1 ? 'descuento' : 'descuentos'} de ${formatEuro(d.reductionAmount)}`;
       }
@@ -1652,26 +1650,26 @@ function renderDebtsTab() {
       <div class="stack">
         ${buildDebtTimelineHtml(debts)}
         <div class="card flat-section allow-popover-overflow">
-          <div class="card-header collapsible ${debtsSectionOpen ? 'open' : ''}" id="toggle-debts-list">
-            <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
+          <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem">
+            <div style="display:flex;align-items:center;gap:0.5rem;min-width:0;cursor:pointer;flex:1" id="toggle-debts-list">
               <div class="card-header-title">Deudas</div>
+              <span class="subtle-meta-text tabular">${debts.length} ${debts.length === 1 ? 'activa' : 'activas'}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
-              <span class="subtle-meta-text tabular">${debts.length} ${debts.length === 1 ? 'activa' : 'activas'}</span>
-              <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
+              <button class="btn btn-primary" id="btn-add-debt" type="button" style="min-height:44px;padding:0.35rem 0.85rem">+ Nueva deuda</button>
+              <svg class="ico collapse-chevron ${debtsSectionOpen ? 'open' : ''}" id="toggle-debts-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted);cursor:pointer">
                 <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
               </svg>
             </div>
           </div>
           <div class="accordion-body ${debtsSectionOpen ? '' : 'is-collapsed'}" id="debts-collapse">
             <div class="accordion-inner">
-              <div class="debt-toolbar-card" style="display:flex;align-items:center;justify-content:space-between;gap:0.45rem;flex-wrap:wrap;padding:0.65rem 1rem 0.15rem">
+              <div class="debt-toolbar-card" style="display:flex;align-items:center;justify-content:space-between;gap:0.45rem;flex-wrap:wrap;padding:0.35rem 1rem 0.15rem">
                 <div class="budget-mode-seg" role="radiogroup" aria-label="Orden de deudas">
                   <button type="button" class="${(uiPrefs.debtSortMode !== 'AMOUNT' && uiPrefs.debtSortMode !== 'CUSTOM') ? 'active' : ''}" data-debt-sort="FINISH">Plazo</button>
                   <button type="button" class="${uiPrefs.debtSortMode === 'AMOUNT' ? 'active' : ''}" data-debt-sort="AMOUNT" title="Ordenar de menor a mayor saldo restante">Menor importe</button>
                   <button type="button" class="${uiPrefs.debtSortMode === 'CUSTOM' ? 'active' : ''}" data-debt-sort="CUSTOM" title="Orden manual (mantén apretado y arrastra)">Manual</button>
                 </div>
-                <button class="btn btn-primary" id="btn-add-debt" type="button" style="min-height:44px;padding:0.35rem 0.85rem">+ Nueva deuda</button>
               </div>
               <div class="debt-flat-list">
                 ${cardsHtml}
@@ -1709,14 +1707,17 @@ function renderDebtsTab() {
   });
 
   const toggleDebtsBtn = document.getElementById('toggle-debts-list');
-  if (toggleDebtsBtn) {
-    toggleDebtsBtn.onclick = () => {
-      uiPrefs.debtsExpanded = !Boolean(uiPrefs.debtsExpanded);
-      saveUiPrefs();
-      toggleDebtsBtn.classList.toggle('open', uiPrefs.debtsExpanded);
-      document.getElementById('debts-collapse')?.classList.toggle('is-collapsed', !uiPrefs.debtsExpanded);
-    };
-  }
+  const chevClickEl = document.getElementById('toggle-debts-chevron');
+  const doToggleDebts = () => {
+    uiPrefs.debtsExpanded = !Boolean(uiPrefs.debtsExpanded);
+    saveUiPrefs();
+    const bodyEl = document.getElementById('debts-collapse');
+    const chevEl = document.getElementById('toggle-debts-chevron');
+    if (bodyEl) bodyEl.classList.toggle('is-collapsed', !uiPrefs.debtsExpanded);
+    if (chevEl) chevEl.classList.toggle('open', uiPrefs.debtsExpanded);
+  };
+  if (toggleDebtsBtn) toggleDebtsBtn.onclick = doToggleDebts;
+  if (chevClickEl) chevClickEl.onclick = e => { e.stopPropagation(); doToggleDebts(); };
 
   container.querySelectorAll('[data-debt-sort]').forEach(btn => {
     btn.onclick = () => {
