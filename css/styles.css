@@ -5731,28 +5731,53 @@ table.budget-table th.is-active-month {
   border: none;
   background: transparent;
   color: var(--text-main);
-  font-size: 0.84rem;
-  font-weight: 500;
+  font-size: 0.85rem;
+  font-weight: 600;
   text-align: left;
   padding: 0.58rem 0.72rem;
   border-radius: var(--radius-sm);
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 40px;
+  gap: 0.55rem;
+  min-height: 44px;
   width: 100%;
   white-space: nowrap;
 }
 
 .overflow-menu-item svg {
-  width: 15px;
-  height: 15px;
+  width: 17px;
+  height: 17px;
   flex-shrink: 0;
 }
 
 .overflow-menu-item:hover {
   background: var(--bg-subtle);
+}
+
+.overflow-menu-item.is-danger {
+  color: var(--rose);
+}
+
+.overflow-menu-item.is-danger:hover {
+  background: var(--rose-bg);
+}
+
+.overflow-menu-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 0.2rem 0.35rem;
+}
+
+.salary-profile-menu-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  border-radius: var(--radius-sm);
 }
 
 .ledger-mobile-toggle {
