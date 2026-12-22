@@ -71,7 +71,7 @@ body {
   min-height: 100%;
   max-width: 100%;
   overflow-x: clip;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--app-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif);
   background-color: transparent;
   color: var(--text-main);
   line-height: 1.45;
@@ -82,27 +82,31 @@ body {
 
 .bg-layer {
   position: fixed;
-  inset: 0;
+  inset: -120px -16px;
   z-index: 0;
   pointer-events: none;
   background-color: var(--bg-page);
+  transform: translate3d(0, var(--bg-parallax-y, 0px), 0);
+  will-change: transform;
   transition: background 0.25s ease;
 }
 
 .bg-layer-image {
   position: fixed;
-  inset: 0;
+  inset: -120px -16px;
   z-index: 0;
   pointer-events: none;
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
+  transform: translate3d(0, var(--bg-parallax-y, 0px), 0);
+  will-change: transform;
   display: none;
 }
 
 .bg-layer-overlay {
   position: fixed;
-  inset: 0;
+  inset: -120px -16px;
   z-index: 0;
   pointer-events: none;
   background-color: var(--bg-page);
@@ -110,7 +114,8 @@ body {
 }
 
 .tabular {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
 }
 
 :where(.tabular, .budget-cell-input, .budget-cell-sum, .debt-balance-big, input[type="number"]) {
@@ -11077,3 +11082,500 @@ section[id^="tab-"] > .salary-profiles-card {
     transform: none !important;
   }
 }
+
+/* =========================================================
+   FIFTH VISUAL PASS (2026-12)
+   - Swipe-to-action (Deudas & Presupuesto)
+   - Drag-to-reorder lift & drop target states
+   - Directional tab transitions
+   - Pull-to-refresh accent spinner
+   - Seasonal themes & font picker
+   - Floating long-press preview
+   - Avatar sync status ring
+   - Parallax reduced-motion & tabular numerals
+   ========================================================= */
+
+/* Enforce lining tabular numbers even with Editorial (serif) or Rounded fonts */
+[data-font-family="serif"] .tabular,
+[data-font-family="serif"] input[type="number"] {
+  font-family: "Cambria", "Noto Serif", "Liberation Serif", Georgia, serif;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* Avatar status ring (Green synced, Yellow syncing, Red error) */
+.dropdown-profile-card .user-avatar {
+  margin: 3px;
+}
+.user-avatar.avatar-ring-synced {
+  --avatar-ring-color: var(--secondary);
+  box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4.5px var(--secondary);
+}
+.user-avatar.avatar-ring-syncing {
+  --avatar-ring-color: #F59E0B;
+  box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4.5px #F59E0B;
+}
+.user-avatar.avatar-ring-error {
+  --avatar-ring-color: var(--rose);
+  box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4.5px var(--rose);
+}
+
+/* Directional tab transitions */
+@keyframes tabSlideFromRight {
+  from {
+    opacity: 0;
+    transform: translate3d(20px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes tabSlideFromLeft {
+  from {
+    opacity: 0;
+    transform: translate3d(-20px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+.tab-enter-from-right {
+  animation: tabSlideFromRight 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.tab-enter-from-left {
+  animation: tabSlideFromLeft 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Pull-to-refresh on Inicio (Home) */
+.home-ptr-indicator {
+  height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  opacity: calc(var(--ptr-progress, 0) * 1);
+  transition: height 0.2s ease, opacity 0.2s ease;
+  pointer-events: none;
+}
+.home-ptr-indicator.is-pulling {
+  transition: none;
+}
+.home-ptr-indicator.is-refreshing {
+  opacity: 1;
+}
+.home-ptr-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--primary-border);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.home-ptr-svg {
+  width: 22px;
+  height: 22px;
+  transform: rotate(calc(-90deg + var(--ptr-progress, 0) * 260deg));
+}
+.home-ptr-track {
+  fill: none;
+  stroke: var(--primary-tint);
+  stroke-width: 3;
+}
+.home-ptr-arc {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 82;
+  stroke-dashoffset: calc(82 - var(--ptr-progress, 0) * 62);
+}
+@keyframes ptrSpinLoop {
+  to { transform: rotate(360deg); }
+}
+.home-ptr-indicator.is-refreshing .home-ptr-svg {
+  animation: ptrSpinLoop 0.85s linear infinite;
+}
+.home-ptr-indicator.is-refreshing .home-ptr-arc {
+  stroke-dashoffset: 24;
+}
+.home-ptr-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+/* Swipe-to-action on Debt cards */
+.swipe-card-shell {
+  position: relative;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+}
+.swipe-card-underlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+  background: var(--bg-subtle);
+}
+.swipe-card-shell:has(.is-swiping) .swipe-card-underlay {
+  opacity: 1;
+}
+.swipe-underlay-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+.swipe-underlay-action.is-edit {
+  color: var(--primary);
+}
+.swipe-underlay-action.is-delete {
+  color: var(--rose);
+}
+.swipe-card-shell:has([data-swipe-dir="edit"]) .swipe-card-underlay {
+  background: color-mix(in srgb, var(--primary) 16%, var(--bg-subtle));
+}
+.swipe-card-shell:has([data-swipe-dir="delete"]) .swipe-card-underlay {
+  background: color-mix(in srgb, var(--rose) 16%, var(--bg-subtle));
+}
+.swipe-card-face {
+  position: relative;
+  z-index: 1;
+  touch-action: pan-y;
+}
+.debt-card.is-swiping,
+.budget-cat-trigger.is-swiping {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Swipe-to-action on Budget category pills */
+.budget-cat-swipe-wrap {
+  position: relative;
+  width: 100%;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.budget-cat-swipe-bg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.65rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+  background: var(--bg-subtle);
+}
+.budget-cat-swipe-wrap:has(.is-swiping) .budget-cat-swipe-bg {
+  opacity: 1;
+}
+.budget-cat-swipe-wrap:has([data-swipe-dir="edit"]) .budget-cat-swipe-bg {
+  background: color-mix(in srgb, var(--primary) 16%, var(--bg-subtle));
+}
+.budget-cat-swipe-wrap:has([data-swipe-dir="delete"]) .budget-cat-swipe-bg {
+  background: color-mix(in srgb, var(--rose) 16%, var(--bg-subtle));
+}
+.budget-swipe-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.budget-swipe-label .ico {
+  width: 14px;
+  height: 14px;
+}
+.budget-swipe-label.is-edit {
+  color: var(--primary);
+}
+.budget-swipe-label.is-delete {
+  color: var(--rose);
+}
+.budget-swipe-label.is-delete.is-disabled {
+  color: var(--text-muted);
+  opacity: 0.65;
+}
+.budget-cat-trigger {
+  position: relative;
+  z-index: 1;
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+}
+
+/* Drag-and-drop reorder lift & drop indicators */
+.swipe-card-shell.is-drag-lifting {
+  z-index: 25;
+  box-shadow: 0 14px 30px -8px rgba(15, 23, 42, 0.22), 0 0 0 2px var(--primary);
+}
+.swipe-card-shell.is-drop-before {
+  box-shadow: 0 -3px 0 0 var(--primary);
+}
+.swipe-card-shell.is-drop-after {
+  box-shadow: 0 3px 0 0 var(--primary);
+}
+tr[data-cat-row].is-drag-lifting {
+  position: relative;
+  z-index: 25;
+  box-shadow: 0 12px 26px -6px rgba(15, 23, 42, 0.22);
+}
+tr[data-cat-row].is-drag-lifting .budget-cat-trigger {
+  outline: 2px solid var(--primary);
+  background: var(--primary-tint);
+}
+tr[data-cat-row].is-drop-before td {
+  box-shadow: inset 0 3px 0 0 var(--primary);
+}
+tr[data-cat-row].is-drop-after td {
+  box-shadow: inset 0 -3px 0 0 var(--primary);
+}
+
+.savings-goal-item {
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+}
+
+/* Long-press floating preview card */
+.long-press-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+@keyframes lppPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+.long-press-preview-card {
+  width: min(360px, 100%);
+  background: var(--bg-card);
+  border: 1px solid var(--primary-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 22px 48px -12px rgba(15, 23, 42, 0.35);
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  animation: lppPopIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.lpp-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.lpp-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.25;
+}
+.lpp-badge {
+  flex-shrink: 0;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: var(--primary-tint);
+  color: var(--primary);
+}
+.lpp-amount {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: var(--text-main);
+  letter-spacing: -0.02em;
+}
+.lpp-sub {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.lpp-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.lpp-progress-bar {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+.lpp-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+.lpp-progress-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.lpp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--border);
+}
+.lpp-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
+.lpp-row-lbl {
+  color: var(--text-muted);
+}
+.lpp-row-val {
+  font-weight: 700;
+  color: var(--text-main);
+}
+.lpp-note {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  background: var(--bg-subtle);
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.6rem;
+}
+.lpp-hint {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--primary);
+  text-align: center;
+  padding-top: 0.15rem;
+}
+
+/* Seasonal themes & font family pickers in Settings */
+.seasonal-theme-grid,
+.font-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+@media (max-width: 440px) {
+  .seasonal-theme-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.seasonal-theme-card,
+.font-picker-card {
+  appearance: none;
+  border: 1.5px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  border-radius: var(--radius-md);
+  padding: 0.6rem 0.65rem;
+  min-height: 48px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+.font-picker-card {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.2rem;
+}
+.seasonal-theme-card.selected,
+.font-picker-card.selected {
+  border-color: var(--primary);
+  background: var(--primary-tint);
+}
+.seasonal-theme-swatches {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.seasonal-swatch-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid var(--bg-card);
+}
+.seasonal-swatch-dot + .seasonal-swatch-dot {
+  margin-left: -4px;
+}
+.seasonal-theme-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.seasonal-theme-name {
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.seasonal-theme-desc {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  line-height: 1.25;
+}
+.font-picker-sample {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+.font-picker-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.font-picker-card.selected .font-picker-label {
+  color: var(--primary);
+}
+
+/* Reduced motion overrides for fifth visual pass */
+@media (prefers-reduced-motion: reduce) {
+  .bg-layer,
+  .bg-layer-image {
+    transform: none !important;
+  }
+  .tab-enter-from-right,
+  .tab-enter-from-left,
+  .long-press-preview-card,
+  .home-ptr-indicator.is-refreshing .home-ptr-svg {
+    animation: none !important;
+  }
+  .swipe-card-shell,
+  .swipe-card-underlay,
+  .budget-cat-swipe-bg,
+  .home-ptr-indicator,
+  .seasonal-theme-card,
+  .font-picker-card {
+    transition: none !important;
+  }
+}
+

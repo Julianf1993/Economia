@@ -111,20 +111,30 @@ function renderBudgetTab() {
                 const chevronHtml = hasSubs
                   ? `<svg class="budget-cat-chevron${isCatExpanded ? ' open' : ''}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.29 6.71a.996.996 0 0 0 0 1.41L13.17 12l-3.88 3.88a.996.996 0 1 0 1.41 1.41l4.59-4.59a.996.996 0 0 0 0-1.41L10.7 6.7c-.38-.38-1.02-.38-1.41.01z"/></svg>`
                   : '';
+                const isReadOnlyFinance = typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance');
+                const canDeleteCat = !isReadOnlyFinance && financeState.categories.length > 1;
                 return `
-              <tr>
+              <tr data-cat-row="${cIdx}" data-cat-id="${esc(cat.id)}">
                 <td class="sticky-col-cell">
                   <div class="cell-inline">
-                    <button type="button" class="budget-cat-trigger" id="budget-cat-trig-${cIdx}" style="--cat-pct:${pctNum}%" ${hasSubs ? `data-cat-toggle="${cIdx}" aria-expanded="${isCatExpanded ? 'true' : 'false'}"` : `data-cat-open="${cIdx}"`} title="${hasSubs ? (isCatExpanded ? `Ocultar subítems de ${esc(cat.name)}` : `Desplegar ${subCount} subítem(s) de ${esc(cat.name)}`) : `Editar ${esc(cat.name)} o añadir subítems`}">
-                      <span style="display:inline-flex;align-items:center;gap:0.32rem;min-width:0;flex:1">
-                        ${chevronHtml}
-                        <span class="budget-cat-trigger-name">${esc(cat.name)}</span>
-                      </span>
-                      <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-shrink:0">
-                        <span class="budget-cat-pct" id="budget-cat-pct-${cIdx}">${pctText}</span>
-                        ${hasSubs ? `<span class="subtle-meta-text" style="font-weight:600">${subCount}</span>` : ''}
-                      </span>
-                    </button>
+                    <div class="budget-cat-swipe-wrap" data-cat-swipe="${cIdx}">
+                      ${!isReadOnlyFinance ? `
+                        <div class="budget-cat-swipe-bg" aria-hidden="true">
+                          <span class="budget-swipe-label is-edit">${PENCIL_ICON_SVG}<span>Editar</span></span>
+                          <span class="budget-swipe-label is-delete ${canDeleteCat ? '' : 'is-disabled'}"><span>${canDeleteCat ? 'Eliminar' : 'Mín. 1'}</span>${TRASH_ICON_SVG}</span>
+                        </div>
+                      ` : ''}
+                      <button type="button" class="budget-cat-trigger" id="budget-cat-trig-${cIdx}" style="--cat-pct:${pctNum}%" ${hasSubs ? `data-cat-toggle="${cIdx}" aria-expanded="${isCatExpanded ? 'true' : 'false'}"` : `data-cat-open="${cIdx}"`} title="${hasSubs ? (isCatExpanded ? `Ocultar subítems de ${esc(cat.name)}` : `Desplegar ${subCount} subítem(s) de ${esc(cat.name)}`) : `Editar ${esc(cat.name)} o añadir subítems`}">
+                        <span style="display:inline-flex;align-items:center;gap:0.32rem;min-width:0;flex:1">
+                          ${chevronHtml}
+                          <span class="budget-cat-trigger-name">${esc(cat.name)}</span>
+                        </span>
+                        <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-shrink:0">
+                          <span class="budget-cat-pct" id="budget-cat-pct-${cIdx}">${pctText}</span>
+                          ${hasSubs ? `<span class="subtle-meta-text" style="font-weight:600">${subCount}</span>` : ''}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 </td>
                 ${visibleMonthIndices.map(mIdx => {
@@ -1123,29 +1133,68 @@ function bindBudgetEvents() {
     };
   });
 
+  const confirmDeleteBudgetCategory = cIdx => {
+    if (financeState.categories.length <= 1) {
+      showToast('Debe quedar al menos un concepto en el presupuesto');
+      return;
+    }
+    const cName = financeState.categories[cIdx]?.name || 'Concepto';
+    const cId = financeState.categories[cIdx]?.id;
+    const subCount = Array.isArray(financeState.categories[cIdx]?.subItems) ? financeState.categories[cIdx].subItems.length : 0;
+    showConfirmDialog({
+      title: '¿Eliminar concepto?',
+      message: `Se eliminará la fila «${cName}»${subCount ? ` y sus ${subCount} subítem(s)` : ''} del presupuesto. Podrás revertirlo con Deshacer.`,
+      confirmLabel: 'Eliminar',
+      onConfirm: () => {
+        commitPendingTypingSnapshot();
+        pushUndoSnapshot(financeState);
+        if (cId) expandedBudgetCatIds.delete(cId);
+        financeState.categories.splice(cIdx, 1);
+        saveFinanceState();
+        renderBudgetTab();
+        showToast(`Concepto "${cName}" eliminado`);
+      }
+    });
+  };
+
   document.querySelectorAll('[data-cat-del]').forEach(btn => {
-    btn.onclick = () => {
-      const cIdx = Number(btn.dataset.catDel);
-      if (financeState.categories.length <= 1) return;
-      const cName = financeState.categories[cIdx]?.name || 'Concepto';
-      const cId = financeState.categories[cIdx]?.id;
-      const subCount = Array.isArray(financeState.categories[cIdx]?.subItems) ? financeState.categories[cIdx].subItems.length : 0;
-      showConfirmDialog({
-        title: '¿Eliminar concepto?',
-        message: `Se eliminará la fila «${cName}»${subCount ? ` y sus ${subCount} subítem(s)` : ''} del presupuesto. Podrás revertirlo con Deshacer.`,
-        confirmLabel: 'Eliminar',
-        onConfirm: () => {
+    btn.onclick = () => confirmDeleteBudgetCategory(Number(btn.dataset.catDel));
+  });
+
+  const isReadOnlyFinance = typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance');
+  const budgetTbody = document.querySelector('#tab-presupuesto .budget-table tbody');
+  if (!isReadOnlyFinance && budgetTbody && typeof bindCardGestureSuite === 'function') {
+    budgetTbody.querySelectorAll('tr[data-cat-row]').forEach(rowEl => {
+      const cIdx = Number(rowEl.dataset.catRow);
+      const triggerEl = rowEl.querySelector('.budget-cat-trigger');
+      if (!triggerEl || !financeState.categories[cIdx]) return;
+      bindCardGestureSuite({
+        surfaceEl: triggerEl,
+        rowEl,
+        listContainerEl: budgetTbody,
+        siblingSelector: 'tr[data-cat-row]',
+        ignoreClosest: '',
+        enableSwipe: true,
+        swipeThreshold: 54,
+        swipeMaxOffset: 94,
+        enableLongPress: financeState.categories.length > 1,
+        holdMs: 360,
+        enableReorder: financeState.categories.length > 1,
+        onSwipeEdit: () => openBudgetCategoryModal(cIdx),
+        onSwipeDelete: () => confirmDeleteBudgetCategory(cIdx),
+        onReorderComplete: (fromIdx, toIdx) => {
+          if (fromIdx < 0 || fromIdx >= financeState.categories.length || toIdx < 0 || toIdx >= financeState.categories.length) return;
           commitPendingTypingSnapshot();
           pushUndoSnapshot(financeState);
-          if (cId) expandedBudgetCatIds.delete(cId);
-          financeState.categories.splice(cIdx, 1);
+          const [movedCat] = financeState.categories.splice(fromIdx, 1);
+          financeState.categories.splice(toIdx, 0, movedCat);
           saveFinanceState();
           renderBudgetTab();
-          showToast(`Concepto "${cName}" eliminado`);
+          showToast('Orden de categorías actualizado');
         }
       });
-    };
-  });
+    });
+  }
 
   document.querySelectorAll('[data-cell-c]').forEach(inp => {
     inp.oninput = e => {

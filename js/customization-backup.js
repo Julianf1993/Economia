@@ -28,6 +28,28 @@ function openCustomizationSheet() {
     let bodyHtml = '';
     if (customSheetTab === 'APPEARANCE') {
       bodyHtml = `
+        <!-- SEASONAL THEMES -->
+        <div class="field-group">
+          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Temas de temporada</div>
+          <div class="seasonal-theme-grid" role="radiogroup" aria-label="Temas de temporada">
+            ${(typeof SEASONAL_THEMES !== 'undefined' ? Object.values(SEASONAL_THEMES) : []).map(st => {
+              const isSelected = customization.seasonalTheme === st.key;
+              return `
+                <button type="button" class="seasonal-theme-card ${isSelected ? 'selected' : ''}" data-seasonal-theme="${st.key}" role="radio" aria-checked="${isSelected ? 'true' : 'false'}">
+                  <span class="seasonal-theme-swatches" aria-hidden="true">
+                    <span class="seasonal-swatch-dot" style="background:${st.previewPrimary}"></span>
+                    <span class="seasonal-swatch-dot" style="background:${st.previewSecondary}"></span>
+                  </span>
+                  <span class="seasonal-theme-text">
+                    <span class="seasonal-theme-name">${esc(st.label)}</span>
+                    <span class="seasonal-theme-desc">${esc(st.desc)}</span>
+                  </span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
         <!-- THEME MODE -->
         <div class="field-group">
           <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Tema</div>
@@ -35,6 +57,22 @@ function openCustomizationSheet() {
             ${[['SYSTEM', 'Sistema'], ['LIGHT', 'Claro'], ['DARK', 'Oscuro']].map(([k, lbl]) => `
               <button type="button" class="choice-pill ${customization.themeMode === k ? 'selected' : ''}" data-theme-mode="${k}">${lbl}</button>
             `).join('')}
+          </div>
+        </div>
+
+        <!-- TYPOGRAPHY -->
+        <div class="field-group">
+          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Tipografía</div>
+          <div class="font-picker-grid" role="radiogroup" aria-label="Tipografía">
+            ${(typeof FONT_FAMILIES !== 'undefined' ? Object.values(FONT_FAMILIES) : []).map(ff => {
+              const isSelected = (customization.fontFamily || 'DEFAULT') === ff.key;
+              return `
+                <button type="button" class="font-picker-card ${isSelected ? 'selected' : ''}" data-font-family="${ff.key}" role="radio" aria-checked="${isSelected ? 'true' : 'false'}" style="font-family:${ff.stack}">
+                  <span class="font-picker-sample">Aa <span class="tabular">12€</span></span>
+                  <span class="font-picker-label">${esc(ff.label)}</span>
+                </button>
+              `;
+            }).join('')}
           </div>
         </div>
 
@@ -198,6 +236,31 @@ function openCustomizationSheet() {
           <div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px;line-height:1.4">El icono de la pestaña, la barra del navegador y la pantalla de carga siguen tu color de acento automáticamente. En móvil, el icono ya instalado puede mantenerse fijo si el sistema no permite cambiarlo.</div>
         </div>
 
+        <!-- AUTO PRIVACY -->
+        <div class="field-group">
+          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Privacidad automática</div>
+          <div style="font-size:0.76rem;color:var(--text-muted)">Difumina visualmente los importes sin alterar tus datos. Toca el ojo superior para volver a verlos.</div>
+          <div class="tab-pref-row" style="margin-top:4px">
+            <div style="min-width:0">
+              <div style="font-size:0.84rem;font-weight:700">Al salir o ir a segundo plano</div>
+              <div style="font-size:0.73rem;color:var(--text-muted)">Oculta los importes al cambiar de app o pestaña</div>
+            </div>
+            <button type="button"
+              class="switch-toggle ${customization.autoPrivacyOnBackground ? 'on' : ''}"
+              id="toggle-auto-privacy-bg"
+              aria-pressed="${customization.autoPrivacyOnBackground ? 'true' : 'false'}"
+              aria-label="Difuminar importes en segundo plano"></button>
+          </div>
+          <div style="margin-top:6px">
+            <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:4px">Tras tiempo sin tocar la pantalla</div>
+            <div class="pill-row">
+              ${[[0, 'Desactivado'], [30, '30 s'], [60, '1 min'], [180, '3 min']].map(([sec, lbl]) => `
+                <button type="button" class="choice-pill ${Number(customization.autoPrivacyIdleSec || 0) === sec ? 'selected' : ''}" data-auto-privacy-idle="${sec}">${lbl}</button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+
         <button class="btn btn-ghost btn-block" id="btn-reset-customization" style="color:var(--rose)">Restablecer apariencia original</button>
       `;
     } else if (customSheetTab === 'TABS') {
@@ -328,8 +391,33 @@ function openCustomizationSheet() {
     });
 
     if (customSheetTab === 'APPEARANCE') {
+      document.querySelectorAll('[data-seasonal-theme]').forEach(b => b.onclick = () => {
+        const key = b.dataset.seasonalTheme;
+        const st = typeof SEASONAL_THEMES !== 'undefined' ? SEASONAL_THEMES[key] : null;
+        if (!st) return;
+        customization.seasonalTheme = st.key;
+        customization.palette = st.palette;
+        customization.themeMode = st.themeMode;
+        if (customization.backgroundMode !== 'IMAGE' || st.key === 'NEUTRO') {
+          customization.backgroundMode = st.backgroundMode;
+        }
+        customization.customButtonColorHex = null;
+        customization.customAccentColorHex = null;
+        customization.customPageBgColorHex = null;
+        customization.customCardColorHex = null;
+        saveCustomization(); applyCustomizationStyles(); drawSheet();
+        showToast(`Tema "${st.label}" aplicado`);
+      });
+
       document.querySelectorAll('[data-theme-mode]').forEach(b => b.onclick = () => {
         customization.themeMode = b.dataset.themeMode;
+        saveCustomization(); applyCustomizationStyles(); drawSheet();
+      });
+
+      document.querySelectorAll('[data-font-family]').forEach(b => b.onclick = () => {
+        const fKey = b.dataset.fontFamily;
+        if (typeof FONT_FAMILIES !== 'undefined' && !FONT_FAMILIES[fKey]) return;
+        customization.fontFamily = fKey;
         saveCustomization(); applyCustomizationStyles(); drawSheet();
       });
 
@@ -344,6 +432,7 @@ function openCustomizationSheet() {
       });
 
       document.querySelectorAll('[data-accent-preset]').forEach(b => b.onclick = () => {
+        customization.seasonalTheme = 'NONE';
         customization.palette = b.dataset.accentPreset;
         customization.customButtonColorHex = null;
         customization.customAccentColorHex = null;
@@ -351,6 +440,7 @@ function openCustomizationSheet() {
       });
 
       document.querySelectorAll('[data-palette]').forEach(b => b.onclick = () => {
+        customization.seasonalTheme = 'NONE';
         customization.palette = b.dataset.palette;
         customization.customButtonColorHex = null;
         saveCustomization(); applyCustomizationStyles(); drawSheet();
@@ -407,8 +497,25 @@ function openCustomizationSheet() {
           document.getElementById('wallpaper-file-input').click();
           return;
         }
+        customization.seasonalTheme = 'NONE';
         customization.backgroundMode = mode;
         saveCustomization(); applyCustomizationStyles(); drawSheet();
+      });
+
+      const autoBgBtn = document.getElementById('toggle-auto-privacy-bg');
+      if (autoBgBtn) autoBgBtn.onclick = () => {
+        customization.autoPrivacyOnBackground = !customization.autoPrivacyOnBackground;
+        saveCustomization();
+        if (typeof resetAutoPrivacyIdleTimer === 'function') resetAutoPrivacyIdleTimer();
+        drawSheet();
+      };
+
+      document.querySelectorAll('[data-auto-privacy-idle]').forEach(b => b.onclick = () => {
+        const sec = Number(b.dataset.autoPrivacyIdle) || 0;
+        customization.autoPrivacyIdleSec = [0, 30, 60, 180].includes(sec) ? sec : 0;
+        saveCustomization();
+        if (typeof resetAutoPrivacyIdleTimer === 'function') resetAutoPrivacyIdleTimer();
+        drawSheet();
       });
 
       const pickWallBtn = document.getElementById('btn-pick-wallpaper');

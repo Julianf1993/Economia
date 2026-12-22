@@ -119,8 +119,16 @@ function applyCustomizationStyles() {
   document.documentElement.classList.toggle('is-dark', isDark);
   const densityAttr = customization.densityMode === 'COMPACT' ? 'compact' : 'comfortable';
   const fontScaleAttr = customization.fontScale === 'SM' ? 'sm' : (customization.fontScale === 'LG' ? 'lg' : 'md');
+  const fontKey = (typeof FONT_FAMILIES !== 'undefined' && FONT_FAMILIES[customization.fontFamily]) ? customization.fontFamily : 'DEFAULT';
+  const fontMeta = typeof FONT_FAMILIES !== 'undefined' ? FONT_FAMILIES[fontKey] : null;
+  const seasonalKey = (typeof SEASONAL_THEMES !== 'undefined' && SEASONAL_THEMES[customization.seasonalTheme]) ? customization.seasonalTheme : 'NONE';
   document.documentElement.setAttribute('data-density', densityAttr);
   document.documentElement.setAttribute('data-font-scale', fontScaleAttr);
+  document.documentElement.setAttribute('data-font-family', fontKey.toLowerCase());
+  document.documentElement.setAttribute('data-seasonal-theme', seasonalKey.toLowerCase());
+  if (fontMeta && fontMeta.stack) {
+    root.setProperty('--app-font-family', fontMeta.stack);
+  }
 
   root.setProperty('--primary', primary);
   root.setProperty('--primary-hover', primaryHover);
@@ -188,7 +196,13 @@ function applyCustomizationStyles() {
     bgOverlay.style.display = 'block';
     bgOverlay.style.opacity = String(clamp(customization.wallpaperOverlayAlpha, 0, 0.92));
   } else if (!isGated) {
-    bgLayer.style.background = buildTimeOfDayAmbientGradient(primary, secondary, pageBg, isDark, customization.backgroundMode === 'GRADIENT');
+    const seasonalKey = (typeof SEASONAL_THEMES !== 'undefined' && SEASONAL_THEMES[customization.seasonalTheme]) ? customization.seasonalTheme : 'NONE';
+    const ambientSecondary = seasonalKey === 'NAVIDAD'
+      ? (isDark ? '#22C55E' : '#15803D')
+      : seasonalKey === 'VERANO'
+        ? (isDark ? '#FBBF24' : '#F59E0B')
+        : secondary;
+    bgLayer.style.background = buildTimeOfDayAmbientGradient(primary, ambientSecondary, pageBg, isDark, customization.backgroundMode === 'GRADIENT');
     bgImg.style.backgroundImage = '';
   } else {
     bgLayer.style.background = '';
@@ -209,6 +223,7 @@ function applyCustomizationStyles() {
   if (faviconEl) {
     faviconEl.setAttribute('href', buildThemedFaviconDataUrl(primary, onPrimary, customization.iconShape === 'CIRCLE'));
   }
+  if (typeof resetAutoPrivacyIdleTimer === 'function') resetAutoPrivacyIdleTimer();
 }
 
 function buildTimeOfDayAmbientGradient(primaryHex, secondaryHex, pageBgHex, isDark, strongMode = false, hourOverride = null) {
@@ -227,9 +242,9 @@ function buildTimeOfDayAmbientGradient(primaryHex, secondaryHex, pageBgHex, isDa
     x1 = 50; y1 = 6; x2 = 82; y2 = 92; tintBoost = 0.85;
   }
   const baseA = (isDark ? (strongMode ? 0.24 : 0.16) : (strongMode ? 0.16 : 0.10)) * tintBoost;
-  const secA = (isDark ? (strongMode ? 0.12 : 0.08) : (strongMode ? 0.09 : 0.055)) * tintBoost;
+  const secA = (isDark ? (strongMode ? 0.14 : 0.085) : (strongMode ? 0.11 : 0.06)) * tintBoost;
   const cPrimary = hexAlpha(primaryHex, Math.min(0.28, baseA));
-  const cSec = hexAlpha(secondaryHex, Math.min(0.16, secA));
+  const cSec = hexAlpha(secondaryHex, Math.min(0.18, secA));
   const cTrail = hexAlpha(primaryHex, Math.min(0.14, baseA * 0.48));
   return [
     `radial-gradient(68% 48% at ${x1}% ${y1}%, ${cPrimary} 0%, transparent 72%)`,
@@ -461,4 +476,359 @@ function resizeImageFile(file, maxDim) {
     reader.readAsDataURL(file);
   });
 }
+
+// =========================================================
+// FIFTH VISUAL PASS: LONG-PRESS PREVIEW, SWIPE & REORDER
+// =========================================================
+function buildLongPressPreviewCardHtml(opts = {}) {
+  const title = esc(opts.title || '');
+  const badge = opts.badge ? `<span class="lpp-badge">${esc(opts.badge)}</span>` : '';
+  const mainAmount = opts.mainAmount ? `<div class="lpp-amount tabular">${esc(opts.mainAmount)}</div>` : '';
+  const subtitle = opts.subtitle ? `<div class="lpp-sub">${esc(opts.subtitle)}</div>` : '';
+  const pct = Number.isFinite(Number(opts.progressPct)) ? clamp(Number(opts.progressPct), 0, 100) : null;
+  const progressTone = opts.progressTone === 'secondary' ? 'var(--secondary)' : 'var(--primary)';
+  const progressHtml = pct !== null ? `
+    <div class="lpp-progress-wrap">
+      <div class="lpp-progress-bar"><div class="lpp-progress-fill" style="width:${pct}%;background:${progressTone}"></div></div>
+      <span class="lpp-progress-label tabular">${formatPercent(pct)}%</span>
+    </div>
+  ` : '';
+  const rows = Array.isArray(opts.rows) ? opts.rows : [];
+  const rowsHtml = rows.length ? `
+    <div class="lpp-rows">
+      ${rows.map(r => `
+        <div class="lpp-row">
+          <span class="lpp-row-lbl">${esc(r.label || '')}</span>
+          <span class="lpp-row-val ${r.tabular !== false ? 'tabular' : ''}">${esc(r.value || '')}</span>
+        </div>
+      `).join('')}
+    </div>
+  ` : '';
+  const noteHtml = opts.note ? `<div class="lpp-note">${esc(opts.note)}</div>` : '';
+  const hintHtml = opts.hint ? `<div class="lpp-hint">${esc(opts.hint)}</div>` : '';
+  return `
+    <div class="long-press-preview-card" role="status" aria-live="polite">
+      <div class="lpp-head">
+        <div class="lpp-title">${title}</div>
+        ${badge}
+      </div>
+      ${mainAmount}
+      ${subtitle}
+      ${progressHtml}
+      ${rowsHtml}
+      ${noteHtml}
+      ${hintHtml}
+    </div>
+  `;
+}
+
+function showLongPressPreview(opts = {}) {
+  let host = document.getElementById('long-press-preview');
+  if (!host && document.body) {
+    host = document.createElement('div');
+    host.id = 'long-press-preview';
+    host.className = 'long-press-preview hidden';
+    host.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(host);
+  }
+  if (!host) return;
+  host.innerHTML = buildLongPressPreviewCardHtml(opts);
+  host.classList.remove('hidden');
+  host.setAttribute('aria-hidden', 'false');
+}
+
+function hideLongPressPreview() {
+  const host = document.getElementById('long-press-preview');
+  if (!host) return;
+  host.classList.add('hidden');
+  host.setAttribute('aria-hidden', 'true');
+}
+
+/**
+ * Shared gesture binder for:
+ *  - Horizontal swipe-to-action (right = edit, left = delete)
+ *  - Long-press stationary floating preview
+ *  - Long-press + vertical drag-to-reorder across siblings
+ */
+function bindCardGestureSuite(opts) {
+  const {
+    surfaceEl,
+    rowEl,
+    listContainerEl,
+    siblingSelector,
+    ignoreClosest = 'button, input, textarea, select, a, .overflow-menu-wrap, .row-action-btns',
+    enableSwipe = true,
+    swipeThreshold = 62,
+    swipeMaxOffset = 104,
+    enableLongPress = true,
+    holdMs = 360,
+    enableReorder = false,
+    onSwipeEdit = null,
+    onSwipeDelete = null,
+    onHoldPreviewStart = null,
+    onHoldPreviewEnd = null,
+    onReorderComplete = null,
+    suppressClickCheckTarget = null
+  } = opts || {};
+
+  if (!surfaceEl) return;
+
+  let mode = 'idle'; // 'idle' | 'swiping' | 'holding' | 'dragging'
+  let startX = 0;
+  let startY = 0;
+  let lastX = 0;
+  let lastY = 0;
+  let holdTimer = null;
+  let touchRecentTs = 0;
+  let dropTargetEl = null;
+  let dropPosition = 'before'; // 'before' | 'after'
+  let suppressClickUntil = 0;
+  const hostRow = rowEl || surfaceEl;
+
+  const getClientXY = ev => {
+    if (ev.touches && ev.touches.length > 0) {
+      return { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+    }
+    if (ev.changedTouches && ev.changedTouches.length > 0) {
+      return { x: ev.changedTouches[0].clientX, y: ev.changedTouches[0].clientY };
+    }
+    return { x: ev.clientX || 0, y: ev.clientY || 0 };
+  };
+
+  const clearDropClasses = () => {
+    if (!listContainerEl || !siblingSelector) return;
+    listContainerEl.querySelectorAll(siblingSelector).forEach(el => {
+      el.classList.remove('is-drop-before', 'is-drop-after');
+    });
+    dropTargetEl = null;
+  };
+
+  const resetVisualState = (animateSnap = true) => {
+    clearTimeout(holdTimer);
+    holdTimer = null;
+    hostRow.classList.remove('is-drag-lifting');
+    hostRow.style.transform = '';
+    if (listContainerEl) listContainerEl.classList.remove('is-dragging-list');
+    clearDropClasses();
+    if (surfaceEl !== hostRow || mode === 'swiping') {
+      surfaceEl.classList.remove('is-swiping');
+      if (animateSnap && !(typeof prefersReducedMotion === 'function' && prefersReducedMotion())) {
+        surfaceEl.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
+        setTimeout(() => { surfaceEl.style.transition = ''; }, 240);
+      } else {
+        surfaceEl.style.transition = '';
+      }
+      surfaceEl.style.transform = '';
+      surfaceEl.removeAttribute('data-swipe-dir');
+    }
+  };
+
+  const updateDropTarget = clientY => {
+    if (!listContainerEl || !siblingSelector) return;
+    const siblings = Array.from(listContainerEl.querySelectorAll(siblingSelector));
+    clearDropClasses();
+    let best = null;
+    let bestDist = Infinity;
+    let bestPos = 'before';
+    siblings.forEach(el => {
+      if (el === hostRow) return;
+      const r = el.getBoundingClientRect();
+      const mid = r.top + r.height / 2;
+      const d = Math.abs(clientY - mid);
+      if (d < bestDist) {
+        bestDist = d;
+        best = el;
+        bestPos = clientY < mid ? 'before' : 'after';
+      }
+    });
+    if (best) {
+      dropTargetEl = best;
+      dropPosition = bestPos;
+      best.classList.add(bestPos === 'before' ? 'is-drop-before' : 'is-drop-after');
+    }
+  };
+
+  const onStart = (ev, isTouch) => {
+    if (isTouch) {
+      touchRecentTs = Date.now();
+      if (ev.touches && ev.touches.length !== 1) return;
+    } else if (Date.now() - touchRecentTs < 650 || ev.button !== 0) {
+      return;
+    }
+    const target = ev.target;
+    if (ignoreClosest && target && target.closest && target.closest(ignoreClosest)) {
+      return;
+    }
+
+    const { x, y } = getClientXY(ev);
+    startX = x;
+    startY = y;
+    lastX = x;
+    lastY = y;
+    mode = 'pending';
+
+    if (enableLongPress) {
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        if (mode !== 'pending') return;
+        mode = 'holding';
+        suppressClickUntil = Date.now() + 700;
+        hostRow.classList.add('is-drag-lifting');
+        if (typeof onHoldPreviewStart === 'function') {
+          onHoldPreviewStart();
+        } else if (enableReorder && listContainerEl) {
+          listContainerEl.classList.add('is-dragging-list');
+        }
+      }, holdMs);
+    }
+  };
+
+  const onMove = (ev, isTouch) => {
+    if (mode === 'idle') return;
+    if (!isTouch && Date.now() - touchRecentTs < 650) return;
+    const { x, y } = getClientXY(ev);
+    const dx = x - startX;
+    const dy = y - startY;
+    lastX = x;
+    lastY = y;
+
+    if (mode === 'pending') {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+        mode = 'idle';
+        return;
+      }
+      if (enableSwipe && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+        mode = 'swiping';
+        surfaceEl.classList.add('is-swiping');
+        surfaceEl.style.transition = 'none';
+      } else {
+        return;
+      }
+    }
+
+    if (mode === 'swiping') {
+      if (ev.cancelable) ev.preventDefault();
+      const raw = x - startX;
+      const sign = raw >= 0 ? 1 : -1;
+      const abs = Math.abs(raw);
+      const clamped = abs <= swipeThreshold ? abs : swipeThreshold + Math.min(swipeMaxOffset - swipeThreshold, (abs - swipeThreshold) * 0.45);
+      const tx = sign * clamped;
+      surfaceEl.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0)`;
+      if (tx > 14) surfaceEl.setAttribute('data-swipe-dir', 'edit');
+      else if (tx < -14) surfaceEl.setAttribute('data-swipe-dir', 'delete');
+      else surfaceEl.removeAttribute('data-swipe-dir');
+      return;
+    }
+
+    if (mode === 'holding') {
+      if (enableReorder && Math.abs(dy) > 12) {
+        mode = 'dragging';
+        if (typeof onHoldPreviewEnd === 'function') onHoldPreviewEnd();
+        if (listContainerEl) listContainerEl.classList.add('is-dragging-list');
+      } else if (!enableReorder && (Math.abs(dx) > 18 || Math.abs(dy) > 18)) {
+        if (typeof onHoldPreviewEnd === 'function') onHoldPreviewEnd();
+        resetVisualState(false);
+        mode = 'idle';
+        return;
+      }
+    }
+
+    if (mode === 'dragging') {
+      if (ev.cancelable) ev.preventDefault();
+      hostRow.style.transform = `translate3d(0, ${Math.round(dy * 0.35)}px, 0) scale(1.015)`;
+      updateDropTarget(y);
+    }
+  };
+
+  const onEnd = (ev, isTouch) => {
+    if (mode === 'idle') return;
+    if (!isTouch && Date.now() - touchRecentTs < 650) return;
+
+    const currentMode = mode;
+    const dx = lastX - startX;
+    const savedDropTarget = dropTargetEl;
+    const savedDropPos = dropPosition;
+    mode = 'idle';
+
+    if (currentMode === 'holding') {
+      if (typeof onHoldPreviewEnd === 'function') onHoldPreviewEnd();
+      suppressClickUntil = Date.now() + 450;
+      resetVisualState(false);
+      return;
+    }
+
+    if (currentMode === 'dragging') {
+      if (typeof onHoldPreviewEnd === 'function') onHoldPreviewEnd();
+      suppressClickUntil = Date.now() + 500;
+      const siblings = (listContainerEl && siblingSelector)
+        ? Array.from(listContainerEl.querySelectorAll(siblingSelector))
+        : [];
+      const fromIdx = siblings.indexOf(hostRow);
+      let toIdx = fromIdx;
+      if (savedDropTarget && siblings.includes(savedDropTarget)) {
+        const targetIdx = siblings.indexOf(savedDropTarget);
+        toIdx = savedDropPos === 'before'
+          ? (fromIdx < targetIdx ? targetIdx - 1 : targetIdx)
+          : (fromIdx < targetIdx ? targetIdx : targetIdx + 1);
+      }
+      resetVisualState(false);
+      if (fromIdx !== -1 && toIdx !== fromIdx && typeof onReorderComplete === 'function') {
+        onReorderComplete(fromIdx, toIdx);
+      }
+      return;
+    }
+
+    if (currentMode === 'swiping') {
+      suppressClickUntil = Date.now() + 420;
+      resetVisualState(true);
+      if (dx >= swipeThreshold && typeof onSwipeEdit === 'function') {
+        onSwipeEdit();
+      } else if (dx <= -swipeThreshold && typeof onSwipeDelete === 'function') {
+        onSwipeDelete();
+      }
+      return;
+    }
+
+    resetVisualState(false);
+  };
+
+  surfaceEl.addEventListener('touchstart', e => onStart(e, true), { passive: true });
+  surfaceEl.addEventListener('touchmove', e => onMove(e, true), { passive: false });
+  surfaceEl.addEventListener('touchend', e => onEnd(e, true), { passive: true });
+  surfaceEl.addEventListener('touchcancel', e => onEnd(e, true), { passive: true });
+
+  surfaceEl.addEventListener('mousedown', e => {
+    onStart(e, false);
+    if (mode === 'idle') return;
+    const moveListener = mv => onMove(mv, false);
+    const upListener = up => {
+      window.removeEventListener('mousemove', moveListener);
+      window.removeEventListener('mouseup', upListener);
+      onEnd(up, false);
+    };
+    window.addEventListener('mousemove', moveListener);
+    window.addEventListener('mouseup', upListener);
+  });
+
+  if (enableLongPress) {
+    surfaceEl.addEventListener('contextmenu', e => {
+      if (mode === 'holding' || mode === 'dragging' || Date.now() < suppressClickUntil) {
+        e.preventDefault();
+      }
+    });
+  }
+
+  const clickGuardRoot = suppressClickCheckTarget || surfaceEl;
+  clickGuardRoot.addEventListener('click', e => {
+    if (Date.now() < suppressClickUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+}
+
 

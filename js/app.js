@@ -71,7 +71,15 @@ window.addEventListener('resize', () => {
 
 function switchTab(tab) {
   const visible = getVisibleTabs();
+  const prevTab = uiPrefs.activeTab;
   const targetTab = visible.some(t => t.key === tab) ? tab : visible[0].key;
+  const prevIdx = visible.findIndex(t => t.key === prevTab);
+  const nextIdx = visible.findIndex(t => t.key === targetTab);
+  let enterClass = 'tab-enter';
+  if (prevTab && prevTab !== targetTab && prevIdx !== -1 && nextIdx !== -1) {
+    enterClass = nextIdx > prevIdx ? 'tab-enter-from-right' : 'tab-enter-from-left';
+  }
+
   uiPrefs.activeTab = targetTab;
   saveUiPrefs(true);
   let activeTabBtn = null;
@@ -101,6 +109,7 @@ function switchTab(tab) {
     if (isActive) activeSection = el;
   });
 
+  if (typeof hideLongPressPreview === 'function') hideLongPressPreview();
   dismissNavBadgeForTab(targetTab);
   renderActiveTab();
   refreshNavBadges();
@@ -108,9 +117,9 @@ function switchTab(tab) {
   if (typeof refreshQuickFabVisibility === 'function') refreshQuickFabVisibility();
 
   if (activeSection && !(typeof prefersReducedMotion === 'function' && prefersReducedMotion())) {
-    activeSection.classList.remove('tab-enter');
+    activeSection.classList.remove('tab-enter', 'tab-enter-from-right', 'tab-enter-from-left');
     void activeSection.offsetWidth;
-    activeSection.classList.add('tab-enter');
+    activeSection.classList.add(enterClass);
   }
 
   if (activeTabBtn) {
@@ -362,7 +371,7 @@ function renderActiveTab() {
 
   if (lastRenderedWasSkeleton && activeEl && !(typeof prefersReducedMotion === 'function' && prefersReducedMotion())) {
     lastRenderedWasSkeleton = false;
-    activeEl.classList.remove('tab-enter');
+    activeEl.classList.remove('tab-enter', 'tab-enter-from-right', 'tab-enter-from-left');
     void activeEl.offsetWidth;
     activeEl.classList.add('tab-enter');
   } else {
@@ -370,6 +379,7 @@ function renderActiveTab() {
   }
   refreshNavBadges();
   if (typeof refreshQuickFabVisibility === 'function') refreshQuickFabVisibility();
+  if (typeof updateBackgroundParallax === 'function') updateBackgroundParallax();
 }
 
 // =========================================================
@@ -624,6 +634,9 @@ document.addEventListener('DOMContentLoaded', () => {
   initFirebaseCloud();
   initBottomSheetGestures();
   initQuickFab();
+  initAutoPrivacy();
+  initBackgroundParallax();
+  initHomePullToRefresh();
   if (typeof processPendingInviteIfReady === 'function' && typeof pendingInviteToken === 'string' && pendingInviteToken) {
     setTimeout(() => processPendingInviteIfReady(), 600);
   }
@@ -655,6 +668,7 @@ document.addEventListener('DOMContentLoaded', () => {
       uiPrefs.privacyMode = !uiPrefs.privacyMode;
       saveUiPrefs();
       applyPrivacyModeUi();
+      resetAutoPrivacyIdleTimer();
       showToast(uiPrefs.privacyMode ? 'Importes ocultos' : 'Importes visibles');
     };
   }
@@ -1069,3 +1083,189 @@ function initQuickFab() {
 
   refreshQuickFabVisibility();
 }
+
+// =========================================================
+// FIFTH VISUAL PASS: AUTO PRIVACY, PARALLAX & PULL TO REFRESH
+// =========================================================
+let autoPrivacyIdleTimer = null;
+let autoPrivacyLastActivityTs = 0;
+
+function triggerAutoPrivacyBlur(reason = 'auto') {
+  if (document.body.classList.contains('app-gated')) return false;
+  if (uiPrefs.privacyMode) return false;
+  uiPrefs.privacyMode = true;
+  saveUiPrefs(true);
+  applyPrivacyModeUi();
+  if (reason === 'idle') {
+    showToast('Importes difuminados por inactividad');
+  }
+  return true;
+}
+
+function resetAutoPrivacyIdleTimer() {
+  clearTimeout(autoPrivacyIdleTimer);
+  autoPrivacyIdleTimer = null;
+  const idleSec = Number(customization.autoPrivacyIdleSec) || 0;
+  if (idleSec <= 0 || uiPrefs.privacyMode || document.body.classList.contains('app-gated')) return;
+  autoPrivacyIdleTimer = setTimeout(() => {
+    triggerAutoPrivacyBlur('idle');
+  }, idleSec * 1000);
+}
+
+function initAutoPrivacy() {
+  const onActivity = () => {
+    const now = Date.now();
+    if (now - autoPrivacyLastActivityTs < 500) return;
+    autoPrivacyLastActivityTs = now;
+    if (Number(customization.autoPrivacyIdleSec) > 0 && !uiPrefs.privacyMode) {
+      resetAutoPrivacyIdleTimer();
+    }
+  };
+  ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(evName => {
+    window.addEventListener(evName, onActivity, { passive: true });
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      if (customization.autoPrivacyOnBackground) triggerAutoPrivacyBlur('background');
+    } else if (document.visibilityState === 'visible') {
+      resetAutoPrivacyIdleTimer();
+    }
+  });
+  window.addEventListener('blur', () => {
+    if (customization.autoPrivacyOnBackground) triggerAutoPrivacyBlur('background');
+  });
+  resetAutoPrivacyIdleTimer();
+}
+
+let parallaxRafPending = false;
+function computeParallaxOffsetY(scrollY, reducedMotion, isGated) {
+  if (reducedMotion || isGated) return 0;
+  const y = Number(scrollY) || 0;
+  return Math.max(-100, Math.min(0, Math.round(-y * 0.16 * 10) / 10));
+}
+
+function updateBackgroundParallax() {
+  const reduced = typeof prefersReducedMotion === 'function' && prefersReducedMotion();
+  const isGated = document.body.classList.contains('app-gated');
+  const offsetY = computeParallaxOffsetY(window.scrollY || document.documentElement.scrollTop || 0, reduced, isGated);
+  document.documentElement.style.setProperty('--bg-parallax-y', `${offsetY}px`);
+}
+
+function initBackgroundParallax() {
+  updateBackgroundParallax();
+  window.addEventListener('scroll', () => {
+    if (parallaxRafPending) return;
+    parallaxRafPending = true;
+    requestAnimationFrame(() => {
+      parallaxRafPending = false;
+      updateBackgroundParallax();
+    });
+  }, { passive: true });
+}
+
+function initHomePullToRefresh() {
+  const container = document.querySelector('main.container');
+  const indicator = document.getElementById('home-ptr-indicator');
+  const labelEl = document.getElementById('home-ptr-label');
+  if (!container || !indicator) return;
+
+  let pulling = false;
+  let refreshing = false;
+  let startY = 0;
+  let startX = 0;
+  let pullDist = 0;
+  const TRIGGER_PX = 68;
+  const MAX_PULL_PX = 104;
+
+  const setIndicatorState = (px, isRefreshing) => {
+    const progress = clamp(px / TRIGGER_PX, 0, 1);
+    indicator.style.setProperty('--ptr-progress', progress.toFixed(3));
+    indicator.style.height = isRefreshing ? '56px' : (px > 0 ? `${Math.round(Math.min(72, px * 0.72))}px` : '0px');
+    indicator.classList.toggle('is-pulling', px > 6 && !isRefreshing);
+    indicator.classList.toggle('is-ready', px >= TRIGGER_PX && !isRefreshing);
+    indicator.classList.toggle('is-refreshing', Boolean(isRefreshing));
+    indicator.setAttribute('aria-hidden', (px > 6 || isRefreshing) ? 'false' : 'true');
+    if (labelEl) {
+      labelEl.textContent = isRefreshing
+        ? 'Actualizando resumen...'
+        : (px >= TRIGGER_PX ? 'Suelta para actualizar' : 'Desliza para actualizar');
+    }
+  };
+
+  container.addEventListener('touchstart', e => {
+    if (refreshing) return;
+    if (uiPrefs.activeTab !== 'RESUMEN') return;
+    if (document.body.classList.contains('app-gated')) return;
+    if (document.getElementById('modal-root')?.children.length > 0) return;
+    if ((window.scrollY || document.documentElement.scrollTop || 0) > 2) return;
+    if (!e.touches || e.touches.length !== 1) return;
+    startY = e.touches[0].clientY;
+    startX = e.touches[0].clientX;
+    pullDist = 0;
+    pulling = true;
+  }, { passive: true });
+
+  container.addEventListener('touchmove', e => {
+    if (!pulling || refreshing || !e.touches || e.touches.length !== 1) return;
+    const dy = e.touches[0].clientY - startY;
+    const dx = e.touches[0].clientX - startX;
+    if (dy <= 0) {
+      if (pullDist > 0) {
+        pullDist = 0;
+        setIndicatorState(0, false);
+      }
+      return;
+    }
+    if (pullDist === 0 && Math.abs(dx) > dy * 0.9) {
+      pulling = false;
+      return;
+    }
+    if ((window.scrollY || document.documentElement.scrollTop || 0) > 2) {
+      pulling = false;
+      pullDist = 0;
+      setIndicatorState(0, false);
+      return;
+    }
+    if (e.cancelable && dy > 10) e.preventDefault();
+    pullDist = Math.min(MAX_PULL_PX, dy * 0.55);
+    setIndicatorState(pullDist, false);
+  }, { passive: false });
+
+  const finishPull = async () => {
+    if (!pulling) return;
+    pulling = false;
+    const shouldRefresh = pullDist >= TRIGGER_PX && !refreshing;
+    pullDist = 0;
+    if (!shouldRefresh) {
+      setIndicatorState(0, false);
+      return;
+    }
+    refreshing = true;
+    setIndicatorState(TRIGGER_PX, true);
+    const minWait = new Promise(r => setTimeout(r, 420));
+    try {
+      if (typeof cloudState !== 'undefined' && cloudState.user && typeof fb !== 'undefined' && fb.ready) {
+        await Promise.all([flushAllPendingCloudOps(true), minWait]);
+      } else {
+        await minWait;
+      }
+      renderSummaryStrip();
+      if (typeof renderResumenTab === 'function') renderResumenTab();
+      if (typeof refreshNavBadges === 'function') refreshNavBadges();
+      showToast('Resumen actualizado');
+    } catch (_) {
+      showToast('Resumen actualizado localmente');
+    } finally {
+      refreshing = false;
+      setIndicatorState(0, false);
+    }
+  };
+
+  container.addEventListener('touchend', finishPull, { passive: true });
+  container.addEventListener('touchcancel', () => {
+    pulling = false;
+    pullDist = 0;
+    if (!refreshing) setIndicatorState(0, false);
+  }, { passive: true });
+}
+

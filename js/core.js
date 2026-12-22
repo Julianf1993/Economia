@@ -125,6 +125,60 @@ const ACCENT_PRESETS = [
   { key: 'SLATE_MONO', label: 'Grafito', lightHex: '#334155', darkHex: '#CBD5E1' }
 ];
 
+const SEASONAL_THEMES = {
+  NAVIDAD: {
+    key: 'NAVIDAD',
+    label: 'Navidad',
+    desc: 'Carmesí y abeto festivo',
+    palette: 'CRIMSON_GOLD',
+    backgroundMode: 'GRADIENT',
+    themeMode: 'SYSTEM',
+    previewPrimary: '#BE123C',
+    previewSecondary: '#15803D'
+  },
+  VERANO: {
+    key: 'VERANO',
+    label: 'Verano',
+    desc: 'Turquesa solar luminoso',
+    palette: 'TEAL_CORAL',
+    backgroundMode: 'GRADIENT',
+    themeMode: 'LIGHT',
+    previewPrimary: '#0F766E',
+    previewSecondary: '#F59E0B'
+  },
+  NEUTRO: {
+    key: 'NEUTRO',
+    label: 'Neutro',
+    desc: 'Grafito limpio y sereno',
+    palette: 'SLATE_MONO',
+    backgroundMode: 'SOLID',
+    themeMode: 'SYSTEM',
+    previewPrimary: '#334155',
+    previewSecondary: '#64748B'
+  }
+};
+
+const FONT_FAMILIES = {
+  DEFAULT: {
+    key: 'DEFAULT',
+    label: 'Moderna',
+    desc: 'Sistema nítida',
+    stack: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
+  },
+  ROUNDED: {
+    key: 'ROUNDED',
+    label: 'Suave',
+    desc: 'Redondeada amable',
+    stack: 'ui-rounded, "SF Pro Rounded", "Nunito", "Quicksand", "Trebuchet MS", "Segoe UI", sans-serif'
+  },
+  SERIF: {
+    key: 'SERIF',
+    label: 'Editorial',
+    desc: 'Clásica con remate',
+    stack: 'ui-serif, "New York", "Cambria", "Noto Serif", Georgia, serif'
+  }
+};
+
 const CURATED_BUTTON_COLORS = [
   { hex: '#4F46E5', name: 'Índigo Real' },
   { hex: '#2563EB', name: 'Azul Eléctrico' },
@@ -426,6 +480,10 @@ function defaultCustomization() {
   return {
     themeMode: 'SYSTEM',
     palette: 'INDIGO_EMERALD',
+    seasonalTheme: 'NONE',
+    fontFamily: 'DEFAULT',
+    autoPrivacyOnBackground: false,
+    autoPrivacyIdleSec: 0,
     customButtonColorHex: null,
     customPositiveColorHex: null,
     customNegativeColorHex: null,
@@ -468,6 +526,7 @@ function defaultUiPrefs() {
     expandedDebtIds: {},
     debtsExpanded: true,
     debtSortMode: 'FINISH',
+    debtOrder: [],
     savingsFilter: 'ALL',
     savingsSortMode: 'PRIORITY',
     savingsGoalsExpanded: true,

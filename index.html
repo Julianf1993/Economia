@@ -170,6 +170,17 @@
     <!-- EXECUTIVE SUMMARY STRIP -->
     <section class="summary-strip" id="summary-strip" aria-label="Resumen financiero en tiempo real"></section>
 
+    <!-- PULL TO REFRESH INDICATOR (HOME) -->
+    <div class="home-ptr-indicator" id="home-ptr-indicator" aria-live="polite" aria-hidden="true">
+      <div class="home-ptr-spinner">
+        <svg class="home-ptr-svg" viewBox="0 0 36 36" aria-hidden="true">
+          <circle class="home-ptr-track" cx="18" cy="18" r="13"></circle>
+          <circle class="home-ptr-arc" cx="18" cy="18" r="13"></circle>
+        </svg>
+      </div>
+      <span class="home-ptr-label" id="home-ptr-label">Desliza para actualizar</span>
+    </div>
+
     <!-- TAB 0: RESUMEN (INICIO) -->
     <section id="tab-resumen"></section>
 
@@ -209,6 +220,9 @@
 
   <!-- Confetti overlay for achievement celebrations -->
   <div class="confetti-layer" id="confetti-layer" aria-hidden="true"></div>
+
+  <!-- Floating long-press preview overlay -->
+  <div class="long-press-preview hidden" id="long-press-preview" aria-hidden="true"></div>
 
   <!-- Floating Quick Actions (FAB) -->
   <div class="fab-root" id="fab-root" aria-label="Accesos rápidos">

@@ -228,6 +228,21 @@ function compareDebtsByFinish(a, b) {
     : compareFinishRanks(getDebtFinishRank(a), getDebtFinishRank(b));
 }
 
+function getOrderedDebtsList(sourceDebts = debts) {
+  const list = Array.isArray(sourceDebts) ? sourceDebts : [];
+  if (uiPrefs.debtSortMode === 'CUSTOM') {
+    const order = Array.isArray(uiPrefs.debtOrder) ? uiPrefs.debtOrder : [];
+    const indexMap = new Map(order.map((id, idx) => [id, idx]));
+    return [...list].sort((a, b) => {
+      const ia = indexMap.has(a.id) ? indexMap.get(a.id) : Number.MAX_SAFE_INTEGER;
+      const ib = indexMap.has(b.id) ? indexMap.get(b.id) : Number.MAX_SAFE_INTEGER;
+      if (ia !== ib) return ia - ib;
+      return compareFinishRanks(getDebtFinishRank(a), getDebtFinishRank(b));
+    });
+  }
+  return [...list].sort(compareDebtsByFinish);
+}
+
 function computeAllDebtsSummary() {
   const totalRemaining = round2(debts.reduce((s, d) => s + clamp(d.remainingAmount, 0, 1e7), 0));
   const totalOriginal = round2(debts.reduce((s, d) => s + Math.max(clamp(d.originalAmount, 0, 1e7), clamp(d.remainingAmount, 0, 1e7)), 0));
@@ -1427,8 +1442,9 @@ function renderDebtsTab() {
   const container = document.getElementById('tab-deudas');
   if (!container) return;
   const curMonth = getCurrentMonthKey();
+  const isReadOnlyDebts = typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('debts');
 
-  const sortedDebts = [...debts].sort(compareDebtsByFinish);
+  const sortedDebts = getOrderedDebtsList(debts);
 
   const cardsHtml = sortedDebts.length === 0 ? `
     <div class="debt-empty-state empty-state-box">
@@ -1513,8 +1529,21 @@ function renderDebtsTab() {
 
     const isExpanded = !!(uiPrefs.expandedDebtIds && uiPrefs.expandedDebtIds[d.id]);
     return `
-      <article class="debt-card ${st.isPaid ? 'is-paid' : ''} ${isExpanded ? 'is-expanded' : 'is-collapsed'}" data-debt-id="${esc(d.id)}">
-        <div class="debt-card-head">
+      <div class="swipe-card-shell" data-debt-shell="${esc(d.id)}" data-debt-id="${esc(d.id)}">
+        ${!isReadOnlyDebts ? `
+          <div class="swipe-card-underlay" aria-hidden="true">
+            <div class="swipe-underlay-action is-edit">
+              ${PENCIL_ICON_SVG}
+              <span>Editar</span>
+            </div>
+            <div class="swipe-underlay-action is-delete">
+              <span>Eliminar</span>
+              ${TRASH_ICON_SVG}
+            </div>
+          </div>
+        ` : ''}
+        <article class="debt-card swipe-card-face ${st.isPaid ? 'is-paid' : ''} ${isExpanded ? 'is-expanded' : 'is-collapsed'}" data-debt-id="${esc(d.id)}">
+          <div class="debt-card-head">
           <div class="debt-head-main" data-debt-toggle-head="${esc(d.id)}">
             <button class="debt-collapse-btn" type="button" data-debt-toggle="${esc(d.id)}" aria-expanded="${isExpanded ? 'true' : 'false'}" aria-label="${isExpanded ? 'Contraer deuda' : 'Desplegar deuda'}" title="${isExpanded ? 'Contraer' : 'Desplegar'}">
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
@@ -1608,6 +1637,7 @@ function renderDebtsTab() {
           </div>
         </div>
       </article>
+      </div>
     `;
   }).join('');
 
@@ -1634,8 +1664,9 @@ function renderDebtsTab() {
             <div class="accordion-inner">
               <div class="debt-toolbar-card" style="display:flex;align-items:center;justify-content:space-between;gap:0.45rem;flex-wrap:wrap;padding:0.65rem 1rem 0.15rem">
                 <div class="budget-mode-seg" role="radiogroup" aria-label="Orden de deudas">
-                  <button type="button" class="${uiPrefs.debtSortMode !== 'AMOUNT' ? 'active' : ''}" data-debt-sort="FINISH">Plazo</button>
+                  <button type="button" class="${(uiPrefs.debtSortMode !== 'AMOUNT' && uiPrefs.debtSortMode !== 'CUSTOM') ? 'active' : ''}" data-debt-sort="FINISH">Plazo</button>
                   <button type="button" class="${uiPrefs.debtSortMode === 'AMOUNT' ? 'active' : ''}" data-debt-sort="AMOUNT" title="Ordenar de menor a mayor saldo restante">Menor importe</button>
+                  <button type="button" class="${uiPrefs.debtSortMode === 'CUSTOM' ? 'active' : ''}" data-debt-sort="CUSTOM" title="Orden manual (mantén apretado y arrastra)">Manual</button>
                 </div>
                 <button class="btn btn-primary" id="btn-add-debt" type="button" style="min-height:44px;padding:0.35rem 0.85rem">+ Nueva deuda</button>
               </div>
@@ -1686,7 +1717,11 @@ function renderDebtsTab() {
 
   container.querySelectorAll('[data-debt-sort]').forEach(btn => {
     btn.onclick = () => {
-      uiPrefs.debtSortMode = btn.dataset.debtSort === 'AMOUNT' ? 'AMOUNT' : 'FINISH';
+      const m = btn.dataset.debtSort;
+      uiPrefs.debtSortMode = (m === 'AMOUNT' || m === 'CUSTOM') ? m : 'FINISH';
+      if (uiPrefs.debtSortMode === 'CUSTOM' && (!Array.isArray(uiPrefs.debtOrder) || uiPrefs.debtOrder.length === 0)) {
+        uiPrefs.debtOrder = sortedDebts.map(item => item.id);
+      }
       saveUiPrefs();
       renderDebtsTab();
     };
@@ -1699,10 +1734,36 @@ function renderDebtsTab() {
 
   bindDebtLedgerEvents();
 
+  const debtListEl = container.querySelector('.debt-flat-list');
+  const confirmDeleteDebtById = (debtId, debtObj) => {
+    if (!debtObj) return;
+    showConfirmDialog({
+      title: '¿Eliminar deuda?',
+      message: `¿Seguro que quieres eliminar "${debtObj.name}"${debtObj.subDebts.length ? ' junto con todo su desglose' : ''}? Esta acción no se puede deshacer.`,
+      confirmLabel: 'Eliminar',
+      isDestructive: true,
+      onConfirm: () => {
+        debts = debts.filter(item => item.id !== debtId);
+        if (Array.isArray(uiPrefs.debtOrder)) {
+          uiPrefs.debtOrder = uiPrefs.debtOrder.filter(id => id !== debtId);
+        }
+        if (uiPrefs.expandedDebtIds && uiPrefs.expandedDebtIds[debtId]) {
+          delete uiPrefs.expandedDebtIds[debtId];
+        }
+        saveUiPrefs();
+        saveDebts();
+        if (cloudState.user) deleteDebtFromCloud(debtId);
+        renderDebtsTab();
+        showToast('Deuda eliminada');
+      }
+    });
+  };
+
   container.querySelectorAll('.debt-card').forEach(card => {
     const debtId = card.dataset.debtId;
     const debt = debts.find(item => item.id === debtId);
     if (!debt) return;
+    const shell = card.closest('.swipe-card-shell') || card;
 
     const toggleThisDebt = () => {
       if (!uiPrefs.expandedDebtIds || typeof uiPrefs.expandedDebtIds !== 'object') uiPrefs.expandedDebtIds = {};
@@ -1736,24 +1797,64 @@ function renderDebtsTab() {
     if (delBtn) {
       delBtn.onclick = e => {
         e.stopPropagation();
-        showConfirmDialog({
-          title: '¿Eliminar deuda?',
-          message: `¿Seguro que quieres eliminar "${debt.name}"${debt.subDebts.length ? ' junto con todo su desglose' : ''}? Esta acción no se puede deshacer.`,
-          confirmLabel: 'Eliminar',
-          isDestructive: true,
-          onConfirm: () => {
-            debts = debts.filter(item => item.id !== debtId);
-            if (uiPrefs.expandedDebtIds && uiPrefs.expandedDebtIds[debtId]) {
-              delete uiPrefs.expandedDebtIds[debtId];
-              saveUiPrefs();
-            }
-            saveDebts();
-            if (cloudState.user) deleteDebtFromCloud(debtId);
-            renderDebtsTab();
-            showToast('Deuda eliminada');
-          }
-        });
+        confirmDeleteDebtById(debtId, debt);
       };
+    }
+
+    if (typeof bindCardGestureSuite === 'function') {
+      const dst = computeDebtStats(debt);
+      bindCardGestureSuite({
+        surfaceEl: card,
+        rowEl: shell,
+        listContainerEl: debtListEl,
+        siblingSelector: '.swipe-card-shell[data-debt-id]',
+        ignoreClosest: '.overflow-menu-wrap, .row-action-btns, .subdebt-item, input, textarea, select, a, button:not(.debt-collapse-btn)',
+        enableSwipe: !isReadOnlyDebts,
+        enableLongPress: true,
+        enableReorder: !isReadOnlyDebts && sortedDebts.length > 1,
+        onSwipeEdit: () => openEditDebtModal(debtId),
+        onSwipeDelete: () => confirmDeleteDebtById(debtId, debt),
+        onHoldPreviewStart: () => {
+          if (typeof showLongPressPreview !== 'function') return;
+          const badgeText = dst.isPaid
+            ? 'Pagada'
+            : (debt.frequency === 'monthly' ? `Día ${debt.payDay}` : 'Manual');
+          showLongPressPreview({
+            title: debt.name,
+            badge: badgeText,
+            mainAmount: formatEuro(debt.remainingAmount),
+            subtitle: dst.payoffLabel,
+            progressPct: dst.pct,
+            progressTone: dst.isPaid ? 'secondary' : 'primary',
+            rows: [
+              { label: 'Inicial', value: formatEuro(debt.originalAmount) },
+              { label: 'Pagado', value: formatEuro(dst.paid) },
+              { label: debt.subDebts?.length ? 'Desglose' : 'Cuota / vez', value: debt.subDebts?.length ? `${dst.activeSubsCount}/${debt.subDebts.length} activas` : formatEuro(debt.reductionAmount) }
+            ],
+            note: debt.notes || '',
+            hint: (!isReadOnlyDebts && sortedDebts.length > 1) ? 'Suelta para cerrar · Arrastra para reordenar' : 'Suelta para cerrar'
+          });
+        },
+        onHoldPreviewEnd: () => {
+          if (typeof hideLongPressPreview === 'function') hideLongPressPreview();
+        },
+        onReorderComplete: (fromIdx, toIdx) => {
+          const orderedIds = sortedDebts.map(item => item.id);
+          if (fromIdx < 0 || fromIdx >= orderedIds.length || toIdx < 0 || toIdx >= orderedIds.length) return;
+          const [movedId] = orderedIds.splice(fromIdx, 1);
+          orderedIds.splice(toIdx, 0, movedId);
+          uiPrefs.debtOrder = orderedIds;
+          uiPrefs.debtSortMode = 'CUSTOM';
+          const byId = new Map(debts.map(item => [item.id, item]));
+          const reordered = orderedIds.map(id => byId.get(id)).filter(Boolean);
+          debts.forEach(item => { if (!orderedIds.includes(item.id)) reordered.push(item); });
+          debts = reordered;
+          saveDebts();
+          saveUiPrefs();
+          renderDebtsTab();
+          showToast('Orden de deudas guardado');
+        }
+      });
     }
 
     card.querySelectorAll('[data-debt-add-sub]').forEach(btn => {

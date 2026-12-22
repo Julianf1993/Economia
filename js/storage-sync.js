@@ -614,9 +614,15 @@ const CLOUD_CUSTOMIZATION_COLOR_KEYS = [
 function sanitizeCloudCustomization(raw) {
   const def = defaultCustomization();
   const src = raw && typeof raw === 'object' ? raw : {};
+  const validIdleValues = [0, 30, 60, 180];
+  const parsedIdle = Number(src.autoPrivacyIdleSec);
   const out = {
     themeMode: ['SYSTEM', 'LIGHT', 'DARK'].includes(src.themeMode) ? src.themeMode : def.themeMode,
     palette: PALETTES[src.palette] ? src.palette : def.palette,
+    seasonalTheme: (src.seasonalTheme && SEASONAL_THEMES[src.seasonalTheme]) ? src.seasonalTheme : 'NONE',
+    fontFamily: (src.fontFamily && FONT_FAMILIES[src.fontFamily]) ? src.fontFamily : def.fontFamily,
+    autoPrivacyOnBackground: Boolean(src.autoPrivacyOnBackground),
+    autoPrivacyIdleSec: validIdleValues.includes(parsedIdle) ? parsedIdle : def.autoPrivacyIdleSec,
     backgroundMode: ['SOLID', 'GRADIENT', 'IMAGE'].includes(src.backgroundMode) ? src.backgroundMode : def.backgroundMode,
     wallpaperDataUrl: (typeof src.wallpaperDataUrl === 'string' && src.wallpaperDataUrl.length > 0 && src.wallpaperDataUrl.length <= 740000) ? src.wallpaperDataUrl : null,
     wallpaperSourceUrl: String(src.wallpaperSourceUrl || '').slice(0, 1024),
@@ -662,6 +668,10 @@ function sanitizeCloudUiPrefs(raw) {
   const resolvedStartupTab = validTabKeys.has(src.startupTab)
     ? ((!cloudMigrated && src.startupTab === 'SUELDO') ? def.startupTab : src.startupTab)
     : def.startupTab;
+  const debtSortMode = ['FINISH', 'AMOUNT', 'CUSTOM'].includes(src.debtSortMode) ? src.debtSortMode : def.debtSortMode;
+  const debtOrder = Array.isArray(src.debtOrder)
+    ? Array.from(new Set(src.debtOrder.map(id => String(id || '').trim().slice(0, 80)).filter(Boolean))).slice(0, 150)
+    : [];
   return {
     startupTab: resolvedStartupTab,
     homeTabMigrated: cloudMigrated,
@@ -676,7 +686,8 @@ function sanitizeCloudUiPrefs(raw) {
     payslipAveragesExpanded: src.payslipAveragesExpanded !== false,
     showBrackets: Boolean(src.showBrackets),
     debtsExpanded: src.debtsExpanded !== false,
-    debtSortMode: String(src.debtSortMode || def.debtSortMode).slice(0, 24),
+    debtSortMode,
+    debtOrder,
     savingsFilter: String(src.savingsFilter || def.savingsFilter).slice(0, 24),
     savingsSortMode: String(src.savingsSortMode || def.savingsSortMode).slice(0, 24),
     savingsGoalsExpanded: src.savingsGoalsExpanded !== false,
@@ -1464,20 +1475,34 @@ function renderAuthAndSyncUI() {
     const avatarHtml = cloudState.user.photoURL
       ? `<img src="${esc(cloudState.user.photoURL)}" alt="${esc(displayName)}" referrerpolicy="no-referrer" />`
       : esc(initial);
-    const syncStateLine = cloudState.status === 'syncing'
-      ? 'Sincronizando...'
-      : cloudState.status === 'error'
-        ? 'Error al sincronizar'
+    const hasPendingSync = Boolean(
+      cloudState.status === 'syncing' ||
+      !fb.ready ||
+      !fb.db ||
+      hasPendingAppearanceSync(cloudState.user.uid) ||
+      hasPendingCalendarSync(cloudState.user.uid) ||
+      hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode) ||
+      hasAnyPendingCollectionOps(cloudState.user.uid, cloudState.householdCode)
+    );
+    const syncStateLine = cloudState.status === 'error'
+      ? 'Error al sincronizar'
+      : cloudState.status === 'syncing'
+        ? 'Sincronizando...'
         : (!fb.ready || !fb.db)
           ? 'Sin conexión (local)'
-          : (isShared ? `Hogar activo (${sharedCount}/${SHAREABLE_SECTIONS.length})` : 'Sincronizado con la nube');
+          : hasPendingSync
+            ? 'Pendiente de sincronizar...'
+            : (isShared ? `Hogar activo (${sharedCount}/${SHAREABLE_SECTIONS.length})` : 'Sincronizado con la nube');
     const syncToneClass = cloudState.status === 'error'
       ? 'is-error'
-      : (cloudState.status === 'syncing' ? 'is-syncing' : 'is-synced');
+      : (hasPendingSync ? 'is-syncing' : 'is-synced');
+    const avatarRingClass = cloudState.status === 'error'
+      ? 'avatar-ring-error'
+      : (hasPendingSync ? 'avatar-ring-syncing' : 'avatar-ring-synced');
 
     slot.innerHTML = `
-      <div class="dropdown-profile-card" title="${esc(cloudState.user.email || displayName)}">
-        <div class="user-avatar" style="width:36px;height:36px">${avatarHtml}</div>
+      <div class="dropdown-profile-card" title="${esc(cloudState.user.email || displayName)} · ${esc(syncStateLine)}">
+        <div class="user-avatar ${avatarRingClass}" style="width:36px;height:36px" aria-label="Estado de sincronización: ${esc(syncStateLine)}">${avatarHtml}</div>
         <div class="dropdown-profile-info">
           <span class="dropdown-profile-name">${esc(displayName)}</span>
           <span class="dropdown-profile-sync ${syncToneClass}">

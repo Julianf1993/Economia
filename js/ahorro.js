@@ -906,6 +906,47 @@ function renderSavingsTab() {
     };
   });
 
+  if (typeof bindCardGestureSuite === 'function') {
+    container.querySelectorAll('.savings-goal-item').forEach(goalEl => {
+      const goalId = goalEl.dataset.savId;
+      const rawGoal = savingsGoals.find(item => item.id === goalId);
+      if (!rawGoal) return;
+      const g = normalizeSavingsGoal(rawGoal);
+      const st = computeSavingsGoalStats(g);
+      const catMeta = SAVINGS_CATEGORY_META[g.category] || SAVINGS_CATEGORY_META.otro;
+      bindCardGestureSuite({
+        surfaceEl: goalEl,
+        rowEl: goalEl,
+        ignoreClosest: '.savings-card-actions, .savings-btn-row, input, textarea, select, a',
+        enableSwipe: false,
+        enableLongPress: true,
+        enableReorder: false,
+        onHoldPreviewStart: () => {
+          if (typeof showLongPressPreview !== 'function') return;
+          showLongPressPreview({
+            title: `${g.icon ? g.icon + ' ' : ''}${g.name}`,
+            badge: st.isCompleted ? 'Completada' : catMeta.label,
+            mainAmount: formatEuro(g.currentAmount),
+            subtitle: st.hasTarget
+              ? `Objetivo: ${formatEuro(g.targetAmount)} · ${st.isCompleted ? '100% alcanzado' : st.etaLabel}`
+              : `Meta abierta · ${st.etaLabel}`,
+            progressPct: st.hasTarget ? st.pct : null,
+            progressTone: 'secondary',
+            rows: [
+              { label: 'Plan mensual', value: g.monthlyContribution > 0 ? `+${formatEuro(g.monthlyContribution)}/mes` : 'Aporte libre' },
+              { label: st.hasTarget ? 'Falta' : 'Categoría', value: st.hasTarget ? formatEuro(st.remaining) : catMeta.label }
+            ],
+            note: g.notes || '',
+            hint: 'Suelta para cerrar'
+          });
+        },
+        onHoldPreviewEnd: () => {
+          if (typeof hideLongPressPreview === 'function') hideLongPressPreview();
+        }
+      });
+    });
+  }
+
   const addBtn = document.getElementById('btn-add-savings');
   if (addBtn) addBtn.onclick = () => openSavingsGoalModal();
 
