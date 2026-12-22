@@ -31,6 +31,7 @@ function closeNavMorePopover() {
   const moreBtn = document.getElementById('btn-tabs-more');
   if (pop) pop.classList.add('hidden');
   if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
+  document.body.classList.remove('nav-more-open');
 }
 
 function renderNavMorePopover(overflowTabs, badgeFlags = null) {
@@ -149,6 +150,7 @@ function switchTab(tab) {
   }
 
   uiPrefs.activeTab = targetTab;
+  if (typeof hideToast === 'function') hideToast();
   saveUiPrefs(true);
   closeNavMorePopover();
 
@@ -798,6 +800,7 @@ document.addEventListener('DOMContentLoaded', () => {
       dropdown?.classList.add('hidden');
       const willOpen = tabsMorePop.classList.contains('hidden');
       tabsMorePop.classList.toggle('hidden', !willOpen);
+      document.body.classList.toggle('nav-more-open', willOpen);
       tabsMoreBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
     };
     tabsMorePop.onclick = e => e.stopPropagation();
