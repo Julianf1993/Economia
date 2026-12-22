@@ -579,7 +579,7 @@ function renderSalaryTab() {
                   const isOpen = hasSubs && Boolean(uiPrefs.expandedEarningIds && uiPrefs.expandedEarningIds[item.id]);
                   return `
                   <div class="earn-row-group ${isOpen ? 'is-open' : ''}">
-                    <div class="item-row" data-earn-row-edit="${idx}" role="button" tabindex="0" aria-label="Editar ${esc(itemName)}">
+                    <div class="item-row" data-earn-row-edit="${idx}">
                       <div class="item-row-info">
                         ${hasSubs ? `
                           <button class="earn-row-trigger" type="button" data-earn-toggle="${esc(item.id)}" aria-expanded="${isOpen ? 'true' : 'false'}" title="${isOpen ? 'Contraer ítems' : 'Desplegar ítems'}">
@@ -1587,7 +1587,6 @@ function bindSalaryEvents() {
       openEditEarningModal(Number(row.dataset.earnRowEdit));
     };
     row.addEventListener('click', open);
-    row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } });
   });
   document.querySelectorAll('[data-earn-del]').forEach(btn => {
     btn.onclick = () => {
