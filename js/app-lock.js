@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const KEY = 'finanzas_local_app_lock_v1';
-  const state = { cfg: null, locked: false, hiddenAt: 0, busy: false, attempts: 0, until: 0, autoAttempted: false };
+  const state = { cfg: null, locked: false, hiddenAt: 0, busy: false, attempts: 0, until: 0, autoAttempted: false, gestureAttempted: false };
   const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   const unb64 = s => Uint8Array.from(atob(String(s).replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
   const random = n => { const a=new Uint8Array(n); crypto.getRandomValues(a); return a; };
@@ -69,7 +69,12 @@
     el.setAttribute('role','dialog'); el.setAttribute('aria-modal','true'); el.setAttribute('aria-label','Aplicación bloqueada');
     el.innerHTML='<div class="app-lock-card"><div class="app-lock-mark" aria-hidden="true">⌑</div><h1>Finanzas Personales</h1><p class="app-lock-subtitle">Aplicación bloqueada</p><p id="app-lock-message" aria-live="polite">Verificá tu identidad para continuar.</p><button type="button" class="btn btn-primary btn-block" id="app-lock-biometric">Desbloquear con huella</button><button type="button" class="btn btn-ghost btn-block" id="app-lock-pin-toggle">Usar PIN</button><div id="app-lock-pin-area" class="hidden"><label for="app-lock-pin">PIN de 4 dígitos</label><input id="app-lock-pin" class="input" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="4" pattern="[0-9]{4}"><button type="button" class="btn btn-primary btn-block" id="app-lock-pin-submit">Desbloquear</button></div><button type="button" class="btn btn-ghost btn-block" id="app-lock-google">Recuperar acceso con Google</button></div>';
     document.body.appendChild(el);
-    el.querySelector('#app-lock-biometric').onclick=unlockBio;
+    el.querySelector('#app-lock-biometric').onclick=()=>unlockBio(false, 'button');
+    el.addEventListener('pointerdown', e => {
+      if (!state.locked || state.gestureAttempted || e.target.closest('#app-lock-pin-toggle, #app-lock-pin-submit, #app-lock-google, #app-lock-pin')) return;
+      state.gestureAttempted = true;
+      unlockBio(false, 'first-screen-tap');
+    }, { capture: true });
     el.querySelector('#app-lock-pin-toggle').onclick=()=>{el.querySelector('#app-lock-pin-area').classList.remove('hidden');el.querySelector('#app-lock-pin').focus();};
     el.querySelector('#app-lock-pin-submit').onclick=unlockPin;
     el.querySelector('#app-lock-google').onclick=async()=>{ if(typeof handleGoogleSignIn==='function'){state.recoveryRequested=true;await handleGoogleSignIn();}else message('La recuperación con Google no está disponible en este momento.'); };
@@ -83,13 +88,11 @@
     document.body.classList.add('app-lock-active');
     el.classList.remove('hidden');
     message('Verificá tu identidad para continuar.');
-    if(!wasLocked) state.autoAttempted=false;
-    // Do not invoke WebAuthn while the document is backgrounded; wait for its visible return.
+    if(!wasLocked) { state.autoAttempted=false; state.gestureAttempted=false; }
+    // Script-initiated WebAuthn may be rejected without transient user activation.
     if(!document.hidden && !state.autoAttempted){
       state.autoAttempted=true;
-      requestAnimationFrame(()=>{
-        if(state.locked) unlockBio(true);
-      });
+      requestAnimationFrame(()=>{ if(state.locked) unlockBio(true, 'automatic-load-or-resume'); });
     }
   }
   function hide() { state.locked=false; document.body.classList.remove('app-lock-active'); document.getElementById('app-lock-screen')?.classList.add('hidden'); }
@@ -97,11 +100,14 @@
   function persistThrottle() { if(!state.cfg)return; state.cfg.pinAttempts=state.attempts; state.cfg.pinBlockedUntil=state.until; try{localStorage.setItem(KEY,JSON.stringify(state.cfg));}catch(_){} }
   function clearLockConfig() { try{localStorage.removeItem(KEY);}catch(_){} state.cfg=null; state.attempts=0; state.until=0; hide(); }
   function onGoogleAuthenticated() { if(!state.recoveryRequested)return; state.recoveryRequested=false; clearLockConfig(); showToast('Acceso recuperado con Google. El bloqueo local se ha desactivado; podés configurarlo de nuevo.'); }
-  async function unlockBio(silent=false) {
+  async function unlockBio(silent=false, trigger='manual') {
     if(state.busy||!state.cfg)return; state.busy=true;
     const btn=document.getElementById('app-lock-biometric'); if(btn)btn.disabled=true;
     try { if(await verifyBiometric()) { state.attempts=0; state.until=0; hide(); } else message('No se pudo validar la huella. Probá con el PIN.'); }
-    catch(e) { if(e.name!=='NotAllowedError'&&e.name!=='AbortError') { if(!silent) message(e.message||'Huella no disponible. Probá con el PIN.'); } else if(!silent) message('Huella cancelada. Podés usar el PIN.'); }
+    catch(e) {
+      console.warn('[app-lock] WebAuthn get failed', { trigger, name: e?.name || 'UnknownError', message: e?.message || String(e), constraint: e?.constraint || null, time: new Date().toISOString() }, e);
+      if(e.name!=='NotAllowedError'&&e.name!=='AbortError') { if(!silent) message(e.message||'Huella no disponible. Probá con el PIN.'); } else if(!silent) message('Huella cancelada. Podés usar el PIN.');
+    }
     finally { state.busy=false; if(btn)btn.disabled=false; }
   }
   async function unlockPin() {
@@ -150,7 +156,13 @@
   window.AppLocalLock={lock:lockNow,isLocked:()=>state.locked,onGoogleAuthenticated};
   document.addEventListener('DOMContentLoaded',()=>{
     state.cfg=read();
-    if(state.cfg){state.attempts=Number(state.cfg.pinAttempts)||0;state.until=Number(state.cfg.pinBlockedUntil)||0;lockNow();}
+    if(state.cfg){
+      state.attempts=Number(state.cfg.pinAttempts)||0;state.until=Number(state.cfg.pinBlockedUntil)||0;
+      if (window.PublicKeyCredential?.isConditionalMediationAvailable) {
+        window.PublicKeyCredential.isConditionalMediationAvailable().then(available => console.info('[app-lock] conditional mediation available:', available, available ? '(not used: credential is non-discoverable; residentKey=discouraged)' : '(not supported)')).catch(err => console.warn('[app-lock] conditional mediation capability check failed', err));
+      } else console.info('[app-lock] conditional mediation not applicable: capability API unavailable');
+      lockNow();
+    }
     document.addEventListener('visibilitychange',()=>{
       if(!state.cfg)return;
       if(document.hidden){state.hiddenAt=Date.now();lockNow();}
