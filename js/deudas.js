@@ -600,12 +600,17 @@ function buildDebtLedgerHtml() {
     ? `${sum.maxMonthlySteps} ${sum.maxMonthlySteps === 1 ? 'mes' : 'meses'} (máx. auto)`
     : '—';
 
+  const debtRulesHelp = `Las deudas en modo Automática mensual se descuentan una sola vez al mes al llegar su día (${esc(curMonthLabel)}). Cuando una deuda o ítem llega a 0 €, se elimina automáticamente.`;
+
   return `
-    <div class="ledger-card mobile-collapsible ${isMobileLedgerOpen('debts') ? 'is-open' : ''}" id="debt-ledger-card">
+    <div class="ledger-card primary-surface mobile-collapsible ${isMobileLedgerOpen('debts') ? 'is-open' : ''}" id="debt-ledger-card">
       ${renderMobileLedgerToggle('debts', 'Resumen de Deudas', formatEuro(sum.totalRemaining), heroSub)}
       <div class="ledger-collapsible-body">
         <div class="ledger-header">
-          <div class="ledger-title">Resumen de Deudas</div>
+          <div style="display:flex;align-items:center;gap:0.35rem;min-width:0">
+            <div class="ledger-title">Resumen de Deudas</div>
+            ${renderHelpQBtn('Descuento automático', debtRulesHelp, 'is-on-dark')}
+          </div>
           <button class="btn-ledger-outline" id="btn-copy-debts" type="button">
             <svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
             Copiar
@@ -644,10 +649,6 @@ function buildDebtLedgerHtml() {
             Deshacer último descuento
           </button>
         ` : ''}
-
-        <div style="font-size:0.73rem;color:var(--ledger-text-muted);line-height:1.45">
-          Las deudas en modo <strong>Automática mensual</strong> se descuentan una sola vez al mes al llegar su día (${esc(curMonthLabel)}). Cuando una deuda o ítem llega a 0 €, se elimina automáticamente.
-        </div>
       </div>
     </div>
   `;
@@ -668,9 +669,9 @@ function refreshDebtLiveTotals() {
     if (balEl) balEl.textContent = formatEuro(d.remainingAmount);
     const etaEl = card.querySelector('.debt-eta-text');
     if (etaEl) etaEl.textContent = st.payoffLabel;
-    const fillEl = card.querySelector(':scope > .debt-progress-wrap .debt-progress-fill');
+    const fillEl = card.querySelector('.debt-progress-wrap .debt-progress-fill');
     if (fillEl) fillEl.style.width = `${st.pct}%`;
-    const pctInlineEl = card.querySelector(':scope > .debt-progress-wrap .debt-progress-pct-inline');
+    const pctInlineEl = card.querySelector('.debt-progress-wrap .debt-progress-pct-inline');
     if (pctInlineEl) pctInlineEl.textContent = `${formatPercent(st.pct)}% pagado`;
     const metaPctEl = card.querySelector('.debt-meta-pct');
     if (metaPctEl) metaPctEl.textContent = `${formatPercent(st.pct)}% pagado (${formatEuro(st.paid)} de ${formatEuro(d.originalAmount)})`;
@@ -1407,10 +1408,10 @@ function buildDebtTimelineHtml(debtList = debts) {
   const nodes = buildDebtTimelineData(debtList);
   if (!nodes.length) return '';
   return `
-    <div class="debt-timeline-card">
+    <div class="debt-timeline-card flat-section">
       <div class="debt-timeline-head">
         <span class="debt-timeline-title">Línea de tiempo de vencimientos</span>
-        <span class="debt-timeline-hint">Desliza y toca un punto</span>
+        ${renderHelpQBtn('Línea de tiempo', 'Desliza horizontalmente y toca cualquier punto para ver su próxima cuota y tu fecha estimada libre de deudas.')}
       </div>
       <div class="debt-timeline-scroll" role="list" aria-label="Próximos vencimientos de deudas">
         <div class="debt-timeline-track">
@@ -1490,13 +1491,18 @@ function renderDebtsTab() {
                           : `<span class="debt-meta-inline">Manual</span>`)}
                     <span class="subdebt-bal tabular">${formatEuro(s.remainingAmount)}</span>
                   </div>
-                  <div class="row-action-btns">
-                    <button class="pencil-edit-btn" type="button" data-sub-edit="${esc(s.id)}" title="Editar concepto" aria-label="Editar ${esc(s.name)}" style="width:34px;height:34px;min-width:34px;min-height:34px">
-                      ${PENCIL_ICON_SVG}
-                    </button>
-                    <button class="trash-del-btn" type="button" data-sub-del="${esc(s.id)}" title="Eliminar concepto" aria-label="Eliminar ${esc(s.name)}" style="width:34px;height:34px;min-width:34px;min-height:34px">
-                      ${TRASH_ICON_SVG}
-                    </button>
+                  <div class="overflow-menu-wrap">
+                    <button class="overflow-menu-btn" type="button" data-overflow-toggle aria-expanded="false" aria-label="Opciones de ${esc(s.name)}" title="Más opciones">${DOTS_ICON_SVG}</button>
+                    <div class="overflow-menu-popover">
+                      <button class="overflow-menu-item" type="button" data-sub-edit="${esc(s.id)}">
+                        ${PENCIL_ICON_SVG}
+                        Editar concepto
+                      </button>
+                      <button class="overflow-menu-item" type="button" data-sub-del="${esc(s.id)}" style="color:var(--rose)">
+                        ${TRASH_ICON_SVG}
+                        Eliminar concepto
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1542,7 +1548,7 @@ function renderDebtsTab() {
             </div>
           </div>
         ` : ''}
-        <article class="debt-card swipe-card-face ${st.isPaid ? 'is-paid' : ''} ${isExpanded ? 'is-expanded' : 'is-collapsed'}" data-debt-id="${esc(d.id)}">
+        <article class="debt-card flat-row swipe-card-face ${st.isPaid ? 'is-paid' : ''} ${isExpanded ? 'is-expanded' : 'is-collapsed'}" data-debt-id="${esc(d.id)}">
           <div class="debt-card-head">
           <div class="debt-head-main" data-debt-toggle-head="${esc(d.id)}">
             <button class="debt-collapse-btn" type="button" data-debt-toggle="${esc(d.id)}" aria-expanded="${isExpanded ? 'true' : 'false'}" aria-label="${isExpanded ? 'Contraer deuda' : 'Desplegar deuda'}" title="${isExpanded ? 'Contraer' : 'Desplegar'}">
@@ -1550,42 +1556,41 @@ function renderDebtsTab() {
             </button>
             <span class="debt-name-text">${esc(d.name)}</span>
           </div>
-          <div class="debt-head-right">
-            <div class="overflow-menu-wrap">
-              <button class="overflow-menu-btn" type="button" data-overflow-toggle aria-expanded="false" aria-label="Opciones de ${esc(d.name)}" title="Más opciones" style="width:36px;height:36px;min-width:36px;min-height:36px">${DOTS_ICON_SVG}</button>
-              <div class="overflow-menu-popover">
-                <button class="overflow-menu-item" type="button" data-debt-add-sub="${esc(d.id)}">
-                  <svg class="ico" style="width:15px;height:15px" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-                  Añadir concepto
-                </button>
-                <button class="overflow-menu-item" type="button" data-debt-edit="${esc(d.id)}">
-                  ${PENCIL_ICON_SVG}
-                  Editar deuda
-                </button>
-                <button class="overflow-menu-item" type="button" data-debt-del="${esc(d.id)}" style="color:var(--rose)">
-                  ${TRASH_ICON_SVG}
-                  Eliminar deuda
-                </button>
+          <div class="debt-head-summary-right">
+            <div class="debt-balance-big tabular" data-debt-toggle-area="${esc(d.id)}">${formatEuro(d.remainingAmount)}</div>
+            <div class="debt-head-right">
+              <div class="overflow-menu-wrap">
+                <button class="overflow-menu-btn" type="button" data-overflow-toggle aria-expanded="false" aria-label="Opciones de ${esc(d.name)}" title="Más opciones">${DOTS_ICON_SVG}</button>
+                <div class="overflow-menu-popover">
+                  <button class="overflow-menu-item" type="button" data-debt-add-sub="${esc(d.id)}">
+                    <svg class="ico" style="width:15px;height:15px" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                    Añadir concepto
+                  </button>
+                  <button class="overflow-menu-item" type="button" data-debt-edit="${esc(d.id)}">
+                    ${PENCIL_ICON_SVG}
+                    Editar deuda
+                  </button>
+                  <button class="overflow-menu-item" type="button" data-debt-del="${esc(d.id)}" style="color:var(--rose)">
+                    ${TRASH_ICON_SVG}
+                    Eliminar deuda
+                  </button>
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        <div class="debt-progress-wrap debt-summary-toggle" data-debt-toggle-area="${esc(d.id)}" title="Toca para desplegar o contraer">
-          <div class="debt-progress-top">
-            <div class="debt-balance-big tabular">${formatEuro(d.remainingAmount)}</div>
-            <div class="debt-progress-right-meta">
-              <span class="debt-progress-pct-inline tabular">${formatPercent(st.pct)}% pagado</span>
-              ${hasSubs ? `<span class="debt-meta-inline">${d.subDebts.length} ${d.subDebts.length === 1 ? 'ítem' : 'ítems'}</span>` : ''}
-            </div>
-          </div>
-          <div class="debt-progress-bar" role="progressbar" aria-valuenow="${Math.round(st.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(d.name)}: ${formatPercent(st.pct)}% pagado">
-            <div class="debt-progress-fill" style="width:${st.pct}%"></div>
-          </div>
-        </div>
-
         <div class="debt-card-body">
           <div class="accordion-inner" style="display:flex;flex-direction:column;gap:0.75rem">
+            <div class="debt-progress-wrap">
+              <div class="debt-progress-top">
+                <span class="debt-progress-pct-inline tabular">${formatPercent(st.pct)}% pagado</span>
+                ${hasSubs ? `<span class="subtle-meta-text">${d.subDebts.length} ${d.subDebts.length === 1 ? 'ítem' : 'ítems'}</span>` : ''}
+              </div>
+              <div class="debt-progress-bar" role="progressbar" aria-valuenow="${Math.round(st.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(d.name)}: ${formatPercent(st.pct)}% pagado">
+                <div class="debt-progress-fill" style="width:${st.pct}%"></div>
+              </div>
+            </div>
             <div class="debt-card-eta-row tabular">
               <span class="debt-eta-text">${esc(st.payoffLabel)}</span>
               <span class="debt-meta-pct">${formatPercent(st.pct)}% pagado (${formatEuro(st.paid)} de ${formatEuro(d.originalAmount)})</span>
@@ -1641,20 +1646,18 @@ function renderDebtsTab() {
     `;
   }).join('');
 
-  const debtsSectionOpen = uiPrefs.debtsExpanded !== false;
-  const totalDebtPending = debts.reduce((s, d) => s + clamp(round2(Number(d.remainingAmount) || 0), 0, 1e9), 0);
+  const debtsSectionOpen = Boolean(uiPrefs.debtsExpanded);
   container.innerHTML = `
     <div class="salary-grid">
       <div class="stack">
         ${buildDebtTimelineHtml(debts)}
-        <div class="card allow-popover-overflow">
+        <div class="card flat-section allow-popover-overflow">
           <div class="card-header collapsible ${debtsSectionOpen ? 'open' : ''}" id="toggle-debts-list">
             <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
               <div class="card-header-title">Deudas</div>
-              <span class="subtle-meta-text tabular">${debts.length}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
-              <span class="header-inline-total tabular" style="color:var(--rose)">${formatEuro(totalDebtPending)}</span>
+              <span class="subtle-meta-text tabular">${debts.length} ${debts.length === 1 ? 'activa' : 'activas'}</span>
               <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
                 <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
               </svg>
@@ -1708,7 +1711,7 @@ function renderDebtsTab() {
   const toggleDebtsBtn = document.getElementById('toggle-debts-list');
   if (toggleDebtsBtn) {
     toggleDebtsBtn.onclick = () => {
-      uiPrefs.debtsExpanded = !(uiPrefs.debtsExpanded !== false);
+      uiPrefs.debtsExpanded = !Boolean(uiPrefs.debtsExpanded);
       saveUiPrefs();
       toggleDebtsBtn.classList.toggle('open', uiPrefs.debtsExpanded);
       document.getElementById('debts-collapse')?.classList.toggle('is-collapsed', !uiPrefs.debtsExpanded);

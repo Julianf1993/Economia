@@ -60,7 +60,11 @@ document.addEventListener('click', e => {
           node.classList.contains('salary-profiles-card') ||
           node.classList.contains('card') ||
           node.classList.contains('debt-card') ||
-          node.classList.contains('ledger-card')
+          node.classList.contains('ledger-card') ||
+          node.classList.contains('savings-goal-item') ||
+          node.classList.contains('payslip-card') ||
+          node.classList.contains('cal-grid-card') ||
+          node.classList.contains('flat-section')
         ) {
           node.classList.add('has-open-overflow-menu');
         }
@@ -296,9 +300,8 @@ function buildSalaryCalendarSyncHtml() {
         <div class="cal-sync-head-info">
           <div class="cal-sync-title-row">
             <span>Sincronizar con Calendario</span>
-            <span class="cal-sync-badge ${isAuto ? 'is-auto' : ''}">${isAuto ? 'Auto' : 'Manual'}</span>
+            <span class="subtle-meta-text">${isAuto ? 'Auto' : 'Manual'}</span>
           </div>
-          <div class="cal-sync-sub" id="cal-sync-head-sub">${esc(counts.rangeLabel)} · Trabajados + Festivos → Nocturnidad</div>
         </div>
         <div class="cal-sync-head-right">
           <span class="cal-sync-pill-summary tabular" id="cal-sync-pill-summary">Noc. ${counts.nocturnidadDays} · Fest. ${counts.festivosDays}</span>
@@ -365,8 +368,11 @@ function buildSalaryProfilesBarHtml() {
   const active = getActiveSalaryProfile();
   const isDraft = Boolean(active && !active.isPrimary);
   const canDelete = profiles.length > 1;
+  const statusHelp = isDraft
+    ? `Editando borrador «${active.name}». Tu sueldo actual sigue activo en Inicio y Presupuesto.`
+    : `«${active.name}» es el sueldo activo que alimenta Inicio y Presupuesto.`;
   return `
-    <div class="salary-profiles-card">
+    <div class="salary-profiles-card flat-section">
       <div class="salary-profiles-top">
         <div class="salary-profiles-chips" role="tablist" aria-label="Sueldos guardados">
           ${profiles.map(p => {
@@ -375,23 +381,17 @@ function buildSalaryProfilesBarHtml() {
               <button type="button" class="salary-profile-chip ${isActive ? 'active' : ''}" data-sal-profile-switch="${esc(p.id)}" role="tab" aria-selected="${isActive ? 'true' : 'false'}">
                 <span class="salary-profile-dot ${p.isPrimary ? 'is-primary' : ''}" aria-hidden="true"></span>
                 <span>${esc(p.name)}</span>
-                ${p.isPrimary ? '' : `<span class="salary-profile-tag">Borrador</span>`}
+                ${p.isPrimary ? '' : `<span class="subtle-meta-text">Borrador</span>`}
               </button>
             `;
           }).join('')}
         </div>
-        <button type="button" class="btn btn-tonal salary-profile-new-btn" id="btn-new-salary-profile">
-          <svg class="ico" style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-          Nuevo sueldo
-        </button>
-      </div>
-      <div class="salary-profiles-meta-row ${isDraft ? 'is-draft' : ''}">
-        <span class="salary-profiles-status">
-          ${isDraft
-            ? `Editando borrador «${esc(active.name)}». Tu sueldo actual sigue activo en Inicio y Presupuesto.`
-            : `«${esc(active.name)}» es el sueldo activo que alimenta Inicio y Presupuesto.`}
-        </span>
         <div class="salary-profiles-actions">
+          <button type="button" class="btn btn-tonal salary-profile-new-btn" id="btn-new-salary-profile">
+            <svg class="ico" style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            Nuevo
+          </button>
+          ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Estado del sueldo', statusHelp) : ''}
           ${isDraft ? `<button type="button" class="btn btn-primary salary-profile-act-btn" id="btn-promote-salary-profile">Usar como actual</button>` : ''}
           <div class="overflow-menu-wrap">
             <button type="button" class="overflow-menu-btn salary-profile-menu-btn" data-overflow-toggle aria-haspopup="true" aria-expanded="false" aria-label="Opciones del sueldo" title="Más opciones del sueldo">${DOTS_ICON_SVG}</button>
@@ -526,8 +526,8 @@ function renderSalaryTab() {
     ${buildSalaryProfilesBarHtml()}
     <div class="salary-grid">
       <div class="stack">
-        <!-- EARNINGS CARD -->
-        <div class="card">
+        <!-- EARNINGS SECTION (FLAT COLLAPSIBLE) -->
+        <div class="card flat-section allow-popover-overflow">
           <div class="card-header collapsible ${uiPrefs.earningsExpanded ? 'open' : ''}" id="toggle-earnings">
             <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
               <div class="card-header-title">Devengos</div>
@@ -547,9 +547,8 @@ function renderSalaryTab() {
                   <div class="baremo-general-info">
                     <div class="baremo-general-title">
                       <span>Baremo general</span>
-                      <span class="baremo-general-tag">[Baremo general]</span>
+                      ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Baremo general', 'Valor base de referencia [Baremo general] usado en tus cuentas y fórmulas de devengos.') : ''}
                     </div>
-                    <div class="baremo-general-hint">Valor base usado en cuentas y fórmulas</div>
                   </div>
                   <div class="baremo-general-input-wrap">
                     <input class="input tabular baremo-general-input" id="baremo-general-input" type="number" step="any" min="0" max="1000000" value="${m.baremoGeneral > 0 ? m.baremoGeneral : ''}" placeholder="0" aria-label="Baremo general" />
@@ -560,7 +559,6 @@ function renderSalaryTab() {
                   const itemName = (item.name || '').trim() || 'Devengo';
                   const hasSubs = subBreakdown && subBreakdown.length > 0;
                   const isOpen = hasSubs && Boolean(uiPrefs.expandedEarningIds && uiPrefs.expandedEarningIds[item.id]);
-                  const hasBaremoPill = hasSubs && item.baremoMode && item.baremoMode !== 'none';
                   return `
                   <div class="earn-row-group ${isOpen ? 'is-open' : ''}">
                     <div class="item-row">
@@ -570,31 +568,26 @@ function renderSalaryTab() {
                             <div class="earn-row-title-line">
                               <svg class="earn-row-chevron" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.29 6.71a.996.996 0 0 0 0 1.41L13.17 12l-3.88 3.88a.996.996 0 1 0 1.41 1.41l4.59-4.59a.996.996 0 0 0 0-1.41L10.7 6.7c-.38-.38-1.02-.38-1.41.01z"/></svg>
                               <span class="item-row-name">${esc(itemName)}</span>
-                              <span class="earn-sub-badge tabular">${subBreakdown.length} ${subBreakdown.length === 1 ? 'ítem' : 'ítems'}</span>
-                              ${hasBaremoPill ? `<span class="earn-baremo-pill tabular">${item.baremoMode === 'mul' ? '× ' : ''}Baremo ${esc(formatBaremo(item.baremo))}</span>` : ''}
+                              <span class="subtle-meta-text tabular">${subBreakdown.length}</span>
                             </div>
-                            <div class="item-row-meta tabular">${esc(subBreakdown.slice(0, 3).map(s => (s.sub.name || '').trim() || 'Ítem').join(' · '))}${subBreakdown.length > 3 ? ` +${subBreakdown.length - 3}` : ''}</div>
                           </button>
                         ` : `
                           <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
                             <div class="item-row-name">${esc(itemName)}</div>
-                            ${item.baremoMode && item.baremoMode !== 'none' ? `<span class="earn-baremo-pill tabular">${item.baremoMode === 'mul' ? '× ' : ''}Baremo ${esc(formatBaremo(item.baremo))}</span>` : ''}
-                          </div>
-                          <div style="display:flex;align-items:center;gap:0.42rem;flex-wrap:wrap">
-                            <span class="item-row-meta tabular" data-earn-row-meta="${idx}">${esc(meta)}</span>
-                            ${item.type === 'fixed' ? `<button class="earn-split-link" type="button" data-earn-split="${idx}" title="Dividir ${esc(itemName)} en ítems">Dividir en ítems</button>` : ''}
+                            ${meta ? (typeof renderHelpQBtn === 'function' ? renderHelpQBtn(itemName, esc(meta)) : '') : ''}
                           </div>
                         `}
                       </div>
                       <div class="item-row-right">
                         <span class="item-row-amount emerald tabular" data-earn-row-amt="${idx}">${formatEuro(subtotal)}</span>
-                        <div class="row-action-btns">
-                          <button class="pencil-edit-btn" type="button" data-earn-edit="${idx}" title="Editar devengo" aria-label="Editar ${esc(itemName)}">
-                            ${PENCIL_ICON_SVG}
-                          </button>
-                          <button class="trash-del-btn" type="button" data-earn-del="${idx}" title="Eliminar devengo" aria-label="Eliminar ${esc(itemName)}">
-                            ${TRASH_ICON_SVG}
-                          </button>
+                        <div class="overflow-menu-wrap">
+                          <button type="button" class="overflow-menu-btn" data-overflow-toggle aria-haspopup="true" aria-expanded="false" aria-label="Opciones de ${esc(itemName)}">${DOTS_ICON_SVG}</button>
+                          <div class="overflow-menu-popover" role="menu">
+                            <button type="button" class="overflow-menu-item" data-earn-edit="${idx}" role="menuitem">${PENCIL_ICON_SVG}<span>Editar</span></button>
+                            ${!hasSubs && item.type === 'fixed' ? `<button type="button" class="overflow-menu-item" data-earn-split="${idx}" role="menuitem"><span>Dividir en ítems</span></button>` : ''}
+                            <div class="overflow-menu-divider" role="separator"></div>
+                            <button type="button" class="overflow-menu-item is-danger" data-earn-del="${idx}" role="menuitem">${TRASH_ICON_SVG}<span>Eliminar</span></button>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -633,24 +626,17 @@ function renderSalaryTab() {
                   </div>
                   `;
                 }).join('')}
-                <button class="btn btn-emerald-outline btn-block" id="btn-add-earning" type="button">
+                <button class="btn btn-tonal btn-block" id="btn-add-earning" type="button">
                   <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
                   Añadir devengo
                 </button>
-              </div>
-              <div class="card-footer-bar emerald">
-                <div>
-                  <div class="footer-sub" id="earn-count-sub">${m.earningsBreakdown.length === 1 ? '1 devengo activo' : `${m.earningsBreakdown.length} devengos activos`}</div>
-                  <div class="footer-title">Total Bruto</div>
-                </div>
-                <div class="footer-amount tabular" id="earn-total-footer">${formatEuro(m.totalBruto)}</div>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- DEDUCTIONS CARD -->
-        <div class="card">
+        <!-- DEDUCTIONS SECTION (FLAT COLLAPSIBLE) -->
+        <div class="card flat-section allow-popover-overflow">
           <div class="card-header collapsible ${uiPrefs.deductionsExpanded ? 'open' : ''}" id="toggle-deductions">
             <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
               <div class="card-header-title">Deducciones</div>
@@ -666,50 +652,49 @@ function renderSalaryTab() {
           <div class="accordion-body ${uiPrefs.deductionsExpanded ? '' : 'is-collapsed'}" id="deductions-collapse">
             <div class="accordion-inner">
               <div class="card-body" id="deductions-body">
-                ${m.deductionBreakdown.length === 0 ? `<div class="empty-box"><strong>Sin deducciones cargadas</strong><span>Añade IRPF, Seguridad Social u otros descuentos si corresponde.</span></div>` : m.deductionBreakdown.map(({ item, amount }, idx) => `
+                ${m.deductionBreakdown.length === 0 ? `<div class="empty-box"><strong>Sin deducciones cargadas</strong><span>Añade IRPF, Seguridad Social u otros descuentos si corresponde.</span></div>` : m.deductionBreakdown.map(({ item, amount }, idx) => {
+                  const dedName = (item.name || '').trim() || 'Deducción';
+                  const dedDetail = item.type === 'percentage' ? `${formatPercent(item.value)}% sobre bruto` : 'Cuota fija';
+                  return `
                   <div class="item-row">
                     <div class="item-row-info">
-                      <div class="item-row-name">${esc((item.name || '').trim() || 'Deducción')}</div>
-                      <div class="item-row-meta tabular">${item.type === 'percentage' ? `${formatPercent(item.value)}% sobre bruto` : 'Cuota fija'}</div>
+                      <div style="display:flex;align-items:center;gap:0.35rem">
+                        <div class="item-row-name">${esc(dedName)}</div>
+                        ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn(dedName, dedDetail) : ''}
+                      </div>
                     </div>
                     <div class="item-row-right">
                       <span class="item-row-amount rose tabular">− ${formatEuro(amount)}</span>
-                      <div class="row-action-btns">
-                        <button class="pencil-edit-btn" type="button" data-ded-edit="${idx}" title="Editar deducción" aria-label="Editar ${esc((item.name || '').trim() || 'deducción')}">
-                          ${PENCIL_ICON_SVG}
-                        </button>
-                        <button class="trash-del-btn" type="button" data-ded-del="${idx}" title="Eliminar deducción" aria-label="Eliminar ${esc((item.name || '').trim() || 'deducción')}">
-                          ${TRASH_ICON_SVG}
-                        </button>
+                      <div class="overflow-menu-wrap">
+                        <button type="button" class="overflow-menu-btn" data-overflow-toggle aria-haspopup="true" aria-expanded="false" aria-label="Opciones de ${esc(dedName)}">${DOTS_ICON_SVG}</button>
+                        <div class="overflow-menu-popover" role="menu">
+                          <button type="button" class="overflow-menu-item" data-ded-edit="${idx}" role="menuitem">${PENCIL_ICON_SVG}<span>Editar</span></button>
+                          <div class="overflow-menu-divider" role="separator"></div>
+                          <button type="button" class="overflow-menu-item is-danger" data-ded-del="${idx}" role="menuitem">${TRASH_ICON_SVG}<span>Eliminar</span></button>
+                        </div>
                       </div>
                     </div>
                   </div>
-                `).join('')}
+                `;
+                }).join('')}
                 <button class="btn btn-tonal btn-block" id="btn-add-deduction" type="button">
                   <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
                   Añadir deducción
                 </button>
               </div>
-              <div class="card-footer-bar slate">
-                <div>
-                  <div class="footer-sub" id="ded-count-sub">${m.deductionBreakdown.length === 1 ? '1 deducción activa' : `${m.deductionBreakdown.length} deducciones activas`}</div>
-                  <div class="footer-title">Total Descuentos</div>
-                </div>
-                <div class="footer-amount tabular" id="ded-total-footer">${formatEuro(m.totalDescuentos)}</div>
-              </div>
             </div>
           </div>
         </div>
 
-        <!-- PARTNER SALARIES CARD -->
-        <div class="card">
+        <!-- PARTNER SALARIES SECTION (FLAT COLLAPSIBLE) -->
+        <div class="card flat-section allow-popover-overflow">
           <div class="card-header collapsible ${uiPrefs.partnersExpanded ? 'open' : ''}" id="toggle-partners">
             <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
               <div class="card-header-title">Nóminas adicionales</div>
               <span class="subtle-meta-text tabular">${m.partnerBreakdown.length}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
-              <span class="header-inline-total violet tabular" id="partner-header-badge">${formatEuro(m.sueldoNovia)}</span>
+              <span class="header-inline-total tabular" id="partner-header-badge">${formatEuro(m.sueldoNovia)}</span>
               <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
                 <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
               </svg>
@@ -718,26 +703,28 @@ function renderSalaryTab() {
           <div class="accordion-body ${uiPrefs.partnersExpanded ? '' : 'is-collapsed'}" id="partners-collapse">
             <div class="accordion-inner">
               <div class="card-body" id="partners-body">
-                ${m.partnerBreakdown.length === 0 ? `<div class="empty-box"><strong>Sin nóminas adicionales</strong><span>Puedes sumar otra nómina del hogar para ver el total conjunto.</span></div>` : m.partnerBreakdown.map((item, idx) => `
+                ${m.partnerBreakdown.length === 0 ? `<div class="empty-box"><strong>Sin nóminas adicionales</strong><span>Puedes sumar otra nómina del hogar para ver el total conjunto.</span></div>` : m.partnerBreakdown.map((item, idx) => {
+                  const pName = (item.name || '').trim() || 'Nómina adicional';
+                  return `
                   <div class="item-row">
                     <div class="item-row-info">
-                      <div class="item-row-name">${esc((item.name || '').trim() || 'Nómina adicional')}</div>
-                      <div class="item-row-meta">Importe neto mensual</div>
+                      <div class="item-row-name">${esc(pName)}</div>
                     </div>
                     <div class="item-row-right">
-                      <span class="item-row-amount violet tabular">+ ${formatEuro(item.amount)}</span>
-                      <div class="row-action-btns">
-                        <button class="pencil-edit-btn" type="button" data-partner-edit="${idx}" title="Editar nómina adicional" aria-label="Editar ${esc((item.name || '').trim() || 'nómina adicional')}">
-                          ${PENCIL_ICON_SVG}
-                        </button>
-                        <button class="trash-del-btn" type="button" data-partner-del="${idx}" title="Eliminar nómina adicional" aria-label="Eliminar ${esc((item.name || '').trim() || 'nómina adicional')}">
-                          ${TRASH_ICON_SVG}
-                        </button>
+                      <span class="item-row-amount emerald tabular">+ ${formatEuro(item.amount)}</span>
+                      <div class="overflow-menu-wrap">
+                        <button type="button" class="overflow-menu-btn" data-overflow-toggle aria-haspopup="true" aria-expanded="false" aria-label="Opciones de ${esc(pName)}">${DOTS_ICON_SVG}</button>
+                        <div class="overflow-menu-popover" role="menu">
+                          <button type="button" class="overflow-menu-item" data-partner-edit="${idx}" role="menuitem">${PENCIL_ICON_SVG}<span>Editar</span></button>
+                          <div class="overflow-menu-divider" role="separator"></div>
+                          <button type="button" class="overflow-menu-item is-danger" data-partner-del="${idx}" role="menuitem">${TRASH_ICON_SVG}<span>Eliminar</span></button>
+                        </div>
                       </div>
                     </div>
                   </div>
-                `).join('')}
-                <button class="btn btn-violet-outline btn-block" id="btn-add-partner" type="button">
+                `;
+                }).join('')}
+                <button class="btn btn-tonal btn-block" id="btn-add-partner" type="button">
                   <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
                   Añadir nómina adicional
                 </button>
@@ -748,7 +735,7 @@ function renderSalaryTab() {
       </div>
 
 
-      <!-- SUMMARY LEDGER COLUMN -->
+      <!-- PRIMARY SUMMARY LEDGER CARD -->
       <div class="sticky-col" id="salary-ledger-host">
         ${buildLedgerHtml(m)}
       </div>
@@ -774,7 +761,7 @@ function buildLedgerHtml(m) {
       : `Tu sueldo neto + ${m.partnerBreakdown.length} nóminas adicionales`;
 
   return `
-    <div class="ledger-card mobile-collapsible ${isMobileLedgerOpen('salary') ? 'is-open' : ''}">
+    <div class="ledger-card primary-surface mobile-collapsible ${isMobileLedgerOpen('salary') ? 'is-open' : ''}">
       ${renderMobileLedgerToggle('salary', 'Resumen', formatEuro(m.totalNetoConjunto), m.partnerBreakdown.length === 0 ? 'Tu sueldo neto' : 'Total neto conjunto')}
       <div class="ledger-collapsible-body">
         <div class="ledger-header">

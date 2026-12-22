@@ -11579,3 +11579,489 @@ tr[data-cat-row].is-drop-after td {
   }
 }
 
+/* =========================================================
+   SIXTH VISUAL PASS: CALM VISUAL SIMPLIFICATION
+   ========================================================= */
+
+:root {
+  --page-gutter: 1.15rem;
+  --section-gap: 1.4rem;
+}
+
+@media (min-width: 721px) {
+  :root {
+    --page-gutter: 1.5rem;
+    --section-gap: 1.7rem;
+  }
+}
+
+.summary-strip:empty {
+  display: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* 1. Quiet topbar & dropdown sync/privacy rows */
+.topbar {
+  border-bottom-color: color-mix(in srgb, var(--border) 55%, transparent);
+}
+
+#toolbar-dropdown .dropdown-item.status-pill {
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  justify-content: flex-start;
+  font-size: 0.86rem;
+  font-weight: 600;
+  gap: 0.65rem;
+}
+
+#toolbar-dropdown .dropdown-item.status-pill:hover:not(:disabled) {
+  background: var(--bg-subtle);
+}
+
+#toolbar-dropdown .status-pill .sync-label-full {
+  display: inline;
+}
+
+#toolbar-dropdown .status-pill.synced {
+  color: var(--secondary);
+}
+
+#toolbar-dropdown .status-pill.syncing {
+  color: var(--primary);
+}
+
+#toolbar-dropdown .status-pill.error {
+  color: var(--rose);
+}
+
+#toolbar-dropdown #btn-privacy-toggle.is-active {
+  background: var(--primary-tint);
+  color: var(--primary);
+}
+
+/* 2. Navigation: max 5 items + "Más" popover, zero horizontal scroll */
+.main-tabs-shell {
+  overflow: visible !important;
+}
+
+.main-tabs {
+  overflow: hidden !important;
+}
+
+@media (max-width: 720px) {
+  .main-tabs-shell {
+    overflow: visible !important;
+  }
+  .main-tabs {
+    overflow: hidden !important;
+    gap: 0.15rem;
+    padding: 0 0.2rem;
+  }
+  .tab-btn:not(.hidden) {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0.36rem 0.2rem;
+  }
+}
+
+.tab-more-btn.has-active-child {
+  color: var(--primary);
+}
+
+.nav-more-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: max(1rem, calc((100% - 1200px) / 2 + 1rem));
+  min-width: 220px;
+  max-width: calc(100vw - 1.5rem);
+  background: color-mix(in srgb, var(--bg-card) 94%, transparent);
+  backdrop-filter: blur(18px) saturate(120%);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.26);
+  padding: 0.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  z-index: 95;
+}
+
+.nav-more-popover.hidden {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .nav-more-popover {
+    top: auto;
+    bottom: calc(100% + 10px);
+    right: 0.65rem;
+  }
+}
+
+.nav-more-item {
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.6rem 0.8rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-main);
+  font-size: 0.86rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  cursor: pointer;
+  text-align: left;
+  position: relative;
+}
+
+.nav-more-item:hover {
+  background: var(--bg-subtle);
+}
+
+.nav-more-item.active {
+  background: var(--primary-tint);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.nav-more-item .tab-ico {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.nav-more-item .nav-badge-dot {
+  position: static;
+  margin-left: auto;
+  top: auto;
+  right: auto;
+}
+
+/* 3. Primary card surfaces & glassmorphism scoped to primary surfaces */
+.primary-surface {
+  border-radius: var(--radius-lg);
+}
+
+body.has-ambient-glass .primary-surface,
+body.has-wallpaper .primary-surface {
+  backdrop-filter: blur(16px) saturate(120%);
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+}
+
+/* 4. Borderless flat secondary sections separated by whitespace */
+:is(body, body.has-ambient-glass, body.has-wallpaper, html.is-dark) .flat-section {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+:is(body, body.has-ambient-glass, body.has-wallpaper, html.is-dark) .flat-section > .card-header {
+  background: transparent !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent) !important;
+  padding: 0.25rem 0 0.7rem !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.flat-section > .card-body {
+  padding: 0.85rem 0 0.25rem !important;
+}
+
+.home-kpi-card.flat-section,
+.savings-kpi-card.flat-section {
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 48%, transparent) !important;
+  padding: 0.65rem 0 !important;
+}
+
+.home-card.flat-section,
+.debt-timeline-card.flat-section,
+.savings-advice-card.flat-section,
+.cal-collapse-card.flat-section {
+  padding-top: 0.35rem !important;
+  padding-bottom: 0.35rem !important;
+}
+
+.cal-collapse-card.flat-section + .cal-collapse-card.flat-section {
+  border-top: 1px solid color-mix(in srgb, var(--border) 48%, transparent) !important;
+  padding-top: 0.65rem !important;
+}
+
+.cal-collapse-card.flat-section .cal-collapse-head {
+  padding: 0.6rem 0.1rem;
+  min-height: 48px;
+}
+
+.cal-collapse-card.flat-section .cal-collapse-body {
+  padding: 0.35rem 0.1rem 0.85rem;
+}
+
+.ledger-card.flat-section {
+  color: var(--text-main) !important;
+  border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent) !important;
+  padding-top: 1rem !important;
+}
+
+.ledger-card.flat-section .ledger-title,
+.ledger-card.flat-section .ledger-val,
+.ledger-card.flat-section .ledger-line,
+.ledger-card.flat-section .ledger-hero-amount {
+  color: var(--text-main) !important;
+}
+
+.ledger-card.flat-section .ledger-label,
+.ledger-card.flat-section .ledger-hero-kicker,
+.ledger-card.flat-section .ledger-hero-sub {
+  color: var(--text-muted) !important;
+}
+
+.ledger-card.flat-section .ledger-hero {
+  background: color-mix(in srgb, var(--primary) 6%, transparent) !important;
+  border: none !important;
+}
+
+.ledger-card.flat-section .ledger-divider {
+  background: color-mix(in srgb, var(--border) 55%, transparent) !important;
+}
+
+.ledger-card.flat-section .help-q-btn.is-on-dark {
+  color: var(--text-muted) !important;
+}
+
+/* 5. Flat list rows (Ahorros, Deudas, Nóminas) */
+:is(body, body.has-ambient-glass, body.has-wallpaper, html.is-dark) .flat-row {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 0.9rem 0.1rem !important;
+}
+
+:is(body, body.has-ambient-glass, body.has-wallpaper, html.is-dark) .flat-row + .flat-row,
+:is(body, body.has-ambient-glass, body.has-wallpaper, html.is-dark) .debt-card.flat-row + .debt-card.flat-row {
+  border-top: 1px solid color-mix(in srgb, var(--border) 52%, transparent) !important;
+}
+
+.savings-goal-item.flat-row.is-completed {
+  background: transparent !important;
+}
+
+.savings-goal-item.flat-row.is-completed .savings-goal-title {
+  color: var(--secondary);
+}
+
+.savings-kpi-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.savings-kpi-row .savings-kpi-val {
+  font-size: 1.18rem;
+  text-align: right;
+}
+
+.debt-head-summary-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.debt-head-summary-right .debt-balance-big {
+  font-size: 1.08rem;
+  font-weight: 800;
+  text-align: right;
+}
+
+.debt-card.is-collapsed .debt-card-body {
+  overflow: hidden;
+}
+
+.debt-card.is-expanded .debt-card-body {
+  overflow: visible;
+}
+
+.payslip-card:not(.is-expanded) .payslip-card-body {
+  overflow: hidden;
+}
+
+.payslip-card.is-expanded .payslip-card-body {
+  overflow: visible;
+}
+
+.savings-goal-item.is-collapsed .savings-goal-body {
+  overflow: hidden;
+}
+
+.savings-goal-item.is-expanded .savings-goal-body {
+  overflow: visible;
+}
+
+/* 6. Popover & overflow elevation */
+.allow-popover-overflow,
+.flat-section.has-open-overflow-menu,
+.flat-section:has(.overflow-menu-popover.is-open),
+.savings-goal-item.has-open-overflow-menu,
+.savings-goal-item:has(.overflow-menu-popover.is-open),
+.payslip-card.has-open-overflow-menu,
+.payslip-card:has(.overflow-menu-popover.is-open),
+.cal-grid-card.has-open-overflow-menu,
+.cal-grid-card:has(.overflow-menu-popover.is-open) {
+  position: relative;
+  z-index: 95 !important;
+  overflow: visible !important;
+}
+
+/* 7. Discrete muted metadata & single-alignment headers */
+.subtle-meta-text {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 8. Tappable ? info button & modal content */
+.help-q-btn {
+  appearance: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  margin: -0.55rem -0.35rem;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.14s ease, transform 0.12s ease;
+}
+
+.help-q-btn::before {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.4px solid currentColor;
+  opacity: 0.65;
+  pointer-events: none;
+  transition: opacity 0.14s ease, background 0.14s ease;
+}
+
+.help-q-btn:hover {
+  color: var(--primary);
+}
+
+.help-q-btn:hover::before {
+  opacity: 1;
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.help-q-btn:active {
+  transform: scale(0.92);
+}
+
+.help-q-btn.is-on-dark {
+  color: rgba(226, 232, 240, 0.8);
+}
+
+.help-q-btn.is-on-dark:hover {
+  color: #ffffff;
+}
+
+.help-modal-text {
+  font-size: 0.9rem;
+  color: var(--text-main);
+  line-height: 1.5;
+  margin: 0 0 0.65rem;
+}
+
+.help-modal-text:last-child {
+  margin-bottom: 0;
+}
+
+.help-legend-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.6rem;
+}
+
+.help-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.84rem;
+  color: var(--text-main);
+  line-height: 1.35;
+}
+
+.help-legend-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* 9. Single-accent monochrome Calendar heatmap */
+.cal-day-cell.is-marked:not(.cal-heat-1):not(.cal-heat-2):not(.cal-heat-3),
+.cal-day-cell.cal-heat-marked,
+.cal-heat-swatch.is-marked {
+  background: color-mix(in srgb, var(--primary) 10%, var(--bg-card)) !important;
+  border-color: color-mix(in srgb, var(--primary) 30%, var(--border)) !important;
+}
+
+.cal-day-cell.cal-heat-1,
+.cal-heat-swatch.is-1 {
+  background: color-mix(in srgb, var(--primary) 18%, var(--bg-card)) !important;
+  border-color: color-mix(in srgb, var(--primary) 38%, var(--border)) !important;
+}
+
+.cal-day-cell.cal-heat-2,
+.cal-heat-swatch.is-2 {
+  background: color-mix(in srgb, var(--primary) 34%, var(--bg-card)) !important;
+  border-color: color-mix(in srgb, var(--primary) 58%, var(--border)) !important;
+}
+
+.cal-day-cell.cal-heat-3,
+.cal-heat-swatch.is-3 {
+  background: color-mix(in srgb, var(--primary) 52%, var(--bg-card)) !important;
+  border-color: var(--primary) !important;
+}
+
+.cal-day-cell.is-marked .cal-day-num {
+  color: var(--text-main);
+}
+
+

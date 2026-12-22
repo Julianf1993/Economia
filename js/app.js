@@ -18,19 +18,83 @@ function getInitialTabKey() {
   return visible[0].key;
 }
 
+const MAX_PRIMARY_NAV_TABS = 5;
+
+function partitionVisibleNavTabs(visibleTabs = getVisibleTabs()) {
+  const primary = visibleTabs.slice(0, MAX_PRIMARY_NAV_TABS);
+  const overflow = visibleTabs.slice(MAX_PRIMARY_NAV_TABS);
+  return { primary, overflow };
+}
+
+function closeNavMorePopover() {
+  const pop = document.getElementById('nav-more-popover');
+  const moreBtn = document.getElementById('btn-tabs-more');
+  if (pop) pop.classList.add('hidden');
+  if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
+}
+
+function renderNavMorePopover(overflowTabs, badgeFlags = null) {
+  const pop = document.getElementById('nav-more-popover');
+  const moreBtn = document.getElementById('btn-tabs-more');
+  if (!pop || !moreBtn) return;
+
+  const hasOverflow = overflowTabs.length > 0;
+  moreBtn.classList.toggle('hidden', !hasOverflow);
+  if (!hasOverflow) {
+    pop.innerHTML = '';
+    closeNavMorePopover();
+    return;
+  }
+
+  const flags = badgeFlags || computeNavBadgeFlags();
+  pop.innerHTML = overflowTabs.map(t => {
+    const srcBtn = document.querySelector(`.main-tabs .tab-btn[data-tab="${t.key}"]`);
+    const icoEl = srcBtn ? srcBtn.querySelector('.tab-ico') : null;
+    const icoSvg = icoEl ? icoEl.outerHTML : '';
+    const isActive = uiPrefs.activeTab === t.key;
+    const hasDot = Boolean(flags[t.key]) && !isActive;
+    return `
+      <button type="button" class="nav-more-item ${isActive ? 'active' : ''}" data-nav-more-tab="${esc(t.key)}" role="menuitem">
+        ${icoSvg}
+        <span>${esc(t.label)}</span>
+        ${hasDot ? `<span class="nav-more-badge-dot" aria-label="Aviso pendiente"></span>` : ''}
+      </button>
+    `;
+  }).join('');
+
+  pop.querySelectorAll('[data-nav-more-tab]').forEach(item => {
+    item.onclick = e => {
+      e.stopPropagation();
+      const target = item.dataset.navMoreTab;
+      closeNavMorePopover();
+      if (target) switchTab(target);
+    };
+  });
+}
+
 function applyTabVisibility() {
   const visible = getVisibleTabs();
-  const hiddenMap = uiPrefs.hiddenTabs && typeof uiPrefs.hiddenTabs === 'object' ? uiPrefs.hiddenTabs : {};
+  const { primary, overflow } = partitionVisibleNavTabs(visible);
+  const primarySet = new Set(primary.map(t => t.key));
+
   document.querySelectorAll('.tab-btn[data-tab]').forEach(b => {
-    b.classList.toggle('hidden', Boolean(hiddenMap[b.dataset.tab]));
+    b.classList.toggle('hidden', !primarySet.has(b.dataset.tab));
   });
+  renderNavMorePopover(overflow);
+
   if (!visible.some(t => t.key === uiPrefs.startupTab)) {
     uiPrefs.startupTab = visible[0].key;
   }
   if (!visible.some(t => t.key === uiPrefs.activeTab)) {
     switchTab(visible[0].key);
   } else {
-    const activeBtn = document.querySelector('.main-tabs .tab-btn.active');
+    const overflowActive = overflow.some(t => t.key === uiPrefs.activeTab);
+    const moreBtn = document.getElementById('btn-tabs-more');
+    if (moreBtn) {
+      moreBtn.classList.toggle('active', overflowActive);
+      moreBtn.setAttribute('aria-selected', overflowActive ? 'true' : 'false');
+    }
+    const activeBtn = overflowActive ? moreBtn : document.querySelector('.main-tabs .tab-btn[data-tab].active');
     if (activeBtn) requestAnimationFrame(() => updateNavActivePill(activeBtn, true));
   }
 }
@@ -65,12 +129,16 @@ function updateNavActivePill(activeBtn, instant = false) {
 }
 
 window.addEventListener('resize', () => {
-  const activeBtn = document.querySelector('.main-tabs .tab-btn.active');
+  const moreBtn = document.getElementById('btn-tabs-more');
+  const activeBtn = (moreBtn && moreBtn.classList.contains('active') && !moreBtn.classList.contains('hidden'))
+    ? moreBtn
+    : document.querySelector('.main-tabs .tab-btn[data-tab].active');
   if (activeBtn) updateNavActivePill(activeBtn, true);
 }, { passive: true });
 
 function switchTab(tab) {
   const visible = getVisibleTabs();
+  const { overflow } = partitionVisibleNavTabs(visible);
   const prevTab = uiPrefs.activeTab;
   const targetTab = visible.some(t => t.key === tab) ? tab : visible[0].key;
   const prevIdx = visible.findIndex(t => t.key === prevTab);
@@ -82,13 +150,23 @@ function switchTab(tab) {
 
   uiPrefs.activeTab = targetTab;
   saveUiPrefs(true);
+  closeNavMorePopover();
+
+  const isInOverflow = overflow.some(t => t.key === targetTab);
   let activeTabBtn = null;
-  document.querySelectorAll('.tab-btn').forEach(b => {
-    const isMatch = b.dataset.tab === targetTab;
+  document.querySelectorAll('.tab-btn[data-tab]').forEach(b => {
+    const isMatch = b.dataset.tab === targetTab && !isInOverflow;
     b.classList.toggle('active', isMatch);
     b.setAttribute('aria-selected', isMatch ? 'true' : 'false');
     if (isMatch) activeTabBtn = b;
   });
+  const moreBtn = document.getElementById('btn-tabs-more');
+  if (moreBtn) {
+    moreBtn.classList.toggle('active', isInOverflow);
+    moreBtn.setAttribute('aria-selected', isInOverflow ? 'true' : 'false');
+    if (isInOverflow) activeTabBtn = moreBtn;
+  }
+  renderNavMorePopover(overflow);
 
   const sections = {
     RESUMEN: 'tab-resumen',
@@ -124,60 +202,15 @@ function switchTab(tab) {
 
   if (activeTabBtn) {
     requestAnimationFrame(() => updateNavActivePill(activeTabBtn));
-    const tabsScrollEl = activeTabBtn.closest('.main-tabs');
-    if (tabsScrollEl && tabsScrollEl.scrollWidth > tabsScrollEl.clientWidth + 2) {
-      const targetLeft = Math.max(0, activeTabBtn.offsetLeft - (tabsScrollEl.clientWidth - activeTabBtn.offsetWidth) / 2);
-      const reduced = typeof prefersReducedMotion === 'function' && prefersReducedMotion();
-      if (typeof tabsScrollEl.scrollTo === 'function') {
-        tabsScrollEl.scrollTo({ left: targetLeft, behavior: reduced ? 'auto' : 'smooth' });
-      } else {
-        tabsScrollEl.scrollLeft = targetLeft;
-      }
-    }
   }
 }
 
 function renderSummaryStrip() {
   const host = document.getElementById('summary-strip');
   if (!host) return;
-  const show = uiPrefs.activeTab === 'SUELDO' || uiPrefs.activeTab === 'PRESUPUESTO';
-  host.classList.toggle('hidden', !show);
-  if (!show) return;
-  const sm = computeSalaryMetrics(financeState);
-  const bm = computeMonthlyMetrics(financeState, sm.activeSyncedIncome);
-  const focusIdx = typeof getBudgetFocusMonthIndex === 'function' ? getBudgetFocusMonthIndex() : 0;
-  const monthName = (financeState.months[focusIdx] || '').trim() || 'Mes actual';
-  const net = sm.activeSyncedIncome;
-  const budgeted = bm.monthTotals[focusIdx] ?? 0;
-  const free = round2(net - budgeted);
-  const isPos = free >= 0;
-
-  host.innerHTML = `
-    <div class="summary-strip-wrap">
-      <div class="summary-strip-bar">
-        <button class="summary-metric-btn" type="button" data-summary-jump="SUELDO" title="Ir a Sueldo">
-          <span class="summary-metric-label">Cobro neto</span>
-          <span class="summary-metric-val tabular" style="color:var(--secondary)">${formatEuro(net)}</span>
-        </button>
-        <button class="summary-metric-btn" type="button" data-summary-jump="PRESUPUESTO" title="Ir a Presupuesto">
-          <span class="summary-metric-label">Presup. · ${esc(monthName)}</span>
-          <span class="summary-metric-val tabular">${formatEuro(budgeted)}</span>
-        </button>
-        <button class="summary-metric-btn" type="button" data-summary-jump="PRESUPUESTO" title="Ir a Presupuesto">
-          <span class="summary-metric-label">Libre</span>
-          <span class="summary-metric-val tabular" style="color:${free > 0.005 ? 'var(--secondary)' : (isPos ? 'var(--text-main)' : 'var(--rose)')}">${formatSignedEuro(free)}</span>
-        </button>
-      </div>
-    </div>
-  `;
-
-  host.querySelectorAll('[data-summary-jump]').forEach(btn => {
-    btn.onclick = () => {
-      const target = btn.dataset.summaryJump;
-      if (uiPrefs.hiddenTabs?.[target]) return;
-      switchTab(target);
-    };
-  });
+  // Simplified view: avoid repeating totals already shown inside each screen
+  host.classList.add('hidden');
+  host.innerHTML = '';
 }
 
 
@@ -256,6 +289,7 @@ function dismissNavBadgeForTab(tabKey) {
 
 function refreshNavBadges() {
   const flags = computeNavBadgeFlags();
+  const { overflow } = partitionVisibleNavTabs();
   document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
     const key = btn.dataset.tab;
     const show = Boolean(flags[key]) && uiPrefs.activeTab !== key;
@@ -269,6 +303,20 @@ function refreshNavBadges() {
       dot.remove();
     }
   });
+  const moreBtn = document.getElementById('btn-tabs-more');
+  if (moreBtn) {
+    const hasOverflowDot = overflow.some(t => Boolean(flags[t.key]) && uiPrefs.activeTab !== t.key);
+    let dot = moreBtn.querySelector('.nav-badge-dot');
+    if (hasOverflowDot && !dot) {
+      dot = document.createElement('span');
+      dot.className = 'nav-badge-dot';
+      dot.setAttribute('aria-label', 'Aviso pendiente en Más');
+      moreBtn.appendChild(dot);
+    } else if (!hasOverflowDot && dot) {
+      dot.remove();
+    }
+  }
+  renderNavMorePopover(overflow, flags);
 }
 
 function shouldShowInitialSkeleton() {
@@ -559,7 +607,8 @@ function applyPrivacyModeUi() {
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     btn.setAttribute('aria-label', active ? 'Mostrar importes' : 'Ocultar importes');
     btn.title = active ? 'Modo privacidad activo (toca para mostrar importes)' : 'Modo privacidad: ocultar importes';
-    btn.innerHTML = active ? EYE_OFF_SVG : EYE_OPEN_SVG;
+    const labelText = active ? 'Mostrar importes' : 'Ocultar importes';
+    btn.innerHTML = `${active ? EYE_OFF_SVG : EYE_OPEN_SVG}<span>${labelText}</span>`;
   }
 }
 
@@ -647,9 +696,21 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  document.querySelectorAll('.tab-btn').forEach(btn => {
+  document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
     btn.onclick = () => switchTab(btn.dataset.tab);
   });
+
+  const tabsMoreBtn = document.getElementById('btn-tabs-more');
+  const tabsMorePop = document.getElementById('nav-more-popover');
+  if (tabsMoreBtn && tabsMorePop) {
+    tabsMoreBtn.onclick = e => {
+      e.stopPropagation();
+      const willOpen = tabsMorePop.classList.contains('hidden');
+      tabsMorePop.classList.toggle('hidden', !willOpen);
+      tabsMoreBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    };
+    tabsMorePop.onclick = e => e.stopPropagation();
+  }
 
   const moreBtn = document.getElementById('btn-more-menu');
   const dropdown = document.getElementById('toolbar-dropdown');
@@ -665,6 +726,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const privacyBtn = document.getElementById('btn-privacy-toggle');
   if (privacyBtn) {
     privacyBtn.onclick = () => {
+      dropdown.classList.add('hidden');
       uiPrefs.privacyMode = !uiPrefs.privacyMode;
       saveUiPrefs();
       applyPrivacyModeUi();
@@ -676,6 +738,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const syncPillEl = document.getElementById('cloud-sync-pill');
   if (syncPillEl) {
     syncPillEl.onclick = async () => {
+      dropdown.classList.add('hidden');
       if (cloudState.user && fb.ready && (
         cloudState.status === 'error' ||
         hasPendingAppearanceSync(cloudState.user.uid) ||
@@ -698,10 +761,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   moreBtn.onclick = e => {
     e.stopPropagation();
+    closeNavMorePopover();
     dropdown.classList.toggle('hidden');
   };
   dropdown.onclick = e => e.stopPropagation();
-  document.addEventListener('click', () => dropdown.classList.add('hidden'));
+  document.addEventListener('click', () => {
+    dropdown.classList.add('hidden');
+    closeNavMorePopover();
+  });
 
   dropdown.querySelectorAll('[data-menu]').forEach(item => {
     item.onclick = () => {

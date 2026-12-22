@@ -292,16 +292,24 @@ function buildSimulatorLedgerHtml(cur, off) {
     ? ` (${isGain ? '+' : '−'}${formatPercent(Math.abs(diffPctNet))}% neto)`
     : '';
 
+  const simHelpHtml = `
+    <p class="help-modal-text">${insightHtml}</p>
+    <p class="help-modal-text">Estimación orientativa usando la tabla IRPF ${taxRules.taxYear} configurada en Nóminas (sin deducciones personales/autonómicas específicas ni tope máximo de cotización SS).</p>
+  `;
+
   return `
-    <div class="ledger-card mobile-collapsible ${isMobileLedgerOpen('sim') ? 'is-open' : ''}">
+    <div class="ledger-card primary-surface mobile-collapsible ${isMobileLedgerOpen('sim') ? 'is-open' : ''}">
       ${renderMobileLedgerToggle('sim', 'Comparativa Neta Real', `${diffSign}${formatEuro(Math.abs(diffMonthly12))}`, 'Diferencia mensual · ver tabla')}
       <div class="ledger-collapsible-body">
         <div class="ledger-header">
           <div class="ledger-title">Comparativa Neta Real</div>
-          <button class="btn-ledger-outline" id="btn-copy-sim" type="button">
-            <svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
-            Copiar
-          </button>
+          <div style="display:flex;align-items:center;gap:0.25rem">
+            ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Comparativa Neta Real', simHelpHtml, 'is-on-dark') : ''}
+            <button class="btn-ledger-outline" id="btn-copy-sim" type="button">
+              <svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+              Copiar
+            </button>
+          </div>
         </div>
 
         <div class="ledger-hero ${heroClass}">
@@ -372,12 +380,6 @@ function buildSimulatorLedgerHtml(cur, off) {
             </tr>
           </tbody>
         </table>
-
-        <div class="sim-insight-box">${insightHtml}</div>
-
-        <div style="font-size:0.73rem;color:var(--ledger-text-muted);line-height:1.4">
-          Estimación orientativa usando la tabla IRPF ${taxRules.taxYear} configurada en 3. Nóminas (sin deducciones personales/autonómicas específicas ni tope máximo de cotización SS).
-        </div>
       </div>
     </div>
   `;
@@ -456,12 +458,12 @@ function renderSimulatorTab() {
     <div class="salary-grid">
       <div class="stack">
         <!-- CURRENT JOB CARD -->
-        <div class="card">
+        <div class="card flat-section">
           <div class="card-header">
             <div>
               <div class="card-header-title">Situación actual</div>
             </div>
-            <button class="btn btn-tonal" id="btn-sim-load-salary" type="button" style="min-height:34px;padding:0.3rem 0.65rem;font-size:0.76rem">
+            <button class="btn btn-ghost" id="btn-sim-load-salary" type="button" style="min-height:44px;padding:0.3rem 0.65rem;font-size:0.78rem">
               Cargar de Sueldo
             </button>
           </div>
@@ -518,12 +520,11 @@ function renderSimulatorTab() {
         </div>
 
         <!-- OFFER / RAISE CARD -->
-        <div class="card">
+        <div class="card flat-section">
           <div class="card-header">
             <div>
               <div class="card-header-title">Nueva oferta</div>
             </div>
-            <span class="pill-badge badge-emerald">Simulación</span>
           </div>
           <div class="card-body">
             <div>

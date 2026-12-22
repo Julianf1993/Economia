@@ -864,19 +864,13 @@ function renderCalendarTab() {
     const dow = (startOffset + dayNum - 1) % 7;
     const isWeekend = dow >= 5;
     const heatLevel = computeCalendarDayHeatmapLevel(dayObj, dayTags, dow);
-    const heatClass = heatLevel > 0 ? `cal-heat-${heatLevel}` : '';
+    const heatClass = heatLevel > 0 ? `cal-heat-${heatLevel}` : (isMarked ? 'cal-heat-marked' : '');
     const isSelected = isMultiMode && selectedSet.has(iso);
     const inActiveRange = stats.tagRange.active && isIsoInRange(iso, stats.tagRange);
     const isDimmedByTag = Boolean(calendarUiState.filterTagId && (!dayObj || !dayObj.tagIds?.includes(calendarUiState.filterTagId)));
     const isDimmedByRange = Boolean(!isMultiMode && stats.tagRange.active && !inActiveRange);
     const isDimmed = isDimmedByTag || isDimmedByRange;
     const cellIcons = dayTags.slice(0, 3);
-    const barColors = [];
-    if (dayTags.length > 0) {
-      dayTags.slice(0, 4).forEach(t => barColors.push(t.color));
-    } else if (dayObj && dayObj.color) {
-      barColors.push(dayObj.color);
-    }
 
     const titleParts = [formatSpanishLongDate(iso)];
     if (dayTags.length) titleParts.push(dayTags.map(t => t.name).join(', '));
@@ -887,7 +881,6 @@ function renderCalendarTab() {
       <button type="button"
         class="cal-day-cell ${isToday ? 'is-today' : ''} ${isWeekend ? 'is-weekend' : ''} ${isMarked ? 'is-marked' : ''} ${heatClass} ${inActiveRange ? 'is-in-range' : ''} ${isSelected ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}"
         data-cal-date="${iso}"
-        ${primaryColor ? `style="--day-color:${esc(primaryColor)}"` : ''}
         aria-pressed="${isMultiMode ? (isSelected ? 'true' : 'false') : 'false'}"
         title="${esc(titleParts.join(' · '))}">
         <div class="cal-day-num-row">
@@ -895,12 +888,7 @@ function renderCalendarTab() {
           ${isSelected ? '<span class="cal-select-check" aria-hidden="true">✓</span>' : (dayObj?.note ? '<span class="cal-note-dot" title="Tiene nota"></span>' : '')}
         </div>
         <div class="cal-day-badges">
-          ${cellIcons.length > 0 ? `<div class="cal-day-emoji-row">${cellIcons.map(t => `<span class="cal-day-icon-chip">${getCalendarTagIconSvg(t, 11, t.color || 'var(--primary)')}</span>`).join('')}</div>` : ''}
-          ${barColors.length > 0 ? `
-            <div class="cal-day-bars">
-              ${barColors.map(c => `<span class="cal-day-bar-seg" style="background:${esc(c)}"></span>`).join('')}
-            </div>
-          ` : ''}
+          ${cellIcons.length > 0 ? `<div class="cal-day-emoji-row">${cellIcons.map(t => `<span class="cal-day-icon-chip">${getCalendarTagIconSvg(t, 11, 'var(--primary)')}</span>`).join('')}</div>` : ''}
         </div>
       </button>
     `);
@@ -942,21 +930,38 @@ function renderCalendarTab() {
   const activeHoursData = stats.hoursRange.active ? stats.hoursFiltered : stats.hoursAll;
   const selectedMultiTag = calendarUiState.multiTagId ? tagsMap.get(calendarUiState.multiTagId) : null;
 
+  const calLegendHelpHtml = `
+    <p class="help-modal-text">Cada día marcado usa la intensidad de tu color principal según sus complementos. En total tienes <strong>${stats.totalMarkedAll}</strong> ${stats.totalMarkedAll === 1 ? 'día anotado' : 'días anotados'}.</p>
+    <div class="help-legend-list">
+      <div class="help-legend-row"><i class="cal-heat-swatch is-0"></i><span><strong>Neutro:</strong> sin marcas ni complementos</span></div>
+      <div class="help-legend-row"><i class="cal-heat-swatch is-marked"></i><span><strong>Anotado:</strong> día con marca simple o nota</span></div>
+      <div class="help-legend-row"><i class="cal-heat-swatch is-1"></i><span><strong>Intensidad baja:</strong> domingo o complemento simple</span></div>
+      <div class="help-legend-row"><i class="cal-heat-swatch is-2"></i><span><strong>Intensidad media:</strong> nocturnidad o festivo</span></div>
+      <div class="help-legend-row"><i class="cal-heat-swatch is-3"></i><span><strong>Intensidad alta:</strong> nocturnidad + festivo o domingo</span></div>
+    </div>
+  `;
+
   container.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:0.85rem">
-      <div class="cal-grid-card">
+    <div style="display:flex;flex-direction:column;gap:1.15rem">
+      <div class="cal-grid-card primary-surface allow-popover-overflow">
         <div class="cal-top-row">
-          <div>
+          <div style="display:flex;align-items:center;gap:0.2rem;min-width:0">
             <h2 style="font-size:1.05rem;font-weight:800;margin:0;color:var(--text-main)">Calendario personal</h2>
-            <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px">
-              ${stats.totalMarkedAll} marcado${stats.totalMarkedAll === 1 ? '' : 's'} en total · ${stats.totalMarkedMonth} en ${esc(monthName)}
-            </div>
+            ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Mapa de calor y registros', calLegendHelpHtml) : ''}
           </div>
           <div class="cal-header-actions">
-            ${!isCurrentMonthYear ? `<button class="btn" type="button" id="btn-cal-today" style="min-height:44px;padding:0.35rem 0.85rem;font-size:0.82rem">Hoy</button>` : ''}
-            <button class="btn ${isMultiMode ? 'btn-primary' : ''}" type="button" id="btn-cal-toggle-multi" style="min-height:44px;padding:0.35rem 0.8rem;font-size:0.82rem">${isMultiMode ? 'Salir selección' : 'Varios días'}</button>
-            <button class="btn btn-tonal" type="button" id="btn-cal-manage-tags" style="min-height:44px;padding:0.35rem 0.85rem;font-size:0.82rem">Etiquetas</button>
-            <button class="btn cal-btn-danger" type="button" id="btn-cal-clear-all" style="min-height:44px;padding:0.35rem 0.8rem;font-size:0.82rem" ${stats.totalEntriesAll === 0 ? 'disabled' : ''}>Borrar todo</button>
+            <span class="subtle-meta-text tabular">${stats.totalMarkedMonth} este mes</span>
+            <div class="overflow-menu-wrap">
+              <button type="button" class="overflow-menu-btn" data-overflow-toggle="cal-actions" aria-label="Opciones del calendario" aria-haspopup="true" aria-expanded="false">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+              </button>
+              <div class="overflow-menu-popover" data-overflow-menu="cal-actions" role="menu">
+                ${!isCurrentMonthYear ? `<button class="overflow-menu-item" type="button" id="btn-cal-today" role="menuitem">Ir a hoy</button>` : ''}
+                <button class="overflow-menu-item" type="button" id="btn-cal-toggle-multi" role="menuitem">${isMultiMode ? 'Salir de selección múltiple' : 'Seleccionar varios días'}</button>
+                <button class="overflow-menu-item" type="button" id="btn-cal-manage-tags" role="menuitem">Gestionar etiquetas</button>
+                <button class="overflow-menu-item is-danger" type="button" id="btn-cal-clear-all" role="menuitem" ${stats.totalEntriesAll === 0 ? 'disabled' : ''}>Borrar todo el calendario</button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -977,13 +982,6 @@ function renderCalendarTab() {
         </div>
         <div class="cal-days-grid">
           ${cellsHtml.join('')}
-        </div>
-        <div class="cal-heatmap-legend" aria-label="Leyenda del mapa de calor de complementos">
-          <span class="cal-heat-legend-label">Complementos:</span>
-          <span class="cal-heat-legend-item"><i class="cal-heat-swatch is-0"></i>Neutro</span>
-          <span class="cal-heat-legend-item"><i class="cal-heat-swatch is-1"></i>Bajo</span>
-          <span class="cal-heat-legend-item"><i class="cal-heat-swatch is-2"></i>Medio</span>
-          <span class="cal-heat-legend-item"><i class="cal-heat-swatch is-3"></i>Alto</span>
         </div>
 
         ${isMultiMode ? `
@@ -1032,19 +1030,19 @@ function renderCalendarTab() {
         ` : ''}
       </div>
 
-      <div class="cal-collapse-card ${toolsOpen ? 'is-open' : ''}">
+      <div class="cal-collapse-card flat-section ${toolsOpen ? 'is-open' : ''}">
         <button type="button" class="cal-collapse-head" id="btn-cal-toggle-tools" aria-expanded="${toolsOpen ? 'true' : 'false'}">
           <div class="cal-collapse-title-wrap">
             <span class="cal-collapse-title">Pintado rápido y herramientas</span>
-            <span class="cal-collapse-sub">${esc(brushHintText)}</span>
           </div>
           <div class="cal-collapse-right">
-            <span class="cal-collapse-badge">${esc(activeBrushLabel)}</span>
+            <span class="subtle-meta-text">${esc(activeBrushLabel)}</span>
             ${calChevronSvg}
           </div>
         </button>
         ${toolsOpen ? `
           <div class="cal-collapse-body">
+            <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.45rem">${esc(brushHintText)}</div>
             <div class="cal-paint-strip" role="toolbar" aria-label="Modo de edición del calendario">
               <button type="button"
                 class="cal-paint-chip ${calendarUiState.brushMode === 'EDIT' ? 'active' : ''}"
@@ -1085,14 +1083,13 @@ function renderCalendarTab() {
         ` : ''}
       </div>
 
-      <div class="cal-collapse-card ${hoursOpen ? 'is-open' : ''}">
+      <div class="cal-collapse-card flat-section ${hoursOpen ? 'is-open' : ''}">
         <button type="button" class="cal-collapse-head" id="btn-cal-toggle-hours" aria-expanded="${hoursOpen ? 'true' : 'false'}">
           <div class="cal-collapse-title-wrap">
             <span class="cal-collapse-title">Conteo de horas</span>
-            <span class="cal-collapse-sub">7,75 h por día trabajado o festivo · ${esc(hoursRangeLabel)}</span>
           </div>
           <div class="cal-collapse-right">
-            <span class="cal-collapse-badge tabular">${esc(formatHoursSpanish(activeHoursData.hours))}</span>
+            <span class="subtle-meta-text tabular">${esc(formatHoursSpanish(activeHoursData.hours))}</span>
             ${calChevronSvg}
           </div>
         </button>
@@ -1140,14 +1137,13 @@ function renderCalendarTab() {
         ` : ''}
       </div>
 
-      <div class="cal-collapse-card ${statsOpen ? 'is-open' : ''}">
+      <div class="cal-collapse-card flat-section ${statsOpen ? 'is-open' : ''}">
         <button type="button" class="cal-collapse-head" id="btn-cal-toggle-stats" aria-expanded="${statsOpen ? 'true' : 'false'}">
           <div class="cal-collapse-title-wrap">
             <span class="cal-collapse-title">Resumen por etiqueta</span>
-            <span class="cal-collapse-sub">${stats.tagRange.active ? `Tramo: ${esc(tagRangeLabel)}` : (activeFilterTag ? `Filtro activo: ${activeFilterTag.name}` : 'Conteo total de todos los meses por categoría')}</span>
           </div>
           <div class="cal-collapse-right">
-            <span class="cal-collapse-badge tabular">${stats.tagRange.active ? `${stats.totalMarkedRange} tramo` : `${stats.totalMarkedAll} total`}</span>
+            <span class="subtle-meta-text tabular">${stats.tagRange.active ? `${stats.totalMarkedRange} tramo` : `${stats.totalMarkedAll} total`}</span>
             ${calChevronSvg}
           </div>
         </button>
@@ -1223,14 +1219,13 @@ function renderCalendarTab() {
         ` : ''}
       </div>
 
-      <div class="cal-collapse-card ${listOpen ? 'is-open' : ''}">
+      <div class="cal-collapse-card flat-section ${listOpen ? 'is-open' : ''}">
         <button type="button" class="cal-collapse-head" id="btn-cal-toggle-list" aria-expanded="${listOpen ? 'true' : 'false'}">
           <div class="cal-collapse-title-wrap">
             <span class="cal-collapse-title">Días anotados · ${esc(monthName)} ${year}</span>
-            <span class="cal-collapse-sub">${markedMonthEntries.length === 0 ? 'Sin registros en este mes' : 'Toca un día para editar sus marcas o nota'}</span>
           </div>
           <div class="cal-collapse-right">
-            <span class="cal-collapse-badge tabular">${markedMonthEntries.length} ${markedMonthEntries.length === 1 ? 'registro' : 'registros'}</span>
+            <span class="subtle-meta-text tabular">${markedMonthEntries.length} ${markedMonthEntries.length === 1 ? 'registro' : 'registros'}</span>
             ${calChevronSvg}
           </div>
         </button>

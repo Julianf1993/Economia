@@ -476,219 +476,222 @@ function renderResumenTab() {
   const incomeSparkColor = hasIncome ? 'var(--secondary)' : 'var(--primary)';
   const budgetSparkColor = (hasIncome && data.budgeted > data.netIncome + 0.005) ? 'var(--rose)' : 'var(--primary)';
 
+  const savTotalText = formatEuro(data.savingsOverview.totalSaved);
+  const heroDetailText = !hasIncome && !hasBudget
+    ? 'Carga tu sueldo y tu presupuesto planeado para ver cuánto te queda libre.'
+    : (isFreePositive
+      ? `${pctLabel} asignado en ${data.monthLabel}.`
+      : `Tu presupuesto supera tus ingresos en ${formatEuro(Math.abs(data.free))}.`);
+  const donutHelpHtml = data.slices.length > 0
+    ? `<div class="help-legend-list">${data.slices.map(s => `<div class="help-legend-row"><span class="help-legend-left"><i class="home-legend-dot" style="background:${s.color}"></i><span>${esc(s.name)}</span></span><span class="tabular"><strong>${formatEuro(s.amount)}</strong> · ${formatPercent(s.pct)}%</span></div>`).join('')}</div>`
+    : 'Añade categorías en Presupuesto para ver su reparto.';
+  const barHelpHtml = `<div class="help-legend-list"><div class="help-legend-row"><span class="help-legend-left"><i class="home-legend-dot" style="background:var(--secondary)"></i><span>Ingresos netos</span></span><span>Sueldo activo</span></div><div class="help-legend-row"><span class="help-legend-left"><i class="home-legend-dot" style="background:var(--primary)"></i><span>Presupuesto planeado</span></span><span>Últimos ${data.barSeries.length || 6} meses</span></div></div>`;
+  const savExpanded = Boolean(uiPrefs.homeSavingsExpanded);
+  const upExpanded = Boolean(uiPrefs.homeUpcomingExpanded);
+
   container.innerHTML = `
     <div class="home-wrap">
       <div class="home-head">
-        <div>
+        <div class="home-head-title-row">
           <h1 class="home-title">Resumen del mes</h1>
-          <p class="home-sub">${esc(data.monthLabel)} · Vista de tu presupuesto planeado${(typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance')) ? ' · <span class="readonly-pill">Solo ver</span>' : ''}</p>
+          ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Resumen del mes', `${esc(data.monthLabel)} · Vista de tu presupuesto planeado respecto a tu sueldo neto activo.`) : ''}
+          ${(typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance')) ? '<span class="subtle-meta-text">Solo ver</span>' : ''}
         </div>
         <div class="home-head-actions">
           ${data.draftCount > 0 ? `
             <button type="button" class="home-draft-pill" data-home-jump="SUELDO">
-              ${data.draftCount === 1 ? '1 borrador de sueldo' : `${data.draftCount} borradores de sueldo`}
+              ${data.draftCount === 1 ? '1 borrador' : `${data.draftCount} borradores`}
             </button>
           ` : ''}
           <button type="button" class="btn btn-tonal home-share-btn" id="btn-share-summary">
             <svg class="ico" style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-            <span>Compartir resumen</span>
+            <span>Compartir</span>
           </button>
         </div>
       </div>
 
-      <!-- HERO FREE BALANCE CARD -->
-      <button type="button" class="home-hero-card ${isFreePositive ? '' : 'is-alert'} home-reveal" style="--stagger:0" data-home-jump="PRESUPUESTO">
+      <!-- SINGLE PRIMARY HERO CARD -->
+      <div class="home-hero-card primary-surface ${isFreePositive ? '' : 'is-alert'} home-reveal" style="--stagger:0">
         <div class="home-hero-top">
           <span class="home-hero-kicker">Libre después del presupuesto</span>
-          <span class="home-hero-link">Ver presupuesto ${HOME_ICONS.chevron}</span>
+          <div class="home-hero-top-actions">
+            ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Importe libre', heroDetailText) : ''}
+            <button type="button" class="home-hero-link-btn" data-home-jump="PRESUPUESTO">Presupuesto ${HOME_ICONS.chevron}</button>
+          </div>
         </div>
         <div class="home-hero-main-row">
           <div class="home-hero-left">
             <div class="home-hero-value tabular ${data.free > 0.005 ? 'is-positive' : (isFreePositive ? '' : 'is-danger')}" data-countup="${data.free}" data-countup-signed="1">${formatSignedEuro(data.free)}</div>
-            <div class="home-hero-meta">
-              ${!hasIncome && !hasBudget
-                ? 'Carga tu sueldo y tu presupuesto planeado para ver cuánto te queda libre.'
-                : (isFreePositive
-                  ? `${esc(pctLabel)} asignado en ${esc(data.monthLabel)}`
-                  : `Tu presupuesto supera tus ingresos en ${formatEuro(Math.abs(data.free))}`)}
-            </div>
-            ${(hasIncome || hasBudget) ? `<div class="home-spark-row">${buildSparklineSvg(freeSeries, freeSparkColor, 'spkFree', 'Tendencia de importe libre')}</div>` : ''}
+            ${(hasIncome || hasBudget) ? `
+              <button type="button" class="home-detail-toggle" id="btn-home-hero-detail" aria-expanded="false">
+                <span>Ver tendencia</span>
+                ${HOME_ICONS.chevron}
+              </button>
+              <div class="home-hero-extra hidden" id="home-hero-extra">
+                <div class="home-hero-meta">${esc(heroDetailText)}</div>
+                <div class="home-spark-row">${buildSparklineSvg(freeSeries, freeSparkColor, 'spkFree', 'Tendencia de importe libre')}</div>
+              </div>
+            ` : `<div class="home-hero-meta">${esc(heroDetailText)}</div>`}
           </div>
           ${buildHomeProgressRingSvg(data.usedPct, data.free, hasIncome)}
         </div>
-      </button>
+      </div>
 
-      <!-- TWO PRIMARY KPI CARDS -->
+      <!-- TWO FLAT KPI ROWS (LEFT TITLE / RIGHT VALUE) -->
       <div class="home-kpi-grid">
-        <button type="button" class="home-kpi-card home-reveal" style="--stagger:1" data-home-jump="SUELDO">
-          <div class="home-kpi-top">
+        <button type="button" class="home-kpi-card flat-section home-reveal" style="--stagger:1" data-home-jump="SUELDO">
+          <span class="home-kpi-left">
             <span class="home-kpi-icon ${hasIncome ? 'is-income' : ''}">${HOME_ICONS.income}</span>
             <span class="home-kpi-label">Cobro este mes</span>
-            ${hasIncome ? `<span class="home-kpi-spark">${buildSparklineSvg(incomeSeries, incomeSparkColor, 'spkInc', 'Tendencia de cobro')}</span>` : ''}
-          </div>
-          <div class="home-kpi-val tabular ${hasIncome ? 'is-income' : ''}" data-countup="${data.netIncome}">${formatEuro(data.netIncome)}</div>
-          <div class="home-kpi-sub">${data.hasPartner ? (data.incomeMode === 'solo' ? 'Solo tu nómina' : 'Sueldo neto conjunto') : 'Sueldo neto mensual'}</div>
+          </span>
+          <span class="home-kpi-val tabular ${hasIncome ? 'is-income' : ''}" data-countup="${data.netIncome}">${formatEuro(data.netIncome)}</span>
         </button>
 
-        <button type="button" class="home-kpi-card home-reveal" style="--stagger:2" data-home-jump="PRESUPUESTO">
-          <div class="home-kpi-top">
+        <button type="button" class="home-kpi-card flat-section home-reveal" style="--stagger:2" data-home-jump="PRESUPUESTO">
+          <span class="home-kpi-left">
             <span class="home-kpi-icon">${HOME_ICONS.budget}</span>
             <span class="home-kpi-label">Presupuestado</span>
-            ${hasBudget ? `<span class="home-kpi-spark">${buildSparklineSvg(budgetSeries, budgetSparkColor, 'spkBud', 'Tendencia de presupuesto')}</span>` : ''}
-          </div>
-          <div class="home-kpi-val tabular" data-countup="${data.budgeted}">${formatEuro(data.budgeted)}</div>
-          <div class="home-kpi-sub">${esc(data.monthLabel)} · ${esc(pctLabel)}</div>
+          </span>
+          <span class="home-kpi-val tabular" data-countup="${data.budgeted}">${formatEuro(data.budgeted)}</span>
         </button>
       </div>
 
-      <!-- CHARTS GRID -->
+      <!-- FLAT CHARTS SECTION -->
       <div class="home-charts-grid">
-        <section class="home-card home-reveal" style="--stagger:3">
+        <section class="home-card flat-section home-reveal" style="--stagger:3">
           <div class="home-card-head">
-            <div>
+            <div class="home-card-title-group">
               <h2 class="home-card-title">Presupuesto por categoría</h2>
-              <p class="home-card-sub">${esc(data.monthLabel)}</p>
+              ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn(`Categorías · ${data.monthLabel}`, donutHelpHtml) : ''}
             </div>
             <button type="button" class="home-card-action" data-home-jump="PRESUPUESTO">Editar</button>
           </div>
           ${hasBudget ? `
-            <div class="home-donut-layout">
+            <div class="home-donut-layout is-single">
               ${buildHomeDonutChartSvg(data.slices, data.donutTotal)}
-              <div class="home-legend">
-                ${data.slices.map((s, idx) => `
-                  <button type="button" class="home-legend-row" data-donut-legend-idx="${idx}">
-                    <span class="home-legend-dot" style="background:${s.color}" aria-hidden="true"></span>
-                    <span class="home-legend-name">${esc(s.name)}</span>
-                    <span class="home-legend-pct tabular">${formatPercent(s.pct)}%</span>
-                    <span class="home-legend-amt tabular">${formatEuro(s.amount)}</span>
-                  </button>
-                `).join('')}
-              </div>
             </div>
           ` : `
             <div class="home-empty">
-              <p class="home-empty-title">Sin presupuesto cargado para ${esc(data.monthLabel)}</p>
-              <p class="home-empty-sub">Añade importes en tus categorías para ver cómo se reparte el mes.</p>
-              <button type="button" class="btn btn-primary" data-home-jump="PRESUPUESTO">Ir a Presupuesto</button>
+              <p class="home-empty-title">Sin presupuesto cargado</p>
+              <button type="button" class="btn btn-tonal" data-home-jump="PRESUPUESTO">Ir a Presupuesto</button>
             </div>
           `}
         </section>
 
-        <section class="home-card home-reveal" style="--stagger:4">
+        <section class="home-card flat-section home-reveal" style="--stagger:4">
           <div class="home-card-head">
-            <div>
+            <div class="home-card-title-group">
               <h2 class="home-card-title">Ingresos vs. presupuesto</h2>
-              <p class="home-card-sub">Últimos ${data.barSeries.length || 6} meses planeados</p>
-            </div>
-            <div class="home-bar-legend-inline">
-              <span class="home-bar-legend-item"><i style="background:var(--secondary)"></i>Ingresos</span>
-              <span class="home-bar-legend-item"><i style="background:var(--primary)"></i>Presup.</span>
+              ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Leyenda del gráfico', barHelpHtml) : ''}
             </div>
           </div>
           ${hasBars ? buildHomeSixMonthBarsSvg(data.barSeries) : `
             <div class="home-empty">
-              <p class="home-empty-title">Aún no hay datos para comparar meses</p>
-              <p class="home-empty-sub">Carga tu sueldo mensual o tu presupuesto para generar el gráfico.</p>
+              <p class="home-empty-title">Aún no hay datos comparativos</p>
               <div class="home-empty-actions">
-                <button type="button" class="btn btn-primary" data-home-jump="SUELDO">Cargar Sueldo</button>
-                <button type="button" class="btn btn-tonal" data-home-jump="PRESUPUESTO">Presupuesto</button>
+                <button type="button" class="btn btn-tonal" data-home-jump="SUELDO">Cargar Sueldo</button>
               </div>
             </div>
           `}
         </section>
       </div>
 
-      <!-- SAVINGS & UPCOMING GRID -->
+      <!-- COLLAPSIBLE SAVINGS & UPCOMING SECTIONS (CLOSED BY DEFAULT) -->
       <div class="home-bottom-grid">
-        <section class="home-card home-reveal" style="--stagger:5">
-          <div class="home-card-head">
-            <div class="home-card-title-group">
-              <span class="home-kpi-icon">${HOME_ICONS.savings}</span>
-              <div>
-                <h2 class="home-card-title">Progreso de ahorro</h2>
-                <p class="home-card-sub tabular">
-                  ${data.savingsOverview.withTargetSum > 0
-                    ? `${formatEuro(data.savingsOverview.totalSaved)} ahorrados de ${formatEuro(data.savingsOverview.withTargetSum)}`
-                    : `${formatEuro(data.savingsOverview.totalSaved)} ahorrados`}
-                </p>
-              </div>
+        <section class="home-card flat-section home-reveal" style="--stagger:5">
+          <div class="card-header collapsible ${savExpanded ? 'open' : ''}" id="toggle-home-savings" role="button" tabindex="0" aria-expanded="${savExpanded ? 'true' : 'false'}">
+            <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
+              <h2 class="home-card-title">Progreso de ahorro</h2>
+              <span class="subtle-meta-text tabular">${data.goals.length}</span>
             </div>
-            <button type="button" class="home-card-action" data-home-jump="AHORROS">Ver todo</button>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+              <span class="header-inline-total tabular">${savTotalText}</span>
+              <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+            </div>
           </div>
-
-          ${data.goals.length === 0 ? `
-            <div class="home-empty">
-              <p class="home-empty-title">Todavía no creaste objetivos de ahorro</p>
-              <p class="home-empty-sub">Crea tu primera meta o fondo de emergencia para seguir tu avance.</p>
-              <button type="button" class="btn btn-primary" data-home-jump="AHORROS">Crear objetivo</button>
-            </div>
-          ` : `
-            ${data.savingsOverview.withTargetSum > 0 ? `
-              <div class="home-sav-overall">
-                <div class="home-sav-overall-row">
-                  <span>Avance global</span>
-                  <strong class="tabular">${formatPercent(savPct)}%</strong>
-                </div>
-                <div class="home-progress-track">
-                  <div class="home-progress-fill" style="width:${savPct.toFixed(1)}%"></div>
-                </div>
+          <div class="accordion-body ${savExpanded ? '' : 'is-collapsed'}" id="home-savings-collapse">
+            <div class="accordion-inner">
+              <div class="home-collapse-content">
+                ${data.goals.length === 0 ? `
+                  <div class="home-empty">
+                    <p class="home-empty-title">Todavía no creaste objetivos</p>
+                    <button type="button" class="btn btn-tonal" data-home-jump="AHORROS">Crear objetivo</button>
+                  </div>
+                ` : `
+                  ${data.savingsOverview.withTargetSum > 0 ? `
+                    <div class="home-sav-overall">
+                      <div class="home-sav-overall-row">
+                        <span>Avance global</span>
+                        <strong class="tabular">${formatPercent(savPct)}%</strong>
+                      </div>
+                      <div class="home-progress-track">
+                        <div class="home-progress-fill" style="width:${savPct.toFixed(1)}%"></div>
+                      </div>
+                    </div>
+                  ` : ''}
+                  <div class="home-goal-list">
+                    ${data.goals.slice(0, 4).map(({ goal, stats }) => `
+                      <button type="button" class="home-goal-row" data-home-jump="AHORROS">
+                        <div class="home-goal-top">
+                          <span class="home-goal-name">${esc(goal.name || 'Objetivo')}</span>
+                          <span class="home-goal-vals tabular">${formatEuro(goal.currentAmount)}</span>
+                        </div>
+                        <div class="home-progress-track">
+                          <div class="home-progress-fill" style="width:${clamp(stats.pct, 0, 100).toFixed(1)}%"></div>
+                        </div>
+                      </button>
+                    `).join('')}
+                  </div>
+                  <div style="display:flex;justify-content:flex-end;margin-top:0.5rem">
+                    <button type="button" class="home-card-action" data-home-jump="AHORROS">Ver todo</button>
+                  </div>
+                `}
               </div>
-            ` : ''}
-            <div class="home-goal-list">
-              ${data.goals.slice(0, 4).map(({ goal, stats }) => `
-                <button type="button" class="home-goal-row" data-home-jump="AHORROS">
-                  <div class="home-goal-top">
-                    <span class="home-goal-name">${esc(goal.name || 'Objetivo')}</span>
-                    <span class="home-goal-vals tabular">
-                      ${formatEuro(goal.currentAmount)}${stats.hasTarget ? ` / ${formatEuro(goal.targetAmount)}` : ''}
-                    </span>
-                  </div>
-                  <div class="home-progress-track">
-                    <div class="home-progress-fill" style="width:${clamp(stats.pct, 0, 100).toFixed(1)}%"></div>
-                  </div>
-                </button>
-              `).join('')}
             </div>
-          `}
+          </div>
         </section>
 
-        <section class="home-card home-reveal" style="--stagger:6">
-          <div class="home-card-head">
-            <div class="home-card-title-group">
-              <span class="home-kpi-icon">${HOME_ICONS.due}</span>
-              <div>
-                <h2 class="home-card-title">Próximos vencimientos</h2>
-                <p class="home-card-sub">Cuotas mensuales y notas próximas</p>
-              </div>
+        <section class="home-card flat-section home-reveal" style="--stagger:6">
+          <div class="card-header collapsible ${upExpanded ? 'open' : ''}" id="toggle-home-upcoming" role="button" tabindex="0" aria-expanded="${upExpanded ? 'true' : 'false'}">
+            <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
+              <h2 class="home-card-title">Próximos vencimientos</h2>
+              <span class="subtle-meta-text tabular">${data.upcoming.length}</span>
             </div>
-            <button type="button" class="home-card-action" data-home-jump="DEUDAS">Deudas</button>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+              <span class="header-inline-total subtle-meta-text tabular">${data.upcoming.length === 0 ? 'Sin pendientes' : `${data.upcoming.length} próx.`}</span>
+              <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+            </div>
           </div>
-
-          ${data.upcoming.length === 0 ? `
-            <div class="home-empty">
-              <p class="home-empty-title">Sin vencimientos cercanos</p>
-              <p class="home-empty-sub">Cuando cargues deudas mensuales o notas próximas en el calendario, aparecerán acá.</p>
-              <div class="home-empty-actions">
-                <button type="button" class="btn btn-tonal" data-home-jump="DEUDAS">Ver Deudas</button>
-                <button type="button" class="btn btn-tonal" data-home-jump="CALENDARIO">Calendario</button>
+          <div class="accordion-body ${upExpanded ? '' : 'is-collapsed'}" id="home-upcoming-collapse">
+            <div class="accordion-inner">
+              <div class="home-collapse-content">
+                ${data.upcoming.length === 0 ? `
+                  <div class="home-empty">
+                    <p class="home-empty-title">Sin vencimientos cercanos</p>
+                    <div class="home-empty-actions">
+                      <button type="button" class="btn btn-tonal" data-home-jump="DEUDAS">Deudas</button>
+                      <button type="button" class="btn btn-tonal" data-home-jump="CALENDARIO">Calendario</button>
+                    </div>
+                  </div>
+                ` : `
+                  <div class="home-due-list">
+                    ${data.upcoming.map(item => `
+                      <button type="button" class="home-due-row" data-home-jump="${esc(item.source)}">
+                        <div class="home-due-info">
+                          <span class="home-due-title">${esc(item.title)}</span>
+                          <span class="home-due-sub ${item.diffDays <= 3 ? 'is-soon' : ''}">${esc(item.subtitle)}</span>
+                        </div>
+                        <div class="home-due-right">
+                          ${item.amount !== null ? `<span class="home-due-amt tabular">${formatEuro(item.amount)}</span>` : `<span class="home-due-tag">Calendario</span>`}
+                          ${HOME_ICONS.chevron}
+                        </div>
+                      </button>
+                    `).join('')}
+                  </div>
+                `}
               </div>
             </div>
-          ` : `
-            <div class="home-due-list">
-              ${data.upcoming.map(item => `
-                <button type="button" class="home-due-row" data-home-jump="${esc(item.source)}">
-                  <div class="home-due-info">
-                    <span class="home-due-title">${esc(item.title)}</span>
-                    <span class="home-due-sub ${item.diffDays <= 3 ? 'is-soon' : ''}">${esc(item.subtitle)}</span>
-                  </div>
-                  <div class="home-due-right">
-                    ${item.amount !== null ? `<span class="home-due-amt tabular">${formatEuro(item.amount)}</span>` : `<span class="home-due-tag">Calendario</span>`}
-                    ${HOME_ICONS.chevron}
-                  </div>
-                </button>
-              `).join('')}
-            </div>
-          `}
+          </div>
         </section>
       </div>
     </div>
@@ -700,6 +703,40 @@ function renderResumenTab() {
       if (typeof openShareSummaryModal === 'function') openShareSummaryModal();
     };
   }
+
+  const heroDetailBtn = document.getElementById('btn-home-hero-detail');
+  const heroExtraEl = document.getElementById('home-hero-extra');
+  if (heroDetailBtn && heroExtraEl) {
+    heroDetailBtn.onclick = () => {
+      const opening = heroExtraEl.classList.contains('hidden');
+      heroExtraEl.classList.toggle('hidden', !opening);
+      heroDetailBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+      heroDetailBtn.classList.toggle('is-open', opening);
+    };
+  }
+
+  const bindHomeCollapse = (headId, bodyId, prefKey) => {
+    const head = document.getElementById(headId);
+    const body = document.getElementById(bodyId);
+    if (!head || !body) return;
+    const toggle = () => {
+      const next = !Boolean(uiPrefs[prefKey]);
+      uiPrefs[prefKey] = next;
+      saveUiPrefs(true);
+      head.classList.toggle('open', next);
+      head.setAttribute('aria-expanded', next ? 'true' : 'false');
+      body.classList.toggle('is-collapsed', !next);
+    };
+    head.onclick = toggle;
+    head.onkeydown = e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggle();
+      }
+    };
+  };
+  bindHomeCollapse('toggle-home-savings', 'home-savings-collapse', 'homeSavingsExpanded');
+  bindHomeCollapse('toggle-home-upcoming', 'home-upcoming-collapse', 'homeUpcomingExpanded');
 
   container.querySelectorAll('[data-home-jump]').forEach(btn => {
     btn.onclick = () => {
@@ -713,11 +750,9 @@ function renderResumenTab() {
   let activeDonutIdx = -1;
   const selectDonutIdx = idx => {
     const segs = container.querySelectorAll('.home-donut-seg');
-    const rows = container.querySelectorAll('[data-donut-legend-idx]');
     if (idx < 0 || idx === activeDonutIdx) {
       activeDonutIdx = -1;
       segs.forEach(s => s.classList.remove('is-active', 'is-muted'));
-      rows.forEach(r => r.classList.remove('is-active'));
       if (donutTip) donutTip.classList.add('hidden');
       return;
     }
@@ -729,16 +764,12 @@ function renderResumenTab() {
       s.classList.toggle('is-active', match);
       s.classList.toggle('is-muted', !match);
     });
-    rows.forEach(r => r.classList.toggle('is-active', Number(r.dataset.donutLegendIdx) === idx));
     donutTip.innerHTML = `<strong>${esc(seg.dataset.tipTitle)}</strong><span class="tabular">${esc(seg.dataset.tipVal)}</span><span class="home-chart-tip-pct tabular">${esc(seg.dataset.tipPct)}</span>`;
     donutTip.classList.remove('hidden');
   };
   container.querySelectorAll('.home-donut-seg').forEach(seg => {
     seg.addEventListener('click', e => { e.stopPropagation(); selectDonutIdx(Number(seg.dataset.donutIdx)); });
     seg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectDonutIdx(Number(seg.dataset.donutIdx)); } });
-  });
-  container.querySelectorAll('[data-donut-legend-idx]').forEach(row => {
-    row.addEventListener('click', () => selectDonutIdx(Number(row.dataset.donutLegendIdx)));
   });
 
   // Interactive 6-month bar chart tooltips

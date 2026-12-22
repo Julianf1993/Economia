@@ -11,16 +11,15 @@ function renderBudgetTab() {
   const isFocusMode = numMonths > 1 && uiPrefs.budgetViewMode !== 'ALL';
   const visibleMonthIndices = isFocusMode ? [focusIdx] : financeState.months.map((_, i) => i);
   container.innerHTML = `
-    <div class="card">
+    <div class="card primary-surface">
       <div class="card-header" style="border-bottom:none;padding-bottom:0.65rem">
         <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
           <div class="card-header-title">Presupuesto</div>
           ${sm.partnerBreakdown.length > 0 ? `<span class="subtle-meta-text">${financeState.incomeMode === 'solo' ? 'Solo' : 'Conjunto'}</span>` : ''}
         </div>
         <div class="budget-menu-wrap">
-          <button class="btn btn-ghost" id="btn-budget-more" type="button" aria-haspopup="true" aria-expanded="false" style="min-height:44px;padding:0.35rem 0.75rem;border:1px solid var(--border);font-size:0.82rem">
-            <svg class="ico" style="width:17px;height:17px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
-            <span>Meses</span>
+          <button class="overflow-menu-btn" id="btn-budget-more" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Opciones de meses y presupuesto" title="Opciones">
+            <svg class="ico" style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
           </button>
           <div class="budget-options-popover hidden" id="budget-options-menu" role="menu">
             <button class="budget-opt-item" id="btn-add-month" type="button" role="menuitem">
@@ -130,8 +129,8 @@ function renderBudgetTab() {
                           <span class="budget-cat-trigger-name">${esc(cat.name)}</span>
                         </span>
                         <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-shrink:0">
-                          <span class="budget-cat-pct" id="budget-cat-pct-${cIdx}">${pctText}</span>
-                          ${hasSubs ? `<span class="subtle-meta-text" style="font-weight:600">${subCount}</span>` : ''}
+                          <span class="budget-cat-pct hidden" id="budget-cat-pct-${cIdx}">${pctText}</span>
+                          ${hasSubs ? `<span class="subtle-meta-text tabular">${subCount}</span>` : ''}
                         </span>
                       </button>
                     </div>
@@ -245,11 +244,16 @@ function buildBudgetDistHtml(bm, focusIdx, netIncome) {
     ? `${Math.round((monthTotal / net) * 100)}% del neto`
     : '100% del gasto';
 
+  const legendModalHtml = `<div class="help-legend-list">${top.map(seg => {
+    const pct = Math.max(1, Math.round((seg.val / scale) * 100));
+    return `<div class="help-legend-row"><span class="help-legend-left"><i class="budget-dist-dot" style="background:${seg.dotColor || seg.color}"></i><span>${esc(seg.label)}</span></span><span class="tabular"><strong>${formatEuro(seg.val)}</strong> · ${pct}%</span></div>`;
+  }).join('')}</div>`;
+
   return `
     <div class="budget-dist-top">
       <span class="budget-dist-title">
         <span>Reparto · ${esc(monthName)}</span>
-        <span class="subtle-meta-text tabular">${esc(spentRatioText)}</span>
+        ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn(`Reparto · ${monthName} (${spentRatioText})`, legendModalHtml) : ''}
       </span>
       ${statusHtml}
     </div>
@@ -257,18 +261,6 @@ function buildBudgetDistHtml(bm, focusIdx, netIncome) {
       ${top.map(seg => {
         const w = Math.max(1.5, (seg.val / scale) * 100);
         return `<span class="budget-dist-seg" style="width:${w.toFixed(2)}%;background:${seg.color}" title="${esc(seg.label)}: ${formatEuro(seg.val)}"></span>`;
-      }).join('')}
-    </div>
-    <div class="budget-dist-legend">
-      ${top.map(seg => {
-        const pct = Math.max(1, Math.round((seg.val / scale) * 100));
-        return `
-          <span class="budget-dist-chip">
-            <span class="budget-dist-dot" style="background:${seg.dotColor || seg.color}"></span>
-            <span class="budget-dist-chip-name">${esc(seg.label)}</span>
-            <span class="tabular">${pct}%</span>
-          </span>
-        `;
       }).join('')}
     </div>
   `;

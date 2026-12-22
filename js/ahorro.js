@@ -649,7 +649,7 @@ function renderSavingsTab() {
   });
   const sortedGoals = sortSavingsGoalsList(filteredGoals, sortMode);
 
-  const goalsGroupOpen = uiPrefs.savingsGoalsExpanded !== false;
+  const goalsGroupOpen = Boolean(uiPrefs.savingsGoalsExpanded);
   const expandedMap = uiPrefs.expandedSavingsIds && typeof uiPrefs.expandedSavingsIds === 'object' ? uiPrefs.expandedSavingsIds : {};
 
   const goalItemsHtml = sortedGoals.length === 0
@@ -672,25 +672,17 @@ function renderSavingsTab() {
         const isExpanded = Boolean(expandedMap[g.id]);
 
         return `
-          <article class="savings-goal-item ${isExpanded ? 'is-expanded' : 'is-collapsed'} ${st.isCompleted ? 'is-completed' : ''}" data-sav-id="${esc(g.id)}">
+          <article class="savings-goal-item flat-row ${isExpanded ? 'is-expanded' : 'is-collapsed'} ${st.isCompleted ? 'is-completed' : ''}" data-sav-id="${esc(g.id)}">
             <button class="savings-goal-summary" type="button" data-sav-toggle="${esc(g.id)}" aria-expanded="${isExpanded ? 'true' : 'false'}">
               <div class="savings-goal-summary-left">
                 <div class="savings-card-icon" aria-hidden="true">${esc(g.icon)}</div>
                 <div class="savings-goal-summary-text">
                   <div class="savings-card-name" title="${esc(g.name)}">${esc(g.name)}</div>
-                  <div class="savings-goal-summary-sub tabular">
-                    ${st.isCompleted ? '✓ Completada' : esc(st.etaLabel)}
-                  </div>
                 </div>
               </div>
               <div class="savings-goal-summary-right">
                 <div class="savings-goal-amounts-compact">
                   <div class="savings-goal-cur-compact tabular">${formatEuro(g.currentAmount)}</div>
-                  <div class="savings-goal-target-compact tabular">
-                    ${st.hasTarget
-                      ? `<span>de ${formatEuro(g.targetAmount)}</span><span class="savings-pct-pill">${formatPercent(st.pct)}%</span>`
-                      : `<span class="savings-pct-pill">Abierta</span>`}
-                  </div>
                 </div>
                 <span class="savings-collapse-btn" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
@@ -698,35 +690,45 @@ function renderSavingsTab() {
               </div>
             </button>
 
-            <div class="savings-progress-bar" style="height:6px">
-              <div class="savings-progress-fill" style="width:${st.pct}%"></div>
-            </div>
-
             <div class="savings-goal-body">
               <div class="savings-goal-body-inner">
                 <div class="savings-goal-detail-top">
                   <div class="savings-card-badges">
-                    <span class="savings-cat-badge">${esc(catMeta.label)}</span>
+                    <span class="subtle-meta-text">${esc(catMeta.label)}</span>
                     ${st.isCompleted
-                      ? `<span class="savings-status-pill" style="background:color-mix(in srgb,var(--secondary) 15%,transparent);color:var(--secondary)">✓ Meta alcanzada</span>`
-                      : `<span class="savings-prio-badge prio-${g.priority}">Prioridad ${prioLabels[g.priority] || 'Media'}</span>`}
+                      ? `<span class="subtle-meta-text" style="color:var(--secondary)">· Meta alcanzada</span>`
+                      : `<span class="subtle-meta-text">· Prioridad ${prioLabels[g.priority] || 'Media'}</span>`}
                   </div>
-                  <div class="savings-card-actions">
-                    <button class="pencil-edit-btn savings-card-action-btn" type="button" data-sav-edit="${esc(g.id)}" title="Editar meta" aria-label="Editar ${esc(g.name)}">
-                      ${PENCIL_ICON_SVG}
-                    </button>
-                    <button class="trash-del-btn savings-card-action-btn" type="button" data-sav-del="${esc(g.id)}" title="Eliminar meta" aria-label="Eliminar ${esc(g.name)}">
-                      ${TRASH_ICON_SVG}
-                    </button>
+                  <div class="overflow-menu-wrap">
+                    <button class="overflow-menu-btn" type="button" data-overflow-toggle aria-expanded="false" aria-label="Opciones de ${esc(g.name)}" title="Más opciones">${DOTS_ICON_SVG}</button>
+                    <div class="overflow-menu-popover">
+                      <button class="overflow-menu-item" type="button" data-sav-edit="${esc(g.id)}">
+                        ${PENCIL_ICON_SVG}
+                        Editar meta
+                      </button>
+                      <button class="overflow-menu-item" type="button" data-sav-del="${esc(g.id)}" style="color:var(--rose)">
+                        ${TRASH_ICON_SVG}
+                        Eliminar meta
+                      </button>
+                    </div>
                   </div>
+                </div>
+
+                <div class="savings-progress-bar" style="height:6px">
+                  <div class="savings-progress-fill" style="width:${st.pct}%"></div>
+                </div>
+
+                <div class="savings-meta-footer tabular">
+                  <span>${st.hasTarget ? `Objetivo ${formatEuro(g.targetAmount)} (${formatPercent(st.pct)}%)` : 'Meta abierta'}</span>
+                  <span>${st.hasTarget && !st.isCompleted ? `Faltan ${formatEuro(st.remaining)}` : esc(st.etaLabel)}</span>
+                </div>
+
+                <div class="savings-meta-footer tabular">
+                  <span>${g.monthlyContribution > 0 ? `Plan: +${formatEuro(g.monthlyContribution)}/mes` : 'Aporte libre'}</span>
+                  <span>${st.isCompleted ? 'Completada' : esc(st.etaLabel)}</span>
                 </div>
 
                 ${g.notes ? `<div class="savings-card-notes">${esc(g.notes)}</div>` : ''}
-
-                <div class="savings-meta-footer tabular">
-                  <span>${g.monthlyContribution > 0 ? `Tu plan: +${formatEuro(g.monthlyContribution)}/mes` : 'Aporte libre'}</span>
-                  <span>${st.hasTarget && !st.isCompleted ? `Faltan ${formatEuro(st.remaining)}` : esc(st.etaLabel)}</span>
-                </div>
 
                 <div class="savings-btn-row">
                   ${canQuickStep && stepAmount > 0 ? `
@@ -745,10 +747,10 @@ function renderSavingsTab() {
 
   const goalsSectionHtml = savingsGoals.length === 0
     ? `
-      <div class="savings-empty-state empty-state-box">
+      <div class="savings-empty-state empty-state-box flat-section">
         ${typeof buildEmptyStateIllustrationSvg === 'function' ? buildEmptyStateIllustrationSvg('ahorro') : ''}
         <div class="empty-state-title">Sin metas de ahorro todavía</div>
-        <p class="empty-state-sub">Crea tu primera hucha para fondo de emergencia, viajes o proyectos y sigue tu avance.</p>
+        <p class="empty-state-sub">Crea tu primera hucha para fondo de emergencia, viajes o proyectos.</p>
         <button class="btn btn-primary" id="btn-add-savings-empty" type="button">+ Crear mi primera meta</button>
         <div class="savings-template-grid">
           ${SAVINGS_TEMPLATES.map(t => `
@@ -761,14 +763,13 @@ function renderSavingsTab() {
       </div>
     `
     : `
-      <section class="card savings-group-card" aria-label="Metas de ahorro">
+      <section class="card flat-section allow-popover-overflow savings-group-card" aria-label="Metas de ahorro">
         <div class="card-header collapsible ${goalsGroupOpen ? 'open' : ''}" id="toggle-savings-group" role="button" tabindex="0" aria-expanded="${goalsGroupOpen ? 'true' : 'false'}">
           <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
             <div class="card-header-title">Mis metas</div>
-            <span class="subtle-meta-text tabular">${savingsGoals.length}</span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
-            <span class="header-inline-total tabular" style="color:var(--secondary)">${formatEuro(ov.totalSaved)}</span>
+            <span class="subtle-meta-text tabular">${savingsGoals.length} ${savingsGoals.length === 1 ? 'hucha' : 'huchas'}</span>
             <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
               <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
             </svg>
@@ -798,19 +799,22 @@ function renderSavingsTab() {
       </section>
     `;
 
+  const savingsHeaderHelpText = savingsGoals.length === 0
+    ? 'Organiza tus huchas por objetivo y calcula cuánto separar cada mes.'
+    : `${ov.activeCount} en curso · ${ov.completedCount} completada${ov.completedCount === 1 ? '' : 's'}${ov.emergencySaved > 0 ? ` · Fondo de emergencia: ${formatEuro(ov.emergencySaved)}` : ''}`;
+  const savingsAdviceHelpHtml = `
+    <p class="help-modal-text">${esc(ov.adviceDesc)}</p>
+    ${ov.adviceBadge ? `<p class="help-modal-text" style="margin-top:0.5rem"><strong>${esc(ov.adviceBadge)}</strong></p>` : ''}
+  `;
+
   container.innerHTML = `
     <div class="savings-shell">
-      <section class="savings-header-card">
+      <section class="savings-header-card primary-surface">
         <div class="savings-header-info">
           <div class="savings-header-title">
-            <span>🏦</span>
             <span>Ahorros y Metas</span>
-            ${cloudState.householdCode ? `<span class="savings-status-pill" style="background:var(--primary-tint);color:var(--primary)">Hogar compartido</span>` : ''}
-          </div>
-          <div class="savings-header-sub">
-            ${savingsGoals.length === 0
-              ? 'Organiza tus huchas por objetivo y calcula cuánto separar cada mes.'
-              : `${ov.activeCount} en curso · ${ov.completedCount} completada${ov.completedCount === 1 ? '' : 's'} · Actualizado al instante`}
+            ${renderHelpQBtn('Ahorros y Metas', savingsHeaderHelpText)}
+            ${cloudState.householdCode ? `<span class="subtle-meta-text" style="color:var(--primary)">· Hogar compartido</span>` : ''}
           </div>
         </div>
         <div class="savings-header-actions">
@@ -820,40 +824,30 @@ function renderSavingsTab() {
       </section>
 
       <section class="savings-kpi-grid" aria-label="Resumen de ahorros">
-        <div class="savings-kpi-card">
-          <div class="savings-kpi-top">
+        <div class="savings-kpi-card flat-section">
+          <div class="savings-kpi-row">
             <span class="savings-kpi-label">Total ahorrado</span>
-          </div>
-          <div class="savings-kpi-val tabular" style="color:var(--secondary)">${formatEuro(ov.totalSaved)}</div>
-          <div class="savings-kpi-sub">
-            <span>En ${savingsGoals.length} hucha${savingsGoals.length === 1 ? '' : 's'}</span>
-            ${ov.emergencySaved > 0 ? `<span class="tabular">Emerg.: ${formatEuro(ov.emergencySaved)}</span>` : ''}
+            <span class="savings-kpi-val tabular" style="color:var(--secondary)">${formatEuro(ov.totalSaved)}</span>
           </div>
         </div>
 
-        <div class="savings-kpi-card">
-          <div class="savings-kpi-top">
-            <span class="savings-kpi-label">Progreso global</span>
-            <span class="savings-pct-pill tabular">${formatPercent(ov.globalPct)}%</span>
+        <div class="savings-kpi-card flat-section">
+          <div class="savings-kpi-row">
+            <span class="savings-kpi-label">Objetivo global ${ov.withTargetSum > 0 ? renderHelpQBtn('Objetivo global', `${formatPercent(ov.globalPct)}% completado · Faltan ${formatEuro(ov.totalRemaining)}`) : ''}</span>
+            <span class="savings-kpi-val tabular">${ov.withTargetSum > 0 ? formatEuro(ov.withTargetSum) : formatEuro(ov.totalSaved)}</span>
           </div>
-          <div class="savings-kpi-val tabular">${ov.withTargetSum > 0 ? formatEuro(ov.withTargetSum) : formatEuro(ov.totalSaved)}</div>
-          <div class="savings-mini-bar"><div class="savings-mini-fill" style="width:${ov.globalPct}%"></div></div>
-          <div class="savings-kpi-sub">
-            <span>${ov.withTargetSum > 0 ? `Faltan ${formatEuro(ov.totalRemaining)}` : 'Sin metas con tope fijo'}</span>
-          </div>
+          ${ov.withTargetSum > 0 ? `<div class="savings-mini-bar"><div class="savings-mini-fill" style="width:${ov.globalPct}%"></div></div>` : ''}
         </div>
       </section>
 
-      <section class="savings-advice-card" aria-label="Consejo mensual de ahorro">
+      <section class="savings-advice-card flat-section" aria-label="Consejo mensual de ahorro">
         <div class="savings-advice-left">
-          <div class="savings-advice-icon" aria-hidden="true">💡</div>
           <div class="savings-advice-body">
             <div class="savings-advice-eyebrow">
               <span>Aporte mensual recomendado</span>
-              ${ov.adviceBadge ? `<span class="savings-advice-meta-badge ${ov.adviceBadgeWarn ? 'is-warn' : ''}">${esc(ov.adviceBadge)}</span>` : ''}
+              ${renderHelpQBtn('Aporte mensual recomendado', savingsAdviceHelpHtml)}
             </div>
             <div class="savings-advice-val tabular">${esc(ov.adviceHeadline)}</div>
-            <div class="savings-advice-desc">${esc(ov.adviceDesc)}</div>
           </div>
         </div>
         ${ov.paceOptions.length > 0 ? `
@@ -875,7 +869,7 @@ function renderSavingsTab() {
   const toggleGroupBtn = document.getElementById('toggle-savings-group');
   if (toggleGroupBtn) {
     const toggleGroup = () => {
-      const next = !(uiPrefs.savingsGoalsExpanded !== false);
+      const next = !Boolean(uiPrefs.savingsGoalsExpanded);
       uiPrefs.savingsGoalsExpanded = next;
       saveUiPrefs();
       toggleGroupBtn.classList.toggle('open', next);
@@ -917,7 +911,7 @@ function renderSavingsTab() {
       bindCardGestureSuite({
         surfaceEl: goalEl,
         rowEl: goalEl,
-        ignoreClosest: '.savings-card-actions, .savings-btn-row, input, textarea, select, a',
+        ignoreClosest: '.overflow-menu-wrap, .savings-card-actions, .savings-btn-row, input, textarea, select, a',
         enableSwipe: false,
         enableLongPress: true,
         enableReorder: false,

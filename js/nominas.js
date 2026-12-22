@@ -11,7 +11,7 @@ function renderPayslipsTab() {
   container.innerHTML = `
     <div class="payslips-container">
       <!-- AI ASSISTANT PANEL (GEMINI 3.5 FLASH-LITE) -->
-      <div class="card ai-assistant-card">
+      <div class="card primary-surface ai-assistant-card">
         <div class="card-header ai-header-bar">
           <div>
             <div class="card-header-title">Nóminas e IRPF</div>
@@ -75,13 +75,13 @@ function renderPayslipsTab() {
       ${avgSummary ? buildPayslipAveragesHtml(avgSummary) : ''}
 
       <!-- REGISTERED PAYSLIPS LIST (COLLAPSIBLE) -->
-      <div class="card">
+      <div class="card flat-section allow-popover-overflow">
         <div class="card-header collapsible ${uiPrefs.payslipsExpanded ? 'open' : ''}" id="toggle-payslips-list">
           <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
             <div class="card-header-title">Nóminas guardadas</div>
           </div>
           <div style="display:flex;align-items:center;gap:8px">
-            <span class="header-inline-total muted tabular">${payslips.length}</span>
+            <span class="subtle-meta-text tabular">${payslips.length}</span>
             <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
               <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
             </svg>
@@ -104,12 +104,11 @@ function renderPayslipsTab() {
                 const pKey = p.id || String(idx);
                 const isOpen = !!(uiPrefs.expandedPayslipIds && uiPrefs.expandedPayslipIds[pKey]);
                 return `
-                <div class="payslip-card ${isOpen ? 'is-expanded' : 'is-collapsed'}" data-payslip-card="${esc(pKey)}">
+                <div class="payslip-card flat-row ${isOpen ? 'is-expanded' : 'is-collapsed'}" data-payslip-card="${esc(pKey)}">
                   <div class="payslip-card-head" data-payslip-toggle="${esc(pKey)}">
                     <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
                       <svg class="payslip-chevron" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
                       <strong style="font-size:0.93rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.periodLabel)}</strong>
-                      <span class="subtle-meta-text">${p.payPeriodsPerYear}p</span>
                     </div>
                     <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
                       <span class="tabular" style="font-weight:800;font-size:0.95rem;color:var(--secondary)">${formatEuro(p.netSalary)}</span>
@@ -117,19 +116,32 @@ function renderPayslipsTab() {
                   </div>
                   <div class="payslip-card-body">
                     <div class="accordion-inner" style="display:flex;flex-direction:column;gap:0.55rem">
-                      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-                        <div style="font-size:0.76rem;color:var(--text-muted);overflow-wrap:anywhere">${esc(p.fileName)}</div>
-                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                          <button class="btn btn-ghost" type="button" style="min-height:36px;padding:0.25rem 0.6rem;font-size:0.75rem" data-payslip-edit="${idx}">Editar</button>
-                          ${hasBreakdown ? `<button class="btn btn-tonal" type="button" style="min-height:36px;padding:0.25rem 0.65rem;font-size:0.75rem" data-payslip-load="${idx}">Cargar en Sueldo</button>` : ''}
-                          <button class="btn btn-ghost" type="button" style="min-height:36px;padding:0.25rem 0.6rem;font-size:0.75rem;color:var(--rose)" data-payslip-del="${idx}" aria-label="Eliminar ${esc(p.periodLabel)}">Eliminar</button>
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                        <div style="font-size:0.76rem;color:var(--text-muted);overflow-wrap:anywhere">${esc(p.fileName)} · ${p.payPeriodsPerYear} pagas</div>
+                        <div class="overflow-menu-wrap">
+                          <button class="overflow-menu-btn" type="button" data-overflow-toggle aria-expanded="false" aria-label="Opciones de ${esc(p.periodLabel)}" title="Más opciones">${DOTS_ICON_SVG}</button>
+                          <div class="overflow-menu-popover">
+                            <button class="overflow-menu-item" type="button" data-payslip-edit="${idx}">
+                              ${PENCIL_ICON_SVG}
+                              Editar
+                            </button>
+                            ${hasBreakdown ? `
+                              <button class="overflow-menu-item" type="button" data-payslip-load="${idx}">
+                                <svg class="ico" style="width:15px;height:15px" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                                Cargar en Sueldo
+                              </button>
+                            ` : ''}
+                            <button class="overflow-menu-item" type="button" data-payslip-del="${idx}" style="color:var(--rose)" aria-label="Eliminar ${esc(p.periodLabel)}">
+                              ${TRASH_ICON_SVG}
+                              Eliminar
+                            </button>
+                          </div>
                         </div>
                       </div>
                       <div class="payslip-stats">
                         <div><div class="stat-label">Bruto</div><div class="stat-value tabular">${formatEuro(p.grossSalary)}</div></div>
                         <div><div class="stat-label">IRPF (${formatPercent(p.irpfRateApplied)}%)</div><div class="stat-value tabular" style="color:var(--rose)">${formatEuro(p.irpfWithheldAmount)}</div></div>
                         <div><div class="stat-label">Seg. Social</div><div class="stat-value tabular" style="color:var(--text-muted)">${formatEuro(p.socialSecurityAmount)}</div></div>
-                        <div><div class="stat-label">Neto</div><div class="stat-value tabular" style="color:var(--secondary)">${formatEuro(p.netSalary)}</div></div>
                       </div>
                       ${p.notes ? `<div style="font-size:0.76rem;color:var(--text-muted)">${esc(p.notes)}</div>` : ''}
                     </div>
@@ -144,12 +156,12 @@ function renderPayslipsTab() {
 
       <!-- IRPF RECOMMENDATION SECTION -->
       ${rec ? buildIrpfRecommendationHtml(rec) : `
-        <div class="card">
+        <div class="card flat-section">
           <div class="card-body">
-            <div style="font-weight:700;font-size:1rem">IRPF recomendado para la Renta</div>
-            <p style="font-size:0.84rem;color:var(--text-muted)">
-              Cuando subas tus nóminas arriba, aquí verás el porcentaje de IRPF recomendado para evitar sorpresas o no tener que pagar de más al hacer la Declaración de la Renta.
-            </p>
+            <div style="display:flex;align-items:center;gap:0.4rem">
+              <div style="font-weight:700;font-size:1rem">IRPF recomendado para la Renta</div>
+              ${renderHelpQBtn('IRPF recomendado para la Renta', 'Cuando subas tus nóminas arriba, aquí verás el porcentaje de IRPF recomendado para evitar sorpresas o no tener que pagar de más al hacer la Declaración de la Renta.')}
+            </div>
             ${buildLegislationPanelHtml(false)}
           </div>
         </div>
@@ -543,7 +555,7 @@ function computePayslipAveragesSummary(payslipsList, breakdownsMap) {
 
 function buildPayslipAveragesHtml(avg) {
   if (!avg) return '';
-  const isOpen = uiPrefs.payslipAveragesExpanded !== false;
+  const isOpen = Boolean(uiPrefs.payslipAveragesExpanded);
   const headerVal = avg.analyzedCount > 0 ? `${formatEuro(avg.avgGrossAnalyzed)}/mes` : `${formatEuro(avg.allAvgGross)}/mes`;
   const fmtUnits = n => (Number(n) || 0).toLocaleString('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
@@ -559,8 +571,8 @@ function buildPayslipAveragesHtml(avg) {
       else if (it.kind === 'fixed' && it.periods === 14) metaParts.push('14 pagas');
       metaParts.push(`${it.count}/${it.totalAnalyzed} nóm.`);
       const tag = it.isAnticipo
-        ? `<span class="sim-role-pill">Anticipo</span>`
-        : (it.isExtraProrrateada ? `<span class="sim-role-pill is-formula">Extra</span>` : (it.isComplemento ? `<span class="sim-role-pill is-comp">Compl.</span>` : ''));
+        ? `<span class="subtle-meta-text"> · Anticipo</span>`
+        : (it.isExtraProrrateada ? `<span class="subtle-meta-text"> · Extra</span>` : (it.isComplemento ? `<span class="subtle-meta-text"> · Compl.</span>` : ''));
       return `
         <div class="pay-avg-row">
           <div class="pay-avg-row-main">
@@ -576,13 +588,14 @@ function buildPayslipAveragesHtml(avg) {
     }).join('');
   };
 
+  let avgHelpHtml = '';
   let bodyHtml = '';
   if (avg.analyzedCount > 0) {
+    avgHelpHtml = `
+      <p class="help-modal-text">Desglose automático por concepto basado en <strong>${avg.analyzedCount}</strong> ${avg.analyzedCount === 1 ? 'nómina analizada' : 'nóminas analizadas'}${avg.missingBreakdownCount > 0 ? ` (de ${avg.totalCount} guardadas)` : ''} · Proyección anual con <strong>${avg.periods} pagas</strong> en fijos y 12 meses en variables${avg.avgBaremoGeneral > 0 ? ` · Baremo general medio: <strong>${esc(formatBaremo(avg.avgBaremoGeneral))}</strong>` : ''}.</p>
+      ${avg.missingBreakdownCount > 0 ? `<p class="help-modal-text" style="margin-top:0.5rem">${avg.missingBreakdownCount} ${avg.missingBreakdownCount === 1 ? 'nómina guardada no tiene' : 'nóminas guardadas no tienen'} desglose automático. Súbela en PDF/foto para que la IA separe todos sus ítems.</p>` : ''}
+    `;
     bodyHtml = `
-      <div style="font-size:0.78rem;color:var(--text-muted);line-height:1.4">
-        Desglose automático por concepto basado en <strong>${avg.analyzedCount}</strong> ${avg.analyzedCount === 1 ? 'nómina analizada' : 'nóminas analizadas'}${avg.missingBreakdownCount > 0 ? ` (de ${avg.totalCount} guardadas)` : ''} · Proyección anual con <strong>${avg.periods} pagas</strong> en fijos y 12 meses en variables${avg.avgBaremoGeneral > 0 ? ` · Baremo general medio: <strong>${esc(formatBaremo(avg.avgBaremoGeneral))}</strong>` : ''}.
-      </div>
-
       <div style="display:flex;flex-direction:column;gap:6px">
         <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--text-muted);gap:8px;flex-wrap:wrap">
           <span>Fijo <strong class="tabular" style="color:var(--primary)">${avg.fixedPct}%</strong> · <span class="tabular">${formatEuro(avg.avgFixedTotal)}/mes</span></span>
@@ -636,18 +649,10 @@ function buildPayslipAveragesHtml(avg) {
           Copiar resumen
         </button>
       </div>
-
-      ${avg.missingBreakdownCount > 0 ? `
-        <div style="font-size:0.74rem;color:var(--text-muted);line-height:1.4;background:var(--bg-subtle);border:1px solid var(--border);border-radius:10px;padding:8px 10px">
-          ${avg.missingBreakdownCount} ${avg.missingBreakdownCount === 1 ? 'nómina guardada no tiene' : 'nóminas guardadas no tienen'} desglose automático. Súbela en PDF/foto para que la IA separe todos sus ítems.
-        </div>
-      ` : ''}
     `;
   } else {
+    avgHelpHtml = `Promedio general de ${avg.totalCount} ${avg.totalCount === 1 ? 'nómina guardada' : 'nóminas guardadas'}. Sube una nómina en PDF/foto para que se desglosen automáticamente todos sus montos fijos y variables.`;
     bodyHtml = `
-      <div style="font-size:0.8rem;color:var(--text-muted);line-height:1.4">
-        Promedio general de <strong>${avg.totalCount}</strong> ${avg.totalCount === 1 ? 'nómina guardada' : 'nóminas guardadas'}. Sube una nómina en PDF/foto para que se desglosen automáticamente todos sus montos fijos y variables.
-      </div>
       <div class="ai-extract-grid">
         <div class="ai-stat-tile"><div class="stat-label">Bruto medio</div><div class="stat-value tabular">${formatEuro(avg.allAvgGross)}</div></div>
         <div class="ai-stat-tile"><div class="stat-label">IRPF (${formatPercent(avg.allAvgIrpfPct)}%)</div><div class="stat-value tabular" style="color:var(--rose)">${formatEuro(avg.allAvgIrpfAmt)}</div></div>
@@ -658,10 +663,11 @@ function buildPayslipAveragesHtml(avg) {
   }
 
   return `
-    <div class="card">
+    <div class="card flat-section">
       <div class="card-header collapsible ${isOpen ? 'open' : ''}" id="toggle-payslip-averages">
         <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
           <div class="card-header-title">Promedios por concepto</div>
+          ${renderHelpQBtn('Promedios por concepto', avgHelpHtml)}
         </div>
         <div style="display:flex;align-items:center;gap:8px">
           <span class="header-inline-total muted tabular">${esc(headerVal)}</span>
@@ -951,11 +957,22 @@ function buildIrpfRecommendationHtml(rec) {
   const balColor = bal > 0 ? 'var(--rose-vibrant)' : 'var(--secondary-vibrant)';
   const showCatchUp = rec.catchUpIrpfRateRemainingYear !== null && rec.payslipCount < rec.annualPeriodsUsed && rec.catchUpIrpfRateRemainingYear > rec.recommendedIrpfRate + 0.05;
 
+  const irpfHelpHtml = `
+    <p class="help-modal-text">${esc(thresholdMsg)}</p>
+    ${showCatchUp ? `<p class="help-modal-text" style="margin-top:0.5rem"><strong>Compensación:</strong> para las ${rec.annualPeriodsUsed - rec.payslipCount} pagas restantes del año necesitarías subir al ${formatPercent(rec.catchUpIrpfRateRemainingYear)}%.</p>` : ''}
+    <p class="help-modal-text" style="margin-top:0.5rem">Estimación orientativa según normativa vigente (${taxRules.taxYear}) sin deducciones familiares o autonómicas específicas.</p>
+  `;
+
   return `
-    <div class="ledger-card mobile-collapsible ${isMobileLedgerOpen('irpf') ? 'is-open' : ''}">
+    <div class="ledger-card flat-section mobile-collapsible ${isMobileLedgerOpen('irpf') ? 'is-open' : ''}">
       ${renderMobileLedgerToggle('irpf', 'IRPF recomendado', `${formatPercent(rec.recommendedIrpfRate)}%`, 'Ver estimación de la Renta')}
       <div class="ledger-collapsible-body">
-        <div class="ledger-title">IRPF recomendado para la Renta</div>
+        <div class="ledger-header">
+          <div style="display:flex;align-items:center;gap:0.4rem;min-width:0">
+            <div class="ledger-title">IRPF recomendado para la Renta</div>
+            ${renderHelpQBtn('IRPF recomendado para la Renta', irpfHelpHtml, 'is-on-dark')}
+          </div>
+        </div>
 
         <div>
           <div class="ledger-line-label" style="font-size:0.75rem;margin-bottom:6px">Situación de pagadores en el año</div>
@@ -976,13 +993,9 @@ function buildIrpfRecommendationHtml(rec) {
         <div class="ledger-hero">
           <div>
             <div class="ledger-hero-kicker">IRPF RECOMENDADO EN NÓMINA</div>
-            <div class="ledger-hero-sub">Para no tener que pagar al declarar la Renta</div>
+            <div class="ledger-hero-sub">${rec.mustFileRentaByIncome ? 'Obligado a declarar' : 'No supera umbral general'}</div>
           </div>
           <div class="ledger-hero-amount tabular" style="font-size:1.75rem">${formatPercent(rec.recommendedIrpfRate)}%</div>
-        </div>
-
-        <div style="background:rgba(255,255,255,0.08);border-radius:var(--radius-sm);padding:0.75rem;font-size:0.82rem;line-height:1.45">
-          ${esc(thresholdMsg)}
         </div>
 
         <div class="ledger-divider"></div>
@@ -1009,8 +1022,9 @@ function buildIrpfRecommendationHtml(rec) {
         </div>
 
         ${showCatchUp ? `
-          <div style="background:rgba(251,113,133,0.16);border:1px solid rgba(251,113,133,0.45);border-radius:var(--radius-sm);padding:0.75rem;font-size:0.82rem">
-            Compensación para las ${rec.annualPeriodsUsed - rec.payslipCount} pagas restantes del año: si ya te han retenido un ${formatPercent(rec.currentAverageIrpfRate)}% en ${rec.payslipCount} nómina(s), necesitarías subir al ${formatPercent(rec.catchUpIrpfRateRemainingYear)}% el resto del año para quedar a 0.
+          <div class="ledger-line">
+            <span class="ledger-line-label" style="color:var(--rose-vibrant)">Ajuste resto del año</span>
+            <span class="ledger-line-val tabular" style="color:var(--rose-vibrant)">${formatPercent(rec.catchUpIrpfRateRemainingYear)}%</span>
           </div>
         ` : ''}
 
@@ -1020,10 +1034,6 @@ function buildIrpfRecommendationHtml(rec) {
         </button>
 
         ${buildLegislationPanelHtml(true)}
-
-        <div style="font-size:0.74rem;color:var(--ledger-text-muted)">
-          Estimación orientativa según normativa vigente (${taxRules.taxYear}) sin deducciones familiares o autonómicas específicas.
-        </div>
       </div>
     </div>
   `;
@@ -1097,7 +1107,7 @@ function bindPayslipsEvents(rec, avgSummary = null) {
   const toggleAvgBtn = document.getElementById('toggle-payslip-averages');
   if (toggleAvgBtn) {
     toggleAvgBtn.onclick = () => {
-      uiPrefs.payslipAveragesExpanded = !(uiPrefs.payslipAveragesExpanded !== false);
+      uiPrefs.payslipAveragesExpanded = !Boolean(uiPrefs.payslipAveragesExpanded);
       saveUiPrefs();
       toggleAvgBtn.classList.toggle('open', uiPrefs.payslipAveragesExpanded);
       document.getElementById('payslip-averages-collapse')?.classList.toggle('is-collapsed', !uiPrefs.payslipAveragesExpanded);

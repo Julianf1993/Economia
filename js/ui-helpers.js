@@ -831,4 +831,51 @@ function bindCardGestureSuite(opts) {
   }, true);
 }
 
+// =========================================================
+// VISUAL SIMPLIFICATION: "?" CONTEXTUAL HELP MODAL
+// =========================================================
+function renderHelpQBtn(title, bodyHtml, extraClass = '') {
+  const safeTitle = String(title || 'Ayuda').trim();
+  const safeBody = String(bodyHtml || '').trim();
+  return `<button type="button" class="help-q-btn ${extraClass}" data-help-title="${esc(safeTitle)}" data-help-body="${esc(safeBody)}" aria-label="Información: ${esc(safeTitle)}" title="Ver explicación">?</button>`;
+}
 
+function openHelpInfoDialog(title, bodyHtml) {
+  const root = document.getElementById('modal-root');
+  if (!root) return;
+  const contentHtml = /<[a-z][\s\S]*>/i.test(String(bodyHtml || ''))
+    ? String(bodyHtml)
+    : `<p class="help-modal-text">${esc(bodyHtml || '')}</p>`;
+  root.innerHTML = `
+    <div class="modal-backdrop" id="help-info-backdrop">
+      <div class="modal-card help-info-card" role="dialog" aria-modal="true" aria-label="${esc(title || 'Ayuda')}">
+        <div class="modal-title">${esc(title || 'Información')}</div>
+        <div class="help-modal-body">${contentHtml}</div>
+        <div class="modal-actions">
+          <button class="btn btn-primary" type="button" id="help-info-close">Entendido</button>
+        </div>
+      </div>
+    </div>
+  `;
+  const closeBtn = document.getElementById('help-info-close');
+  const backdrop = document.getElementById('help-info-backdrop');
+  if (closeBtn) closeBtn.onclick = closeModal;
+  if (backdrop) {
+    backdrop.onclick = e => {
+      if (e.target && e.target.id === 'help-info-backdrop') closeModal();
+    };
+  }
+  if (typeof enhanceModalAsBottomSheet === 'function' && backdrop) {
+    enhanceModalAsBottomSheet(backdrop);
+  }
+}
+
+document.addEventListener('click', e => {
+  const btn = e.target && e.target.closest ? e.target.closest('[data-help-title]') : null;
+  if (!btn) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const title = btn.getAttribute('data-help-title') || 'Ayuda';
+  const body = btn.getAttribute('data-help-body') || '';
+  openHelpInfoDialog(title, body);
+});
