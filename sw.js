@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-22-auto-biometric-prompt-v14';
+const SW_ASSET_VERSION = '2026-12-22-visual-toast-salary-gesture-v15';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
