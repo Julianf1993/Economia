@@ -83,12 +83,12 @@
     document.body.classList.add('app-lock-active');
     el.classList.remove('hidden');
     message('Verificá tu identidad para continuar.');
-    if(!wasLocked){
-      state.autoAttempted=false;
+    if(!wasLocked) state.autoAttempted=false;
+    // Do not invoke WebAuthn while the document is backgrounded; wait for its visible return.
+    if(!document.hidden && !state.autoAttempted){
+      state.autoAttempted=true;
       requestAnimationFrame(()=>{
-        if(!state.locked||state.autoAttempted)return;
-        state.autoAttempted=true;
-        unlockBio(true);
+        if(state.locked) unlockBio(true);
       });
     }
   }
