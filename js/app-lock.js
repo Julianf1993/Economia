@@ -142,7 +142,7 @@
       else if(state.hiddenAt){const elapsed=(Date.now()-state.hiddenAt)/1000;state.hiddenAt=0;if(elapsed>=Number(state.cfg.timeoutSec||0))lockNow();else hide();}
     });
     window.addEventListener('pagehide',()=>{if(state.cfg)lockNow();});
-    window.addEventListener('pageshow',()=>{if(state.cfg)lockNow();});
+
     document.addEventListener('click',e=>{if(e.target.closest('#app-lock-settings'))return;});
     renderSettingsControl();
   });
