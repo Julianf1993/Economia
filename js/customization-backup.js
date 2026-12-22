@@ -343,12 +343,15 @@ function openCustomizationSheet() {
 
     const appearanceSyncBadgeHtml = (() => {
       if (!cloudState.user) {
-        return `<span class="pill-badge" style="font-size:0.68rem;background:var(--bg-subtle);color:var(--text-muted);border:1px solid var(--border)">Solo local · Invitado</span>`;
+        return `<span class="pill-badge" id="sheet-appearance-status-badge" style="font-size:0.68rem;background:var(--bg-subtle);color:var(--text-muted);border:1px solid var(--border)">Solo local · Invitado</span>`;
+      }
+      if (appearanceCloudErrorAt && appearanceCloudErrorMsg) {
+        return `<span class="pill-badge badge-rose" id="sheet-appearance-status-badge" style="font-size:0.68rem" title="${esc(appearanceCloudErrorMsg)}">Error: ${esc(appearanceCloudErrorMsg)}</span>`;
       }
       const isPending = Boolean(appearanceCloudTimer || appearanceCloudInFlight || hasPendingAppearanceSync(cloudState.user.uid));
       return isPending
-        ? `<span class="pill-badge badge-violet" style="font-size:0.68rem">Sincronizando ajustes...</span>`
-        : `<span class="pill-badge badge-emerald" style="font-size:0.68rem">Sincronizado con Google</span>`;
+        ? `<span class="pill-badge badge-violet" id="sheet-appearance-status-badge" style="font-size:0.68rem">Sincronizando ajustes...</span>`
+        : `<span class="pill-badge badge-emerald" id="sheet-appearance-status-badge" style="font-size:0.68rem">Sincronizado con Google</span>`;
     })();
 
     root.innerHTML = `
@@ -640,6 +643,37 @@ function openCustomizationSheet() {
 
   drawSheet();
   window._redrawCustomSheet = drawSheet;
+
+  function updateAppearanceSheetStatusBadge() {
+    const badge = document.getElementById('sheet-appearance-status-badge');
+    if (!badge || !document.getElementById('sheet-backdrop')) return;
+    if (!cloudState.user) {
+      badge.className = 'pill-badge';
+      badge.style.cssText = 'font-size:0.68rem;background:var(--bg-subtle);color:var(--text-muted);border:1px solid var(--border)';
+      badge.textContent = 'Solo local · Invitado';
+      badge.removeAttribute('title');
+      return;
+    }
+    if (appearanceCloudErrorAt && appearanceCloudErrorMsg) {
+      badge.className = 'pill-badge badge-rose';
+      badge.style.cssText = 'font-size:0.68rem';
+      badge.textContent = `Error: ${appearanceCloudErrorMsg}`;
+      badge.title = appearanceCloudErrorMsg;
+      return;
+    }
+    const isPending = Boolean(appearanceCloudTimer || appearanceCloudInFlight || hasPendingAppearanceSync(cloudState.user.uid));
+    badge.removeAttribute('title');
+    if (isPending) {
+      badge.className = 'pill-badge badge-violet';
+      badge.style.cssText = 'font-size:0.68rem';
+      badge.textContent = 'Sincronizando ajustes...';
+    } else {
+      badge.className = 'pill-badge badge-emerald';
+      badge.style.cssText = 'font-size:0.68rem';
+      badge.textContent = 'Sincronizado con Google';
+    }
+  }
+  window.updateAppearanceSheetStatusBadge = updateAppearanceSheetStatusBadge;
 }
 
 // =========================================================

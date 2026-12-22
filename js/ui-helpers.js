@@ -423,6 +423,7 @@ function showToast(msg) {
 function closeModal() {
   document.getElementById('modal-root').innerHTML = '';
   window._redrawCustomSheet = null;
+  window.updateAppearanceSheetStatusBadge = null;
 }
 
 function showConfirmDialog({ title, message, confirmLabel = 'Confirmar', isDestructive = true, onConfirm }) {

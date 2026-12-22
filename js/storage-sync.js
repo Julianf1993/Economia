@@ -846,6 +846,7 @@ async function flushAppearanceToCloud() {
       }
     }, 10000);
 
+    console.log('[SyncDiag] Apariencia guardada exitosamente en users/', userId, '/profile/appearance, rev:', revAtStart);
     syncedAppearanceSaveRev = Math.max(syncedAppearanceSaveRev, revAtStart);
     if (syncedAppearanceSaveRev >= latestAppearanceSaveRev) {
       setPendingAppearanceSync(userId, false);
@@ -858,17 +859,20 @@ async function flushAppearanceToCloud() {
       cloudState.error = '';
     }
     renderAuthAndSyncUI();
-    if (window._redrawCustomSheet && document.getElementById('sheet-backdrop')) {
-      window._redrawCustomSheet();
+    if (typeof window.updateAppearanceSheetStatusBadge === 'function') {
+      window.updateAppearanceSheetStatusBadge();
     }
     return true;
   } catch (err) {
-    console.error('[SyncDiag] Error guardando apariencia en Firestore:', err);
+    console.error('[SyncDiag] Error guardando apariencia en users/', userId, '/profile/appearance:', err);
     appearanceCloudErrorAt = Date.now();
     appearanceCloudErrorMsg = err?.message || 'Error al sincronizar apariencia';
     cloudState.status = 'error';
     cloudState.error = `Apariencia · ${appearanceCloudErrorMsg}`;
     renderAuthAndSyncUI();
+    if (typeof window.updateAppearanceSheetStatusBadge === 'function') {
+      window.updateAppearanceSheetStatusBadge();
+    }
     
     // Bounded retry with exponential backoff (max 3 retries)
     if (appearanceRetryCount < 3) {
@@ -884,7 +888,7 @@ async function flushAppearanceToCloud() {
     return false;
   } finally {
     appearanceCloudInFlight = false;
-    if (appearanceCloudQueued || latestAppearanceSaveRev > syncedAppearanceSaveRev) {
+    if (!appearanceCloudErrorAt && (appearanceCloudQueued || latestAppearanceSaveRev > syncedAppearanceSaveRev)) {
       appearanceCloudQueued = false;
       setTimeout(() => flushAppearanceToCloud(), 120);
     }
