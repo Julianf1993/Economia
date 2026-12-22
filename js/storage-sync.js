@@ -1390,10 +1390,17 @@ function renderAuthAndSyncUI() {
     if (cloudState.status === 'syncing') {
       pill.classList.add('syncing');
       label.textContent = 'Sincronizando...';
+      const accountLabel = cloudState.user.email || cloudState.user.uid;
+      pill.title = isShared
+        ? `Sincronizando con Espacio Compartido (${cloudState.householdCode})...`
+        : `Sincronizando con tu cuenta Google (${accountLabel})...`;
     } else if (cloudState.status === 'error') {
       pill.classList.add('error');
       label.textContent = 'Error nube';
       pill.title = cloudState.error || 'Error de sincronización';
+    } else if (cloudState.status === 'local' && (!fb.ready || !fb.db)) {
+      label.textContent = 'Sin conexión';
+      pill.title = `Sesión iniciada (${cloudState.user.email || cloudState.user.uid}), sin conexión con la nube. Guardado localmente.`;
     } else {
       pill.classList.add('synced');
       if (!isShared) {
@@ -1725,6 +1732,7 @@ async function saveConfigToCloud(configId, state, scopeOverride = null, targetRe
   const fns = fb.fns;
   const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
   const scopeSegs = getSectionScopeSegments(userId, activeHousehold, 'finance', sharedOverride);
+  const effectiveTargetRev = typeof targetRev === 'number' ? targetRev : latestFinanceSaveRev;
   let writeOp = 'init';
   try {
     cloudState.status = 'syncing';
@@ -1782,7 +1790,10 @@ async function saveConfigToCloud(configId, state, scopeOverride = null, targetRe
           clearPendingFinanceSync(userId, activeHousehold, targetRev);
         }
       } else {
-        clearPendingFinanceSync(userId, activeHousehold, latestFinanceSaveRev);
+        syncedFinanceSaveRev = Math.max(syncedFinanceSaveRev, effectiveTargetRev);
+        if (effectiveTargetRev >= latestFinanceSaveRev) {
+          clearPendingFinanceSync(userId, activeHousehold, effectiveTargetRev);
+        }
       }
     }
     if (configId === 'base' && scopeOverride === null) cloudState.baseExists = true;
@@ -2589,6 +2600,12 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         if (canAutoRetry) {
           flushCurrentFinanceToCloud();
         } else if (!currentCloudWriteInFlight && cloudState.status !== 'error') {
+          if (financeCloudErrorPermanent || lastFinanceCloudErrorAt > 0) {
+            cloudState.status = 'error';
+            if (!cloudState.error) {
+              cloudState.error = 'current · Error pendiente al sincronizar. Toca para reintentar.';
+            }
+          }
           renderAuthAndSyncUI();
         }
         return;
@@ -2607,12 +2624,19 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       }
     } else if (firstCurrent) {
       cloudState.currentExists = false;
+      firstCurrent = false;
       saveConfigToCloud('current', financeState, householdCode, null, activeShared);
+      return;
     }
     firstCurrent = false;
     if (!hasPendingLocal && !currentCloudWriteInFlight && cloudState.status !== 'error' && !financeCloudErrorPermanent) {
       cloudState.status = 'synced';
       cloudState.error = '';
+    } else if (!hasPendingLocal && !currentCloudWriteInFlight && financeCloudErrorPermanent && cloudState.status === 'syncing') {
+      cloudState.status = 'error';
+      if (!cloudState.error) {
+        cloudState.error = 'current · Error de permisos o validación al sincronizar. Toca para reintentar.';
+      }
     }
     renderAuthAndSyncUI();
   }, err => {
@@ -3070,6 +3094,8 @@ async function initFirebaseCloud() {
       initialAuthCheckTimer = null;
       if (user) {
         setAuthHint(true);
+        financeCloudErrorPermanent = false;
+        lastFinanceCloudErrorAt = 0;
         cloudState = {
           status: 'syncing',
           user,
@@ -3089,6 +3115,8 @@ async function initFirebaseCloud() {
       } else {
         setAuthHint(false);
         clearCloudListeners();
+        financeCloudErrorPermanent = false;
+        lastFinanceCloudErrorAt = 0;
         cloudState = {
           status: 'local',
           user: null,
