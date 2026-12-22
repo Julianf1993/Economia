@@ -117,6 +117,10 @@ function applyCustomizationStyles() {
   const root = document.documentElement.style;
   document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
   document.documentElement.classList.toggle('is-dark', isDark);
+  const densityAttr = customization.densityMode === 'COMPACT' ? 'compact' : 'comfortable';
+  const fontScaleAttr = customization.fontScale === 'SM' ? 'sm' : (customization.fontScale === 'LG' ? 'lg' : 'md');
+  document.documentElement.setAttribute('data-density', densityAttr);
+  document.documentElement.setAttribute('data-font-scale', fontScaleAttr);
 
   root.setProperty('--primary', primary);
   root.setProperty('--primary-hover', primaryHover);
@@ -192,11 +196,30 @@ function applyCustomizationStyles() {
     bgImg.style.backgroundImage = '';
   }
 
-  // Header & entry gate logo + PWA theme-color
+  // Header & entry gate logo + dynamic SVG favicon + PWA theme-color
   renderBrandLogo(document.getElementById('header-app-logo'));
   renderBrandLogo(document.getElementById('entry-gate-logo'));
+  const entryGateEl = document.getElementById('entry-gate');
+  if (entryGateEl) {
+    entryGateEl.style.setProperty('--entry-accent', primary);
+    entryGateEl.style.setProperty('--entry-on-accent', onPrimary);
+  }
   const metaTheme = document.getElementById('meta-theme-color');
-  if (metaTheme) metaTheme.setAttribute('content', cardBg);
+  if (metaTheme) metaTheme.setAttribute('content', primary);
+  const faviconEl = document.getElementById('favicon-svg') || document.querySelector('link[rel="icon"][type="image/svg+xml"]');
+  if (faviconEl) {
+    faviconEl.setAttribute('href', buildThemedFaviconDataUrl(primary, onPrimary, customization.iconShape === 'CIRCLE'));
+  }
+}
+
+function buildThemedFaviconDataUrl(primaryHex, inkHex = '#FFFFFF', isCircle = false) {
+  const safePrimary = parseHexColor(primaryHex) || '#4F46E5';
+  const safeInk = parseHexColor(inkHex) || '#FFFFFF';
+  const radius = isCircle ? 32 : 16;
+  const { r, g, b } = hexToRgb(safePrimary);
+  const endHex = `#${Math.max(0, Math.round(r * 0.72)).toString(16).padStart(2, '0')}${Math.max(0, Math.round(g * 0.72)).toString(16).padStart(2, '0')}${Math.max(0, Math.round(b * 0.72)).toString(16).padStart(2, '0')}`.toUpperCase();
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${safePrimary}"/><stop offset="100%" stop-color="${endHex}"/></linearGradient></defs><rect width="64" height="64" rx="${radius}" fill="url(#g)"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="34" fill="${safeInk}">€</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
 function renderBrandLogo(el) {

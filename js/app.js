@@ -101,7 +101,9 @@ function switchTab(tab) {
     if (isActive) activeSection = el;
   });
 
+  dismissNavBadgeForTab(targetTab);
   renderActiveTab();
+  refreshNavBadges();
 
   if (activeSection && !(typeof prefersReducedMotion === 'function' && prefersReducedMotion())) {
     activeSection.classList.remove('tab-enter');
@@ -168,7 +170,184 @@ function renderSummaryStrip() {
 }
 
 
+const NAV_BADGES_KEY = 'finanzas_nav_badges_seen_v1';
+let skeletonTimedOut = false;
+let skeletonSafetyTimer = null;
+let lastRenderedWasSkeleton = false;
+
+function readNavBadgesState() {
+  try {
+    const raw = localStorage.getItem(NAV_BADGES_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeNavBadgesState(state) {
+  try { localStorage.setItem(NAV_BADGES_KEY, JSON.stringify(state)); } catch (_) {}
+}
+
+function getTodayIsoLocalShort() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function computeNavBadgeFlags() {
+  const stored = readNavBadgesState();
+  const safePayslipsCount = Array.isArray(payslips) ? payslips.length : 0;
+  let state = stored;
+  if (!state) {
+    state = { debtDismissedDate: '', lastSeenPayslipCount: safePayslipsCount };
+    writeNavBadgesState(state);
+  }
+  const todayIso = getTodayIsoLocalShort();
+
+  // Check if any monthly debt is due within the next 7 days
+  let hasUpcomingDebt = false;
+  if (state.debtDismissedDate !== todayIso && typeof collectUpcomingHomeItems === 'function') {
+    const items = collectUpcomingHomeItems(12);
+    hasUpcomingDebt = items.some(it => it && it.isDebt && Number(it.diffDays) <= 7);
+  }
+
+  const hasNewPayslip = safePayslipsCount > (Number(state.lastSeenPayslipCount) || 0);
+  if (safePayslipsCount < (Number(state.lastSeenPayslipCount) || 0)) {
+    state.lastSeenPayslipCount = safePayslipsCount;
+    writeNavBadgesState(state);
+  }
+
+  return {
+    DEUDAS: hasUpcomingDebt,
+    NOMINAS: hasNewPayslip
+  };
+}
+
+function dismissNavBadgeForTab(tabKey) {
+  const safePayslipsCount = Array.isArray(payslips) ? payslips.length : 0;
+  const state = readNavBadgesState() || { debtDismissedDate: '', lastSeenPayslipCount: safePayslipsCount };
+  let changed = false;
+  if (tabKey === 'DEUDAS') {
+    const todayIso = getTodayIsoLocalShort();
+    if (state.debtDismissedDate !== todayIso) {
+      state.debtDismissedDate = todayIso;
+      changed = true;
+    }
+  } else if (tabKey === 'NOMINAS') {
+    if (state.lastSeenPayslipCount !== safePayslipsCount) {
+      state.lastSeenPayslipCount = safePayslipsCount;
+      changed = true;
+    }
+  }
+  if (changed) writeNavBadgesState(state);
+}
+
+function refreshNavBadges() {
+  const flags = computeNavBadgeFlags();
+  document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
+    const key = btn.dataset.tab;
+    const show = Boolean(flags[key]) && uiPrefs.activeTab !== key;
+    let dot = btn.querySelector('.nav-badge-dot');
+    if (show && !dot) {
+      dot = document.createElement('span');
+      dot.className = 'nav-badge-dot';
+      dot.setAttribute('aria-label', key === 'DEUDAS' ? 'Vencimiento próximo' : 'Nómina nueva');
+      btn.appendChild(dot);
+    } else if (!show && dot) {
+      dot.remove();
+    }
+  });
+}
+
+function shouldShowInitialSkeleton() {
+  if (skeletonTimedOut) return false;
+  if (typeof cloudState === 'undefined' || !cloudState.user) return false;
+  return cloudState.status === 'syncing' && !cloudState.profileLoaded;
+}
+
+function buildTabSkeletonHtml(tabKey) {
+  if (tabKey === 'RESUMEN') {
+    return `
+      <div class="skel-wrap" role="status" aria-label="Cargando datos...">
+        <div class="skel-head">
+          <div class="skel-line" style="width:42%;height:26px"></div>
+          <div class="skel-line" style="width:62%;height:14px"></div>
+        </div>
+        <div class="skel-card skel-hero">
+          <div class="skel-line" style="width:48%;height:13px"></div>
+          <div class="skel-line" style="width:55%;height:40px"></div>
+          <div class="skel-line" style="width:68%;height:13px"></div>
+        </div>
+        <div class="skel-grid-2">
+          <div class="skel-card">
+            <div class="skel-line" style="width:44%;height:14px"></div>
+            <div class="skel-line" style="width:58%;height:28px"></div>
+            <div class="skel-line" style="width:65%;height:12px"></div>
+          </div>
+          <div class="skel-card">
+            <div class="skel-line" style="width:44%;height:14px"></div>
+            <div class="skel-line" style="width:58%;height:28px"></div>
+            <div class="skel-line" style="width:65%;height:12px"></div>
+          </div>
+        </div>
+        <div class="skel-card">
+          <div class="skel-line" style="width:46%;height:16px"></div>
+          <div class="skel-line" style="width:100%;height:120px;border-radius:14px"></div>
+        </div>
+      </div>
+    `;
+  }
+  return `
+    <div class="skel-wrap" role="status" aria-label="Cargando datos...">
+      <div class="skel-card">
+        <div class="skel-line" style="width:45%;height:18px"></div>
+        <div class="skel-line" style="width:72%;height:13px"></div>
+        <div class="skel-line" style="width:100%;height:44px;border-radius:12px"></div>
+        <div class="skel-line" style="width:100%;height:44px;border-radius:12px"></div>
+      </div>
+      <div class="skel-card">
+        <div class="skel-line" style="width:38%;height:16px"></div>
+        <div class="skel-line" style="width:100%;height:84px;border-radius:12px"></div>
+      </div>
+    </div>
+  `;
+}
+
 function renderActiveTab() {
+  const sectionIds = {
+    RESUMEN: 'tab-resumen',
+    SUELDO: 'tab-sueldo',
+    PRESUPUESTO: 'tab-presupuesto',
+    AHORROS: 'tab-ahorros',
+    DEUDAS: 'tab-deudas',
+    NOMINAS: 'tab-nominas',
+    SIMULADOR: 'tab-simulador',
+    CALENDARIO: 'tab-calendario'
+  };
+  const activeEl = document.getElementById(sectionIds[uiPrefs.activeTab] || 'tab-resumen');
+
+  if (shouldShowInitialSkeleton() && activeEl) {
+    lastRenderedWasSkeleton = true;
+    renderSummaryStrip();
+    activeEl.innerHTML = buildTabSkeletonHtml(uiPrefs.activeTab);
+    if (!skeletonSafetyTimer) {
+      skeletonSafetyTimer = setTimeout(() => {
+        skeletonSafetyTimer = null;
+        if (!skeletonTimedOut) {
+          skeletonTimedOut = true;
+          renderActiveTab();
+        }
+      }, 3500);
+    }
+    return;
+  }
+
+  if (skeletonSafetyTimer && (!cloudState || cloudState.profileLoaded || cloudState.status !== 'syncing')) {
+    clearTimeout(skeletonSafetyTimer);
+    skeletonSafetyTimer = null;
+  }
+
   renderSummaryStrip();
   if (uiPrefs.activeTab === 'RESUMEN') renderResumenTab();
   else if (uiPrefs.activeTab === 'SUELDO') renderSalaryTab();
@@ -178,6 +357,16 @@ function renderActiveTab() {
   else if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
   else if (uiPrefs.activeTab === 'CALENDARIO') renderCalendarTab();
   else renderPayslipsTab();
+
+  if (lastRenderedWasSkeleton && activeEl && !(typeof prefersReducedMotion === 'function' && prefersReducedMotion())) {
+    lastRenderedWasSkeleton = false;
+    activeEl.classList.remove('tab-enter');
+    void activeEl.offsetWidth;
+    activeEl.classList.add('tab-enter');
+  } else {
+    lastRenderedWasSkeleton = false;
+  }
+  refreshNavBadges();
 }
 
 // =========================================================

@@ -72,6 +72,27 @@ function getWorkedAndHolidayTagIds(tags = calendarState.tags || []) {
   return { workedIds, holidayIds };
 }
 
+function computeCalendarDayHeatmapLevel(dayObj, dayTags, dow) {
+  if (!dayObj || !Array.isArray(dayTags) || dayTags.length === 0) return 0;
+  let score = 0;
+  let hasWorked = false;
+  dayTags.forEach(t => {
+    if (!t) return;
+    const n = String(t.name || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (t.id === 'tag_worked' || n === 'trabajado' || n === 'trabajada' || n === 'trabajados' || n === 'trabajo') hasWorked = true;
+    if (n.includes('nocturn') || n.includes('noche')) score += 2;
+    else if (t.id === 'tag_holiday' || n.includes('festiv')) score += 2;
+    else if (n.includes('doming')) score += 1;
+    else if (t.id === 'tag_overtime' || n.includes('extra') || n.includes('plus') || n.includes('complement')) score += 1;
+  });
+  // Sunday in Monday-first calendar (dow === 6) adds complement intensity when worked/tagged
+  if (dow === 6 && (hasWorked || score > 0)) score += 1;
+  if (score <= 0) return 0;
+  if (score === 1) return 1;
+  if (score === 2) return 2;
+  return 3;
+}
+
 function getMonthPresetBounds(year, monthIdx) {
   const lastDay = new Date(year, monthIdx + 1, 0).getDate();
   return {
@@ -792,6 +813,8 @@ function renderCalendarTab() {
     const isToday = iso === todayIso;
     const dow = (startOffset + dayNum - 1) % 7;
     const isWeekend = dow >= 5;
+    const heatLevel = computeCalendarDayHeatmapLevel(dayObj, dayTags, dow);
+    const heatClass = heatLevel > 0 ? `cal-heat-${heatLevel}` : '';
     const isSelected = isMultiMode && selectedSet.has(iso);
     const inActiveRange = stats.tagRange.active && isIsoInRange(iso, stats.tagRange);
     const isDimmedByTag = Boolean(calendarUiState.filterTagId && (!dayObj || !dayObj.tagIds?.includes(calendarUiState.filterTagId)));
@@ -807,11 +830,12 @@ function renderCalendarTab() {
 
     const titleParts = [formatSpanishLongDate(iso)];
     if (dayTags.length) titleParts.push(dayTags.map(t => t.name).join(', '));
+    if (heatLevel > 0) titleParts.push(`Intensidad: ${['', 'baja', 'media', 'alta'][heatLevel]}`);
     if (dayObj?.note) titleParts.push(dayObj.note);
 
     cellsHtml.push(`
       <button type="button"
-        class="cal-day-cell ${isToday ? 'is-today' : ''} ${isWeekend ? 'is-weekend' : ''} ${isMarked ? 'is-marked' : ''} ${inActiveRange ? 'is-in-range' : ''} ${isSelected ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}"
+        class="cal-day-cell ${isToday ? 'is-today' : ''} ${isWeekend ? 'is-weekend' : ''} ${isMarked ? 'is-marked' : ''} ${heatClass} ${inActiveRange ? 'is-in-range' : ''} ${isSelected ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}"
         data-cal-date="${iso}"
         ${primaryColor ? `style="--day-color:${esc(primaryColor)}"` : ''}
         aria-pressed="${isMultiMode ? (isSelected ? 'true' : 'false') : 'false'}"
@@ -903,6 +927,13 @@ function renderCalendarTab() {
         </div>
         <div class="cal-days-grid">
           ${cellsHtml.join('')}
+        </div>
+        <div class="cal-heatmap-legend" aria-label="Leyenda del mapa de calor de complementos">
+          <span class="cal-heat-legend-label">Complementos:</span>
+          <span class="cal-heat-legend-item"><i class="cal-heat-swatch is-0"></i>Neutro</span>
+          <span class="cal-heat-legend-item"><i class="cal-heat-swatch is-1"></i>Bajo</span>
+          <span class="cal-heat-legend-item"><i class="cal-heat-swatch is-2"></i>Medio</span>
+          <span class="cal-heat-legend-item"><i class="cal-heat-swatch is-3"></i>Alto</span>
         </div>
 
         ${isMultiMode ? `

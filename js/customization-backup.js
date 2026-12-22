@@ -38,6 +38,25 @@ function openCustomizationSheet() {
           </div>
         </div>
 
+        <!-- DENSITY & FONT SCALE -->
+        <div class="field-group">
+          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Densidad</div>
+          <div class="pill-row">
+            ${[['COMFORTABLE', 'Cómoda'], ['COMPACT', 'Compacta']].map(([k, lbl]) => `
+              <button type="button" class="choice-pill ${(customization.densityMode || 'COMFORTABLE') === k ? 'selected' : ''}" data-density-mode="${k}">${lbl}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Tamaño de texto</div>
+          <div class="pill-row">
+            ${[['SM', 'Pequeño'], ['MD', 'Normal'], ['LG', 'Grande']].map(([k, lbl]) => `
+              <button type="button" class="choice-pill ${(customization.fontScale || 'MD') === k ? 'selected' : ''}" data-font-scale="${k}">${lbl}</button>
+            `).join('')}
+          </div>
+        </div>
+
         <!-- ACCENT COLOR PICKER (8 SINGLE-ACCENT PRESETS) -->
         <div class="field-group">
           <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Color de acento</div>
@@ -175,6 +194,7 @@ function openCustomizationSheet() {
               ${hasCustomIcon ? `<button class="btn" id="btn-clear-icon" style="color:var(--rose)">Quitar</button>` : ''}
             </div>
           ` : ''}
+          <div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px;line-height:1.4">El icono de la pestaña, la barra del navegador y la pantalla de carga siguen tu color de acento automáticamente. En móvil, el icono ya instalado puede mantenerse fijo si el sistema no permite cambiarlo.</div>
         </div>
 
         <button class="btn btn-ghost btn-block" id="btn-reset-customization" style="color:var(--rose)">Restablecer apariencia original</button>
@@ -309,6 +329,16 @@ function openCustomizationSheet() {
     if (customSheetTab === 'APPEARANCE') {
       document.querySelectorAll('[data-theme-mode]').forEach(b => b.onclick = () => {
         customization.themeMode = b.dataset.themeMode;
+        saveCustomization(); applyCustomizationStyles(); drawSheet();
+      });
+
+      document.querySelectorAll('[data-density-mode]').forEach(b => b.onclick = () => {
+        customization.densityMode = b.dataset.densityMode;
+        saveCustomization(); applyCustomizationStyles(); drawSheet();
+      });
+
+      document.querySelectorAll('[data-font-scale]').forEach(b => b.onclick = () => {
+        customization.fontScale = b.dataset.fontScale;
         saveCustomization(); applyCustomizationStyles(); drawSheet();
       });
 

@@ -241,6 +241,49 @@ function computeHomeSummaryData() {
   };
 }
 
+function buildHomeProgressRingSvg(usedPct, free, hasIncome) {
+  const size = 116;
+  const stroke = 10;
+  const r = (size - stroke) / 2;
+  const cx = size / 2;
+  const cy = size / 2;
+  const circ = 2 * Math.PI * r;
+  const safePct = hasIncome ? clamp(Number(usedPct) || 0, 0, 100) : 0;
+  const dash = (safePct / 100) * circ;
+  const gap = Math.max(0, circ - dash);
+  const isOver = hasIncome && free < -0.005;
+  const ringTone = !hasIncome ? 'is-empty' : (isOver ? 'is-danger' : 'is-positive');
+  const ringStroke = !hasIncome ? 'var(--border-strong)' : (isOver ? 'url(#homeRingGradDanger)' : 'url(#homeRingGradOk)');
+  const pctText = hasIncome ? `${formatPercent(clamp(usedPct, 0, 999))}%` : '—';
+
+  return `
+    <div class="home-ring-wrap ${ringTone}" aria-label="${hasIncome ? `${esc(pctText)} del ingreso asignado` : 'Sin ingreso cargado'}">
+      <svg class="home-ring-svg" viewBox="0 0 ${size} ${size}" role="img" aria-hidden="true">
+        <defs>
+          <linearGradient id="homeRingGradOk" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="var(--secondary)" stop-opacity="0.78" />
+            <stop offset="100%" stop-color="var(--secondary)" />
+          </linearGradient>
+          <linearGradient id="homeRingGradDanger" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="var(--rose)" stop-opacity="0.78" />
+            <stop offset="100%" stop-color="var(--rose)" />
+          </linearGradient>
+        </defs>
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--bg-subtle)" stroke-width="${stroke}" />
+        <circle class="home-ring-progress" cx="${cx}" cy="${cy}" r="${r}" fill="none"
+          stroke="${ringStroke}" stroke-width="${stroke}" stroke-linecap="round"
+          stroke-dasharray="${dash.toFixed(2)} ${gap.toFixed(2)}"
+          transform="rotate(-90 ${cx} ${cy})"
+          style="--ring-circ:${circ.toFixed(2)};--ring-dash:${dash.toFixed(2)}" />
+      </svg>
+      <div class="home-ring-center">
+        <span class="home-ring-pct tabular">${esc(pctText)}</span>
+        <span class="home-ring-free tabular">${esc(formatSignedEuro(free))}</span>
+      </div>
+    </div>
+  `;
+}
+
 function buildHomeDonutChartSvg(slices, total) {
   const size = 180;
   const stroke = 26;
@@ -249,24 +292,45 @@ function buildHomeDonutChartSvg(slices, total) {
   const cy = size / 2;
   const circ = 2 * Math.PI * r;
 
+  const grads = slices.map((s, idx) => `
+    <linearGradient id="homeDonutGrad${idx}" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="${s.color}" stop-opacity="1" />
+      <stop offset="100%" stop-color="${s.color}" stop-opacity="0.72" />
+    </linearGradient>
+  `).join('');
+
   let offset = 0;
-  const segments = slices.map(s => {
+  const segments = slices.map((s, idx) => {
     const frac = total > 0 ? s.amount / total : 0;
     const dash = Math.max(0, frac * circ);
     const gap = Math.max(0, circ - dash);
-    const seg = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${s.color}" stroke-width="${stroke}" stroke-dasharray="${dash.toFixed(2)} ${gap.toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 ${cx} ${cy})" />`;
+    const tipPct = `${formatPercent(s.pct)}%`;
+    const seg = `<circle class="home-donut-seg" cx="${cx}" cy="${cy}" r="${r}" fill="none"
+      stroke="url(#homeDonutGrad${idx})" stroke-width="${stroke}"
+      stroke-dasharray="${dash.toFixed(2)} ${gap.toFixed(2)}"
+      stroke-dashoffset="${(-offset).toFixed(2)}"
+      transform="rotate(-90 ${cx} ${cy})"
+      tabindex="0" role="button"
+      data-donut-idx="${idx}"
+      data-tip-title="${esc(s.name)}"
+      data-tip-val="${esc(formatEuro(s.amount))}"
+      data-tip-pct="${esc(tipPct)}"
+      aria-label="${esc(s.name)}: ${esc(formatEuro(s.amount))} (${esc(tipPct)})"
+      style="--seg-delay:${idx * 55}ms" />`;
     offset += dash;
     return seg;
   }).join('');
 
   return `
     <div class="home-donut-wrap">
-      <svg class="home-donut-svg" viewBox="0 0 ${size} ${size}" role="img" aria-label="Reparto del presupuesto por categoría">
+      <svg class="home-donut-svg" viewBox="0 0 ${size} ${size}" role="group" aria-label="Reparto del presupuesto por categoría">
+        <defs>${grads}</defs>
         <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--bg-subtle)" stroke-width="${stroke}" />
         ${segments}
         <text x="${cx}" y="${cy - 6}" text-anchor="middle" class="home-donut-kicker">PRESUPUESTO</text>
         <text x="${cx}" y="${cy + 14}" text-anchor="middle" class="home-donut-total tabular">${esc(formatEuro(total))}</text>
       </svg>
+      <div class="home-chart-tip hidden" id="home-donut-tip" role="status" aria-live="polite"></div>
     </div>
   `;
 }
@@ -312,11 +376,20 @@ function buildHomeSixMonthBarsSvg(series) {
     const budX = center + 2;
     const labelColor = d.isFocus ? 'var(--text-main)' : 'var(--text-muted)';
     const labelWeight = d.isFocus ? '700' : '500';
+    const pctNum = d.income > 0 ? round2((d.budget / d.income) * 100) : 0;
+    const pctText = d.income > 0 ? `${formatPercent(pctNum)}%` : '—';
     return `
-      <g>
+      <g class="home-bar-group" tabindex="0" role="button"
+        data-bar-idx="${i}"
+        data-tip-title="${esc(d.fullLabel)}"
+        data-tip-inc="${esc(formatEuro(d.income))}"
+        data-tip-bud="${esc(formatEuro(d.budget))}"
+        data-tip-pct="${esc(pctText)}"
+        aria-label="${esc(d.fullLabel)}: Ingresos ${esc(formatEuro(d.income))}, Presupuesto ${esc(formatEuro(d.budget))} (${esc(pctText)})">
+        <rect class="home-bar-hit" x="${(padLeft + slotW * i).toFixed(1)}" y="${padTop}" width="${slotW.toFixed(1)}" height="${chartH + padBottom}" fill="transparent" />
         <title>${esc(d.fullLabel)}: Ingresos ${esc(formatEuro(d.income))} · Presupuesto ${esc(formatEuro(d.budget))}</title>
-        <rect x="${incX.toFixed(1)}" y="${incY.toFixed(1)}" width="${barW.toFixed(1)}" height="${incH.toFixed(1)}" rx="3" fill="var(--secondary)" />
-        <rect x="${budX.toFixed(1)}" y="${budY.toFixed(1)}" width="${barW.toFixed(1)}" height="${budH.toFixed(1)}" rx="3" fill="var(--primary)" />
+        <rect class="home-bar-rect" style="--bar-delay:${i * 45}ms" x="${incX.toFixed(1)}" y="${incY.toFixed(1)}" width="${barW.toFixed(1)}" height="${incH.toFixed(1)}" rx="4" fill="url(#homeBarGradInc)" />
+        <rect class="home-bar-rect" style="--bar-delay:${i * 45 + 30}ms" x="${budX.toFixed(1)}" y="${budY.toFixed(1)}" width="${barW.toFixed(1)}" height="${budH.toFixed(1)}" rx="4" fill="url(#homeBarGradBud)" />
         <text x="${center.toFixed(1)}" y="${height - 12}" text-anchor="middle" class="home-bar-label" fill="${labelColor}" font-weight="${labelWeight}">${esc(d.label)}</text>
       </g>
     `;
@@ -324,7 +397,18 @@ function buildHomeSixMonthBarsSvg(series) {
 
   return `
     <div class="home-bar-wrap">
-      <svg class="home-bar-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Comparativa de ingresos y presupuesto de los últimos 6 meses">
+      <div class="home-chart-tip hidden" id="home-bar-tip" role="status" aria-live="polite"></div>
+      <svg class="home-bar-svg" viewBox="0 0 ${width} ${height}" role="group" aria-label="Comparativa de ingresos y presupuesto de los últimos 6 meses">
+        <defs>
+          <linearGradient id="homeBarGradInc" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--secondary)" stop-opacity="1" />
+            <stop offset="100%" stop-color="var(--secondary)" stop-opacity="0.62" />
+          </linearGradient>
+          <linearGradient id="homeBarGradBud" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--primary)" stop-opacity="1" />
+            <stop offset="100%" stop-color="var(--primary)" stop-opacity="0.62" />
+          </linearGradient>
+        </defs>
         ${gridSvg}
         ${barsSvg}
       </svg>
@@ -375,19 +459,19 @@ function renderResumenTab() {
           <span class="home-hero-kicker">Libre después del presupuesto</span>
           <span class="home-hero-link">Ver presupuesto ${HOME_ICONS.chevron}</span>
         </div>
-        <div class="home-hero-value tabular ${data.free > 0.005 ? 'is-positive' : (isFreePositive ? '' : 'is-danger')}" data-countup="${data.free}" data-countup-signed="1">${formatSignedEuro(data.free)}</div>
-        <div class="home-hero-meta">
-          ${!hasIncome && !hasBudget
-            ? 'Carga tu sueldo y tu presupuesto planeado para ver cuánto te queda libre.'
-            : (isFreePositive
-              ? `${esc(pctLabel)} asignado en ${esc(data.monthLabel)}`
-              : `Tu presupuesto supera tus ingresos en ${formatEuro(Math.abs(data.free))}`)}
-        </div>
-        ${hasIncome ? `
-          <div class="home-hero-bar-track" aria-hidden="true">
-            <div class="home-hero-bar-fill ${isFreePositive ? '' : 'is-alert'}" style="width:${Math.min(100, Math.max(0, data.usedPct)).toFixed(1)}%"></div>
+        <div class="home-hero-main-row">
+          <div class="home-hero-left">
+            <div class="home-hero-value tabular ${data.free > 0.005 ? 'is-positive' : (isFreePositive ? '' : 'is-danger')}" data-countup="${data.free}" data-countup-signed="1">${formatSignedEuro(data.free)}</div>
+            <div class="home-hero-meta">
+              ${!hasIncome && !hasBudget
+                ? 'Carga tu sueldo y tu presupuesto planeado para ver cuánto te queda libre.'
+                : (isFreePositive
+                  ? `${esc(pctLabel)} asignado en ${esc(data.monthLabel)}`
+                  : `Tu presupuesto supera tus ingresos en ${formatEuro(Math.abs(data.free))}`)}
+            </div>
           </div>
-        ` : ''}
+          ${buildHomeProgressRingSvg(data.usedPct, data.free, hasIncome)}
+        </div>
       </button>
 
       <!-- TWO PRIMARY KPI CARDS -->
@@ -425,13 +509,13 @@ function renderResumenTab() {
             <div class="home-donut-layout">
               ${buildHomeDonutChartSvg(data.slices, data.donutTotal)}
               <div class="home-legend">
-                ${data.slices.map(s => `
-                  <div class="home-legend-row">
+                ${data.slices.map((s, idx) => `
+                  <button type="button" class="home-legend-row" data-donut-legend-idx="${idx}">
                     <span class="home-legend-dot" style="background:${s.color}" aria-hidden="true"></span>
                     <span class="home-legend-name">${esc(s.name)}</span>
                     <span class="home-legend-pct tabular">${formatPercent(s.pct)}%</span>
                     <span class="home-legend-amt tabular">${formatEuro(s.amount)}</span>
-                  </div>
+                  </button>
                 `).join('')}
               </div>
             </div>
@@ -576,6 +660,66 @@ function renderResumenTab() {
       const target = btn.dataset.homeJump;
       if (target) switchTab(target);
     };
+  });
+
+  // Interactive donut chart tooltips
+  const donutTip = document.getElementById('home-donut-tip');
+  let activeDonutIdx = -1;
+  const selectDonutIdx = idx => {
+    const segs = container.querySelectorAll('.home-donut-seg');
+    const rows = container.querySelectorAll('[data-donut-legend-idx]');
+    if (idx < 0 || idx === activeDonutIdx) {
+      activeDonutIdx = -1;
+      segs.forEach(s => s.classList.remove('is-active', 'is-muted'));
+      rows.forEach(r => r.classList.remove('is-active'));
+      if (donutTip) donutTip.classList.add('hidden');
+      return;
+    }
+    const seg = container.querySelector(`.home-donut-seg[data-donut-idx="${idx}"]`);
+    if (!seg || !donutTip) return;
+    activeDonutIdx = idx;
+    segs.forEach(s => {
+      const match = Number(s.dataset.donutIdx) === idx;
+      s.classList.toggle('is-active', match);
+      s.classList.toggle('is-muted', !match);
+    });
+    rows.forEach(r => r.classList.toggle('is-active', Number(r.dataset.donutLegendIdx) === idx));
+    donutTip.innerHTML = `<strong>${esc(seg.dataset.tipTitle)}</strong><span class="tabular">${esc(seg.dataset.tipVal)}</span><span class="home-chart-tip-pct tabular">${esc(seg.dataset.tipPct)}</span>`;
+    donutTip.classList.remove('hidden');
+  };
+  container.querySelectorAll('.home-donut-seg').forEach(seg => {
+    seg.addEventListener('click', e => { e.stopPropagation(); selectDonutIdx(Number(seg.dataset.donutIdx)); });
+    seg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectDonutIdx(Number(seg.dataset.donutIdx)); } });
+  });
+  container.querySelectorAll('[data-donut-legend-idx]').forEach(row => {
+    row.addEventListener('click', () => selectDonutIdx(Number(row.dataset.donutLegendIdx)));
+  });
+
+  // Interactive 6-month bar chart tooltips
+  const barTip = document.getElementById('home-bar-tip');
+  let activeBarIdx = -1;
+  const selectBarIdx = idx => {
+    const groups = container.querySelectorAll('.home-bar-group');
+    if (idx < 0 || idx === activeBarIdx) {
+      activeBarIdx = -1;
+      groups.forEach(g => g.classList.remove('is-active', 'is-muted'));
+      if (barTip) barTip.classList.add('hidden');
+      return;
+    }
+    const grp = container.querySelector(`.home-bar-group[data-bar-idx="${idx}"]`);
+    if (!grp || !barTip) return;
+    activeBarIdx = idx;
+    groups.forEach(g => {
+      const match = Number(g.dataset.barIdx) === idx;
+      g.classList.toggle('is-active', match);
+      g.classList.toggle('is-muted', !match);
+    });
+    barTip.innerHTML = `<strong>${esc(grp.dataset.tipTitle)}</strong><span class="tabular is-inc">Ing: ${esc(grp.dataset.tipInc)}</span><span class="tabular is-bud">Pres: ${esc(grp.dataset.tipBud)}</span><span class="home-chart-tip-pct tabular">${esc(grp.dataset.tipPct)}</span>`;
+    barTip.classList.remove('hidden');
+  };
+  container.querySelectorAll('.home-bar-group').forEach(grp => {
+    grp.addEventListener('click', e => { e.stopPropagation(); selectBarIdx(Number(grp.dataset.barIdx)); });
+    grp.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectBarIdx(Number(grp.dataset.barIdx)); } });
   });
 
   animateHomeCountUp(container);

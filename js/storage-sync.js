@@ -625,7 +625,9 @@ function sanitizeCloudCustomization(raw) {
     vectorIcon: VECTOR_ICONS[src.vectorIcon] ? src.vectorIcon : def.vectorIcon,
     iconShape: ['ROUNDED', 'CIRCLE', 'SQUARE'].includes(src.iconShape) ? src.iconShape : def.iconShape,
     customIconDataUrl: (typeof src.customIconDataUrl === 'string' && src.customIconDataUrl.length > 0 && src.customIconDataUrl.length <= 175000) ? src.customIconDataUrl : null,
-    customIconSourceUrl: String(src.customIconSourceUrl || '').slice(0, 1024)
+    customIconSourceUrl: String(src.customIconSourceUrl || '').slice(0, 1024),
+    densityMode: ['COMFORTABLE', 'COMPACT'].includes(src.densityMode) ? src.densityMode : def.densityMode,
+    fontScale: ['SM', 'MD', 'LG'].includes(src.fontScale) ? src.fontScale : def.fontScale
   };
   CLOUD_CUSTOMIZATION_COLOR_KEYS.forEach(k => {
     out[k] = parseHexColor(src[k]) || null;
@@ -1465,6 +1467,7 @@ function renderAuthAndSyncUI() {
       </div>
     `;
   }
+  if (typeof refreshNavBadges === 'function') refreshNavBadges();
 }
 
 async function saveUserHouseholdCode(newCode, sharedSections = null) {
@@ -3037,6 +3040,7 @@ function attachCloudListeners(user) {
       cloudState.activeScope = nextScope;
       cloudState.status = 'syncing';
       renderAuthAndSyncUI();
+      if (typeof renderActiveTab === 'function') renderActiveTab();
       attachDataListeners(user, nextCode, transitionMode, nextShared);
     }
   }, err => {
@@ -3047,6 +3051,7 @@ function attachCloudListeners(user) {
       cloudState.sharedSections = defaultSharedSections();
       cloudState.activeScope = `users:${userId}`;
       renderAuthAndSyncUI();
+      if (typeof renderActiveTab === 'function') renderActiveTab();
       attachDataListeners(user, '', 'initial', defaultSharedSections());
     }
   });

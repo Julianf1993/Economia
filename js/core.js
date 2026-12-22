@@ -443,7 +443,9 @@ function defaultCustomization() {
     iconShape: 'ROUNDED',
     customIconDataUrl: null,
     customIconSourceUrl: '',
-    geminiApiKey: ''
+    geminiApiKey: '',
+    densityMode: 'COMFORTABLE',
+    fontScale: 'MD'
   };
 }
 
