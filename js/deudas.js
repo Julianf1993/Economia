@@ -113,6 +113,7 @@ function computeDebtStats(debt) {
   const isPaid = d.remainingAmount <= 0.005;
   let stepsLeft = 0;
   let payoffLabel = '';
+  let finishMonthKey = '';
   let activeSubsCount = 0;
 
   if (hasSubs) {
@@ -127,6 +128,7 @@ function computeDebtStats(debt) {
         stepsLeft = maxMonthly;
         const today = new Date();
         const t = new Date(today.getFullYear(), today.getMonth() + maxMonthly, 1);
+        finishMonthKey = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`;
         const monthName = MONTH_SUGGESTIONS[t.getMonth()] || '';
         payoffLabel = `${activeSubsCount}/${d.subDebts.length} activas · última aprox. ${monthName} ${t.getFullYear()}`;
       } else {
@@ -141,6 +143,7 @@ function computeDebtStats(debt) {
       if (d.frequency === 'monthly') {
         const today = new Date();
         const t = new Date(today.getFullYear(), today.getMonth() + stepsLeft, 1);
+        finishMonthKey = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`;
         const monthName = MONTH_SUGGESTIONS[t.getMonth()] || '';
         payoffLabel = `${stepsLeft} ${stepsLeft === 1 ? 'cuota' : 'cuotas'} · aprox. ${monthName} ${t.getFullYear()}`;
       } else {
@@ -150,7 +153,7 @@ function computeDebtStats(debt) {
       payoffLabel = 'Define una reducción para estimar el plazo';
     }
   }
-  return { paid, pct, isPaid, stepsLeft, payoffLabel, hasSubs, activeSubsCount };
+  return { paid, pct, isPaid, stepsLeft, payoffLabel, finishMonthKey, hasSubs, activeSubsCount };
 }
 
 function getSubDebtFinishRank(sub) {
@@ -1596,7 +1599,7 @@ function renderDebtsTab() {
             ${!hasSubs ? `
               <div class="debt-card-eta-row tabular" style="margin-top:-0.35rem">
                 <span class="debt-meta-inline">${d.frequency === 'monthly' ? `Auto día ${d.payDay}${appliedThisMonth ? ' · aplicado' : ''}` : 'Manual'}</span>
-                ${d.lastAppliedMonth ? `<span>Últ. cuota: ${esc(formatMonthKeyEs(d.lastAppliedMonth))}</span>` : ''}
+                ${d.frequency === 'monthly' && st.finishMonthKey ? `<span>Últ. cuota: ${esc(formatMonthKeyEs(st.finishMonthKey))}</span>` : ''}
               </div>
             ` : ''}
             ${hasSubs ? `

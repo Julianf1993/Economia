@@ -613,14 +613,16 @@ function applyPrivacyModeUi() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  const authHint = (() => { try { return localStorage.getItem(KEYS.AUTH_HINT); } catch (_) { return null; } })();
+  // Resolve the guest scope before preferences are loaded so guest appearance settings persist.
+  guestSessionActive = authHint === 'guest';
+
   loadPreferencesFromStorage();
   loadGuestSessionData();
   applyCustomizationStyles();
   applyPrivacyModeUi();
   applyTabVisibility();
   updateUndoButton();
-
-  const authHint = (() => { try { return localStorage.getItem(KEYS.AUTH_HINT); } catch (_) { return null; } })();
   if (authHint === 'guest') {
     guestSessionActive = true;
     loadGuestSessionData();
@@ -684,11 +686,28 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const modalRoot = document.getElementById('modal-root');
+  let lastModalCloseTouch = null;
+  document.addEventListener('click', e => {
+    if (!lastModalCloseTouch) return;
+    const previousTouch = lastModalCloseTouch;
+    lastModalCloseTouch = null;
+    const elapsed = Date.now() - previousTouch.time;
+    const distance = Math.hypot((Number(e.clientX) || 0) - previousTouch.x, (Number(e.clientY) || 0) - previousTouch.y);
+    if (elapsed < 800 && distance < 60) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+    }
+  }, true);
   if (modalRoot) {
     const handleModalCloseAction = e => {
       const closeBtn = e.target.closest('#sheet-close');
       const backdrop = e.target.closest('.modal-backdrop');
       if (closeBtn || (backdrop && e.target === backdrop)) {
+        if (e.type === 'touchend' && e.changedTouches && e.changedTouches.length) {
+          const touch = e.changedTouches[0];
+          lastModalCloseTouch = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+        }
         e.preventDefault();
         e.stopPropagation();
         if (typeof closeModal === 'function') closeModal();
