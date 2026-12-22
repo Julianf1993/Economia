@@ -571,6 +571,7 @@ function bindCardGestureSuite(opts) {
     enableLongPress = true,
     holdMs = 360,
     enableReorder = false,
+    dragHandleSelector = null,
     onSwipeEdit = null,
     onSwipeDelete = null,
     onHoldPreviewStart = null,
@@ -673,7 +674,18 @@ function bindCardGestureSuite(opts) {
     startY = y;
     lastX = x;
     lastY = y;
-    mode = 'pending';
+    const startsOnDragHandle = Boolean(enableReorder && dragHandleSelector && target && target.closest && target.closest(dragHandleSelector));
+    mode = startsOnDragHandle ? 'holding' : 'pending';
+
+    if (startsOnDragHandle) {
+      clearTimeout(holdTimer);
+      holdTimer = null;
+      suppressClickUntil = Date.now() + 700;
+      hostRow.classList.add('is-drag-lifting');
+      if (typeof onHoldPreviewStart === 'function') onHoldPreviewStart();
+      else if (listContainerEl) listContainerEl.classList.add('is-dragging-list');
+      return;
+    }
 
     if (enableLongPress) {
       clearTimeout(holdTimer);
