@@ -147,5 +147,6 @@
     renderSettingsControl();
   });
   // Settings sheet redraws replace the host node; repopulate whenever it appears.
-  new MutationObserver(()=>{if(document.getElementById('app-lock-settings'))renderSettingsControl();}).observe(document.documentElement,{childList:true,subtree:true});
+  let lastSettingsHost=null;
+  new MutationObserver(()=>{const host=document.getElementById('app-lock-settings');if(host&&host!==lastSettingsHost){lastSettingsHost=host;renderSettingsControl();}else if(!host)lastSettingsHost=null;}).observe(document.documentElement,{childList:true,subtree:true});
 })();
