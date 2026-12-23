@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const KEY = 'finanzas_local_app_lock_v1';
-  const state = { cfg: null, locked: false, hiddenAt: 0, busy: false, attempts: 0, until: 0, autoAttempted: false, gestureAttempted: false };
+  const state = { cfg: null, locked: false, hiddenAt: 0, busy: false, attempts: 0, until: 0, autoAttempted: false, gestureAttempted: false, appReady: false, pendingUnlock: false, fadeTimer: null };
   const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   const unb64 = s => Uint8Array.from(atob(String(s).replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
   const random = n => { const a=new Uint8Array(n); crypto.getRandomValues(a); return a; };
@@ -86,7 +86,8 @@
     const wasLocked=state.locked;
     state.locked=true;
     document.body.classList.add('app-lock-active');
-    el.classList.remove('hidden');
+    if (state.fadeTimer) { clearTimeout(state.fadeTimer); state.fadeTimer = null; }
+    el.classList.remove('hidden', 'is-leaving');
     message('Verificá tu identidad para continuar.');
     if(!wasLocked) { state.autoAttempted=false; state.gestureAttempted=false; }
     // Script-initiated WebAuthn may be rejected without transient user activation.
@@ -95,7 +96,31 @@
       requestAnimationFrame(()=>{ if(state.locked) unlockBio(true, 'automatic-load-or-resume'); });
     }
   }
-  function hide() { state.locked=false; document.body.classList.remove('app-lock-active'); document.getElementById('app-lock-screen')?.classList.add('hidden'); }
+  function completeUnlockTransition() {
+    if (!state.pendingUnlock || !state.appReady || !state.locked) return;
+    const el = document.getElementById('app-lock-screen');
+    if (!el) { state.pendingUnlock = false; state.locked = false; document.body.classList.remove('app-lock-active'); return; }
+    state.pendingUnlock = false;
+    state.locked = false;
+    // Reveal the fully rendered app underneath, then fade the still-opaque cover away.
+    document.body.classList.remove('app-lock-active');
+    el.classList.add('is-leaving');
+    if (state.fadeTimer) clearTimeout(state.fadeTimer);
+    state.fadeTimer = setTimeout(() => {
+      state.fadeTimer = null;
+      if (!state.locked) el.classList.add('hidden');
+      el.classList.remove('is-leaving');
+    }, 220);
+  }
+  function hide() {
+    if (!state.locked) return;
+    state.pendingUnlock = true;
+    completeUnlockTransition();
+  }
+  function markAppReady() {
+    state.appReady = true;
+    completeUnlockTransition();
+  }
   function lockNow() { if(state.cfg?.enabled) show(); }
   function persistThrottle() { if(!state.cfg)return; state.cfg.pinAttempts=state.attempts; state.cfg.pinBlockedUntil=state.until; try{localStorage.setItem(KEY,JSON.stringify(state.cfg));}catch(_){} }
   function clearLockConfig() { try{localStorage.removeItem(KEY);}catch(_){} state.cfg=null; state.attempts=0; state.until=0; hide(); }
@@ -153,7 +178,7 @@
     host.querySelector('#app-lock-disable')?.addEventListener('click',disableFromSettings);
     host.querySelectorAll('[data-lock-time]').forEach(b=>b.onclick=()=>{state.cfg.timeoutSec=Number(b.dataset.lockTime);write(state.cfg);renderSettingsControl();});
   }
-  window.AppLocalLock={lock:lockNow,isLocked:()=>state.locked,onGoogleAuthenticated};
+  window.AppLocalLock={lock:lockNow,isLocked:()=>state.locked,onGoogleAuthenticated,appReady:markAppReady};
   document.addEventListener('DOMContentLoaded',()=>{
     state.cfg=read();
     if(state.cfg){
