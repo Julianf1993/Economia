@@ -9,9 +9,16 @@ function renderPayslipsTab() {
   const highestNetPayslipIndex = payslips.reduce((bestIdx, item, idx, list) =>
     payslipDisplayAmount(item) > payslipDisplayAmount(list[bestIdx]) ? idx : bestIdx, 0);
   const payslipMaxAmount = Math.max(0, ...payslips.map(payslipDisplayAmount));
+  const recentPayslipAmounts = payslips.slice(0, 3).map(payslipDisplayAmount).filter(value => value > 0.005);
+  const recentPayslipAverage = recentPayslipAmounts.length
+    ? recentPayslipAmounts.reduce((sum, value) => sum + value, 0) / recentPayslipAmounts.length
+    : 0;
   const payslipBarsHtml = payslips.length ? `
     <div class="payslip-bars-card flat-section" aria-label="Comparación visual de importes netos por nómina">
-      <div class="payslip-bars-title">Importe por nómina</div>
+      <div class="payslip-bars-heading">
+        <div class="payslip-bars-title">Importe por nómina</div>
+        <div class="payslip-average-badge"><span>Promedio · últimas ${recentPayslipAmounts.length} nóminas</span><strong class="tabular">${formatEuro(recentPayslipAverage)}</strong></div>
+      </div>
       <div class="payslip-bars">
         ${payslips.map((p, idx) => {
           const amount = payslipDisplayAmount(p);
