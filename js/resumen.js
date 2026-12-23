@@ -394,7 +394,7 @@ function buildHomeDonutChartSvg(slices, total) {
         <text id="home-donut-center-value" x="${cx}" y="${cy + 3}" text-anchor="middle" class="home-donut-total tabular">${esc(formatEuro(total))}</text>
         <text id="home-donut-center-pct" x="${cx}" y="${cy + 20}" text-anchor="middle" class="home-donut-center-pct">Selecciona un tramo</text>
       </svg>
-      <div class="home-chart-tip hidden" id="home-donut-tip" role="status" aria-live="polite"></div>
+      <div class="home-chart-tip" id="home-donut-tip" role="status" aria-live="polite"></div>
     </div>
   `;
 }
@@ -523,7 +523,7 @@ function renderResumenTab() {
       ? `${pctLabel} asignado en ${data.monthLabel}.`
       : `Tu presupuesto supera tus ingresos en ${formatEuro(Math.abs(data.free))}.`);
   const donutHelpHtml = data.slices.length > 0
-    ? `<div class="help-legend-list">${data.slices.map((s, idx) => `<button type="button" class="home-legend-row" data-donut-select="${idx}"><span class="help-legend-left"><i class="home-legend-dot" style="background:${s.color}"></i><span>${esc(s.name)}</span></span><span class="tabular"><strong>${formatEuro(s.amount)}</strong> · ${formatPercent(s.pct)}%</span></button>`).join('')}</div>`
+    ? `<div class="help-legend-list">${data.slices.map((s, idx) => `<button type="button" class="home-legend-row" data-donut-select="${idx}"><span class="home-legend-main"><i class="home-legend-dot" style="background:${s.color}"></i><span class="home-legend-name">${esc(s.name)}</span></span><span class="home-legend-meta"><strong class="home-legend-amt tabular">${formatEuro(s.amount)}</strong><span class="home-legend-pct tabular">${formatPercent(s.pct)}%</span></span></button>`).join('')}</div>`
     : 'Añade categorías en Presupuesto para ver su reparto.';
 
   const barHelpHtml = `<div class="help-legend-list"><div class="help-legend-row"><span class="help-legend-left"><i class="home-legend-dot" style="background:var(--secondary)"></i><span>Ingresos netos</span></span><span>Sueldo activo</span></div><div class="help-legend-row"><span class="help-legend-left"><i class="home-legend-dot" style="background:var(--primary)"></i><span>Presupuesto planeado</span></span><span>Últimos ${data.barSeries.length || 6} meses</span></div></div>`;
@@ -810,7 +810,7 @@ function renderResumenTab() {
     if (idx < 0 || idx === activeDonutIdx) {
       activeDonutIdx = -1;
       segs.forEach(s => s.classList.remove('is-active', 'is-muted'));
-      if (donutTip) donutTip.classList.add('hidden');
+      if (donutTip) donutTip.classList.remove('is-visible');
       if (donutCenterKicker) donutCenterKicker.textContent = 'PRESUPUESTO';
       if (donutCenterValue) donutCenterValue.textContent = donutDefaultTotal;
       if (donutCenterPct) donutCenterPct.textContent = 'Selecciona un tramo';
@@ -833,7 +833,7 @@ function renderResumenTab() {
     if (donutCenterPct) donutCenterPct.textContent = seg.dataset.tipPct;
     if (donutTip) {
       donutTip.innerHTML = `<strong>${esc(seg.dataset.tipTitle)}</strong><span class="tabular">${esc(seg.dataset.tipVal)}</span><span class="home-chart-tip-pct tabular">${esc(seg.dataset.tipPct)}</span>`;
-      donutTip.classList.remove('hidden');
+      donutTip.classList.add('is-visible');
     }
     document.querySelectorAll('[data-donut-select]').forEach(btn => {
       btn.classList.toggle('is-active', Number(btn.dataset.donutSelect) === idx);
