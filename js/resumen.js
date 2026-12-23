@@ -356,43 +356,42 @@ function buildHomeDonutChartSvg(slices, total) {
   `).join('');
 
   let offset = 0;
+  const hitTargets = [];
   const segments = slices.map((s, idx) => {
     const frac = total > 0 ? s.amount / total : 0;
     const dash = Math.max(0, frac * circ);
     const gap = Math.max(0, circ - dash);
     const tipPct = `${formatPercent(s.pct)}%`;
-    const hitDash = Math.max(dash, 18);
+    const hitDash = Math.max(dash, 22);
     const hitOffset = -(offset + dash / 2 - hitDash / 2);
     const seg = `<circle class="home-donut-seg" cx="${cx}" cy="${cy}" r="${r}" fill="none"
       stroke="url(#homeDonutGrad${idx})" stroke-width="${stroke}"
       stroke-dasharray="${dash.toFixed(2)} ${gap.toFixed(2)}"
       stroke-dashoffset="${(-offset).toFixed(2)}"
       transform="rotate(-90 ${cx} ${cy})"
-      tabindex="0" role="button"
-      data-donut-idx="${idx}"
-      data-tip-title="${esc(s.name)}"
-      data-tip-val="${esc(formatEuro(s.amount))}"
-      data-tip-pct="${esc(tipPct)}"
+      tabindex="0" role="button" data-donut-idx="${idx}"
+      data-tip-title="${esc(s.name)}" data-tip-val="${esc(formatEuro(s.amount))}" data-tip-pct="${esc(tipPct)}"
       aria-label="${esc(s.name)}: ${esc(formatEuro(s.amount))} (${esc(tipPct)})"
-      style="--seg-delay:${idx * 55}ms" />
-      <circle class="home-donut-hit" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="transparent" stroke-width="52"
+      style="--seg-delay:${idx * 55}ms" />`;
+    hitTargets.push(`<circle class="home-donut-hit" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="transparent" stroke-width="46"
       stroke-dasharray="${hitDash.toFixed(2)} ${(circ-hitDash).toFixed(2)}"
       stroke-dashoffset="${hitOffset.toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"
       tabindex="0" role="button" data-donut-idx="${idx}"
       data-tip-title="${esc(s.name)}" data-tip-val="${esc(formatEuro(s.amount))}" data-tip-pct="${esc(tipPct)}"
-      aria-label="${esc(s.name)}: ${esc(formatEuro(s.amount))} (${esc(tipPct)})" />`;
+      aria-label="${esc(s.name)}: ${esc(formatEuro(s.amount))} (${esc(tipPct)})" />`);
     offset += dash;
     return seg;
-  }).join('');
+  }).join('');  }).join('');
 
   return `
     <div class="home-donut-wrap">
       <svg class="home-donut-svg" viewBox="0 0 ${size} ${size}" role="group" aria-label="Reparto del presupuesto por categoría">
         <defs>${grads}</defs>
         <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--bg-subtle)" stroke-width="${stroke}" />
-        ${segments}
-        <text x="${cx}" y="${cy - 6}" text-anchor="middle" class="home-donut-kicker">PRESUPUESTO</text>
-        <text x="${cx}" y="${cy + 14}" text-anchor="middle" class="home-donut-total tabular">${esc(formatEuro(total))}</text>
+        ${segments}${hitTargets.join('')}
+        <text id="home-donut-center-kicker" x="${cx}" y="${cy - 17}" text-anchor="middle" class="home-donut-kicker">PRESUPUESTO</text>
+        <text id="home-donut-center-value" x="${cx}" y="${cy + 3}" text-anchor="middle" class="home-donut-total tabular">${esc(formatEuro(total))}</text>
+        <text id="home-donut-center-pct" x="${cx}" y="${cy + 20}" text-anchor="middle" class="home-donut-center-pct">Selecciona un tramo</text>
       </svg>
       <div class="home-chart-tip hidden" id="home-donut-tip" role="status" aria-live="polite"></div>
     </div>
@@ -796,6 +795,10 @@ function renderResumenTab() {
 
   // Interactive donut chart tooltips
   const donutTip = document.getElementById('home-donut-tip');
+  const donutCenterKicker = container.querySelector('#home-donut-center-kicker');
+  const donutCenterValue = container.querySelector('#home-donut-center-value');
+  const donutCenterPct = container.querySelector('#home-donut-center-pct');
+  const donutDefaultTotal = donutCenterValue ? donutCenterValue.textContent : '';
   let activeDonutIdx = -1;
   const selectDonutIdx = idx => {
     const segs = container.querySelectorAll('.home-donut-seg');
@@ -803,18 +806,26 @@ function renderResumenTab() {
       activeDonutIdx = -1;
       segs.forEach(s => s.classList.remove('is-active', 'is-muted'));
       if (donutTip) donutTip.classList.add('hidden');
+      if (donutCenterKicker) donutCenterKicker.textContent = 'PRESUPUESTO';
+      if (donutCenterValue) donutCenterValue.textContent = donutDefaultTotal;
+      if (donutCenterPct) donutCenterPct.textContent = 'Selecciona un tramo';
       return;
     }
     const seg = container.querySelector(`.home-donut-seg[data-donut-idx="${idx}"]`);
-    if (!seg || !donutTip) return;
+    if (!seg) return;
     activeDonutIdx = idx;
     segs.forEach(s => {
       const match = Number(s.dataset.donutIdx) === idx;
       s.classList.toggle('is-active', match);
       s.classList.toggle('is-muted', !match);
     });
-    donutTip.innerHTML = `<strong>${esc(seg.dataset.tipTitle)}</strong><span class="tabular">${esc(seg.dataset.tipVal)}</span><span class="home-chart-tip-pct tabular">${esc(seg.dataset.tipPct)}</span>`;
-    donutTip.classList.remove('hidden');
+    if (donutCenterKicker) donutCenterKicker.textContent = seg.dataset.tipTitle;
+    if (donutCenterValue) donutCenterValue.textContent = seg.dataset.tipVal;
+    if (donutCenterPct) donutCenterPct.textContent = seg.dataset.tipPct;
+    if (donutTip) {
+      donutTip.innerHTML = `<strong>${esc(seg.dataset.tipTitle)}</strong><span class="tabular">${esc(seg.dataset.tipVal)}</span><span class="home-chart-tip-pct tabular">${esc(seg.dataset.tipPct)}</span>`;
+      donutTip.classList.remove('hidden');
+    }
   };
   container.querySelectorAll('.home-donut-hit, .home-donut-seg').forEach(seg => {
     seg.addEventListener('click', e => { e.stopPropagation(); selectDonutIdx(Number(seg.dataset.donutIdx)); });
