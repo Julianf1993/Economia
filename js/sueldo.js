@@ -597,7 +597,7 @@ function renderSalaryTab() {
                         `}
                       </div>
                       <div class="item-row-right">
-                        <span class="item-row-amount emerald tabular" data-earn-row-amt="${idx}" data-earn-edit="${idx}">${formatEuro(subtotal)}</span>
+                        <span class="item-row-amount emerald tabular" data-earn-row-amt="${idx}">${formatEuro(subtotal)}</span>
                         <div class="overflow-menu-wrap">
                           <button type="button" class="overflow-menu-btn" data-overflow-toggle aria-haspopup="true" aria-expanded="false" aria-label="Opciones de ${esc(itemName)}">${DOTS_ICON_SVG}</button>
                           <div class="overflow-menu-popover" role="menu">
@@ -1583,7 +1583,7 @@ function bindSalaryEvents() {
   });
   document.querySelectorAll('[data-earn-row-edit]').forEach(row => {
     const open = e => {
-      if (e.target.closest('button, a, input, [data-overflow-toggle], .overflow-menu-wrap, [data-earn-edit]')) return;
+      if (e.target.closest('button, a, input, [data-overflow-toggle], .overflow-menu-wrap')) return;
       openEditEarningModal(Number(row.dataset.earnRowEdit));
     };
     row.addEventListener('click', open);
