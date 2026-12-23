@@ -42,7 +42,7 @@ function animateMonthChange(container, direction = 1) {
   if (prefersReducedMotion()) { container.classList.remove('month-slide-left','month-slide-right'); return; }
   container.classList.remove('month-slide-left','month-slide-right'); void container.offsetWidth;
   container.classList.add(Number(direction)<0?'month-slide-left':'month-slide-right');
-  setTimeout(()=>container.classList.remove('month-slide-left','month-slide-right'),260);
+  setTimeout(()=>container.classList.remove('month-slide-left','month-slide-right'),340);
 }
 function renderCategoryIconSvg(label, size = 18) {
   const s = String(label || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
