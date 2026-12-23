@@ -105,6 +105,21 @@ function computeSubDebtStats(sub) {
   return { paid, pct, isPaid, stepsLeft, payoffLabel };
 }
 
+function buildDebtInstallmentDotsHtml(debt, stats) {
+  const d = normalizeDebt(debt);
+  if (d.subDebts.length > 0 || d.reductionAmount <= 0 || d.originalAmount <= 0) return '';
+  const totalSteps = Math.max(1, Math.ceil(d.originalAmount / d.reductionAmount));
+  const remainingSteps = Math.max(0, Number(stats.stepsLeft) || 0);
+  const visibleSteps = Math.min(totalSteps, 12);
+  const paidSteps = totalSteps <= 12
+    ? clamp(totalSteps - remainingSteps, 0, visibleSteps)
+    : clamp(Math.round(((totalSteps - remainingSteps) / totalSteps) * visibleSteps), 0, visibleSteps);
+  return `<div class="debt-installment-dots-wrap" aria-label="${remainingSteps} cuotas restantes">
+    <div class="debt-installment-dots" aria-hidden="true">${Array.from({ length: visibleSteps }, (_, index) => `<span class="debt-installment-dot ${index < paidSteps ? 'is-paid' : ''}"></span>`).join('')}</div>
+    <span class="debt-installment-label">${remainingSteps} ${remainingSteps === 1 ? 'cuota restante' : 'cuotas restantes'}</span>
+  </div>`;
+}
+
 function computeDebtStats(debt) {
   const d = normalizeDebt(debt);
   const hasSubs = d.subDebts.length > 0;
@@ -674,6 +689,8 @@ function refreshDebtLiveTotals() {
     if (fillEl) fillEl.style.width = `${st.pct}%`;
     const miniFillEl = card.querySelector('.debt-card-progress-mini > span');
     if (miniFillEl) miniFillEl.style.width = `${st.pct}%`;
+    const installmentDotsEl = card.querySelector('.debt-installment-dots-wrap');
+    if (installmentDotsEl) installmentDotsEl.outerHTML = buildDebtInstallmentDotsHtml(d, st);
     const pctInlineEl = card.querySelector('.debt-progress-wrap .debt-progress-pct-inline');
     if (pctInlineEl) pctInlineEl.textContent = `${formatPercent(st.pct)}% pagado`;
     const metaPctEl = card.querySelector('.debt-meta-pct');
@@ -1589,6 +1606,7 @@ function renderDebtsTab() {
         <div class="debt-card-progress-mini" role="progressbar" aria-valuenow="${Math.round(st.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(d.name)}: ${formatPercent(st.pct)}% pagado">
           <span style="width:${st.pct}%"></span>
         </div>
+        ${buildDebtInstallmentDotsHtml(d, st)}
 
         <div class="debt-card-body">
           <div class="accordion-inner" style="display:flex;flex-direction:column;gap:0.75rem">
