@@ -624,7 +624,8 @@ function bindCardGestureSuite(opts) {
     onHoldPreviewStart = null,
     onHoldPreviewEnd = null,
     onReorderComplete = null,
-    suppressClickCheckTarget = null
+    suppressClickCheckTarget = null,
+    clickGuardIgnoreClosest = ''
   } = opts || {};
 
   if (!surfaceEl) return;
@@ -812,7 +813,10 @@ function bindCardGestureSuite(opts) {
   };
 
   const onEnd = (ev, isTouch) => {
-    if (mode === 'idle') return;
+    if (mode === 'idle') {
+      resetVisualState(false);
+      return;
+    }
     if (!isTouch && Date.now() - touchRecentTs < 650) return;
 
     const currentMode = mode;
@@ -843,6 +847,7 @@ function bindCardGestureSuite(opts) {
           : (fromIdx < targetIdx ? targetIdx : targetIdx + 1);
       }
       resetVisualState(false);
+      if (typeof document !== 'undefined' && document.getSelection) document.getSelection()?.removeAllRanges();
       if (fromIdx !== -1 && toIdx !== fromIdx && typeof onReorderComplete === 'function') {
         onReorderComplete(fromIdx, toIdx);
       }
@@ -891,6 +896,7 @@ function bindCardGestureSuite(opts) {
 
   const clickGuardRoot = suppressClickCheckTarget || surfaceEl;
   clickGuardRoot.addEventListener('click', e => {
+    if (clickGuardIgnoreClosest && e.target?.closest?.(clickGuardIgnoreClosest)) return;
     if (Date.now() < suppressClickUntil) {
       e.preventDefault();
       e.stopPropagation();
