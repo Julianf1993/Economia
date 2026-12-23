@@ -13528,6 +13528,14 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .month-slide-left,.month-slide-right {
   animation:month-slide-in .32s cubic-bezier(.22,.75,.22,1) both;
 }
+.savings-goal-trophy {
+  display:inline-flex;
+  margin-left:.18rem;
+  font-size:.78em;
+  line-height:1;
+  vertical-align:baseline;
+  opacity:.82;
+}
 .month-slide-left { --month-slide-x:-20px; }
 .month-slide-right { --month-slide-x:20px; }
 @keyframes month-slide-in {
