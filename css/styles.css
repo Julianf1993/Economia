@@ -9648,7 +9648,13 @@ html[data-density="compact"] .cal-day-cell {
   padding: 0.22rem 0.2rem 0.25rem;
 }
 
-/* B. Hero progress ring */
+
+.savings-goal-summary.has-cover-image { position:relative; isolation:isolate; color:#fff; background-image:linear-gradient(90deg,rgba(0,0,0,.76),rgba(0,0,0,.42)),var(--goal-cover-image); background-size:cover; background-position:center; }
+.savings-goal-summary.has-cover-image .savings-card-name,
+.savings-goal-summary.has-cover-image .savings-goal-cur-compact,
+.savings-goal-summary.has-cover-image .savings-collapse-btn { color:#fff; }
+.sav-goal-cover-preview { min-height:88px;border-radius:12px;background-color:var(--bg-subtle);background-size:cover;background-position:center;border:1px solid var(--border); }
+
 .home-hero-main-row {
   display: flex;
   align-items: center;
