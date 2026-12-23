@@ -825,6 +825,7 @@ function renderResumenTab() {
               <span class="home-nearest-savings-copy">
                 <strong><span class="home-nearest-savings-kicker">META DE AHORRO MÁS CERCANA</span><span class="home-nearest-savings-name">${esc(data.nearestSavingsGoal.goal.name || 'Objetivo')}</span></strong>
                 <small>${String(data.nearestSavingsGoal.stats.etaLabel || '').toLocaleLowerCase('es').includes(formatEuro(data.nearestSavingsGoal.stats.remaining).toLocaleLowerCase('es')) ? data.nearestSavingsGoal.stats.etaLabel : (data.nearestSavingsGoal.stats.etaLabel + ' · faltan ' + formatEuro(data.nearestSavingsGoal.stats.remaining))}</small>
+                <span class="home-nearest-savings-open">Abrir Ahorro →</span>
               </span>
               <span class="home-nearest-savings-track"><i style="width:${clamp(data.nearestSavingsGoal.stats.pct, 0, 100)}%"></i></span>
             </button>
