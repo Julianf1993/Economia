@@ -733,8 +733,8 @@ function refreshDebtLiveTotals() {
     if (installmentDotsEl) installmentDotsEl.outerHTML = buildDebtInstallmentDotsHtml(d, st);
     const nextInstallmentEl = card.querySelector('[data-debt-next-installment]');
     if (nextInstallmentEl) nextInstallmentEl.outerHTML = buildDebtCardNextInstallmentHtml(d) || '<span></span>';
-    const pctInlineEl = card.querySelector('.debt-progress-wrap .debt-progress-pct-inline');
-    if (pctInlineEl) pctInlineEl.textContent = `${formatPercent(st.pct)}% pagado`;
+    const headPctEl = card.querySelector('.debt-head-paid-pct');
+    if (headPctEl) headPctEl.textContent = `${formatPercent(st.pct)}% pagado`;
     const metaPctEl = card.querySelector('.debt-meta-pct');
     if (metaPctEl) metaPctEl.textContent = `${formatPercent(st.pct)}% pagado (${formatEuro(st.paid)} de ${formatEuro(d.originalAmount)})`;
 
@@ -1626,6 +1626,7 @@ function renderDebtsTab() {
           </div>
           <div class="debt-head-summary-right">
             <div class="debt-balance-big tabular" data-debt-toggle-area="${esc(d.id)}">${formatEuro(d.remainingAmount)}</div>
+            <span class="debt-head-paid-pct tabular">${formatPercent(st.pct)}% pagado</span>
             <div class="debt-head-right">
               <div class="overflow-menu-wrap">
                 <button class="overflow-menu-btn" type="button" data-overflow-toggle aria-expanded="false" aria-label="Opciones de ${esc(d.name)}" title="Más opciones">${DOTS_ICON_SVG}</button>
@@ -1657,7 +1658,7 @@ function renderDebtsTab() {
           <div class="accordion-inner" style="display:flex;flex-direction:column;gap:0.75rem">
             <div class="debt-progress-wrap">
               <div class="debt-progress-top">
-                <span class="debt-progress-pct-inline tabular">${formatPercent(st.pct)}% pagado</span>
+                
                 ${hasSubs ? `<span class="subtle-meta-text">${d.subDebts.length} ${d.subDebts.length === 1 ? 'ítem' : 'ítems'}</span>` : ''}
               </div>
               <div class="debt-progress-bar" role="progressbar" aria-valuenow="${Math.round(st.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(d.name)}: ${formatPercent(st.pct)}% pagado">
