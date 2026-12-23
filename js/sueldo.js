@@ -609,7 +609,8 @@ function buildSalaryPayslipMiniChartHtml() {
     const shortLabel = `${(parts[0] || 'Mes').slice(0, 3)}${parts[1] ? ` '${parts[1].slice(-2)}` : ''}`;
     const isCurrent = period.toLocaleLowerCase('es') === monthLabel;
     const height = maxNet > 0 ? Math.max(6, (value / maxNet) * 100) : 6;
-    return `<div class="salary-history-bar-item ${isCurrent ? 'is-current' : ''}" title="${esc(period)} · ${formatEuro(value)}">
+    return `<div class="salary-history-bar-item ${isCurrent ? 'is-current' : ''} ${isHighest ? 'is-highest' : ''}" title="${esc(period)} · ${formatEuro(value)}">
+      ${isHighest ? '<span class="salary-history-highest-badge">Más alta</span>' : ''}
       <span class="salary-history-bar-value">${formatEuro(value)}</span>
       <span class="salary-history-bar-track"><span class="salary-history-bar-fill" style="height:${height.toFixed(1)}%"></span></span>
       <span class="salary-history-bar-label">${esc(shortLabel)}</span>
