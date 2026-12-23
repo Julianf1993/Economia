@@ -881,8 +881,9 @@ function renderCalendarTab() {
     const isSelected = isMultiMode && selectedSet.has(iso);
     const inActiveRange = stats.tagRange.active && isIsoInRange(iso, stats.tagRange);
     const isDimmedByTag = Boolean(calendarUiState.filterTagId && (!dayObj || !dayObj.tagIds?.includes(calendarUiState.filterTagId)));
+    const isDimmedByType = Boolean(calendarUiState.highlightType && !dayTags.some(tag => getCalendarSemanticType(tag) === calendarUiState.highlightType));
     const isDimmedByRange = Boolean(!isMultiMode && stats.tagRange.active && !inActiveRange);
-    const isDimmed = isDimmedByTag || isDimmedByRange;
+    const isDimmed = isDimmedByTag || isDimmedByType || isDimmedByRange;
     const cellIcons = dayTags.slice(0, 3);
     const dayTypeClasses = [];
     const dayTypeColorMap = {
@@ -1077,7 +1078,14 @@ function renderCalendarTab() {
           ${cellsHtml.join('')}
         </div>
         ${inspectedDayPanelHtml}
-        <div class="cal-type-legend" aria-label="Tipos de día"><span><i class="type-night"></i>Nocturnidad</span><span><i class="type-holiday"></i>Festivo</span><span><i class="type-payday"></i>Cobro</span><span><i class="type-due"></i>Vencimiento</span></div>
+        <div class="cal-type-legend" aria-label="Resaltar tipos de día">
+          ${[
+            ['type-night', 'Nocturnidad'],
+            ['type-holiday', 'Festivo'],
+            ['type-payday', 'Cobro'],
+            ['type-due', 'Vencimiento']
+          ].map(([type, label]) => `<button type="button" class="cal-type-legend-chip ${calendarUiState.highlightType === type ? 'active' : ''}" data-cal-highlight-type="${type}" aria-pressed="${calendarUiState.highlightType === type ? 'true' : 'false'}"><i class="${type}"></i>${label}</button>`).join('')}
+        </div>
 
         ${isMultiMode ? `
           <div class="cal-multi-bar" role="region" aria-label="Selección múltiple de días">
@@ -1664,6 +1672,13 @@ function renderCalendarTab() {
     btn.onclick = () => {
       const tid = btn.dataset.calFilterTag;
       calendarUiState.filterTagId = calendarUiState.filterTagId === tid ? null : tid;
+      renderCalendarTab();
+    };
+  });
+  container.querySelectorAll('[data-cal-highlight-type]').forEach(btn => {
+    btn.onclick = () => {
+      const type = btn.dataset.calHighlightType;
+      calendarUiState.highlightType = calendarUiState.highlightType === type ? null : type;
       renderCalendarTab();
     };
   });
