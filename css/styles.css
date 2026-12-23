@@ -13318,3 +13318,13 @@ html.is-oled .home-income-budget-compare { background:color-mix(in srgb,var(--bg
 .payslip-net-trend { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; flex:0 0 20px; border-radius:50%; font-size:.8rem; font-weight:850; line-height:1; }
 .payslip-net-trend.is-up { color:var(--secondary); background:color-mix(in srgb,var(--secondary) 11%,var(--bg-card)); }
 .payslip-net-trend.is-down { color:var(--rose); background:color-mix(in srgb,var(--rose) 9%,var(--bg-card)); }
+
+
+/* v63 · ajustes localizados de cuotas, cobro, ahorro y navegación */
+.debt-card-next-installment { display:flex; align-items:center; padding:.15rem 0 .25rem; }
+.home-payday-countdown { display:inline-flex; align-items:center; width:max-content; max-width:100%; margin-top:.22rem; padding:.18rem .48rem; border:1px solid color-mix(in srgb,var(--secondary) 24%,var(--border)); border-radius:999px; background:color-mix(in srgb,var(--secondary) 9%,var(--bg-card)); color:var(--secondary); font-size:.65rem; font-weight:750; line-height:1.25; }
+.savings-eta-pill { display:inline-flex; align-items:center; width:max-content; max-width:100%; padding:.22rem .55rem; border:1px solid color-mix(in srgb,var(--secondary) 24%,var(--border)); border-radius:999px; background:color-mix(in srgb,var(--secondary) 8%,var(--bg-card)); color:var(--secondary); font-size:.68rem; font-weight:750; line-height:1.25; }
+#tab-calendario .cal-month-bar > .cal-month-arrow { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; width:44px !important; height:44px !important; min-width:44px !important; min-height:44px !important; padding:0 !important; flex:0 0 44px; border:1px solid color-mix(in srgb,var(--primary) 22%,var(--border)) !important; border-radius:50% !important; background:color-mix(in srgb,var(--primary) 8%,var(--bg-card)) !important; color:var(--primary) !important; box-shadow:0 2px 8px -4px color-mix(in srgb,var(--primary) 35%,transparent),inset 0 1px 0 color-mix(in srgb,white 18%,transparent); touch-action:manipulation; }
+#tab-calendario .cal-month-bar > .cal-month-arrow:hover { background:color-mix(in srgb,var(--primary) 14%,var(--bg-card)) !important; }
+#tab-calendario .cal-month-bar > .cal-month-arrow:active { transform:scale(.96); }
+@media (max-width:720px) { .main-tabs-shell { box-shadow:0 -5px 16px -10px color-mix(in srgb,var(--text-main) 24%,transparent),0 -1px 3px color-mix(in srgb,var(--text-main) 6%,transparent); } }
