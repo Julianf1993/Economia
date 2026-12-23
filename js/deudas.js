@@ -498,7 +498,7 @@ function applySingleDebtReduction(debtId) {
       if (typeof triggerAchievementCelebration === 'function') {
         triggerAchievementCelebration(`debt_${d.id}`, `¡Deuda "${d.name}" saldada por completo!`);
       } else {
-        showToast(`"${d.name}" saldada y eliminada automáticamente (−${formatEuro(totalSub)})`);
+        showToast(`"${d.name}" saldada (−${formatEuro(totalSub)})`);
       }
     } else if (purged.deletedSubNames.length > 0) {
       if (typeof triggerAchievementCelebration === 'function') {
@@ -1231,16 +1231,13 @@ function openEditDebtModal(debtId) {
       }
     }
     debt.updatedAtMillis = Date.now();
-    const purged = purgeSettledDebts(true);
-    const deleted = purged.deletedDebtIds.includes(debt.id);
-    if (!deleted) {
-      saveDebts();
-      scheduleDebtCloudSave(debt, true);
-    }
+    // Un saldo de 0 € es un estado válido: conservarlo permite reactivar la deuda al editarla.
+    saveDebts();
+    scheduleDebtCloudSave(debt, true);
     closeModal();
     renderDebtsTab();
-    showToast(deleted
-      ? `Deuda "${debt.name}" saldada y eliminada automáticamente`
+    showToast(debt.remainingAmount <= 0.005 && !hasSubs
+      ? `Deuda "${debt.name}" marcada como saldada`
       : `Deuda "${debt.name}" actualizada`);
   };
 
