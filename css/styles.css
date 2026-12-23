@@ -13822,3 +13822,18 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .savings-month-history-bars i { display:block; width:100%; max-width:24px; min-height:3px; border-radius:5px 5px 2px 2px; background:var(--secondary); }
 .savings-month-history-bars small { color:var(--text-muted); font-size:.56rem; }
 @media (max-width:380px) { .debt-ledger-global-progress { gap:.65rem; padding:.6rem; } .debt-ledger-global-ring { --ring-size:98px; } .debt-ledger-global-ring strong { font-size:1.15rem; } }
+
+/* v86: compact fixes and visual additions */
+.debt-ledger-hero-paid { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.2rem .5rem; width:100%; min-width:0; }
+.debt-ledger-hero-paid span { flex:1 1 100%; min-width:0; overflow-wrap:anywhere; }
+.debt-ledger-hero-paid strong { flex:0 1 auto; min-width:0; white-space:nowrap; }
+.debt-ledger-global-ring::before { content:""; position:absolute; z-index:0; inset:10px; border-radius:50%; background:var(--bg-card); }
+.debt-ledger-global-ring > span { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.15; color:var(--text-main); text-align:center; }
+.cal-month-heatmap { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; width:min(100%,150px); margin:.35rem 0 .45rem auto; }
+.cal-month-heatmap i { display:block; aspect-ratio:1; min-width:0; border-radius:3px; background:var(--border); }
+.cal-month-heatmap i[data-level="1"] { background:color-mix(in srgb,var(--secondary) 30%,var(--bg-subtle)); }
+.cal-month-heatmap i[data-level="2"] { background:color-mix(in srgb,var(--secondary) 58%,var(--bg-subtle)); }
+.cal-month-heatmap i[data-level="3"] { background:var(--secondary); }
+.cal-month-heatmap i.is-empty { visibility:hidden; }
+.budget-daily-equivalent { margin-left:auto; color:var(--text-muted); font-size:.62rem; font-weight:650; white-space:nowrap; }
+.salary-net-annual-estimate { flex:1 1 100%; margin-top:.12rem; color:var(--text-muted); font-size:.68rem; font-weight:650; }
