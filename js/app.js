@@ -166,6 +166,7 @@ function switchTab(tab) {
   }
 
   uiPrefs.activeTab = targetTab;
+  document.body.dataset.activeTab = String(targetTab).toLowerCase();
   if (typeof hideToast === 'function') hideToast();
   saveUiPrefs(true);
   closeNavMorePopover();
@@ -650,6 +651,11 @@ function applyPrivacyModeUi() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  document.body.addEventListener('pointerdown', e => {
+    const control = e.target.closest('button, [role="button"], .tab-btn');
+    if (!control || control.disabled || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) {}
+  }, { passive: true });
   const authHint = (() => { try { return localStorage.getItem(KEYS.AUTH_HINT); } catch (_) { return null; } })();
   // Resolve the guest scope before preferences are loaded so guest appearance settings persist.
   guestSessionActive = authHint === 'guest';
