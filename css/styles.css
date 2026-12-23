@@ -13859,3 +13859,24 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 }
 
 .cell-inline:has(.budget-cat-edit-btn) .budget-cat-swipe-wrap { flex:1 1 auto; min-width:0; width:auto; }
+
+
+/* v88 · edición explícita de categorías, estimación anual y metas cercanas */
+.budget-cat-edit-btn {
+  flex:0 0 auto; min-height:32px; padding:.28rem .52rem;
+  border:1px solid var(--primary-border); border-radius:8px;
+  background:color-mix(in srgb,var(--primary) 7%,var(--bg-card));
+  color:var(--primary); font-size:.68rem; font-weight:850; cursor:pointer;
+}
+.budget-cat-edit-btn:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+.budget-annual-estimate { color:var(--text-muted); font-size:.64rem; font-weight:650; white-space:nowrap; }
+.payslip-card-head-meta { max-width:65%; }
+.savings-goal-item.is-closest-goal .savings-progress-ring.is-closest-ring {
+  flex-basis:52px; width:52px; height:52px;
+}
+.savings-goal-item.is-closest-goal .savings-progress-ring.is-closest-ring::after { inset:6px; }
+@media (max-width:420px) {
+  .payslip-card-head-meta { max-width:58%; }
+  .budget-annual-estimate { font-size:.6rem; }
+}
+.cell-inline:has(.budget-cat-edit-btn) .budget-cat-swipe-wrap { flex:1 1 auto; min-width:0; width:auto; }
