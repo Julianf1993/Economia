@@ -85,6 +85,7 @@
     const el=ensureScreen();
     const wasLocked=state.locked;
     state.locked=true;
+    state.pendingUnlock=false;
     document.body.classList.add('app-lock-active');
     if (state.fadeTimer) { clearTimeout(state.fadeTimer); state.fadeTimer = null; }
     el.classList.remove('hidden', 'is-leaving');
