@@ -266,16 +266,7 @@ function computeHomeSummaryData() {
     });
   const nearestSavingsGoal = goals
     .filter(item => item.stats.hasTarget && !item.stats.isCompleted)
-    .map(item => {
-      const targetDate = String(item.goal.targetDate || '');
-      const validDate = /^\d{4}-\d{2}$/.test(targetDate);
-      const [targetYear, targetMonth] = validDate ? targetDate.split('-').map(Number) : [0, 0];
-      const now = new Date();
-      const dateMonths = targetYear ? Math.max(0, (targetYear - now.getFullYear()) * 12 + targetMonth - (now.getMonth() + 1)) : Infinity;
-      const months = Number.isFinite(item.stats.monthsToGoal) ? item.stats.monthsToGoal : dateMonths;
-      return { ...item, sortMonths: months };
-    })
-    .sort((a, b) => a.sortMonths - b.sortMonths || a.stats.remaining - b.stats.remaining)[0] || null;
+    .sort((a, b) => b.stats.pct - a.stats.pct || a.stats.remaining - b.stats.remaining)[0] || null;
 
   // Upcoming items (debts + calendar notes)
   const upcomingAll = collectUpcomingHomeItems(50);
@@ -447,6 +438,29 @@ function buildHomeDonutChartSvg(slices, total) {
         <text id="home-donut-center-pct" x="${cx}" y="${cy + 20}" text-anchor="middle" class="home-donut-center-pct">Selecciona un tramo</text>
       </svg>
       <div class="home-chart-tip" id="home-donut-tip" role="status" aria-live="polite"></div>
+    </div>
+  `;
+}
+
+function buildHomeBudgetMiniBarsHtml(series) {
+  const values = (Array.isArray(series) ? series : []).map(item => ({
+    label: item.label, fullLabel: item.fullLabel,
+    budget: Math.max(0, Number(item.budget) || 0), isFocus: Boolean(item.isFocus)
+  }));
+  if (!values.length || !values.some(item => item.budget > 0.005)) return '';
+  const maxBudget = Math.max(...values.map(item => item.budget), 1);
+  return `
+    <div class="home-budget-history-mini" aria-label="Presupuesto de los últimos meses">
+      <div class="home-budget-history-head"><strong>Presupuesto · últimos meses</strong><span>por mes</span></div>
+      <div class="home-budget-history-bars">
+        ${values.map(item => `
+          <div class="home-budget-history-item ${item.isFocus ? 'is-focus' : ''}" title="${esc(item.fullLabel)}: ${esc(formatEuro(item.budget))}">
+            <span class="home-budget-history-value tabular">${item.budget > 0 ? esc(formatEuro(item.budget)) : '—'}</span>
+            <span class="home-budget-history-track"><i style="height:${item.budget > 0 ? Math.max(3, item.budget / maxBudget * 100) : 0}%"></i></span>
+            <span class="home-budget-history-label">${esc(item.label)}</span>
+          </div>
+        `).join('')}
+      </div>
     </div>
   `;
 }
@@ -758,6 +772,7 @@ function renderResumenTab() {
               <div class="home-bars-visible-legend-item"><span class="home-bars-visible-dot is-budget"></span><span>Presupuesto</span><strong class="tabular">${formatEuro(barFocusSeries?.budget || 0)}</strong></div>
             </div>
             ${buildHomeSixMonthBarsSvg(data.barSeries)}
+            ${buildHomeBudgetMiniBarsHtml(data.barSeries)}
           ` : `
             <div class="home-empty">
               <p class="home-empty-title">Aún no hay datos comparativos</p>
