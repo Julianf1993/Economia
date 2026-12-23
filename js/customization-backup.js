@@ -465,6 +465,7 @@ function openCustomizationSheet() {
         const key = b.dataset.seasonalTheme;
         const st = typeof SEASONAL_THEMES !== 'undefined' ? SEASONAL_THEMES[key] : null;
         if (!st) return;
+        beginThemePreview();
         customization.seasonalTheme = st.key;
         customization.fullTheme = 'NONE';
         customization.palette = st.palette;
@@ -476,7 +477,6 @@ function openCustomizationSheet() {
         customization.customAccentColorHex = null;
         customization.customPageBgColorHex = null;
         customization.customCardColorHex = null;
-        beginThemePreview();
         applyCustomizationStyles(); drawSheet();
       });
 
