@@ -13744,3 +13744,35 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .debt-ledger-hero-paid { display:flex; align-items:center; justify-content:flex-end; gap:.35rem; margin-top:.22rem; color:var(--ledger-text-muted,var(--text-muted)); font-size:.66rem; }
 .debt-ledger-hero-paid strong { color:var(--secondary-vibrant); font-size:.78rem; font-weight:850; }
 @media (max-width:380px) { .bcat-appearance-fields { grid-template-columns:minmax(0,1fr) minmax(90px,.65fr); gap:.45rem; } }
+
+
+/* v83 · pequeños ajustes visuales */
+.bcat-appearance-fields { flex:0 0 auto; }
+.bcat-modal-scroll { min-height:0; }
+.home-budget-history-mini { margin:.65rem .15rem .1rem; padding:.62rem .7rem .55rem; border:1px solid var(--border); border-radius:12px; background:var(--bg-subtle); }
+.home-budget-history-head { display:flex; align-items:baseline; justify-content:space-between; gap:.5rem; margin-bottom:.45rem; color:var(--text-main); font-size:.68rem; }
+.home-budget-history-head span { color:var(--text-muted); font-size:.58rem; }
+.home-budget-history-bars { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:.35rem; min-height:76px; }
+.home-budget-history-item { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:.2rem; min-width:0; }
+.home-budget-history-value { max-width:100%; overflow:hidden; color:var(--text-muted); font-size:.5rem; white-space:nowrap; text-overflow:ellipsis; }
+.home-budget-history-track { display:flex; align-items:flex-end; justify-content:center; width:100%; height:43px; overflow:hidden; border-radius:5px 5px 2px 2px; background:color-mix(in srgb,var(--border) 35%,transparent); }
+.home-budget-history-track i { display:block; width:min(72%,18px); min-height:0; border-radius:5px 5px 1px 1px; background:var(--primary); }
+.home-budget-history-item.is-focus .home-budget-history-track i { background:var(--secondary); }
+.home-budget-history-item.is-focus .home-budget-history-label { color:var(--text-main); font-weight:900; }
+.home-budget-history-label { color:var(--text-muted); font-size:.56rem; font-weight:700; }
+.cal-weekdays { display:grid; grid-template-columns:minmax(0,1fr) 54px; gap:.3rem; align-items:center; }
+.cal-weekdays-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:.3rem; }
+.cal-week-hours-heading { text-align:center; font-size:.58rem; }
+.cal-days-grid { display:flex; flex-direction:column; gap:.32rem; }
+.cal-week-row { display:grid; grid-template-columns:minmax(0,1fr) 54px; gap:.3rem; align-items:stretch; }
+.cal-week-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:.32rem; min-width:0; }
+.cal-week-hours-pill { display:flex; align-items:center; justify-content:center; align-self:stretch; padding:.2rem .12rem; border:1px solid color-mix(in srgb,var(--secondary) 28%,var(--border)); border-radius:9px; background:color-mix(in srgb,var(--secondary) 8%,var(--bg-card)); color:var(--secondary); font-size:.59rem; font-weight:850; line-height:1.15; text-align:center; font-variant-numeric:tabular-nums; writing-mode:vertical-rl; transform:rotate(180deg); }
+.debt-finish-date-pill { display:inline-flex; align-items:center; min-height:25px; padding:.24rem .55rem; border:1px solid color-mix(in srgb,var(--primary) 28%,var(--border)); border-radius:999px; background:color-mix(in srgb,var(--primary) 7%,var(--bg-card)); color:var(--primary); font-size:.63rem; font-weight:800; white-space:nowrap; }
+.salary-net-highlight .salary-incentive-highlight { margin:.32rem auto .05rem; }
+@media (max-width:380px) {
+  .cal-weekdays,.cal-week-row { grid-template-columns:minmax(0,1fr) 43px; gap:.22rem; }
+  .cal-weekdays-days,.cal-week-days { gap:.22rem; }
+  .cal-week-hours-pill { font-size:.54rem; }
+  .home-budget-history-bars { gap:.2rem; }
+  .home-budget-history-value { font-size:.45rem; }
+}
