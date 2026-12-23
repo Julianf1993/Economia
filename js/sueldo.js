@@ -603,7 +603,7 @@ function buildSalaryEarningsMiniChartHtml(earningsBreakdown) {
   if (!entries.length) return '';
   const max = Math.max(...entries.map(([, value]) => value), 1);
   return '<section class="salary-earnings-mini" aria-label="Devengos por concepto"><div class="salary-earnings-mini-head"><strong>Devengos por concepto</strong><span>Este mes</span></div>' +
-    entries.map(([name, value]) => '<div class="salary-earnings-mini-row" title="' + esc(name) + ' · ' + formatEuro(value) + '"><span>' + esc(name) + '</span><i><b style="width:' + (value / max * 100).toFixed(1) + '%"></b></i><strong class="tabular">' + formatEuro(value) + '</strong></div>').join('') +
+    entries.map(([name, value], index) => '<div class="salary-earnings-mini-row ' + (index === 0 ? 'is-highest' : '') + '" title="' + esc(name) + ' · ' + formatEuro(value) + '"><span>' + esc(name) + (index === 0 ? '<small class="salary-earnings-highest">Mayor</small>' : '') + '</span><i><b style="width:' + (value / max * 100).toFixed(1) + '%"></b></i><strong class="tabular">' + formatEuro(value) + '</strong></div>').join('') +
     '</section>';
 }
 
