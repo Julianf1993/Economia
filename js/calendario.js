@@ -872,19 +872,33 @@ function renderCalendarTab() {
     const isDimmed = isDimmedByTag || isDimmedByRange;
     const cellIcons = dayTags.slice(0, 3);
     const dayTypeClasses = [];
-    const dayTypeText = dayTags.map(t => String(t.name || '').toLowerCase()).join(' ');
-    if (/nocturn|noche/.test(dayTypeText)) dayTypeClasses.push('type-night');
-    if (/festiv|feriado/.test(dayTypeText)) dayTypeClasses.push('type-holiday');
-    if (/cobro|n[oó]mina|salario|sueldo/.test(dayTypeText)) dayTypeClasses.push('type-payday');
-    if (/vencim|factura|pago|cuota/.test(dayTypeText)) dayTypeClasses.push('type-due');
-
-    // Semantic day types take priority over theme heatmap/accent colors.
     const dayTypeColorMap = {
       'type-night': '#8b5cf6',
       'type-holiday': '#ef4444',
       'type-payday': '#10b981',
       'type-due': '#f59e0b'
     };
+    // Tags are user-defined: classify by normalized label AND by their saved color.
+    // The previous label-only check silently missed custom labels, leaving every cell
+    // to the single-accent heatmap rule.
+    const normalizeTypeText = value => String(value || '')
+      .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+    const dayTypeMatchers = {
+      'type-night': /nocturn|noche|turno.?noche|night/,
+      'type-holiday': /festiv|feriado|fiesta|holiday/,
+      'type-payday': /cobro|nomina|salario|sueldo|payday|ingreso/,
+      'type-due': /vencim|factura|pago|cuota|recibo|due|cargo/
+    };
+    const dayTypeHex = Object.fromEntries(Object.entries(dayTypeColorMap).map(([type, color]) => [type, color.toLowerCase()]));
+    Object.entries(dayTypeMatchers).forEach(([type, matcher]) => {
+      const expectedColor = dayTypeHex[type];
+      const matchesTag = dayTags.some(tag => {
+        const name = normalizeTypeText(tag.name);
+        const color = String(tag.color || '').trim().toLowerCase();
+        return matcher.test(name) || color === expectedColor;
+      });
+      if (matchesTag) dayTypeClasses.push(type);
+    });
     const dayTypeColors = dayTypeClasses.map(type => dayTypeColorMap[type]).filter(Boolean);
     const dayColor = dayTypeColors[0] || dayObj?.color || dayTags[0]?.color || 'var(--text-muted)';
     const dayTypeBackground = dayTypeColors.length
