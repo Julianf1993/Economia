@@ -663,7 +663,7 @@ function renderResumenTab() {
           <span class="home-hero-kicker">Libre después del presupuesto</span>
           <div class="home-hero-top-actions">
             ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Importe libre', heroDetailText) : ''}
-            <button type="button" class="home-hero-link-btn" data-home-jump="PRESUPUESTO">Presupuesto ${HOME_ICONS.chevron}</button>
+            <button type="button" class="home-hero-link-btn" data-home-jump="PRESUPUESTO">Presupuesto · ${formatEuro(data.budgeted)} ${HOME_ICONS.chevron}</button>
           </div>
         </div>
         <div class="home-hero-main-row">
@@ -801,7 +801,7 @@ function renderResumenTab() {
             <button type="button" class="home-nearest-savings" data-home-jump="AHORROS" aria-label="Abrir meta de ahorro más cercana">
               <span class="home-nearest-savings-copy">
                 <strong><span class="home-nearest-savings-kicker">META DE AHORRO MÁS CERCANA</span><span class="home-nearest-savings-name">${esc(data.nearestSavingsGoal.goal.name || 'Objetivo')}</span></strong>
-                <small>${data.nearestSavingsGoal.stats.etaLabel} · faltan ${formatEuro(data.nearestSavingsGoal.stats.remaining)}</small>
+                <small>${/^faltan\s/i.test(String(data.nearestSavingsGoal.stats.etaLabel || '')) ? data.nearestSavingsGoal.stats.etaLabel : (data.nearestSavingsGoal.stats.etaLabel + ' · faltan ' + formatEuro(data.nearestSavingsGoal.stats.remaining))}</small>
               </span>
               <span class="home-nearest-savings-track"><i style="width:${clamp(data.nearestSavingsGoal.stats.pct, 0, 100)}%"></i></span>
             </button>
