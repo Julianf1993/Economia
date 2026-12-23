@@ -596,7 +596,9 @@ function openRenameSalaryProfileModal(profile) {
 function buildSalaryPayslipMiniChartHtml() {
   if (!Array.isArray(payslips) || payslips.length === 0) return '';
   const entries = payslips.slice(0, 6).reverse();
-  const maxNet = Math.max(0, ...entries.map(item => Math.max(0, Number(item.netSalary) || 0)));
+  const displayAmount = item => Math.max(0, Number(item?.netSalary) || Number(item?.grossSalary) || 0);
+  const highestItem = payslips.reduce((best, item) => displayAmount(item) > displayAmount(best) ? item : best, payslips[0]);
+  const maxNet = Math.max(0, ...entries.map(displayAmount));
   const now = new Date();
   const monthLabel = `${MONTH_SUGGESTIONS[now.getMonth()] || ''} ${now.getFullYear()}`.trim().toLocaleLowerCase('es');
   const bars = entries.map(item => {
