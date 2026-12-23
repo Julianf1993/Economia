@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-23-savings-debt-salary-visual-v46';
+const SW_ASSET_VERSION = '2026-12-23-calendar-sync-per-salary-v47';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
