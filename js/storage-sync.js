@@ -677,6 +677,8 @@ function sanitizeCloudUiPrefs(raw) {
     startupTab: resolvedStartupTab,
     homeTabMigrated: cloudMigrated,
     hiddenTabs,
+    homeCardLayout: (() => { const allowed=['hero','kpis','charts','bottom']; const raw=Array.isArray(src.homeCardLayout)?src.homeCardLayout:[]; return [...new Set(raw.filter(k=>allowed.includes(k))), ...allowed.filter(k=>!raw.includes(k))]; })(),
+    homeCardVisibility: (() => { const out={}; ['hero','kpis','charts','bottom'].forEach(k=>{ if(src.homeCardVisibility && src.homeCardVisibility[k] === false) out[k]=false; }); return out; })(),
     privacyMode: Boolean(src.privacyMode),
     payersMode: src.payersMode === 'MULTIPLE_PAYERS' ? 'MULTIPLE_PAYERS' : 'ONE_PAYER',
     annualPeriodsOverride,
