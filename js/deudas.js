@@ -1555,8 +1555,9 @@ function renderDebtsTab() {
         <article class="debt-card flat-row swipe-card-face ${st.isPaid ? 'is-paid' : ''} ${isExpanded ? 'is-expanded' : 'is-collapsed'}" data-debt-id="${esc(d.id)}">
           <div class="debt-card-head">
           <div class="debt-head-main" data-debt-toggle-head="${esc(d.id)}">
+            <span class="debt-card-icon" aria-hidden="true">${renderCategoryIconSvg(d.name, 18)}</span>
             <button class="debt-collapse-btn" type="button" data-debt-toggle="${esc(d.id)}" aria-expanded="${isExpanded ? 'true' : 'false'}" aria-label="${isExpanded ? 'Contraer deuda' : 'Desplegar deuda'}" title="${isExpanded ? 'Contraer' : 'Desplegar'}">
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l-4.58 4.59L18 10l-6-6-6 6 1.41 1.41z"/></svg>
             </button>
             <span class="debt-name-text">${esc(d.name)}</span>
           </div>
@@ -1582,6 +1583,9 @@ function renderDebtsTab() {
               </div>
             </div>
           </div>
+        </div>
+        <div class="debt-card-progress-mini" role="progressbar" aria-valuenow="${Math.round(st.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(d.name)}: ${formatPercent(st.pct)}% pagado">
+          <span style="width:${st.pct}%"></span>
         </div>
 
         <div class="debt-card-body">
