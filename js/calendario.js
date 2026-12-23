@@ -871,8 +871,10 @@ function renderCalendarTab() {
   const monthUsedTags = tags.filter(tag => monthUsedTagIds.has(tag.id));
 
   const cellsHtml = [];
+  const previousMonthDays = new Date(year, month, 0).getDate();
   for (let i = 0; i < startOffset; i++) {
-    cellsHtml.push('<div class="cal-day-spacer" aria-hidden="true"></div>');
+    const outsideDay = previousMonthDays - startOffset + i + 1;
+    cellsHtml.push(`<div class="cal-day-cell cal-day-outside-month" aria-hidden="true"><span class="cal-day-num tabular">${outsideDay}</span></div>`);
   }
   for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
     const iso = formatIsoDateLocal(year, month, dayNum);
@@ -951,6 +953,11 @@ function renderCalendarTab() {
         </div>
       </button>
     `);
+  }
+
+  const trailingCells = (7 - ((startOffset + daysInMonth) % 7)) % 7;
+  for (let i = 1; i <= trailingCells; i++) {
+    cellsHtml.push(`<div class="cal-day-cell cal-day-outside-month" aria-hidden="true"><span class="cal-day-num tabular">${i}</span></div>`);
   }
 
   const markedMonthEntries = [];
