@@ -197,6 +197,7 @@ function renderBudgetTab() {
     </div>
   `;
 
+  if (window.__monthSlideDirection) { animateMonthChange(container, window.__monthSlideDirection); window.__monthSlideDirection = 0; }
   bindBudgetEvents();
 }
 
@@ -1017,7 +1018,7 @@ function bindBudgetEvents() {
   if (prevMonthBtn) {
     prevMonthBtn.onclick = () => {
       uiPrefs.budgetFocusMonthIdx = Math.max(0, (Number(uiPrefs.budgetFocusMonthIdx) || 0) - 1);
-      saveUiPrefs();
+      saveUiPrefs(); window.__monthSlideDirection = -1;
       renderBudgetTab();
     };
   }
@@ -1026,7 +1027,7 @@ function bindBudgetEvents() {
   if (nextMonthBtn) {
     nextMonthBtn.onclick = () => {
       uiPrefs.budgetFocusMonthIdx = Math.min(financeState.months.length - 1, (Number(uiPrefs.budgetFocusMonthIdx) || 0) + 1);
-      saveUiPrefs();
+      saveUiPrefs(); window.__monthSlideDirection = 1;
       renderBudgetTab();
     };
   }
