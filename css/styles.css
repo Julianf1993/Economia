@@ -13776,3 +13776,24 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
   .home-budget-history-bars { gap:.2rem; }
   .home-budget-history-value { font-size:.45rem; }
 }
+
+/* v84 · accesos y destacados discretos */
+#tab-presupuesto tr[data-cat-row] { cursor:pointer; }
+#tab-presupuesto .budget-cat-trigger { cursor:pointer; }
+.cal-next-holiday { display:flex; align-items:center; gap:.6rem; margin:.45rem 0 .65rem; padding:.55rem .7rem; border:1px solid color-mix(in srgb,var(--secondary) 34%,var(--border)); border-radius:12px; background:color-mix(in srgb,var(--secondary) 8%,var(--bg-card)); color:var(--text-main); }
+.cal-next-holiday-icon { display:grid; place-items:center; width:30px; height:30px; border-radius:9px; background:color-mix(in srgb,var(--secondary) 14%,transparent); }
+.cal-next-holiday strong,.cal-next-holiday small { display:block; }
+.cal-next-holiday strong { font-size:.72rem; }
+.cal-next-holiday small { margin-top:.08rem; color:var(--text-muted); font-size:.63rem; }
+.salary-earnings-mini { margin:.6rem 0; padding:.7rem .8rem; border:1px solid var(--border); border-radius:13px; background:var(--bg-card); }
+.salary-earnings-mini-head { display:flex; justify-content:space-between; gap:.5rem; margin-bottom:.55rem; font-size:.7rem; }
+.salary-earnings-mini-head span { color:var(--text-muted); font-size:.62rem; }
+.salary-earnings-mini-row { display:grid; grid-template-columns:minmax(74px,1fr) minmax(60px,1.3fr) auto; align-items:center; gap:.45rem; margin:.38rem 0; font-size:.62rem; }
+.salary-earnings-mini-row>span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--text-muted); }
+.salary-earnings-mini-row>i { display:block; height:7px; overflow:hidden; border-radius:99px; background:var(--border); }
+.salary-earnings-mini-row>i>b { display:block; height:100%; border-radius:inherit; background:var(--secondary); }
+.salary-earnings-mini-row>strong { font-size:.63rem; }
+.savings-goal-item.is-completed .savings-goal-summary { background:color-mix(in srgb,var(--secondary) 5%,transparent); }
+.savings-goal-item.is-completed .savings-goal-trophy { display:inline-block; filter:drop-shadow(0 1px 2px color-mix(in srgb,var(--secondary) 30%,transparent)); animation:savings-complete-pop .45s ease-out both; }
+@keyframes savings-complete-pop { 0% { transform:scale(.7) rotate(-12deg); opacity:.5; } 70% { transform:scale(1.18) rotate(5deg); } 100% { transform:scale(1) rotate(0); opacity:1; } }
+@media (max-width:380px) { .salary-earnings-mini-row { grid-template-columns:minmax(64px,1fr) minmax(44px,1.1fr) auto; gap:.3rem; } }
