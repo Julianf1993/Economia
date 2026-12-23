@@ -13,6 +13,7 @@ function renderBudgetTab() {
   const previousMonthTotal = focusIdx > 0 ? round2(Number(bm.monthTotals[focusIdx - 1] ?? 0)) : null;
   const currentMonthTotal = round2(Number(bm.monthTotals[focusIdx] ?? 0));
   const budgetMonthDelta = previousMonthTotal === null ? null : round2(currentMonthTotal - previousMonthTotal);
+  const annualizedBudgetEstimate = round2((bm.monthTotals.reduce((sum, total) => sum + Math.max(0, Number(total) || 0), 0) / Math.max(1, bm.monthTotals.length)) * 12);
   const budgetMonthVariationHtml = budgetMonthDelta === null
     ? '<span class="budget-month-variation is-neutral">Mes inicial · sin mes anterior</span>'
     : `<span class="budget-month-variation ${budgetMonthDelta > 0.005 ? 'is-up' : (budgetMonthDelta < -0.005 ? 'is-down' : 'is-neutral')}" title=\"Variación respecto al mes anterior\">${budgetMonthDelta > 0.005 ? '↑' : (budgetMonthDelta < -0.005 ? '↓' : '→')} ${formatEuro(Math.abs(budgetMonthDelta))} vs. anterior</span>`;
@@ -93,6 +94,7 @@ function renderBudgetTab() {
         <span class="budget-total-label">TOTAL DEL MES</span>
         ${budgetMonthVariationHtml}
         <span class="budget-daily-equivalent">≈ ${formatEuro(round2(Number(bm.monthTotals[focusIdx] ?? 0) / 30))}/día</span>
+        <span class="budget-annual-estimate" title="Promedio de los meses cargados multiplicado por 12">≈ ${formatEuro(annualizedBudgetEstimate)}/año</span>
       </div>
       ${buildBudgetCategoryProportionHtml(focusIdx, budgetCategoryColors)}
 
@@ -176,6 +178,7 @@ function renderBudgetTab() {
                         </span>
                       </button>
                     </div>
+                    ${!isReadOnlyFinance ? `<button type="button" class="budget-cat-edit-btn" data-budget-cat-edit="${cIdx}" aria-label="Editar ${esc(cat.name)}" title="Editar categoría">Editar</button>` : ''}
                   </div>
                 </td>
                 ${visibleMonthIndices.map(mIdx => {
@@ -1051,6 +1054,17 @@ function openCopyBudgetMonthModal() {
 
 function bindBudgetEvents() {
   const container = document.getElementById('tab-presupuesto');
+  if (container && !container.dataset.budgetCatEditBound) {
+    container.dataset.budgetCatEditBound = 'true';
+    container.addEventListener('click', event => {
+      const editButton = event.target.closest('[data-budget-cat-edit]');
+      if (!editButton || !container.contains(editButton)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const cIdx = Number(editButton.dataset.budgetCatEdit);
+      if (Number.isInteger(cIdx) && financeState.categories[cIdx]) openBudgetCategoryModal(cIdx);
+    });
+  }
   const categorySearch = document.getElementById('budget-category-search');
   if (categorySearch) {
     categorySearch.oninput = () => {
