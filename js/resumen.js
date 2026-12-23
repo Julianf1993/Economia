@@ -526,7 +526,7 @@ function renderResumenTab() {
   const data = computeHomeSummaryData();
   const isFreePositive = data.free >= 0;
   const pctLabel = data.netIncome > 0
-    ? `${formatPercent(clamp(data.usedPct, 0, 999))}% del ingreso`
+    ? `${formatPercent(clamp(data.usedPct, 0, 100))}% del ingreso`
     : 'Sin ingreso cargado';
 
   const hasIncome = data.netIncome > 0.005;
