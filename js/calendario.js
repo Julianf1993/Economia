@@ -1059,13 +1059,13 @@ function renderCalendarTab() {
         </div>
 
         <div class="cal-month-bar">
-          <button class="icon-btn" type="button" id="btn-cal-prev-month" aria-label="Mes anterior">
+          <button class="icon-btn cal-month-arrow" type="button" id="btn-cal-prev-month" aria-label="Mes anterior">
             <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
           </button>
           <button class="cal-month-title-btn" type="button" id="btn-cal-month-picker" title="Elegir mes y año">
             ${esc(monthName)} ${year}
           </button>
-          <button class="icon-btn" type="button" id="btn-cal-next-month" aria-label="Mes siguiente">
+          <button class="icon-btn cal-month-arrow" type="button" id="btn-cal-next-month" aria-label="Mes siguiente">
             <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
           </button>
         </div>
