@@ -668,6 +668,10 @@ function buildDebtLedgerHtml() {
             <div class="ledger-hero-sub">${esc(heroSub)}</div>
           </div>
           <div class="ledger-hero-amount tabular" style="color:${sum.totalRemaining === 0 && debts.length > 0 ? 'var(--secondary-vibrant)' : 'var(--ledger-text)'}">${formatEuro(sum.totalRemaining)}</div>
+          <div class="debt-ledger-global-progress">
+            <div class="debt-ledger-global-ring" style="--debt-global-pct:${sum.globalPct}%" role="img" aria-label="${formatPercent(sum.globalPct)} por ciento de deuda pagada"><span><strong>${formatPercent(sum.globalPct)}%</strong><small>pagado</small></span></div>
+            <div class="debt-ledger-global-copy"><strong>Progreso global</strong><span class="tabular">${formatEuro(sum.totalPaid)} de ${formatEuro(sum.totalOriginal)}</span><small>${sum.activeCount} ${sum.activeCount === 1 ? 'deuda activa' : 'deudas activas'}</small></div>
+          </div>
           <div class="debt-ledger-hero-paid"><span>Total pagado histórico</span><strong class="tabular">${formatEuro(sum.totalPaid)}</strong></div>
         </div>
 
