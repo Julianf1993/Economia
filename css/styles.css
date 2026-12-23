@@ -13258,3 +13258,27 @@ body .sim-offer-card .sim-adv-toggle {
 .cal-inspected-empty,.cal-inspected-note { color:var(--text-muted); font-size:0.72rem; }
 .cal-day-cell.is-inspected { outline:2px solid var(--primary); outline-offset:1px; }
 @media (prefers-reduced-motion: reduce) { .cal-inspected-day-panel,.cal-inspected-tag,.home-due-days-pill { transition:none !important; } }
+
+
+/* v60 · progreso circular, cuotas, historial de nóminas y títulos */
+.savings-progress-wrap { display:flex; align-items:center; gap:0.55rem; width:auto; min-width:0; }
+.savings-progress-ring { position:relative; display:inline-block; flex:0 0 27px; width:27px; height:27px; border-radius:50%; background:conic-gradient(var(--primary) 0 var(--progress-pct), color-mix(in srgb,var(--border) 72%,transparent) var(--progress-pct) 100%); }
+.savings-progress-ring::after { content:""; position:absolute; inset:4px; border-radius:50%; background:var(--bg-card); }
+.savings-progress-ring.is-completed { background:conic-gradient(var(--secondary) 0 var(--progress-pct), color-mix(in srgb,var(--border) 72%,transparent) var(--progress-pct) 100%); }
+.debt-installment-dots-wrap { display:flex; align-items:center; flex-wrap:wrap; gap:0.42rem 0.6rem; padding:0.1rem 0 0.3rem; }
+.debt-installment-dots { display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
+.debt-installment-dot { display:block; width:7px; height:7px; flex:0 0 7px; border-radius:50%; background:color-mix(in srgb,var(--text-muted) 24%,var(--bg-card)); border:1px solid color-mix(in srgb,var(--text-muted) 22%,var(--border)); }
+.debt-installment-dot.is-paid { background:var(--primary); border-color:var(--primary); }
+.debt-installment-label { color:var(--text-muted); font-size:0.66rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.salary-history-card { margin:0 0 0.9rem; padding:0.75rem 0.85rem; border:1px solid color-mix(in srgb,var(--border) 70%,transparent); border-radius:var(--radius-md); background:var(--bg-card); }
+.salary-history-title { margin-bottom:0.55rem; color:var(--text-main); font-size:0.76rem; font-weight:800; }
+.salary-history-bars { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); align-items:end; gap:0.45rem; min-height:104px; }
+.salary-history-bar-item { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:0.3rem; min-width:0; height:104px; }
+.salary-history-bar-value { max-width:100%; overflow:hidden; color:var(--text-muted); font-size:0.56rem; font-weight:700; white-space:nowrap; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
+.salary-history-bar-track { display:flex; align-items:flex-end; justify-content:center; width:100%; height:58px; overflow:hidden; border-radius:5px 5px 2px 2px; background:color-mix(in srgb,var(--border) 35%,transparent); }
+.salary-history-bar-fill { display:block; width:min(72%,22px); min-height:3px; border-radius:5px 5px 2px 2px; background:color-mix(in srgb,var(--primary) 45%,var(--bg-subtle)); }
+.salary-history-bar-item.is-current .salary-history-bar-fill { background:var(--primary); }
+.salary-history-bar-item.is-current .salary-history-bar-label { color:var(--primary); font-weight:900; }
+.salary-history-bar-label { max-width:100%; color:var(--text-muted); font-size:0.62rem; font-weight:700; white-space:nowrap; }
+.card-header-title::before,.ledger-title::before,.debt-timeline-title::before,.savings-header-title::before,.cal-collapse-title::before { content:"✦"; display:inline-block; margin-right:0.42rem; color:var(--primary); font-size:0.78em; line-height:1; vertical-align:0.08em; }
+@media (prefers-reduced-motion: reduce) { .savings-progress-ring,.debt-installment-dot,.salary-history-bar-fill { transition:none !important; } }
