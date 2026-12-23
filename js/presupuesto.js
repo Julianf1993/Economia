@@ -160,7 +160,7 @@ function renderBudgetTab() {
                         <span style="display:inline-flex;align-items:center;gap:0.32rem;min-width:0;flex:1">
                           ${financeState.categories.length > 1 ? `<span class="cat-drag-handle" title="Mantén apretado y arrastra para reordenar" style="color:var(--text-muted);opacity:0.6;display:inline-flex;align-items:center;cursor:grab;padding:2px"><svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>` : ''}
                           ${chevronHtml}
-                          <span class="budget-cat-icon" style="--budget-cat-icon-color:${budgetCategoryColors.get(cat.id) || 'var(--text-muted)'}" aria-hidden="true">${renderCategoryIconSvg(cat.name, 17)}</span>
+                          <span class="budget-cat-icon" style="--budget-cat-icon-color:${cat.color || budgetCategoryColors.get(cat.id) || 'var(--text-muted)'};color:${cat.color || budgetCategoryColors.get(cat.id) || 'var(--text-muted)'}" aria-hidden="true">${cat.icon && cat.icon !== 'default' ? ({home:'⌂',food:'🍽️',car:'🚗',heart:'♥',shopping:'🛒',briefcase:'▣',plane:'✈',gift:'🎁',star:'★',wallet:'€',tag:'◆'}[cat.icon] || '◆') : renderCategoryIconSvg(cat.name, 17)}</span>
                           <span class="budget-cat-trigger-name">${esc(cat.name)}</span>
                         </span>
                         <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-shrink:0">
@@ -373,6 +373,8 @@ function openBudgetCategoryModal(cIdx, initialEditSubId = null) {
   const months = financeState.months.slice();
   const draft = {
     name: String(cat.name || '').slice(0, 60),
+    icon: cat.icon || 'default',
+    color: /^#[0-9a-f]{6}$/i.test(String(cat.color || '')) ? cat.color : '#64748B',
     values: months.map((_, mIdx) => clamp(round2(parseNum(cat.values?.[mIdx] ?? 0)), 0, 1e6)),
     subItems: Array.isArray(cat.subItems)
       ? cat.subItems.map((s, idx) => ({
@@ -486,6 +488,18 @@ function openBudgetCategoryModal(cIdx, initialEditSubId = null) {
             <div class="field-group">
               <label class="field-label" for="bcat-name-input">Nombre del concepto</label>
               <input class="input" id="bcat-name-input" type="text" maxlength="60" value="${esc(draft.name)}" placeholder="Ej. Servicios" />
+            </div>
+            <div class="bcat-appearance-fields">
+              <div class="field-group">
+                <label class="field-label" for="bcat-icon-select">Icono</label>
+                <select class="input" id="bcat-icon-select">
+                  ${[['default','Automático'],['home','🏠 Hogar'],['food','🍽️ Comida'],['car','🚗 Transporte'],['heart','❤️ Salud'],['shopping','🛒 Compras'],['briefcase','💼 Trabajo'],['plane','✈️ Viajes'],['gift','🎁 Regalos'],['star','⭐ Favoritos'],['wallet','💶 Finanzas'],['tag','🏷️ General']].map(([v,l]) => `<option value="${v}" ${draft.icon===v?'selected':''}>${l}</option>`).join('')}
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="bcat-color-input">Color de categoría</label>
+                <input class="input bcat-color-input" id="bcat-color-input" type="color" value="${draft.color}" aria-label="Color de categoría" />
+              </div>
             </div>
 
             <div>
@@ -674,6 +688,10 @@ function openBudgetCategoryModal(cIdx, initialEditSubId = null) {
 
     const nameInp = document.getElementById('bcat-name-input');
     nameInp.oninput = e => { draft.name = e.target.value.slice(0, 60); isDirty = true; };
+    const iconSelect = document.getElementById('bcat-icon-select');
+    if (iconSelect) iconSelect.onchange = e => { draft.icon = e.target.value; isDirty = true; };
+    const colorInput = document.getElementById('bcat-color-input');
+    if (colorInput) colorInput.oninput = e => { draft.color = e.target.value; isDirty = true; };
 
     const subSearchInp = document.getElementById('bcat-sub-search');
     if (subSearchInp) {
@@ -902,6 +920,8 @@ function openBudgetCategoryModal(cIdx, initialEditSubId = null) {
         return;
       }
       target.name = cleanName;
+      target.icon = draft.icon;
+      target.color = draft.color;
       target.subItems = cleanSubs;
       if (cleanSubs.length > 0) {
         syncCategoryFromSubItems(target, financeState.months.length);
