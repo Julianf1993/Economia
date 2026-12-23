@@ -533,7 +533,7 @@ function buildHomeCalendarPreviewHtml() {
     const marked = Boolean(day?.note || color || dayTags.length);
     const weekday = date.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '');
     const title = date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-    return `<button type="button" class="home-calendar-day ${marked ? 'is-marked' : ''}" data-home-jump="CALENDARIO" style="--home-day-color:${esc(color || 'var(--primary)')}" title="${esc(title)}${dayTags.length ? ' · ' + esc(dayTags.map(tag => tag.name).join(', ')) : ''}"><span>${esc(weekday)}</span><strong class="tabular">${date.getDate()}</strong><i aria-hidden="true"></i></button>`;
+    return `<button type="button" class="home-calendar-day ${marked ? 'is-marked' : ''} ${offset === 0 ? 'is-today' : ''}" data-home-jump="CALENDARIO" ${offset === 0 ? 'aria-current="date"' : ''} style="--home-day-color:${esc(color || 'var(--primary)')}" title="${esc(title)}${dayTags.length ? ' · ' + esc(dayTags.map(tag => tag.name).join(', ')) : ''}"><span>${esc(weekday)}</span><strong class="tabular">${date.getDate()}</strong><i aria-hidden="true"></i></button>`;
   }).join('');
   return `<div class="home-calendar-preview"><div class="home-calendar-preview-head"><strong>Próximos días</strong><button type="button" data-home-jump="CALENDARIO">Ver calendario →</button></div><div class="home-calendar-preview-days">${previewDays}</div></div>`;
 }

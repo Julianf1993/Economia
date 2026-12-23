@@ -97,7 +97,7 @@ function renderBudgetTab() {
               <th class="sticky-col-cell">CONCEPTO</th>
               ${visibleMonthIndices.map(mIdx => {
                 const mName = financeState.months[mIdx];
-                const activeCls = mIdx === focusIdx && !isFocusMode ? 'is-active-month' : '';
+                const activeCls = mIdx === focusIdx ? 'is-active-month' : '';
                 const monthTotal = round2(Number(bm.monthTotals[mIdx] ?? 0));
                 const monthNet = round2(Math.max(0, Number(sm.activeSyncedIncome) || 0));
                 const monthFree = round2(monthNet - monthTotal);
@@ -159,7 +159,7 @@ function renderBudgetTab() {
                 </td>
                 ${visibleMonthIndices.map(mIdx => {
                   const v = cat.values[mIdx] ?? 0;
-                  const activeCls = mIdx === focusIdx && !isFocusMode ? 'is-active-month' : '';
+                  const activeCls = mIdx === focusIdx ? 'is-active-month' : '';
                   if (hasSubs) {
                     const cellTotal = Number(bm.monthTotals[mIdx] ?? 0);
                     const sharePct = cellTotal > 0 && Number(v) > 0 ? Math.min(100, Math.round((Number(v) / cellTotal) * 100)) : 0;
@@ -192,7 +192,7 @@ function renderBudgetTab() {
                 </td>
                 ${visibleMonthIndices.map(mIdx => {
                   const sv = sub.values?.[mIdx] ?? 0;
-                  const activeCls = mIdx === focusIdx && !isFocusMode ? 'is-active-month' : '';
+                  const activeCls = mIdx === focusIdx ? 'is-active-month' : '';
                   const cellTotal = Number(bm.monthTotals[mIdx] ?? 0);
                   const sharePct = cellTotal > 0 && Number(sv) > 0 ? Math.min(100, Math.round((Number(sv) / cellTotal) * 100)) : 0;
                   const shareColor = `color-mix(in srgb, var(--primary) ${Math.min(34, Math.max(8, sharePct))}%, var(--text-main))`;
@@ -214,7 +214,7 @@ function renderBudgetTab() {
               ${visibleMonthIndices.map(mIdx => {
                 const tot = bm.monthTotals[mIdx] ?? 0;
                 return `
-                <td style="text-align:right" class="tabular" id="budget-col-tot-${mIdx}">${formatEuro(tot)}</td>
+                <td style="text-align:right" class="tabular ${mIdx === focusIdx ? 'is-active-month' : ''}" id="budget-col-tot-${mIdx}">${formatEuro(tot)}</td>
               `;
               }).join('')}
             </tr>
@@ -1246,9 +1246,7 @@ function bindBudgetEvents() {
         listContainerEl: budgetTbody,
         siblingSelector: 'tr[data-cat-row]',
         ignoreClosest: 'input, textarea, select, a, .overflow-menu-wrap, .row-action-btns',
-        enableSwipe: true,
-        swipeThreshold: 54,
-        swipeMaxOffset: 94,
+        enableSwipe: false,
         enableLongPress: financeState.categories.length > 1,
         holdMs: 280,
         enableReorder: financeState.categories.length > 1,

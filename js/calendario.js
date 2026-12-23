@@ -1010,6 +1010,11 @@ function renderCalendarTab() {
   const tagRangeLabel = formatDateRangeLabel(stats.tagRange);
   const hoursRangeLabel = formatDateRangeLabel(stats.hoursRange);
   const activeHoursData = stats.hoursRange.active ? stats.hoursFiltered : stats.hoursAll;
+  const { workedIds: monthWorkedTagIds } = getWorkedAndHolidayTagIds(tags);
+  const workedDaysThisMonth = Object.entries(calendarState.days || {}).reduce((count, [iso, day]) => {
+    if (!iso.startsWith(stats.monthPrefix) || !Array.isArray(day?.tagIds)) return count;
+    return count + (day.tagIds.some(id => monthWorkedTagIds.has(id)) ? 1 : 0);
+  }, 0);
   const selectedMultiTag = calendarUiState.multiTagId ? tagsMap.get(calendarUiState.multiTagId) : null;
 
   const calLegendHelpHtml = `
@@ -1052,7 +1057,7 @@ function renderCalendarTab() {
             <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
           </button>
           <button class="cal-month-title-btn" type="button" id="btn-cal-month-picker" title="Elegir mes y año">
-            ${esc(monthName)} ${year}
+            ${esc(monthName)} ${year} <span class="cal-worked-days-count">· ${workedDaysThisMonth} trabajados</span>
           </button>
           <button class="icon-btn cal-month-arrow" type="button" id="btn-cal-next-month" aria-label="Mes siguiente">
             <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>

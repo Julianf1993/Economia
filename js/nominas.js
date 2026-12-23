@@ -681,6 +681,7 @@ function buildPayslipAveragesHtml(avg) {
           ${renderHelpQBtn('Promedios por concepto', avgHelpHtml)}
         </div>
         <div style="display:flex;align-items:center;gap:8px">
+          <span class="payslip-annual-average tabular">Neto anual medio ${formatEuro((avg.analyzedCount > 0 ? avg.avgNetAnalyzed : avg.allAvgNet) * avg.periods)}</span>
           <span class="header-inline-total muted tabular">${esc(headerVal)}</span>
           <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
             <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
