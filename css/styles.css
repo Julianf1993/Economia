@@ -6869,6 +6869,8 @@ body.has-wallpaper .loan-table th {
 .savings-goal-item.is-closest-goal:not(.is-completed) { border:1.5px solid color-mix(in srgb,var(--primary) 62%,var(--border)); box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 8%,transparent); background:color-mix(in srgb,var(--primary) 4%,var(--bg-card)); }
 .savings-goal-item.is-closest-goal .savings-goal-remaining-label { color:var(--primary); font-weight:800; }
 .savings-goal-item.is-closest-goal .savings-goal-cur-compact { color:var(--primary); font-size:1.12rem; font-weight:900; }
+.savings-goal-item.is-closest-goal .savings-goal-summary { border-radius:var(--radius-md); }
+.savings-goal-item.is-closest-goal .savings-goal-remaining-label::before { content:"★ "; font-size:.72em; }
 
 .savings-goal-summary {
   appearance: none;
@@ -7585,8 +7587,11 @@ body.has-wallpaper .savings-collapse-btn {
 }
 
 .cal-day-cell.is-weekend:not(.is-marked) {
-  background: color-mix(in srgb, var(--bg-subtle) 65%, var(--bg-card));
+  background: color-mix(in srgb, var(--bg-subtle) 48%, var(--bg-card));
 }
+.cal-day-cell.cal-day-outside-month { opacity:.24; background:color-mix(in srgb,var(--bg-subtle) 55%,var(--bg-card)); border-color:transparent; box-shadow:none; pointer-events:none; }
+.cal-day-cell.is-today .cal-day-num::after { content:""; display:inline-block; width:5px; height:5px; margin-left:4px; border-radius:50%; background:var(--primary); vertical-align:middle; box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 15%,var(--bg-card)); }
+.home-greeting-status { display:block; margin-top:.08rem; color:var(--text-muted); font-size:.66rem; font-weight:650; line-height:1.25; }
 
 .cal-day-cell.is-marked {
   background: color-mix(in srgb, var(--day-color, var(--primary)) 16%, var(--bg-card));
@@ -13194,7 +13199,7 @@ body .sim-offer-card .sim-adv-toggle {
   border-radius: 999px; padding: 0.18rem 0.48rem; background: var(--primary-tint);
   color: var(--primary); font-size: 0.64rem; font-weight: 800; line-height: 1.2;
 }
-.payslip-highest-badge { display:inline-flex; align-items:center; border:1px solid color-mix(in srgb,var(--secondary) 28%,var(--border)); border-radius:999px; padding:.16rem .42rem; background:color-mix(in srgb,var(--secondary) 8%,var(--bg-card)); color:var(--secondary); font-size:.61rem; font-weight:800; line-height:1.2; white-space:nowrap; }
+.payslip-highest-badge { display:inline-flex !important; align-items:center; flex:0 0 auto; border:1px solid color-mix(in srgb,var(--secondary) 28%,var(--border)); border-radius:999px; padding:.16rem .42rem; background:color-mix(in srgb,var(--secondary) 8%,var(--bg-card)); color:var(--secondary); font-size:.61rem; font-weight:800; line-height:1.2; white-space:nowrap; }
 .sim-compare-bars {
   display: flex; flex-direction: column; gap: 0.8rem; margin: 0.8rem 0 0.65rem;
   padding: 0.8rem; border: 1px solid color-mix(in srgb, var(--ledger-text-muted) 24%, transparent);
