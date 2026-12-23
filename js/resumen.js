@@ -582,8 +582,11 @@ function buildHomeCalendarPreviewHtml() {
   const workedDaysThisMonth = typeof computeHoursBucket === 'function'
     ? computeHoursBucket(monthEntries, workedTagInfo.workedIds, workedTagInfo.holidayIds, { active: false, start: '', end: '' }).workedDays
     : 0;
+  const weekStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+  const todayIso = formatIsoDateLocal(today.getFullYear(), today.getMonth(), today.getDate());
   const previewDays = Array.from({ length: 7 }, (_, offset) => {
-    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+    const date = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + offset);
     const iso = formatIsoDateLocal(date.getFullYear(), date.getMonth(), date.getDate());
     const day = days[iso] || null;
     const dayTags = Array.isArray(day?.tagIds) ? day.tagIds.map(id => tagsById.get(id)).filter(Boolean) : [];
@@ -591,9 +594,10 @@ function buildHomeCalendarPreviewHtml() {
     const marked = Boolean(day?.note || color || dayTags.length);
     const weekday = date.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '');
     const title = date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-    return `<button type="button" class="home-calendar-day ${marked ? 'is-marked' : ''} ${offset === 0 ? 'is-today' : ''}" data-home-jump="CALENDARIO" ${offset === 0 ? 'aria-current="date"' : ''} style="--home-day-color:${esc(color || 'var(--primary)')}" title="${esc(title)}${dayTags.length ? ' · ' + esc(dayTags.map(tag => tag.name).join(', ')) : ''}"><span>${esc(weekday)}</span><strong class="tabular">${date.getDate()}</strong><i aria-hidden="true"></i></button>`;
+    const isToday = iso === todayIso;
+    return `<button type="button" class="home-calendar-day ${marked ? 'is-marked' : ''} ${isToday ? 'is-today' : ''}" data-home-jump="CALENDARIO" ${isToday ? 'aria-current="date"' : ''} style="--home-day-color:${esc(color || 'var(--primary)')}" title="${esc(title)}${dayTags.length ? ' · ' + esc(dayTags.map(tag => tag.name).join(', ')) : ''}"><span>${esc(weekday)}</span><strong class="tabular">${date.getDate()}</strong><i aria-hidden="true"></i></button>`;
   }).join('');
-  return `<div class="home-calendar-preview"><div class="home-calendar-preview-head"><strong>Próximos días</strong><span class="home-calendar-worked-pill" title="Días con etiqueta de trabajo en el mes actual">${workedDaysThisMonth} trabajados este mes</span><button type="button" data-home-jump="CALENDARIO">Ver calendario →</button></div><div class="home-calendar-preview-days">${previewDays}</div></div>`;
+  return `<div class="home-calendar-preview"><div class="home-calendar-preview-head"><strong>Esta semana</strong><span class="home-calendar-worked-pill" title="Días con etiqueta de trabajo en el mes actual">${workedDaysThisMonth} trabajados este mes</span><button type="button" data-home-jump="CALENDARIO">Ver calendario →</button></div><div class="home-calendar-preview-days">${previewDays}</div></div>`;
 }
 function renderResumenTab() {
   const container = document.getElementById('tab-resumen');
@@ -604,7 +608,7 @@ function renderResumenTab() {
   const freeTightThreshold = Math.max(50, Math.max(0, data.netIncome) * 0.05);
   const freeToneClass = data.free < -0.005 ? 'is-danger' : (data.free <= freeTightThreshold ? 'is-tight' : 'is-positive');
   const pctLabel = data.netIncome > 0
-    ? `${formatPercent(clamp(data.usedPct, 0, 100))}% del ingreso`
+    ? `${formatPercent(data.usedPct)}% del ingreso`
     : 'Sin ingreso cargado';
 
   const hasIncome = data.netIncome > 0.005;
@@ -692,8 +696,8 @@ function renderResumenTab() {
           <div class="home-hero-left">
             <div class="home-hero-value tabular ${freeToneClass}" data-countup="${data.free}" data-countup-signed="1">${formatSignedEuro(data.free)}</div>
             ${hasIncome ? `
-                        <div class="home-budget-progress" aria-label="Presupuesto usado en ${esc(data.monthLabel)}: ${formatPercent(clamp(data.usedPct, 0, 100))}% del ingreso neto">
-                          <div class="home-budget-progress-meta"><span>Presupuesto usado · ${esc(data.monthLabel)}</span><strong class="tabular">${formatPercent(clamp(data.usedPct, 0, 100))}%</strong></div>
+                        <div class="home-budget-progress" aria-label="Presupuesto usado en ${esc(data.monthLabel)}: ${formatPercent(data.usedPct)}% del ingreso neto">
+                          <div class="home-budget-progress-meta"><span>Presupuesto usado · ${esc(data.monthLabel)}</span><strong class="tabular">${formatPercent(data.usedPct)}%</strong></div>
                           <div class="home-budget-progress-track"><span class="${data.usedPct > 100 ? 'is-over' : ''}" style="width:${clamp(data.usedPct, 0, 100)}%"></span></div>
                         </div>
                       ` : ''}
