@@ -944,6 +944,7 @@ function renderCalendarTab() {
         <div class="cal-day-num-row">
           <span class="cal-day-num tabular">${dayNum}</span>
           ${isSelected ? '<span class="cal-select-check" aria-hidden="true">✓</span>' : (dayObj?.note ? '<span class="cal-note-dot" title="Tiene nota"></span>' : '')}
+          ${isToday ? '<span class="cal-today-dot" aria-hidden="true"></span>' : ''}
         </div>
         <div class="cal-day-badges">
           ${cellIcons.length > 0 ? `<div class="cal-day-emoji-row">${cellIcons.map(t => `<span class="cal-day-icon-chip">${getCalendarTagIconSvg(t, 11, 'var(--primary)')}</span>`).join('')}</div>` : ''}
@@ -1060,7 +1061,7 @@ function renderCalendarTab() {
         ${inspectedDayPanelHtml}
         ${monthUsedTags.length ? `
           <div class="cal-type-legend" aria-label="Etiquetas utilizadas en este mes">
-            ${monthUsedTags.map(tag => `<button type="button" class="cal-type-legend-chip cal-tag-legend-chip ${calendarUiState.filterTagId === tag.id ? 'active' : ''}" data-cal-filter-tag="${esc(tag.id)}" aria-pressed="${calendarUiState.filterTagId === tag.id ? 'true' : 'false'}" style="--tag-color:${esc(tag.color || '#64748B')}" title="Resaltar días: ${esc(tag.name)}">${getCalendarTagIconSvg(tag, 13, tag.color || '#64748B')}<span>${esc(tag.name)}</span><span class="cal-tag-legend-count tabular" aria-label="${stats.monthCounts.get(tag.id) || 0} días">${stats.monthCounts.get(tag.id) || 0}</span></button>`).join('')}
+            ${monthUsedTags.map(tag => `<button type="button" class="cal-type-legend-chip cal-tag-legend-chip ${calendarUiState.filterTagId === tag.id ? 'active' : ''}" data-cal-filter-tag="${esc(tag.id)}" data-day-count="${stats.monthCounts.get(tag.id) || 0}" aria-pressed="${calendarUiState.filterTagId === tag.id ? 'true' : 'false'}" style="--tag-color:${esc(tag.color || '#64748B')}" title="Resaltar días: ${esc(tag.name)}">${getCalendarTagIconSvg(tag, 13, tag.color || '#64748B')}<span>${esc(tag.name)}</span></button>`).join('')}
           </div>
         ` : ''}
 
