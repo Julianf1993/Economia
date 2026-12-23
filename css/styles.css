@@ -13328,3 +13328,27 @@ html.is-oled .home-income-budget-compare { background:color-mix(in srgb,var(--bg
 #tab-calendario .cal-month-bar > .cal-month-arrow:hover { background:color-mix(in srgb,var(--primary) 14%,var(--bg-card)) !important; }
 #tab-calendario .cal-month-bar > .cal-month-arrow:active { transform:scale(.96); }
 @media (max-width:720px) { .main-tabs-shell { box-shadow:0 -5px 16px -10px color-mix(in srgb,var(--text-main) 24%,transparent),0 -1px 3px color-mix(in srgb,var(--text-main) 6%,transparent); } }
+
+
+/* v64 · pulido visual y correcciones de visibilidad */
+.debt-card-head { flex-wrap:wrap; }
+.debt-card-next-installment { flex:1 0 100%; min-width:0; padding:.1rem 0 .28rem 2.45rem; }
+.debt-card-next-installment .debt-next-installment-pill { max-width:100%; white-space:normal; }
+.salary-net-highlight { flex-wrap:wrap; }
+.salary-proportion { display:flex; flex-direction:column; gap:.3rem; width:100%; margin-top:.15rem; }
+.salary-proportion-track { display:flex; width:100%; height:8px; overflow:hidden; border-radius:999px; background:var(--bg-subtle); }
+.salary-proportion-earnings { display:block; min-width:0; background:color-mix(in srgb,var(--secondary) 78%,var(--bg-card)); }
+.salary-proportion-deductions { display:block; min-width:0; background:color-mix(in srgb,var(--rose) 68%,var(--bg-card)); }
+.salary-proportion-legend { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.25rem .75rem; color:var(--text-muted); font-size:.65rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.salary-proportion-legend span { display:inline-flex; align-items:center; gap:.32rem; }
+.salary-proportion-legend i { width:7px; height:7px; flex:0 0 7px; border-radius:50%; background:var(--secondary); }
+.salary-proportion-legend i.is-deductions { background:var(--rose); }
+.sim-annual-diff-badge { display:inline-flex; align-items:center; max-width:100%; padding:.22rem .58rem; border:1px solid color-mix(in srgb,var(--border) 75%,transparent); border-radius:999px; font-size:.72rem; font-weight:800; line-height:1.3; font-variant-numeric:tabular-nums; }
+.sim-annual-diff-badge.is-gain { color:var(--secondary); border-color:color-mix(in srgb,var(--secondary) 25%,var(--border)); background:color-mix(in srgb,var(--secondary) 10%,var(--bg-card)); }
+.sim-annual-diff-badge.is-loss { color:var(--rose); border-color:color-mix(in srgb,var(--rose) 24%,var(--border)); background:color-mix(in srgb,var(--rose) 9%,var(--bg-card)); }
+.sim-annual-diff-badge.is-neutral { color:var(--text-muted); background:var(--bg-subtle); }
+.budget-sub-row-inner { position:relative; padding-left:1.35rem; }
+.budget-sub-row-inner::before { content:""; position:absolute; left:.58rem; top:4px; bottom:4px; width:1px; border-radius:1px; background:color-mix(in srgb,var(--primary) 28%,var(--border)); }
+.budget-sub-row-inner::after { content:""; position:absolute; left:.58rem; top:50%; width:.48rem; height:1px; background:color-mix(in srgb,var(--primary) 28%,var(--border)); }
+.savings-monthly-plan { display:inline-flex; align-items:center; gap:.28rem; }
+.savings-monthly-plan svg { width:12px; height:12px; flex:0 0 12px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; opacity:.82; }
