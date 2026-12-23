@@ -125,6 +125,18 @@ const ACCENT_PRESETS = [
   { key: 'SLATE_MONO', label: 'Grafito', lightHex: '#334155', darkHex: '#CBD5E1' }
 ];
 
+const FULL_THEMES = {
+  MIDNIGHT: { key:'MIDNIGHT', label:'Medianoche', desc:'Azul profundo y cian', previewPrimary:'#60A5FA', previewSecondary:'#22D3EE',
+    light:{pageBg:'#EEF4FC',cardBg:'#FFFFFF',textMain:'#17243A',textMuted:'#52647D',secondary:'#087E8B',chart:['#60A5FA','#22D3EE','#64748B','#94A3B8']},
+    dark:{pageBg:'#071426',cardBg:'#10243C',textMain:'#E8F1FC',textMuted:'#A8BED8',secondary:'#45D6E8',chart:['#60A5FA','#22D3EE','#8BA8C7','#4B6686']} },
+  SAND: { key:'SAND', label:'Arena', desc:'Calidez suave y terracota', previewPrimary:'#B77945', previewSecondary:'#6E8B74',
+    light:{pageBg:'#F6F0E6',cardBg:'#FFFCF6',textMain:'#342C24',textMuted:'#75685A',secondary:'#63836D',chart:['#B77945','#D6A66E','#7F927C','#B7A58D']},
+    dark:{pageBg:'#211D18',cardBg:'#302920',textMain:'#F4EBDD',textMuted:'#C4B6A3',secondary:'#9BC5A4',chart:['#D6A66E','#B77945','#9BC5A4','#A69A88']} },
+  FOREST: { key:'FOREST', label:'Bosque', desc:'Verde profundo y salvia', previewPrimary:'#25845A', previewSecondary:'#A3B18A',
+    light:{pageBg:'#EDF4EF',cardBg:'#FFFFFF',textMain:'#193329',textMuted:'#536C60',secondary:'#27835A',chart:['#25845A','#A3B18A','#4D806D','#9CB6A8']},
+    dark:{pageBg:'#0D2119',cardBg:'#173328',textMain:'#E8F3EC',textMuted:'#A7C0B1',secondary:'#73C99B',chart:['#73C99B','#A3B18A','#4D9A78','#477260']} }
+};
+
 const SEASONAL_THEMES = {
   NAVIDAD: {
     key: 'NAVIDAD',
@@ -481,6 +493,7 @@ function defaultCustomization() {
     themeMode: 'SYSTEM',
     palette: 'INDIGO_EMERALD',
     seasonalTheme: 'NONE',
+    fullTheme: 'NONE',
     fontFamily: 'DEFAULT',
     autoPrivacyOnBackground: false,
     autoPrivacyIdleSec: 0,
