@@ -796,57 +796,23 @@ async function flushAppearanceToCloud() {
   const userId = cloudState.user.uid;
   const fns = fb.fns;
   const docRef = fns.doc(fb.db, 'users', userId, 'profile', 'appearance');
-  const docPath = `users/${userId}/profile/appearance`;
   const cloudCustom = sanitizeCloudCustomization(customization);
   const cloudPrefs = sanitizeCloudUiPrefs(uiPrefs);
   const revAtStart = latestAppearanceSaveRev;
 
   appearanceCloudInFlight = true;
   try {
-    let exists = appearanceCloudExists;
-    if (!exists) {
-      const snap = await runFirestoreWithTimeout('getAppearance', docPath, () => fns.getDoc(docRef), 8000);
-      exists = snap.exists();
-      appearanceCloudExists = exists;
-    }
+    // One idempotent upsert replaces the existence read + update/set sequence.
+    // Firestore owns its offline queue; do not race the write against a UI timeout.
+    await fns.setDoc(docRef, {
+      userId,
+      customization: cloudCustom,
+      uiPrefs: cloudPrefs,
+      updatedAt: fns.serverTimestamp()
+    }, { merge: true });
+    appearanceCloudExists = true;
 
-    await runFirestoreWithTimeout('saveAppearance', docPath, async () => {
-      if (exists) {
-        try {
-          await fns.updateDoc(docRef, {
-            customization: cloudCustom,
-            uiPrefs: cloudPrefs,
-            updatedAt: fns.serverTimestamp()
-          });
-        } catch (updErr) {
-          const code = String(updErr?.code || '');
-          const msg = String(updErr?.message || '').toLowerCase();
-          if (code === 'not-found' || msg.includes('no document to update')) {
-            await fns.setDoc(docRef, {
-              userId,
-              customization: cloudCustom,
-              uiPrefs: cloudPrefs,
-              createdAt: fns.serverTimestamp(),
-              updatedAt: fns.serverTimestamp()
-            });
-            appearanceCloudExists = true;
-          } else {
-            throw updErr;
-          }
-        }
-      } else {
-        await fns.setDoc(docRef, {
-          userId,
-          customization: cloudCustom,
-          uiPrefs: cloudPrefs,
-          createdAt: fns.serverTimestamp(),
-          updatedAt: fns.serverTimestamp()
-        });
-        appearanceCloudExists = true;
-      }
-    }, 10000);
-
-    console.log('[SyncDiag] Apariencia guardada exitosamente en users/', userId, '/profile/appearance, rev:', revAtStart);
+    
     syncedAppearanceSaveRev = Math.max(syncedAppearanceSaveRev, revAtStart);
     if (syncedAppearanceSaveRev >= latestAppearanceSaveRev) {
       setPendingAppearanceSync(userId, false);
@@ -867,23 +833,16 @@ async function flushAppearanceToCloud() {
     console.error('[SyncDiag] Error guardando apariencia en users/', userId, '/profile/appearance:', err);
     appearanceCloudErrorAt = Date.now();
     appearanceCloudErrorMsg = err?.message || 'Error al sincronizar apariencia';
-    cloudState.status = 'error';
-    cloudState.error = `Apariencia · ${appearanceCloudErrorMsg}`;
-    renderAuthAndSyncUI();
+    // Appearance sync is background-only: keep the local choice and retry quietly.
+    appearanceRetryCount = Math.min(appearanceRetryCount + 1, 8);
+    const backoffMs = Math.min(60000, 2000 * Math.pow(2, appearanceRetryCount - 1));
+    clearTimeout(appearanceRetryTimer);
+    appearanceRetryTimer = setTimeout(() => {
+      appearanceRetryTimer = null;
+      flushAppearanceToCloud();
+    }, backoffMs);
     if (typeof window.updateAppearanceSheetStatusBadge === 'function') {
       window.updateAppearanceSheetStatusBadge();
-    }
-    
-    // Bounded retry with exponential backoff (max 3 retries)
-    if (appearanceRetryCount < 3) {
-      appearanceRetryCount++;
-      const backoffMs = Math.min(15000, 2000 * Math.pow(2, appearanceRetryCount - 1));
-      console.log(`[SyncDiag] Reintentando apariencia en ${backoffMs}ms (intento ${appearanceRetryCount})`);
-      clearTimeout(appearanceRetryTimer);
-      appearanceRetryTimer = setTimeout(() => {
-        appearanceRetryTimer = null;
-        flushAppearanceToCloud();
-      }, backoffMs);
     }
     return false;
   } finally {
@@ -902,6 +861,8 @@ function scheduleAppearanceCloudSave(immediate = false) {
   appearanceCloudErrorAt = 0;
   appearanceCloudErrorMsg = '';
   clearTimeout(appearanceCloudTimer);
+  clearTimeout(appearanceRetryTimer);
+  appearanceRetryTimer = null;
   appearanceCloudTimer = setTimeout(() => {
     appearanceCloudTimer = null;
     flushAppearanceToCloud();
@@ -2713,7 +2674,7 @@ async function flushAllPendingCloudOps(forceRetry = false) {
   if (canRetryFinance && (hasPendingFinance || (forceRetry && cloudState.status === 'error'))) {
     await flushCurrentFinanceToCloud();
   }
-  if ((appearanceCloudTimer || hasPendingAppearanceSync(userId)) && (forceRetry || Date.now() - appearanceCloudErrorAt > 15000)) {
+  if ((appearanceCloudTimer || hasPendingAppearanceSync(userId)) && !appearanceCloudInFlight && (forceRetry || !appearanceRetryTimer)) {
     clearTimeout(appearanceCloudTimer);
     appearanceCloudTimer = null;
     await flushAppearanceToCloud();
