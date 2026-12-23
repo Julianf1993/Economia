@@ -10,6 +10,9 @@ function renderBudgetTab() {
   uiPrefs.budgetFocusMonthIdx = focusIdx;
   const isFocusMode = numMonths > 1 && uiPrefs.budgetViewMode !== 'ALL';
   const visibleMonthIndices = isFocusMode ? [focusIdx] : financeState.months.map((_, i) => i);
+  const previousMonthTotal = focusIdx > 0 ? round2(Number(bm.monthTotals[focusIdx - 1] ?? 0)) : null;
+  const currentMonthTotal = round2(Number(bm.monthTotals[focusIdx] ?? 0));
+  const budgetMonthDelta = previousMonthTotal === null ? null : round2(currentMonthTotal - previousMonthTotal);
   const budgetCategoryPalette = ['var(--primary)', 'var(--chart-c2)', 'var(--chart-c3)', 'var(--chart-c4)'];
   const rankedBudgetCategories = financeState.categories
     .map(cat => ({ id: cat.id, value: Math.max(0, Number(cat.values?.[focusIdx] ?? 0)) }))
@@ -214,7 +217,7 @@ function renderBudgetTab() {
           </tbody>
           <tfoot>
             <tr class="budget-month-total-row">
-              <td class="sticky-col-cell"><span class="budget-total-label">TOTAL MES</span>${buildBudgetMonthStatusHtml(bm, focusIdx, sm.activeSyncedIncome)}</td>
+              <td class="sticky-col-cell"><span class="budget-total-label">TOTAL MES</span>${buildBudgetMonthStatusHtml(bm, focusIdx, sm.activeSyncedIncome)}${budgetMonthDelta === null ? '' : `<span class="budget-month-variation ${budgetMonthDelta > 0.005 ? 'is-up' : (budgetMonthDelta < -0.005 ? 'is-down' : '')}" title="Variación respecto al mes anterior">${budgetMonthDelta > 0.005 ? '↑' : (budgetMonthDelta < -0.005 ? '↓' : '→')} ${formatEuro(Math.abs(budgetMonthDelta))} vs. anterior</span>`}</td>
               ${visibleMonthIndices.map(mIdx => {
                 const tot = bm.monthTotals[mIdx] ?? 0;
                 return `
