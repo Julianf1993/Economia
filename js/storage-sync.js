@@ -2357,6 +2357,7 @@ function normalizeSavingsGoal(raw) {
     priority,
     targetDate,
     notes: String(src.notes ?? '').slice(0, 400),
+    coverImage: (typeof src.coverImage === 'string' && /^data:image\/(png|jpeg|webp);base64,/i.test(src.coverImage) && src.coverImage.length <= 700000) ? src.coverImage : '',
     createdAtMillis: Number.isFinite(Number(src.createdAtMillis)) ? Number(src.createdAtMillis) : Date.now(),
     updatedAtMillis: Number.isFinite(Number(src.updatedAtMillis)) ? Number(src.updatedAtMillis) : Date.now()
   };
@@ -2373,7 +2374,8 @@ function buildSavingsGoalMutablePayload(goal) {
     monthlyContribution: g.monthlyContribution,
     priority: g.priority,
     targetDate: g.targetDate,
-    notes: clipUtf8(g.notes || '', 400)
+    notes: clipUtf8(g.notes || '', 400),
+    coverImage: g.coverImage || ''
   };
 }
 
