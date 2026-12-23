@@ -1388,8 +1388,10 @@ function bindCopySummaryBtn() {
 function bindSalaryEvents() {
   document.querySelectorAll('[data-sal-profile-switch]').forEach(btn => {
     btn.onclick = () => {
+      const fromIndex = salaryProfiles.findIndex(p => p.id === activeSalaryProfileId);
+      const toIndex = salaryProfiles.findIndex(p => p.id === btn.dataset.salProfileSwitch);
       if (switchSalaryProfile(btn.dataset.salProfileSwitch)) {
-        window.__monthSlideDirection = 1;
+        window.__monthSlideDirection = toIndex < fromIndex ? -1 : 1;
         renderSalaryTab();
       }
     };
