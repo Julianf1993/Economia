@@ -5,8 +5,9 @@ function renderPayslipsTab() {
   const container = document.getElementById('tab-nominas');
   const rec = calculateIrpfRecommendation(payslips, uiPrefs.payersMode, uiPrefs.annualPeriodsOverride, taxRules);
   const avgSummary = computePayslipAveragesSummary(payslips, payslipBreakdowns);
+  const payslipDisplayAmount = item => Number(item?.netSalary) || Number(item?.grossSalary) || 0;
   const highestNetPayslipIndex = payslips.reduce((bestIdx, item, idx, list) =>
-    (Number(item.grossSalary) || Number(item.netSalary) || 0) > (Number(list[bestIdx]?.grossSalary) || Number(list[bestIdx]?.netSalary) || 0) ? idx : bestIdx, 0);
+    payslipDisplayAmount(item) > payslipDisplayAmount(list[bestIdx]) ? idx : bestIdx, 0);
   const isAnalyzing = payslipAnalysisState.status === 'analyzing';
   const isAuditing = aiAuditState.status === 'loading';
 
