@@ -472,6 +472,16 @@ function buildHomeSixMonthBarsSvg(series) {
   `;
 }
 
+function openHomeCardsCustomizer() {
+  const keys=['hero','kpis','charts','bottom']; const labels={hero:'Importe libre',kpis:'Indicadores rápidos',charts:'Gráficos',bottom:'Ahorro y vencimientos'};
+  const order=Array.isArray(uiPrefs.homeCardLayout)?uiPrefs.homeCardLayout.filter(k=>keys.includes(k)):keys.slice(); keys.forEach(k=>{if(!order.includes(k))order.push(k);});
+  const visibility=uiPrefs.homeCardVisibility||{}; const root=document.getElementById('modal-root'); const list=document.createElement('div'); list.id='home-cards-sort-list';
+  list.innerHTML=order.map(k=>'<div class="home-card-sort-row" draggable="true" data-home-sort="'+k+'"><span class="home-card-sort-grip">⠿</span><label><input type="checkbox" data-home-visible="'+k+'" '+(visibility[k]===false?'':'checked')+' /> '+labels[k]+'</label></div>').join('');
+  root.innerHTML='<div class="modal-backdrop" id="home-cards-backdrop"><div class="modal-card home-cards-modal" role="dialog" aria-modal="true"><div class="modal-title">Personalizar Resumen</div><p class="modal-sub">Arrastra para cambiar el orden y desmarca las secciones que quieras ocultar.</p><div id="home-cards-slot"></div><div class="modal-actions"><button class="btn btn-ghost" id="home-cards-cancel" type="button">Cancelar</button><button class="btn btn-primary" id="home-cards-save" type="button">Guardar</button></div></div></div>';
+  document.getElementById('home-cards-slot').appendChild(list); const backdrop=document.getElementById('home-cards-backdrop'); backdrop.onclick=e=>{if(e.target===backdrop)closeModal();}; document.getElementById('home-cards-cancel').onclick=closeModal;
+  let dragging=null; list.querySelectorAll('[data-home-sort]').forEach(row=>{row.addEventListener('dragstart',()=>{dragging=row;row.classList.add('is-dragging');});row.addEventListener('dragend',()=>{row.classList.remove('is-dragging');dragging=null;});row.addEventListener('dragover',e=>{e.preventDefault();if(!dragging||dragging===row)return;const r=row.getBoundingClientRect();list.insertBefore(dragging,e.clientY<r.top+r.height/2?row:row.nextSibling);});});
+  document.getElementById('home-cards-save').onclick=()=>{uiPrefs.homeCardLayout=Array.from(list.querySelectorAll('[data-home-sort]')).map(el=>el.dataset.homeSort);uiPrefs.homeCardVisibility={};keys.forEach(k=>{const box=list.querySelector('[data-home-visible="'+k+'"]');uiPrefs.homeCardVisibility[k]=!!(box&&box.checked);});saveUiPrefs(true);closeModal();renderResumenTab();};
+}
 function renderResumenTab() {
   const container = document.getElementById('tab-resumen');
   if (!container) return;
@@ -525,6 +535,7 @@ function renderResumenTab() {
               ${data.draftCount === 1 ? '1 borrador' : `${data.draftCount} borradores`}
             </button>
           ` : ''}
+          <button type="button" class="btn btn-ghost" id="btn-home-customize">Personalizar</button>
           <button type="button" class="btn btn-tonal home-share-btn" id="btn-share-summary">
             <svg class="ico" style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
             <span>Compartir</span>
@@ -719,6 +730,11 @@ function renderResumenTab() {
     </div>
   `;
 
+  const homeWrap=container.querySelector('.home-wrap');
+  const blocks={hero:container.querySelector('.home-hero-card'),kpis:container.querySelector('.home-kpi-grid'),charts:container.querySelector('.home-charts-grid'),bottom:container.querySelector('.home-bottom-grid')};
+  const keys=['hero','kpis','charts','bottom']; const order=Array.isArray(uiPrefs.homeCardLayout)?uiPrefs.homeCardLayout.filter(k=>keys.includes(k)):keys.slice(); keys.forEach(k=>{if(!order.includes(k))order.push(k);});
+  if(homeWrap){homeWrap.classList.add('home-custom-order');Object.keys(blocks).forEach(k=>{const el=blocks[k];if(el){el.style.order=String(order.indexOf(k)+1);el.classList.toggle('home-custom-hidden',uiPrefs.homeCardVisibility && uiPrefs.homeCardVisibility[k]===false);}});}
+  const homeCustomizeBtn=document.getElementById('btn-home-customize'); if(homeCustomizeBtn)homeCustomizeBtn.onclick=openHomeCardsCustomizer;
   const shareSumBtn = document.getElementById('btn-share-summary');
   if (shareSumBtn) {
     shareSumBtn.onclick = () => {
