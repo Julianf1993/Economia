@@ -1750,7 +1750,7 @@ function renderDebtsTab() {
           <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem">
             <div style="display:flex;align-items:center;gap:0.5rem;min-width:0;cursor:pointer;flex:1" id="toggle-debts-list">
               <div class="card-header-title">Deudas</div>
-              <span class="subtle-meta-text tabular">${debts.length} ${debts.length === 1 ? 'activa' : 'activas'}</span>
+              <span class="subtle-meta-text tabular">${debts.filter(d => d.remainingAmount > 0.005).length} ${debts.filter(d => d.remainingAmount > 0.005).length === 1 ? 'activa' : 'activas'}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
               <button class="btn btn-primary" id="btn-add-debt" type="button" style="min-height:44px;padding:0.35rem 0.85rem">+ Nueva deuda</button>
