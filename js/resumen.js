@@ -898,6 +898,16 @@ function renderResumenTab() {
   }
   const keys=['hero','kpis','charts','bottom']; const order=Array.isArray(uiPrefs.homeCardLayout)?uiPrefs.homeCardLayout.filter(k=>keys.includes(k)):keys.slice(); keys.forEach(k=>{if(!order.includes(k))order.push(k);});
   if(homeWrap){homeWrap.classList.add('home-custom-order');Object.keys(blocks).forEach(k=>{const el=blocks[k];if(el){el.style.order=String(order.indexOf(k)+1);el.classList.toggle('home-custom-hidden',uiPrefs.homeCardVisibility && uiPrefs.homeCardVisibility[k]===false);}});}
+  // Orden visual solicitado: libre → gráfico → ahorro → deudas → próximos días.
+  if(homeWrap){
+    if(blocks.hero) blocks.hero.style.order='1';
+    if(blocks.charts) blocks.charts.style.order='2';
+    if(blocks.bottom) blocks.bottom.style.order='3';
+    if(blocks.kpis) blocks.kpis.style.order='4';
+    const compare=container.querySelector('.home-income-budget-compare'); if(compare) compare.style.order='5';
+  }
+  if(bottomGrid) bottomGrid.style.display='flex', bottomGrid.style.flexDirection='column';
+
   const homeCustomizeBtn=document.getElementById('btn-home-customize'); if(homeCustomizeBtn)homeCustomizeBtn.onclick=openHomeCardsCustomizer;
   const shareSumBtn = document.getElementById('btn-share-summary');
   if (shareSumBtn) {
