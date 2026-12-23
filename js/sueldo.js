@@ -628,6 +628,16 @@ function renderSalaryTab() {
     <div class="salary-net-highlight" aria-label="Sueldo neto del mes">
       <span class="salary-net-highlight-label">NETO DEL MES</span>
       <span class="salary-net-highlight-amount tabular" id="salary-net-highlight-amount">${formatEuro(m.totalNetoConjunto)}</span>
+      <div class="salary-proportion" aria-label="Proporción de devengos y deducciones">
+        <div class="salary-proportion-track" role="img" aria-label="Devengos ${formatEuro(m.totalBruto)}; deducciones ${formatEuro(m.totalDescuentos)}">
+          <span class="salary-proportion-earnings" style="width:${(Math.max(0, Number(m.totalBruto) || 0) + Math.max(0, Number(m.totalDescuentos) || 0)) > 0 ? (Math.max(0, Number(m.totalBruto) || 0) / (Math.max(0, Number(m.totalBruto) || 0) + Math.max(0, Number(m.totalDescuentos) || 0)) * 100).toFixed(2) : 0}%"></span>
+          <span class="salary-proportion-deductions" style="width:${(Math.max(0, Number(m.totalBruto) || 0) + Math.max(0, Number(m.totalDescuentos) || 0)) > 0 ? (Math.max(0, Number(m.totalDescuentos) || 0) / (Math.max(0, Number(m.totalBruto) || 0) + Math.max(0, Number(m.totalDescuentos) || 0)) * 100).toFixed(2) : 0}%"></span>
+        </div>
+        <div class="salary-proportion-legend">
+          <span><i class="is-earnings"></i> Devengos · ${formatEuro(m.totalBruto)}</span>
+          <span><i class="is-deductions"></i> Deducciones · ${formatEuro(m.totalDescuentos)}</span>
+        </div>
+      </div>
     </div>
     ${buildSalaryPayslipMiniChartHtml()}
     <div class="salary-grid">
