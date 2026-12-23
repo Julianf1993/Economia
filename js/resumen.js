@@ -692,8 +692,8 @@ function renderResumenTab() {
           <div class="home-hero-left">
             <div class="home-hero-value tabular ${freeToneClass}" data-countup="${data.free}" data-countup-signed="1">${formatSignedEuro(data.free)}</div>
             ${hasIncome ? `
-                        <div class="home-budget-progress" aria-label="${formatPercent(clamp(data.usedPct, 0, 100))}% del ingreso presupuestado">
-                          <div class="home-budget-progress-meta"><span>Presupuestado</span><strong class="tabular">${formatPercent(clamp(data.usedPct, 0, 100))}%</strong></div>
+                        <div class="home-budget-progress" aria-label="Presupuesto usado en ${esc(data.monthLabel)}: ${formatPercent(clamp(data.usedPct, 0, 100))}% del ingreso neto">
+                          <div class="home-budget-progress-meta"><span>Presupuesto usado · ${esc(data.monthLabel)}</span><strong class="tabular">${formatPercent(clamp(data.usedPct, 0, 100))}%</strong></div>
                           <div class="home-budget-progress-track"><span class="${data.usedPct > 100 ? 'is-over' : ''}" style="width:${clamp(data.usedPct, 0, 100)}%"></span></div>
                         </div>
                       ` : ''}
