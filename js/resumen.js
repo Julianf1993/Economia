@@ -361,6 +361,8 @@ function buildHomeDonutChartSvg(slices, total) {
     const dash = Math.max(0, frac * circ);
     const gap = Math.max(0, circ - dash);
     const tipPct = `${formatPercent(s.pct)}%`;
+    const hitDash = Math.max(dash, 18);
+    const hitOffset = -(offset + dash / 2 - hitDash / 2);
     const seg = `<circle class="home-donut-seg" cx="${cx}" cy="${cy}" r="${r}" fill="none"
       stroke="url(#homeDonutGrad${idx})" stroke-width="${stroke}"
       stroke-dasharray="${dash.toFixed(2)} ${gap.toFixed(2)}"
@@ -372,7 +374,13 @@ function buildHomeDonutChartSvg(slices, total) {
       data-tip-val="${esc(formatEuro(s.amount))}"
       data-tip-pct="${esc(tipPct)}"
       aria-label="${esc(s.name)}: ${esc(formatEuro(s.amount))} (${esc(tipPct)})"
-      style="--seg-delay:${idx * 55}ms" />`;
+      style="--seg-delay:${idx * 55}ms" />
+      <circle class="home-donut-hit" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="transparent" stroke-width="52"
+      stroke-dasharray="${hitDash.toFixed(2)} ${(circ-hitDash).toFixed(2)}"
+      stroke-dashoffset="${hitOffset.toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"
+      tabindex="0" role="button" data-donut-idx="${idx}"
+      data-tip-title="${esc(s.name)}" data-tip-val="${esc(formatEuro(s.amount))}" data-tip-pct="${esc(tipPct)}"
+      aria-label="${esc(s.name)}: ${esc(formatEuro(s.amount))} (${esc(tipPct)})" />`;
     offset += dash;
     return seg;
   }).join('');
@@ -808,7 +816,7 @@ function renderResumenTab() {
     donutTip.innerHTML = `<strong>${esc(seg.dataset.tipTitle)}</strong><span class="tabular">${esc(seg.dataset.tipVal)}</span><span class="home-chart-tip-pct tabular">${esc(seg.dataset.tipPct)}</span>`;
     donutTip.classList.remove('hidden');
   };
-  container.querySelectorAll('.home-donut-seg').forEach(seg => {
+  container.querySelectorAll('.home-donut-hit, .home-donut-seg').forEach(seg => {
     seg.addEventListener('click', e => { e.stopPropagation(); selectDonutIdx(Number(seg.dataset.donutIdx)); });
     seg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectDonutIdx(Number(seg.dataset.donutIdx)); } });
   });
