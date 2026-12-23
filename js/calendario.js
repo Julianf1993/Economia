@@ -871,6 +871,12 @@ function renderCalendarTab() {
     const isDimmedByRange = Boolean(!isMultiMode && stats.tagRange.active && !inActiveRange);
     const isDimmed = isDimmedByTag || isDimmedByRange;
     const cellIcons = dayTags.slice(0, 3);
+    const dayTypeClasses = [];
+    const dayTypeText = dayTags.map(t => String(t.name || '').toLowerCase()).join(' ');
+    if (/nocturn|noche/.test(dayTypeText)) dayTypeClasses.push('type-night');
+    if (/festiv|feriado/.test(dayTypeText)) dayTypeClasses.push('type-holiday');
+    if (/cobro|n[oó]mina|salario|sueldo/.test(dayTypeText)) dayTypeClasses.push('type-payday');
+    if (/vencim|factura|pago|cuota/.test(dayTypeText)) dayTypeClasses.push('type-due');
 
     const titleParts = [formatSpanishLongDate(iso)];
     if (dayTags.length) titleParts.push(dayTags.map(t => t.name).join(', '));
@@ -879,7 +885,7 @@ function renderCalendarTab() {
 
     cellsHtml.push(`
       <button type="button"
-        class="cal-day-cell ${isToday ? 'is-today' : ''} ${isWeekend ? 'is-weekend' : ''} ${isMarked ? 'is-marked' : ''} ${heatClass} ${inActiveRange ? 'is-in-range' : ''} ${isSelected ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}"
+        class="cal-day-cell ${dayTypeClasses.join(' ')} ${isToday ? 'is-today' : ''} ${isWeekend ? 'is-weekend' : ''} ${isMarked ? 'is-marked' : ''} ${heatClass} ${inActiveRange ? 'is-in-range' : ''} ${isSelected ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}"
         data-cal-date="${iso}"
         aria-pressed="${isMultiMode ? (isSelected ? 'true' : 'false') : 'false'}"
         title="${esc(titleParts.join(' · '))}">
@@ -983,6 +989,7 @@ function renderCalendarTab() {
         <div class="cal-days-grid">
           ${cellsHtml.join('')}
         </div>
+        <div class="cal-type-legend" aria-label="Tipos de día"><span><i class="type-night"></i>Nocturnidad</span><span><i class="type-holiday"></i>Festivo</span><span><i class="type-payday"></i>Cobro</span><span><i class="type-due"></i>Vencimiento</span></div>
 
         ${isMultiMode ? `
           <div class="cal-multi-bar" role="region" aria-label="Selección múltiple de días">
