@@ -2319,10 +2319,28 @@ function openEarningModal({ idx = null, initialSubId = null, startSplit = false,
 
       draft.subItems.forEach(activeSub => {
         const sNameInp = root.querySelector(`[data-earn-subname="${safeCssEscape(activeSub.id)}"]`);
-        if (sNameInp) sNameInp.oninput = e => {
+        if (sNameInp) {
+          let prevSubName = String(activeSub.name || '').trim();
+          sNameInp.oninput = e => {
+            const nextRaw = String(e.target.value || '').slice(0, 60);
+            const nextTrim = nextRaw.trim();
+            if (prevSubName && nextTrim && prevSubName.toLowerCase() !== nextTrim.toLowerCase()) {
+              const escRe = prevSubName.replace(/[.*+?^${}()|[\]\\]/g, '\\        if (sNameInp) sNameInp.oninput = e => {
           activeSub.name = String(e.target.value || '').slice(0, 60);
           syncLiveCalculations();
-        };
+        };');
+              const rx = new RegExp(`\\[${escRe}\\]`, 'gi');
+              draft.subItems.forEach(sib => {
+                if (sib.id !== activeSub.id && sib.calcMode === 'formula' && sib.formula) {
+                  sib.formula = sib.formula.replace(rx, `[${nextTrim}]`).slice(0, 200);
+                }
+              });
+            }
+            activeSub.name = nextRaw;
+            if (nextTrim) prevSubName = nextTrim;
+            syncLiveCalculations();
+          };
+        }
         bindCalcWidgetEvents(activeSub, activeSub.id, `sub_${activeSub.id}`);
       });
       root.querySelectorAll('[data-earn-inline-amount]').forEach(btn => {
