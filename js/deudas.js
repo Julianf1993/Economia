@@ -114,8 +114,9 @@ function buildDebtNextInstallmentPillHtml(payDay, amount = 0) {
   const label = due.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '');
   const daysUntil = Math.max(0, Math.round((due.getTime() - today.getTime()) / 86400000));
   const countdownLabel = daysUntil === 0 ? 'Hoy' : (daysUntil === 1 ? 'Mañana' : `En ${daysUntil} días`);
+  const isThisWeek = daysUntil <= 7;
   const amountLabel = ` · ${formatEuro(Math.max(0, Number(amount) || 0))}`;
-  return `<span class="debt-next-installment-pill debt-next-installment-countdown" title="Próxima cuota: ${label} · ${countdownLabel}"><strong>Próxima cuota</strong> · ${esc(label)} <b class="debt-countdown-label">${countdownLabel}</b>${amountLabel}</span>`;
+  return `<span class="debt-next-installment-pill debt-next-installment-countdown" title="Próxima cuota: ${label} · ${countdownLabel}"><strong>Próxima cuota</strong> · ${esc(label)} <b class="debt-countdown-label">${countdownLabel}</b>${isThisWeek ? '<span class="debt-this-week-badge">Esta semana</span>' : ''}${amountLabel}</span>`;
 }
 
 function buildDebtCardNextInstallmentHtml(debt) {
