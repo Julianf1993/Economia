@@ -13468,7 +13468,7 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .home-calendar-preview { display:block !important; flex:0 0 auto; width:100%; box-sizing:border-box; }
 .home-section-icon { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; flex:0 0 28px; margin-right:.42rem; border-radius:9px; background:var(--primary-tint); color:var(--primary); vertical-align:middle; }
 .home-section-icon .ico { width:15px; height:15px; }
-.home-card-title { display:flex; align-items:center; gap:.1rem; }
+#tab-resumen .home-card-title { display:flex; align-items:center; gap:.1rem; }
 .budget-month-chip { display:flex !important; flex-direction:column !important; align-items:flex-start !important; justify-content:center !important; gap:.12rem !important; min-height:48px !important; padding:.35rem .62rem !important; }
 .budget-month-chip-name { font-size:.76rem; font-weight:800; line-height:1.1; }
 .budget-month-chip-meta { display:block !important; color:var(--text-muted); font-size:.53rem; font-weight:750; line-height:1.1; white-space:nowrap; }
