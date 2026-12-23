@@ -624,8 +624,7 @@ function bindCardGestureSuite(opts) {
     onHoldPreviewStart = null,
     onHoldPreviewEnd = null,
     onReorderComplete = null,
-    suppressClickCheckTarget = null,
-    clickGuardIgnoreClosest = ''
+    suppressClickCheckTarget = null
   } = opts || {};
 
   if (!surfaceEl) return;
@@ -896,7 +895,6 @@ function bindCardGestureSuite(opts) {
 
   const clickGuardRoot = suppressClickCheckTarget || surfaceEl;
   clickGuardRoot.addEventListener('click', e => {
-    if (clickGuardIgnoreClosest && e.target?.closest?.(clickGuardIgnoreClosest)) return;
     if (Date.now() < suppressClickUntil) {
       e.preventDefault();
       e.stopPropagation();
