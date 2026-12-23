@@ -374,7 +374,7 @@ function openBudgetCategoryModal(cIdx, initialEditSubId = null) {
   const draft = {
     name: String(cat.name || '').slice(0, 60),
     icon: cat.icon || 'default',
-    color: /^#[0-9a-f]{6}$/i.test(String(cat.color || '')) ? cat.color : '#64748B',
+    color: /^#[0-9a-f]{6}$/i.test(String(cat.color || '')) ? cat.color : (budgetCategoryPalette[cIdx % budgetCategoryPalette.length] || '#64748B'),
     values: months.map((_, mIdx) => clamp(round2(parseNum(cat.values?.[mIdx] ?? 0)), 0, 1e6)),
     subItems: Array.isArray(cat.subItems)
       ? cat.subItems.map((s, idx) => ({
