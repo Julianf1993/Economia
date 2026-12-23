@@ -730,6 +730,8 @@ function renderSalaryTab() {
                 ${buildSalaryCalendarSyncHtml()}
                 ${m.earningsBreakdown.length === 0 ? `<div class="empty-box"><strong>Todavía no hay devengos cargados</strong><span>Pulsa «Añadir devengo» para empezar a calcular tu nómina.</span></div>` : m.earningsBreakdown.map(({ item, subtotal, subBreakdown, meta }, idx) => {
                   const itemName = (item.name || '').trim() || 'Devengo';
+                  const maxEarningRowValue = Math.max(1, ...m.earningsBreakdown.map(row => Math.max(0, Number(row.subtotal) || 0)));
+                  const earningRowPct = Math.max(0, Math.min(100, (Math.max(0, Number(subtotal) || 0) / maxEarningRowValue) * 100));
                   const hasSubs = subBreakdown && subBreakdown.length > 0;
                   const isOpen = hasSubs && Boolean(uiPrefs.expandedEarningIds && uiPrefs.expandedEarningIds[item.id]);
                   return `
@@ -764,6 +766,7 @@ function renderSalaryTab() {
                         </div>
                       </div>
                     </div>
+                    <div class="earn-row-mini-track" role="img" aria-label="Peso de ${esc(itemName)} dentro de los devengos"><span style="width:${earningRowPct.toFixed(1)}%"></span></div>
                     ${hasSubs ? `
                       <div class="earn-sub-drawer">
                         <div class="earn-sub-drawer-inner">
