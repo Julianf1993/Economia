@@ -532,9 +532,7 @@ function renderResumenTab() {
   const hasIncome = data.netIncome > 0.005;
   const hasBudget = data.donutTotal > 0.005;
   const hasBars = data.barSeries.some(x => x.income > 0.005 || x.budget > 0.005);
-  const savPct = data.savingsOverview.withTargetSum > 0
-    ? clamp(round2((data.savingsOverview.withTargetSaved / data.savingsOverview.withTargetSum) * 100), 0, 100)
-    : 0;
+  const savPct = clamp(Number(data.savingsOverview.globalPct) || 0, 0, 100);
 
   const freeSeries = data.barSeries.map(d => round2(d.income - d.budget));
   const incomeSeries = data.barSeries.map(d => round2(d.income));
@@ -729,23 +727,11 @@ function renderResumenTab() {
                     </div>
                   ` : ''}
                   <div class="home-goal-ring-strip" aria-label="Progreso de cada objetivo">
-                    ${data.goals.slice(0, 6).map(({ goal, stats }) => `
+                    ${data.goals.slice(0, 8).map(({ goal, stats }) => `
                       <button type="button" class="home-goal-ring-item" data-home-jump="AHORROS" title="${esc(goal.name || 'Objetivo')}: ${formatPercent(clamp(stats.pct, 0, 100))}%">
                         <span class="home-goal-mini-ring ${stats.pct >= 100 ? 'is-completed' : ''}" style="--progress-pct:${clamp(stats.pct, 0, 100)}%"><span>${formatPercent(clamp(stats.pct, 0, 100))}%</span></span>
                         <span class="home-goal-ring-name">${esc(goal.name || 'Objetivo')}</span>
-                      </button>
-                    `).join('')}
-                  </div>
-                  <div class="home-goal-list">
-                    ${data.goals.slice(0, 4).map(({ goal, stats }) => `
-                      <button type="button" class="home-goal-row" data-home-jump="AHORROS">
-                        <div class="home-goal-top">
-                          <span class="home-goal-name">${esc(goal.name || 'Objetivo')}</span>
-                          <span class="home-goal-vals tabular">${formatEuro(goal.currentAmount)}</span>
-                        </div>
-                        <div class="home-progress-track">
-                          <div class="home-progress-fill" style="width:${clamp(stats.pct, 0, 100).toFixed(1)}%"></div>
-                        </div>
+                        <span class="home-goal-ring-saved tabular">${formatEuro(goal.currentAmount)}</span>
                       </button>
                     `).join('')}
                   </div>
