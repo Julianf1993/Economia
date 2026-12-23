@@ -13929,3 +13929,9 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 @media (prefers-reduced-motion: reduce) {
   .cal-day-cell.is-today { animation:none; }
 }
+
+
+/* v92 · detalles visuales de semana, categoría líder y aportes */
+.budget-top-category-crown { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; color:#c49a36; font-size:.78rem; line-height:1; opacity:.88; }
+.salary-net-daily { margin:.12rem 0 .25rem; color:var(--secondary); font-size:.7rem; font-weight:750; }
+.savings-date-target-hint { display:inline-flex; align-items:center; padding:.18rem .48rem; border:1px solid color-mix(in srgb,var(--secondary) 28%,var(--border)); border-radius:999px; color:var(--secondary); background:color-mix(in srgb,var(--secondary) 6%,var(--bg-card)); font-size:.65rem; font-weight:750; }
