@@ -642,6 +642,8 @@ function renderSalaryTab() {
   const container = document.getElementById('tab-sueldo');
   const editState = getEditingSalaryState();
   const m = computeSalaryMetrics(editState);
+  const incentiveTotal = (m.earningsBreakdown || []).reduce((sum, row) =>
+    /incentiv|prima|bonus/i.test(String(row.item?.name || '')) ? sum + (Number(row.subtotal) || 0) : sum, 0);
   const salaryNow = new Date();
   const salaryMonthBounds = getMonthPresetBounds(salaryNow.getFullYear(), salaryNow.getMonth());
   const salaryHourRange = normalizeDateRange(salaryMonthBounds.start, salaryMonthBounds.end);
@@ -660,6 +662,7 @@ function renderSalaryTab() {
       <span class="salary-net-highlight-label">NETO DEL MES</span>
       <span class="salary-net-highlight-amount tabular" id="salary-net-highlight-amount">${formatEuro(m.totalNetoConjunto)}</span>
       ${buildSalaryMonthComparisonHtml()}
+      ${incentiveTotal > 0 ? `<div class="salary-incentive-highlight"><span>Prima de incentivos</span><strong class="tabular">+${formatEuro(incentiveTotal)}</strong></div>` : ''}
       ${estimatedNetPerHour !== null ? `<div class="salary-net-hourly">≈ ${formatEuro(estimatedNetPerHour)}/h estimados · ${formatHoursSpanish(salaryCalendarHours)} en calendario</div>` : ''}
       <div class="salary-proportion" aria-label="Proporción de devengos y deducciones">
         <div class="salary-proportion-track" role="img" aria-label="Devengos ${formatEuro(m.totalBruto)}; deducciones ${formatEuro(m.totalDescuentos)}">
