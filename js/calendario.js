@@ -1072,14 +1072,14 @@ function renderCalendarTab() {
             <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
           </button>
           <button class="cal-month-title-btn" type="button" id="btn-cal-month-picker" title="Elegir mes y año">
-            ${esc(monthName)} ${year} <span class="cal-worked-days-count">· ${workedDaysThisMonth} trabajados</span>
+            ${esc(monthName)} ${year} <span class="cal-worked-days-count">· ${workedDaysThisMonth} trabajados${monthHours.hours > 0 ? ` · ${monthHours.hours.toLocaleString('es-ES', { maximumFractionDigits: 2 })} h` : ''}</span>
           </button>
           <button class="icon-btn cal-month-arrow" type="button" id="btn-cal-next-month" aria-label="Mes siguiente">
             <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
           </button>
         </div>
         <div class="cal-month-summary-pills" aria-label="Resumen del mes">
-          <span class="cal-month-summary-pill is-worked">Trabajados <strong class="tabular">${workedDaysThisMonth}</strong></span>
+          <span class="cal-month-summary-pill is-worked">Trabajados <strong class="tabular">${workedDaysThisMonth}</strong>${monthHours.hours > 0 ? `<small>${monthHours.hours.toLocaleString('es-ES', { maximumFractionDigits: 2 })} h</small>` : ''}</span>
           <span class="cal-month-summary-pill is-night">Nocturnidades <strong class="tabular">${nocturnalDaysThisMonth}</strong></span>
           <span class="cal-month-summary-pill is-holiday">Festivos <strong class="tabular">${holidayDaysThisMonth}</strong></span>
         </div>
