@@ -733,6 +733,9 @@ function refreshDebtLiveTotals() {
     if (installmentDotsEl) installmentDotsEl.outerHTML = buildDebtInstallmentDotsHtml(d, st);
     const nextInstallmentEl = card.querySelector('[data-debt-next-installment]');
     if (nextInstallmentEl) nextInstallmentEl.outerHTML = buildDebtCardNextInstallmentHtml(d) || '<span></span>';
+    const ringEl = card.querySelector('.debt-mini-ring');
+    if (ringEl) ringEl.style.setProperty('--debt-pct', `${st.pct}%`);
+    if (ringEl) ringEl.querySelector('span').textContent = `${Math.round(st.pct)}%`;
     const headPctEl = card.querySelector('.debt-head-paid-pct');
     if (headPctEl) headPctEl.textContent = `${formatPercent(st.pct)}% pagado`;
     const metaPctEl = card.querySelector('.debt-meta-pct');
