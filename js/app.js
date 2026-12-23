@@ -429,6 +429,8 @@ function renderActiveTab() {
   }
   refreshNavBadges();
   if (typeof refreshQuickFabVisibility === 'function') refreshQuickFabVisibility();
+  const appDataReady = typeof cloudState === 'undefined' || !cloudState.user || cloudState.profileLoaded || cloudState.status !== 'syncing';
+  if (appDataReady) window.AppLocalLock?.appReady?.();
   if (typeof updateBackgroundParallax === 'function') updateBackgroundParallax();
 }
 
