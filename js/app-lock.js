@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const KEY = 'finanzas_local_app_lock_v1';
-  const state = { cfg: null, locked: false, hiddenAt: 0, busy: false, attempts: 0, until: 0, autoAttempted: false, gestureAttempted: false, appReady: false, pendingUnlock: false, fadeTimer: null };
+  const state = { cfg: null, locked: false, hiddenAt: 0, lastUnlockAt: 0, busy: false, attempts: 0, until: 0, autoAttempted: false, gestureAttempted: false, appReady: false, pendingUnlock: false, fadeTimer: null };
   const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   const unb64 = s => Uint8Array.from(atob(String(s).replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
   const random = n => { const a=new Uint8Array(n); crypto.getRandomValues(a); return a; };
@@ -123,6 +123,8 @@
     state.appReady = true;
     completeUnlockTransition();
   }
+  const UNLOCK_VISIBILITY_GRACE_MS = 3500;
+  function inUnlockGrace() { return !!state.lastUnlockAt && Date.now() - state.lastUnlockAt < UNLOCK_VISIBILITY_GRACE_MS; }
   function lockNow() { if(state.cfg?.enabled) show(); }
   function persistThrottle() { if(!state.cfg)return; state.cfg.pinAttempts=state.attempts; state.cfg.pinBlockedUntil=state.until; try{localStorage.setItem(KEY,JSON.stringify(state.cfg));}catch(_){} }
   function clearLockConfig() { try{localStorage.removeItem(KEY);}catch(_){} state.cfg=null; state.attempts=0; state.until=0; hide(); }
@@ -130,7 +132,7 @@
   async function unlockBio(silent=false, trigger='manual') {
     if(state.busy||!state.cfg)return; state.busy=true;
     const btn=document.getElementById('app-lock-biometric'); if(btn)btn.disabled=true;
-    try { if(await verifyBiometric()) { state.attempts=0; state.until=0; hide(); } else message('No se pudo validar la huella. Probá con el PIN.'); }
+    try { if(await verifyBiometric()) { state.attempts=0; state.until=0; state.lastUnlockAt=Date.now(); state.hiddenAt=0; hide(); } else message('No se pudo validar la huella. Probá con el PIN.'); }
     catch(e) {
       console.warn('[app-lock] WebAuthn get failed', { trigger, name: e?.name || 'UnknownError', message: e?.message || String(e), constraint: e?.constraint || null, time: new Date().toISOString() }, e);
       if(e.name!=='NotAllowedError'&&e.name!=='AbortError') { if(!silent) message(e.message||'Huella no disponible. Probá con el PIN.'); } else if(!silent) message('Huella cancelada. Podés usar el PIN.');
@@ -145,7 +147,7 @@
     state.busy=true;
     try {
       const actual=await hashPin(pin,state.cfg.pinSalt,state.cfg.pinIterations);
-      if(actual===state.cfg.pinHash){state.attempts=0;state.until=0;persistThrottle();hide();}
+      if(actual===state.cfg.pinHash){state.attempts=0;state.until=0;state.lastUnlockAt=Date.now();state.hiddenAt=0;persistThrottle();hide();}
       else { state.attempts++; const delay=state.attempts<3?0:Math.min(300000,15000*Math.pow(2,state.attempts-3)); state.until=Date.now()+delay; persistThrottle(); message(delay?'PIN incorrecto. Esperá '+Math.ceil(delay/1000)+' segundos.':'PIN incorrecto. Volvé a intentarlo.'); }
     } catch(_) { message('No se pudo comprobar el PIN.'); }
     finally { state.busy=false; if(input)input.value=''; }
@@ -191,11 +193,27 @@
       lockNow();
     }
     document.addEventListener('visibilitychange',()=>{
-      if(!state.cfg)return;
-      if(document.hidden){state.hiddenAt=Date.now();lockNow();}
-      else if(state.hiddenAt){const elapsed=(Date.now()-state.hiddenAt)/1000;state.hiddenAt=0;if(elapsed>=Number(state.cfg.timeoutSec||0)){state.autoAttempted=false;state.gestureAttempted=false;lockNow();}else hide();}
+      if(!state.cfg || state.busy) return;
+      // Android may briefly hide the page while the platform biometric sheet is shown.
+      // Do not count that interruption as leaving the app or reset this lock episode.
+      if(inUnlockGrace()){state.hiddenAt=0;return;}
+      if(document.hidden){if(!state.hiddenAt)state.hiddenAt=Date.now();}
+      else if(state.hiddenAt){
+        const elapsed=(Date.now()-state.hiddenAt)/1000;
+        state.hiddenAt=0;
+        if(elapsed>=Number(state.cfg.timeoutSec||0)){
+          state.autoAttempted=false;
+          state.gestureAttempted=false;
+          lockNow();
+        }
+      }
     });
-    window.addEventListener('pagehide',()=>{if(state.cfg)lockNow();});
+    window.addEventListener('pagehide',()=>{
+      if(!state.cfg || state.busy || inUnlockGrace()) return;
+      // Defer the lock decision until the page becomes visible again, so the
+      // configured timeout (including 1 and 5 minutes) is respected.
+      if(!state.hiddenAt)state.hiddenAt=Date.now();
+    });
 
     document.addEventListener('click',e=>{if(e.target.closest('#app-lock-settings'))return;});
     renderSettingsControl();
