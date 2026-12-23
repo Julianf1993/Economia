@@ -13,10 +13,11 @@ const HOME_ICONS = {
 };
 
 let homeCountUpPlayed = false;
+let homeEntrancePlayed = false;
 
 function animateHomeCountUp(container) {
   if (!container || homeCountUpPlayed) return;
-  if (document.body.classList.contains('app-gated')) return;
+  if (document.body.classList.contains('app-gated') || document.body.classList.contains('app-lock-active')) return;
   if (document.body.classList.contains('privacy-mode')) return;
   if (typeof prefersReducedMotion === 'function' && prefersReducedMotion()) {
     homeCountUpPlayed = true;
@@ -52,6 +53,23 @@ function animateHomeCountUp(container) {
   }
   requestAnimationFrame(tick);
 }
+
+function playHomeEntrance(container) {
+  if (!container || homeEntrancePlayed) return;
+  homeEntrancePlayed = true;
+  const wrap = container.querySelector('.home-wrap');
+  if (wrap && !(typeof prefersReducedMotion === 'function' && prefersReducedMotion())) {
+    wrap.classList.remove('home-entry-animate');
+    void wrap.offsetWidth;
+    wrap.classList.add('home-entry-animate');
+    setTimeout(() => wrap.classList.remove('home-entry-animate'), 1100);
+  }
+  animateHomeCountUp(container);
+}
+
+window.addEventListener('app:unlock-start', () => {
+  if (uiPrefs.activeTab === 'RESUMEN') playHomeEntrance(document.getElementById('tab-resumen'));
+});
 
 const HOME_CHART_SLICE_COLORS = [
   'var(--primary)',
@@ -799,5 +817,7 @@ function renderResumenTab() {
     grp.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectBarIdx(Number(grp.dataset.barIdx)); } });
   });
 
-  animateHomeCountUp(container);
+  if (!document.body.classList.contains('app-lock-active') && !document.body.classList.contains('app-gated')) {
+    playHomeEntrance(container);
+  }
 }
