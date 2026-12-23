@@ -2241,6 +2241,24 @@ function openEarningModal({ idx = null, initialSubId = null, startSplit = false,
       };
     }
 
+    const primaryAmount = document.getElementById('m-earn-primary-amount');
+    if (primaryAmount) {
+      primaryAmount.oninput = e => {
+        draft.amount = clamp(round2(parseNum(e.target.value)), 0, 1e6);
+        syncLiveCalculations();
+      };
+    }
+    root.querySelectorAll('[data-earn-primary-mode]').forEach(btn => {
+      btn.onclick = () => {
+        const mode = btn.dataset.earnPrimaryMode;
+        if (!VALID_EARN_CALC_MODES.includes(mode) || isSplit) return;
+        draft.calcMode = mode;
+        if (mode === 'qty_rate') draft.type = 'quantity_rate';
+        else draft.type = 'fixed';
+        draw();
+      };
+    });
+
     document.getElementById('m-struct-single').onclick = () => {
       if (!isSplit) return;
       const sum = resolveEarningsCalculations(draftEarnings, curBaremoGen).results.get(draft.id)?.value ?? 0;
@@ -2299,36 +2317,37 @@ function openEarningModal({ idx = null, initialSubId = null, startSplit = false,
         };
       });
 
-      const activeSub = draft.subItems.find(s => s.id === editingSubId);
-      if (activeSub) {
+      draft.subItems.forEach(activeSub => {
         const sNameInp = root.querySelector(`[data-earn-subname="${safeCssEscape(activeSub.id)}"]`);
-        if (sNameInp) {
-          let prevSubName = String(activeSub.name || '').trim();
-          sNameInp.oninput = e => {
-            const nextRaw = String(e.target.value || '').slice(0, 60);
-            const nextTrim = nextRaw.trim();
-            if (prevSubName && nextTrim && prevSubName.toLowerCase() !== nextTrim.toLowerCase()) {
-              const escRe = prevSubName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-              const rx = new RegExp(`\\[${escRe}\\]`, 'gi');
-              draft.subItems.forEach(sib => {
-                if (sib.id !== activeSub.id && sib.calcMode === 'formula' && sib.formula) {
-                  sib.formula = sib.formula.replace(rx, `[${nextTrim}]`).slice(0, 200);
-                }
-              });
-            }
-            activeSub.name = nextRaw;
-            if (nextTrim) prevSubName = nextTrim;
+        if (sNameInp) sNameInp.oninput = e => {
+          activeSub.name = String(e.target.value || '').slice(0, 60);
+          syncLiveCalculations();
+        };
+        bindCalcWidgetEvents(activeSub, activeSub.id, 'sub');
+      });
+      root.querySelectorAll('[data-earn-inline-amount]').forEach(btn => {
+        btn.onclick = () => {
+          const sub = draft.subItems.find(item => item.id === btn.dataset.earnInlineAmount);
+          if (!sub) return;
+          const input = document.createElement('input');
+          input.type = 'number';
+          input.inputMode = 'decimal';
+          input.step = '0.01';
+          input.min = '0';
+          input.className = 'earn-editor-inline-amount tabular';
+          input.value = String(sub.amount ?? 0);
+          input.setAttribute('aria-label', `Importe de ${sub.name || 'ítem'}`);
+          btn.replaceWith(input);
+          input.focus();
+          input.select();
+          input.oninput = () => {
+            sub.amount = clamp(round2(parseNum(input.value)), 0, 1e6);
             syncLiveCalculations();
           };
-        }
-        root.querySelectorAll('[data-earn-subpreset]').forEach(btn => {
-          btn.onclick = () => {
-            activeSub.name = btn.dataset.earnSubpreset;
-            draw(`[data-earn-in-sub]`);
-          };
-        });
-        bindCalcWidgetEvents(activeSub, activeSub.id, 'sub');
-      }
+          input.onblur = () => draw();
+          input.onkeydown = e => { if (e.key === 'Enter') input.blur(); };
+        };
+      });
 
       const addSubItem = (calcMode, presetName = '') => {
         if (draft.subItems.length >= 40) {
