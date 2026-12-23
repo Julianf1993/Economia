@@ -263,6 +263,13 @@ function buildSimulatorLedgerHtml(cur, off) {
   const diffAnnualNet = round2(off.annualNet - cur.annualNet);
   const diffMonthly12 = round2(off.monthlyNetProrated12 - cur.monthlyNetProrated12);
   const diffPctNet = cur.annualNet > 0 ? round2((diffAnnualNet / cur.annualNet) * 100) : (off.annualNet > 0 ? 100 : 0);
+  // Escalas visuales independientes: no intervienen en los cálculos del simulador.
+  const grossBarScale = Math.max(cur.totalGross, off.totalGross, 1);
+  const netBarScale = Math.max(cur.monthlyNetProrated12, off.monthlyNetProrated12, 1);
+  const grossCurrentBar = clamp((cur.totalGross / grossBarScale) * 100, 0, 100);
+  const grossOfferBar = clamp((off.totalGross / grossBarScale) * 100, 0, 100);
+  const netCurrentBar = clamp((cur.monthlyNetProrated12 / netBarScale) * 100, 0, 100);
+  const netOfferBar = clamp((off.monthlyNetProrated12 / netBarScale) * 100, 0, 100);
 
   const curSplit = simulatorState.currentUseBreakdown && simulatorState.currentItems.length > 0
     ? computeSimulatorBreakdownTotals(simulatorState.currentItems, simulatorState.currentBaremoGeneral)
@@ -318,6 +325,21 @@ function buildSimulatorLedgerHtml(cur, off) {
             <div class="ledger-hero-sub">${diffSign}${formatEuro(Math.abs(diffAnnualNet))} al año${esc(pctBadge)}</div>
           </div>
           <div class="ledger-hero-amount tabular" style="color:${diffColor}">${diffSign}${formatEuro(Math.abs(diffMonthly12))}</div>
+        </div>
+
+        <div class="sim-compare-bars" aria-label="Comparación visual entre situación actual y nueva oferta">
+          <div class="sim-compare-bars-title">Comparativa visual</div>
+          <div class="sim-compare-bar-group">
+            <div class="sim-compare-bar-label"><span>Bruto anual</span><strong class="tabular">${formatEuro(cur.totalGross)} · ${formatEuro(off.totalGross)}</strong></div>
+            <div class="sim-compare-bar-row"><span>Actual</span><div class="sim-compare-bar-track"><span class="sim-compare-bar-fill is-current" style="width:${grossCurrentBar}%"></span></div></div>
+            <div class="sim-compare-bar-row"><span>Oferta</span><div class="sim-compare-bar-track"><span class="sim-compare-bar-fill is-offer" style="width:${grossOfferBar}%"></span></div></div>
+          </div>
+          <div class="sim-compare-bar-group">
+            <div class="sim-compare-bar-label"><span>Neto mensual (12 meses)</span><strong class="tabular">${formatEuro(cur.monthlyNetProrated12)} · ${formatEuro(off.monthlyNetProrated12)}</strong></div>
+            <div class="sim-compare-bar-row"><span>Actual</span><div class="sim-compare-bar-track"><span class="sim-compare-bar-fill is-current" style="width:${netCurrentBar}%"></span></div></div>
+            <div class="sim-compare-bar-row"><span>Oferta</span><div class="sim-compare-bar-track"><span class="sim-compare-bar-fill is-offer" style="width:${netOfferBar}%"></span></div></div>
+          </div>
+          <div class="sim-compare-bars-legend"><span><i class="is-current"></i> Actual</span><span><i class="is-offer"></i> Nueva oferta</span></div>
         </div>
 
         <table class="sim-compare-table">
