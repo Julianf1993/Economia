@@ -593,6 +593,31 @@ function openRenameSalaryProfileModal(profile) {
   setTimeout(() => document.getElementById('m-sal-ren-name')?.focus(), 30);
 }
 
+function buildSalaryPayslipMiniChartHtml() {
+  if (!Array.isArray(payslips) || payslips.length === 0) return '';
+  const entries = payslips.slice(0, 6).reverse();
+  const maxNet = Math.max(0, ...entries.map(item => Math.max(0, Number(item.netSalary) || 0)));
+  const now = new Date();
+  const monthLabel = `${MONTH_SUGGESTIONS[now.getMonth()] || ''} ${now.getFullYear()}`.trim().toLocaleLowerCase('es');
+  const bars = entries.map(item => {
+    const value = Math.max(0, Number(item.netSalary) || 0);
+    const period = String(item.periodLabel || 'Nómina').trim();
+    const parts = period.split(/\\s+/);
+    const shortLabel = `${(parts[0] || 'Mes').slice(0, 3)}${parts[1] ? ` '${parts[1].slice(-2)}` : ''}`;
+    const isCurrent = period.toLocaleLowerCase('es') === monthLabel;
+    const height = maxNet > 0 ? Math.max(6, (value / maxNet) * 100) : 6;
+    return `<div class="salary-history-bar-item ${isCurrent ? 'is-current' : ''}" title="${esc(period)} · ${formatEuro(value)}">
+      <span class="salary-history-bar-value">${formatEuro(value)}</span>
+      <span class="salary-history-bar-track"><span class="salary-history-bar-fill" style="height:${height.toFixed(1)}%"></span></span>
+      <span class="salary-history-bar-label">${esc(shortLabel)}</span>
+    </div>`;
+  }).join('');
+  return `<section class="salary-history-card" aria-label="Historial de nóminas guardadas">
+    <div class="salary-history-title">Últimas nóminas guardadas</div>
+    <div class="salary-history-bars">${bars}</div>
+  </section>`;
+}
+
 function renderSalaryTab() {
   const container = document.getElementById('tab-sueldo');
   const editState = getEditingSalaryState();
@@ -604,6 +629,7 @@ function renderSalaryTab() {
       <span class="salary-net-highlight-label">NETO DEL MES</span>
       <span class="salary-net-highlight-amount tabular" id="salary-net-highlight-amount">${formatEuro(m.totalNetoConjunto)}</span>
     </div>
+    ${buildSalaryPayslipMiniChartHtml()}
     <div class="salary-grid">
       <div class="stack">
         <!-- EARNINGS SECTION (FLAT COLLAPSIBLE) -->
