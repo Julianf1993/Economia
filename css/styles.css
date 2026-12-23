@@ -10453,6 +10453,11 @@ body.has-ambient-glass.is-dark .cal-collapse-card {
   }
 }
 
+/* Keep the final controls scrollable above the fixed quick-action button. */
+main.container { padding-bottom: max(132px, calc(132px + env(safe-area-inset-bottom, 0px))); }
+.home-donut-svg .home-donut-hit { pointer-events: stroke; opacity: 0; cursor: pointer; }
+.home-donut-svg .home-donut-hit:focus-visible { opacity: .14; stroke: var(--primary); outline: none; }
+
 /* 6. Floating Quick-Action Button (FAB) */
 .fab-root {
   position: fixed;
