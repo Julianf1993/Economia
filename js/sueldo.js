@@ -622,6 +622,22 @@ function buildSalaryPayslipMiniChartHtml() {
   </section>`;
 }
 
+function buildSalaryMonthComparisonHtml() {
+  if (!Array.isArray(payslips) || payslips.length < 2) return '';
+  const latest = payslips[0];
+  const previous = payslips[1];
+  if (!latest || !previous || !latest.periodLabel || !previous.periodLabel) return '';
+  const latestNet = Number(latest.netSalary) || 0;
+  const previousNet = Number(previous.netSalary) || 0;
+  if (previousNet <= 0) return '';
+  const delta = latestNet - previousNet;
+  const pct = (delta / previousNet) * 100;
+  const direction = Math.abs(delta) < 0.005 ? 'flat' : delta > 0 ? 'up' : 'down';
+  const arrow = direction === 'up' ? '↑' : direction === 'down' ? '↓' : '→';
+  const label = direction === 'flat' ? 'Sin cambios' : `${arrow} ${formatPercent(Math.abs(pct))}%`;
+  return `<span class="salary-month-comparison is-${direction}" title="${esc(latest.periodLabel)} frente a ${esc(previous.periodLabel)}">${label} <small>vs. mes anterior</small></span>`;
+}
+
 function renderSalaryTab() {
   const container = document.getElementById('tab-sueldo');
   const editState = getEditingSalaryState();
@@ -632,6 +648,7 @@ function renderSalaryTab() {
     <div class="salary-net-highlight" aria-label="Sueldo neto del mes">
       <span class="salary-net-highlight-label">NETO DEL MES</span>
       <span class="salary-net-highlight-amount tabular" id="salary-net-highlight-amount">${formatEuro(m.totalNetoConjunto)}</span>
+      ${buildSalaryMonthComparisonHtml()}
       <div class="salary-proportion" aria-label="Proporción de devengos y deducciones">
         <div class="salary-proportion-track" role="img" aria-label="Devengos ${formatEuro(m.totalBruto)}; deducciones ${formatEuro(m.totalDescuentos)}">
           <span class="salary-proportion-earnings" style="width:${(Math.max(0, Number(m.totalBruto) || 0) + Math.max(0, Number(m.totalDescuentos) || 0)) > 0 ? (Math.max(0, Number(m.totalBruto) || 0) / (Math.max(0, Number(m.totalBruto) || 0) + Math.max(0, Number(m.totalDescuentos) || 0)) * 100).toFixed(2) : 0}%"></span>

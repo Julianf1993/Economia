@@ -13511,3 +13511,40 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .payslip-annual-average { color:var(--text-muted); font-size:.62rem; font-weight:750; line-height:1.25; text-align:right; white-space:nowrap; }
 .cal-month-title-btn .cal-worked-days-count { display:block; margin-top:.08rem; color:var(--secondary); font-size:.62rem; font-weight:800; line-height:1.2; }
 @media (max-width:380px) { .payslip-annual-average { font-size:.55rem; } .cal-month-title-btn .cal-worked-days-count { font-size:.57rem; } }
+
+
+/* v76 · contadores y comparativas compactas */
+.home-next-due-countdown {
+  display:inline-flex; align-items:center; padding:.2rem .48rem; border-radius:999px;
+  background:color-mix(in srgb,var(--primary) 10%,var(--bg-card));
+  color:var(--primary); font-size:.66rem; font-weight:800; white-space:nowrap;
+}
+.salary-month-comparison {
+  display:inline-flex; align-items:center; gap:.28rem; width:max-content;
+  margin:.05rem 0 .45rem; padding:.2rem .5rem; border-radius:999px;
+  background:var(--bg-subtle); color:var(--text-muted); font-size:.7rem; font-weight:800;
+}
+.salary-month-comparison small { font-size:.64rem; font-weight:650; color:var(--text-muted); }
+.salary-month-comparison.is-up { color:var(--secondary); background:color-mix(in srgb,var(--secondary) 9%,var(--bg-card)); }
+.salary-month-comparison.is-down { color:var(--rose); background:color-mix(in srgb,var(--rose) 8%,var(--bg-card)); }
+.budget-category-search {
+  display:inline-flex; align-items:center; gap:.38rem; min-width:0; width:min(220px,48vw);
+  padding:.38rem .55rem; border:1px solid var(--border); border-radius:999px;
+  background:var(--bg-card); color:var(--text-muted);
+}
+.budget-category-search svg { width:16px; height:16px; flex:0 0 16px; }
+.budget-category-search input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:var(--text-main); font:inherit; font-size:.76rem; }
+.budget-category-search:focus-within { border-color:var(--primary); box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 12%,transparent); }
+#tab-presupuesto .card-header:has(.budget-category-search) { flex-wrap:wrap; }
+#tab-presupuesto .card-header:has(.budget-category-search) > div:first-child { flex:1 1 100%; }
+.cal-month-summary-pills { display:flex; flex-wrap:wrap; gap:.38rem; margin:.45rem 0 .65rem; }
+.cal-month-summary-pill { display:inline-flex; align-items:center; gap:.35rem; padding:.27rem .58rem; border-radius:999px; border:1px solid var(--border); background:var(--bg-subtle); color:var(--text-muted); font-size:.68rem; font-weight:700; }
+.cal-month-summary-pill strong { color:var(--text-main); font-size:.73rem; font-weight:850; font-variant-numeric:tabular-nums; }
+.cal-month-summary-pill.is-worked { border-color:color-mix(in srgb,var(--primary) 25%,var(--border)); }
+.cal-month-summary-pill.is-night { border-color:color-mix(in srgb,var(--secondary) 25%,var(--border)); }
+.cal-month-summary-pill.is-holiday { border-color:color-mix(in srgb,var(--rose) 25%,var(--border)); }
+@media (max-width:420px) {
+  .budget-category-search { width:100%; }
+  #tab-presupuesto .card-header:has(.budget-category-search) { align-items:flex-start; }
+  .home-next-due-countdown { font-size:.6rem; }
+}

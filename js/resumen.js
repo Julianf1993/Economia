@@ -268,6 +268,10 @@ function computeHomeSummaryData() {
   // Upcoming items (debts + calendar notes)
   const upcoming = collectUpcomingHomeItems(5);
   const nextPayday = findNextHomePayday();
+  const nextDebtDue = upcoming.find(item => item.isDebt) || null;
+  const nextDueCountdown = nextDebtDue && (!nextPayday || nextDebtDue.diffDays <= nextPayday.diffDays)
+    ? { diffDays: nextDebtDue.diffDays, title: nextDebtDue.title, kind: 'Deuda' }
+    : (nextPayday ? { diffDays: nextPayday.diffDays, title: nextPayday.dateLabel, kind: 'Cobro' } : null);
 
   // Draft salary indicator if user has another salary in progress
   const activeProfiles = typeof getSalaryProfilesList === 'function' ? getSalaryProfilesList() : [];
@@ -287,6 +291,7 @@ function computeHomeSummaryData() {
     goals,
     upcoming,
     nextPayday,
+    nextDueCountdown,
     draftCount,
     incomeMode: financeState?.incomeMode === 'solo' ? 'solo' : 'conjunto',
     hasPartner: (sm.partnerBreakdown || []).length > 0
@@ -790,6 +795,7 @@ function renderResumenTab() {
               <span class="subtle-meta-text tabular">${data.upcoming.length}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+              ${data.nextDueCountdown ? `<span class="home-next-due-countdown" title="${esc(data.nextDueCountdown.kind)} · ${esc(data.nextDueCountdown.title)}">${data.nextDueCountdown.kind} · ${data.nextDueCountdown.diffDays <= 0 ? 'hoy' : data.nextDueCountdown.diffDays === 1 ? 'mañana' : `en ${data.nextDueCountdown.diffDays} días`}</span>` : ''}
               <span class="header-inline-total subtle-meta-text tabular">${data.upcoming.length === 0 ? 'Sin pendientes' : `${data.upcoming.length} próx.`}</span>
               <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
             </div>

@@ -868,7 +868,7 @@ function renderCalendarTab() {
   if (calendarUiState.filterTagId && !monthUsedTagIds.has(calendarUiState.filterTagId)) {
     calendarUiState.filterTagId = null;
   }
-  const monthUsedTags = tags.filter(tag => monthUsedTagIds.has(tag.id));
+  const monthUsedTags = tags.filter(tag => monthUsedTagIds.has(tag.id) && (stats.monthCounts.get(tag.id) || 0) > 0);
 
   const cellsHtml = [];
   const previousMonthDays = new Date(year, month, 0).getDate();
@@ -1011,10 +1011,12 @@ function renderCalendarTab() {
   const hoursRangeLabel = formatDateRangeLabel(stats.hoursRange);
   const activeHoursData = stats.hoursRange.active ? stats.hoursFiltered : stats.hoursAll;
   const { workedIds: monthWorkedTagIds } = getWorkedAndHolidayTagIds(tags);
-  const workedDaysThisMonth = Object.entries(calendarState.days || {}).reduce((count, [iso, day]) => {
-    if (!iso.startsWith(stats.monthPrefix) || !Array.isArray(day?.tagIds)) return count;
-    return count + (day.tagIds.some(id => monthWorkedTagIds.has(id)) ? 1 : 0);
-  }, 0);
+  const monthDaysEntries = Object.entries(calendarState.days || {}).filter(([iso]) => iso.startsWith(stats.monthPrefix));
+  const monthHours = computeHoursBucket(monthDaysEntries, monthWorkedTagIds, getWorkedAndHolidayTagIds(tags).holidayIds, { active: false, start: '', end: '' });
+  const workedDaysThisMonth = monthHours.workedDays;
+  const nocturnalTagIds = new Set(tags.filter(tag => /nocturn|noche/i.test(String(tag.name || ''))).map(tag => tag.id));
+  const nocturnalDaysThisMonth = monthDaysEntries.reduce((count, [, day]) => count + (Array.isArray(day?.tagIds) && day.tagIds.some(id => nocturnalTagIds.has(id)) ? 1 : 0), 0);
+  const holidayDaysThisMonth = monthHours.holidayDays;
   const selectedMultiTag = calendarUiState.multiTagId ? tagsMap.get(calendarUiState.multiTagId) : null;
 
   const calLegendHelpHtml = `
@@ -1062,6 +1064,11 @@ function renderCalendarTab() {
           <button class="icon-btn cal-month-arrow" type="button" id="btn-cal-next-month" aria-label="Mes siguiente">
             <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
           </button>
+        </div>
+        <div class="cal-month-summary-pills" aria-label="Resumen del mes">
+          <span class="cal-month-summary-pill is-worked">Trabajados <strong class="tabular">${workedDaysThisMonth}</strong></span>
+          <span class="cal-month-summary-pill is-night">Nocturnidades <strong class="tabular">${nocturnalDaysThisMonth}</strong></span>
+          <span class="cal-month-summary-pill is-holiday">Festivos <strong class="tabular">${holidayDaysThisMonth}</strong></span>
         </div>
 
         <div class="cal-weekdays">
