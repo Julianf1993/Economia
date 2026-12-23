@@ -47,7 +47,16 @@ function openCustomizationSheet() {
 
     let bodyHtml = '';
     if (customSheetTab === 'APPEARANCE') {
+      document.querySelectorAll('[data-full-theme]').forEach(b => b.onclick = () => {
+        const key = b.dataset.fullTheme;
+        if (!FULL_THEMES[key]) return;
+        customization.fullTheme = key; customization.seasonalTheme = 'NONE';
+        customization.customPageBgColorHex = null; customization.customCardColorHex = null;
+        customization.customTextColorHex = null; customization.customButtonColorHex = null; customization.customAccentColorHex = null;
+        saveCustomization(); applyCustomizationStyles(); drawSheet();
+      });
       bodyHtml = `
+        <div class="field-group"><div class="field-label" style="color:var(--text-main);font-size:0.84rem">Temas completos</div><div class="seasonal-theme-grid" role="radiogroup" aria-label="Temas completos">${Object.values(FULL_THEMES).map(st => `<button type="button" class="seasonal-theme-card ${customization.fullTheme === st.key ? 'selected' : ''}" data-full-theme="${st.key}" role="radio" aria-checked="${customization.fullTheme === st.key ? 'true' : 'false'}"><span class="seasonal-theme-swatches"><span class="seasonal-swatch-dot" style="background:${st.previewPrimary}"></span><span class="seasonal-swatch-dot" style="background:${st.previewSecondary}"></span></span><span class="seasonal-theme-text"><span class="seasonal-theme-name">${esc(st.label)}</span><span class="seasonal-theme-desc">${esc(st.desc)}</span></span></button>`).join('')}</div></div>
         <!-- SEASONAL THEMES -->
         <div class="field-group">
           <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Temas de temporada</div>
@@ -100,7 +109,7 @@ function openCustomizationSheet() {
         <div class="field-group">
           <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Densidad</div>
           <div class="pill-row">
-            ${[['COMFORTABLE', 'Cómoda'], ['COMPACT', 'Compacta']].map(([k, lbl]) => `
+            ${[['COMFORTABLE', 'Amplia'], ['COMPACT', 'Compacta']].map(([k, lbl]) => `
               <button type="button" class="choice-pill ${(customization.densityMode || 'COMFORTABLE') === k ? 'selected' : ''}" data-density-mode="${k}">${lbl}</button>
             `).join('')}
           </div>
@@ -424,6 +433,7 @@ function openCustomizationSheet() {
         const st = typeof SEASONAL_THEMES !== 'undefined' ? SEASONAL_THEMES[key] : null;
         if (!st) return;
         customization.seasonalTheme = st.key;
+        customization.fullTheme = 'NONE';
         customization.palette = st.palette;
         customization.themeMode = st.themeMode;
         if (customization.backgroundMode !== 'IMAGE' || st.key === 'NEUTRO') {
@@ -467,6 +477,7 @@ function openCustomizationSheet() {
 
       document.querySelectorAll('[data-accent-preset]').forEach(b => b.onclick = () => {
         customization.seasonalTheme = 'NONE';
+        customization.fullTheme = 'NONE';
         customization.palette = b.dataset.accentPreset;
         customization.customButtonColorHex = null;
         customization.customAccentColorHex = null;
@@ -475,6 +486,7 @@ function openCustomizationSheet() {
 
       document.querySelectorAll('[data-palette]').forEach(b => b.onclick = () => {
         customization.seasonalTheme = 'NONE';
+        customization.fullTheme = 'NONE';
         customization.palette = b.dataset.palette;
         customization.customButtonColorHex = null;
         saveCustomization(); applyCustomizationStyles(); drawSheet();
