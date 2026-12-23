@@ -973,6 +973,26 @@ function renderCalendarTab() {
     cellsHtml.push(`<div class="cal-day-cell cal-day-outside-month" aria-hidden="true"><span class="cal-day-num tabular">${i}</span></div>`);
   }
 
+  const { workedIds: weekWorkedIds, holidayIds: weekHolidayIds } = getWorkedAndHolidayTagIds(tags);
+  const allCalendarDayEntries = Object.entries(calendarState.days || {});
+  const weekRowsHtml = [];
+  for (let offset = 0, weekIndex = 0; offset < cellsHtml.length; offset += 7, weekIndex++) {
+    const weekStart = new Date(year, month, 1 - startOffset + weekIndex * 7);
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekEnd.getDate() + 6);
+    const startIso = formatIsoDateLocal(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate());
+    const endIso = formatIsoDateLocal(weekEnd.getFullYear(), weekEnd.getMonth(), weekEnd.getDate());
+    const weekHours = computeHoursBucket(allCalendarDayEntries, weekWorkedIds, weekHolidayIds, {
+      active: true, start: startIso, end: endIso
+    }).hours;
+    weekRowsHtml.push(`
+      <div class="cal-week-row">
+        <div class="cal-week-days">${cellsHtml.slice(offset, offset + 7).join('')}</div>
+        <span class="cal-week-hours-pill" title="Horas registradas de esta semana">${formatHoursSpanish(weekHours)}</span>
+      </div>
+    `);
+  }
+
   const markedMonthEntries = [];
   const prefix = stats.monthPrefix;
   Object.entries(calendarState.days || {}).forEach(([iso, day]) => {
@@ -1085,10 +1105,11 @@ function renderCalendarTab() {
         </div>
 
         <div class="cal-weekdays">
-          ${CALENDAR_WEEKDAY_HEADERS.map(d => `<div class="cal-weekday">${d}</div>`).join('')}
+          <div class="cal-weekdays-days">${CALENDAR_WEEKDAY_HEADERS.map(d => `<div class="cal-weekday">${d}</div>`).join('')}</div>
+          <span class="cal-weekday cal-week-hours-heading">Horas</span>
         </div>
         <div class="cal-days-grid">
-          ${cellsHtml.join('')}
+          ${weekRowsHtml.join('')}
         </div>
         ${inspectedDayPanelHtml}
         ${monthUsedTags.length ? `
