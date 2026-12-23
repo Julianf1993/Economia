@@ -484,24 +484,24 @@ function openBudgetCategoryModal(cIdx, initialEditSubId = null) {
             <div class="modal-title">${hasSubs ? `Desglose de "${esc(draft.name || 'Concepto')}"` : `Editar "${esc(draft.name || 'Concepto')}"`}</div>
           </div>
 
+          <div class="bcat-appearance-fields">
+            <div class="field-group">
+              <label class="field-label" for="bcat-icon-select">Icono</label>
+              <select class="input" id="bcat-icon-select">
+                ${[['default','Automático'],['home','🏠 Hogar'],['food','🍽️ Comida'],['car','🚗 Transporte'],['heart','❤️ Salud'],['shopping','🛒 Compras'],['briefcase','💼 Trabajo'],['plane','✈️ Viajes'],['gift','🎁 Regalos'],['star','⭐ Favoritos'],['wallet','💶 Finanzas'],['tag','🏷️ General']].map(([v,l]) => `<option value="${v}" ${draft.icon===v?'selected':''}>${l}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="bcat-color-input">Color de categoría</label>
+              <input class="input bcat-color-input" id="bcat-color-input" type="color" value="${draft.color}" aria-label="Color de categoría" />
+            </div>
+          </div>
+
           <div class="bcat-modal-scroll">
             <div class="field-group">
               <label class="field-label" for="bcat-name-input">Nombre del concepto</label>
               <input class="input" id="bcat-name-input" type="text" maxlength="60" value="${esc(draft.name)}" placeholder="Ej. Servicios" />
             </div>
-            <div class="bcat-appearance-fields">
-              <div class="field-group">
-                <label class="field-label" for="bcat-icon-select">Icono</label>
-                <select class="input" id="bcat-icon-select">
-                  ${[['default','Automático'],['home','🏠 Hogar'],['food','🍽️ Comida'],['car','🚗 Transporte'],['heart','❤️ Salud'],['shopping','🛒 Compras'],['briefcase','💼 Trabajo'],['plane','✈️ Viajes'],['gift','🎁 Regalos'],['star','⭐ Favoritos'],['wallet','💶 Finanzas'],['tag','🏷️ General']].map(([v,l]) => `<option value="${v}" ${draft.icon===v?'selected':''}>${l}</option>`).join('')}
-                </select>
-              </div>
-              <div class="field-group">
-                <label class="field-label" for="bcat-color-input">Color de categoría</label>
-                <input class="input bcat-color-input" id="bcat-color-input" type="color" value="${draft.color}" aria-label="Color de categoría" />
-              </div>
-            </div>
-
             <div>
               <div class="field-label" style="margin-bottom:0.3rem">${hasSubs ? 'Total mensual calculado' : 'Totales del concepto'}</div>
               <div class="bcat-totals-strip">
