@@ -110,6 +110,26 @@ function renderHomeDueDaysPill(diffDays) {
   return `<span class="home-due-days-pill is-${tone}">${label}</span>`;
 }
 
+function findNextHomePayday() {
+  const days = calendarState?.days && typeof calendarState.days === 'object' ? calendarState.days : {};
+  const tags = Array.isArray(calendarState?.tags) ? calendarState.tags : [];
+  const paydayIds = new Set(tags.filter(tag => typeof getCalendarSemanticType === 'function' && getCalendarSemanticType(tag) === 'type-payday').map(tag => tag.id));
+  if (!paydayIds.size) return null;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const todayIso = formatIsoDateLocal(today.getFullYear(), today.getMonth(), today.getDate());
+  const upcoming = Object.entries(days).filter(([iso, day]) =>
+    /^\\d{4}-\\d{2}-\\d{2}$/.test(iso) && iso >= todayIso &&
+    Array.isArray(day?.tagIds) && day.tagIds.some(id => paydayIds.has(id))
+  ).sort((a, b) => a[0].localeCompare(b[0]));
+  if (!upcoming.length) return null;
+  const [iso] = upcoming[0];
+  const [y, m, d] = iso.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  const diffDays = Math.round((date - today) / 86400000);
+  return { iso, diffDays, dateLabel: formatShortIsoSpanish(iso) };
+}
+
 function collectUpcomingHomeItems(maxItems = 5) {
   const items = [];
   const now = new Date();
@@ -247,6 +267,7 @@ function computeHomeSummaryData() {
 
   // Upcoming items (debts + calendar notes)
   const upcoming = collectUpcomingHomeItems(5);
+  const nextPayday = findNextHomePayday();
 
   // Draft salary indicator if user has another salary in progress
   const activeProfiles = typeof getSalaryProfilesList === 'function' ? getSalaryProfilesList() : [];
@@ -265,6 +286,7 @@ function computeHomeSummaryData() {
     savingsOverview,
     goals,
     upcoming,
+    nextPayday,
     draftCount,
     incomeMode: financeState?.incomeMode === 'solo' ? 'solo' : 'conjunto',
     hasPartner: (sm.partnerBreakdown || []).length > 0
@@ -599,6 +621,7 @@ function renderResumenTab() {
           <span class="home-kpi-left">
             <span class="home-kpi-icon ${hasIncome ? 'is-income' : ''}">${HOME_ICONS.income}</span>
             <span class="home-kpi-label">Cobro este mes</span>
+            ${data.nextPayday ? `<span class="home-payday-countdown">Próximo cobro · ${esc(data.nextPayday.dateLabel)} · ${data.nextPayday.diffDays <= 0 ? 'hoy' : data.nextPayday.diffDays === 1 ? 'mañana' : `en ${data.nextPayday.diffDays} días`}</span>` : ''}
           </span>
           <span class="home-kpi-val tabular ${hasIncome ? 'is-income' : ''}" data-countup="${data.netIncome}">${formatEuro(data.netIncome)}</span>
         </button>
