@@ -35,6 +35,10 @@ function animateHomeCountUp(container) {
     homeCountUpPlayed = true;
     return;
   }
+  // Set the starting values before the next paint to avoid a final-value flash.
+  targets.forEach(item => {
+    item.el.textContent = item.signed ? formatSignedEuro(0) : formatEuro(0);
+  });
   homeCountUpPlayed = true;
   const duration = 520;
   const start = performance.now();
