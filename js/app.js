@@ -209,6 +209,15 @@ function switchTab(tab) {
   if (typeof hideLongPressPreview === 'function') hideLongPressPreview();
   dismissNavBadgeForTab(targetTab);
   renderActiveTab();
+  if (targetTab === 'CALENDARIO') {
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+      const main = document.querySelector('main.container');
+      if (main) main.scrollTop = 0;
+      if (activeSection) activeSection.scrollTop = 0;
+    });
+  }
   refreshNavBadges();
   if (typeof closeQuickFabMenu === 'function') closeQuickFabMenu();
   if (typeof refreshQuickFabVisibility === 'function') refreshQuickFabVisibility();
@@ -1259,9 +1268,12 @@ function initQuickFab() {
   });
 
   fabLastScrollY = window.scrollY || 0;
-  window.addEventListener('scroll', () => {
+  const handleFabScroll = ev => {
     if (fabMenuOpen) return;
-    const currentY = window.scrollY || 0;
+    const target = ev && ev.target;
+    const currentY = target && target !== document && typeof target.scrollTop === 'number'
+      ? target.scrollTop
+      : (window.scrollY || document.documentElement.scrollTop || 0);
     const delta = currentY - fabLastScrollY;
     if (currentY < 60) {
       if (fabScrollHidden) {
@@ -1282,7 +1294,9 @@ function initQuickFab() {
     } else if (Math.abs(delta) > 20) {
       fabLastScrollY = currentY;
     }
-  }, { passive: true });
+  };
+  window.addEventListener('scroll', handleFabScroll, { passive: true });
+  document.addEventListener('scroll', handleFabScroll, { passive: true, capture: true });
 
   refreshQuickFabVisibility();
 }
