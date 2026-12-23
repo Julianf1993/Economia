@@ -847,6 +847,12 @@ function renderCalendarTab() {
 
   const todayIso = todayIsoLocal();
   const nowDate = new Date();
+  const currentWeekStartDate = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+  currentWeekStartDate.setDate(currentWeekStartDate.getDate() - ((currentWeekStartDate.getDay() + 6) % 7));
+  const currentWeekEndDate = new Date(currentWeekStartDate);
+  currentWeekEndDate.setDate(currentWeekEndDate.getDate() + 6);
+  const currentWeekStartIso = formatIsoDateLocal(currentWeekStartDate.getFullYear(), currentWeekStartDate.getMonth(), currentWeekStartDate.getDate());
+  const currentWeekEndIso = formatIsoDateLocal(currentWeekEndDate.getFullYear(), currentWeekEndDate.getMonth(), currentWeekEndDate.getDate());
   const isCurrentMonthYear = year === nowDate.getFullYear() && month === nowDate.getMonth();
   const firstDayDate = new Date(year, month, 1);
   const startOffset = (firstDayDate.getDay() + 6) % 7; // Monday = 0
@@ -885,6 +891,7 @@ function renderCalendarTab() {
     const primaryColor = (dayObj && dayObj.color) || (dayTags[0] && dayTags[0].color) || '';
     const isMarked = Boolean(primaryColor || dayTags.length > 0 || (dayObj && dayObj.note));
     const isToday = iso === todayIso;
+    const isCurrentWeek = iso >= currentWeekStartIso && iso <= currentWeekEndIso;
     const dow = (startOffset + dayNum - 1) % 7;
     const isWeekend = dow >= 5;
     const heatLevel = computeCalendarDayHeatmapLevel(dayObj, dayTags, dow);
@@ -939,7 +946,7 @@ function renderCalendarTab() {
 
     cellsHtml.push(`
       <button type="button"
-        class="cal-day-cell ${dayTypeClasses.join(' ')} ${dayTags.length ? 'has-tag-color' : ''} ${calendarUiState.inspectedDate === iso ? 'is-inspected' : ''} ${isToday ? 'is-today' : ''} ${isWeekend ? 'is-weekend' : ''} ${isMarked ? 'is-marked' : ''} ${heatClass} ${inActiveRange ? 'is-in-range' : ''} ${isSelected ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}"
+        class="cal-day-cell ${dayTypeClasses.join(' ')} ${dayTags.length ? 'has-tag-color' : ''} ${calendarUiState.inspectedDate === iso ? 'is-inspected' : ''} ${isToday ? 'is-today' : ''} ${isCurrentWeek ? 'is-current-week' : ''} ${isWeekend ? 'is-weekend' : ''} ${isMarked ? 'is-marked' : ''} ${heatClass} ${inActiveRange ? 'is-in-range' : ''} ${isSelected ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}"
         data-cal-date="${iso}"
         style="--day-color:${dayColor};--day-type-background:${dayTypeBackground};--day-type-bar:${dayTypeBar}"
         aria-pressed="${isMultiMode ? (isSelected ? 'true' : 'false') : 'false'}"
