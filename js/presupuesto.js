@@ -15,6 +15,7 @@ function renderBudgetTab() {
     .map(cat => ({ id: cat.id, value: Math.max(0, Number(cat.values?.[focusIdx] ?? 0)) }))
     .filter(item => item.value > 0.005)
     .sort((a, b) => b.value - a.value);
+  const topBudgetCategoryId = rankedBudgetCategories[0]?.id || null;
   const budgetCategoryColors = new Map(rankedBudgetCategories.map((item, index) => [
     item.id,
     index < 4 ? budgetCategoryPalette[index] : 'var(--chart-c5)'
@@ -122,7 +123,7 @@ function renderBudgetTab() {
                 const isReadOnlyFinance = typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance');
                 const canDeleteCat = !isReadOnlyFinance && financeState.categories.length > 1;
                 return `
-              <tr data-cat-row="${cIdx}" data-cat-id="${esc(cat.id)}">
+              <tr data-cat-row="${cIdx}" data-cat-id="${esc(cat.id)}" class="${cat.id === topBudgetCategoryId ? 'is-top-category' : ''}">
                 <td class="sticky-col-cell">
                   <div class="cell-inline">
                     <div class="budget-cat-swipe-wrap" data-cat-swipe="${cIdx}">
@@ -304,6 +305,13 @@ function refreshBudgetLiveTotals() {
   });
   const focusIdx = Math.min(Math.max(0, Number(uiPrefs.budgetFocusMonthIdx) || 0), Math.max(0, financeState.months.length - 1));
   const focusTotal = Number(bm.monthTotals[focusIdx] ?? 0);
+  const topLiveCategory = financeState.categories
+    .map(cat => ({ id: cat.id, value: Math.max(0, Number(cat.values?.[focusIdx] ?? 0)) }))
+    .filter(item => item.value > 0.005)
+    .sort((a, b) => b.value - a.value)[0]?.id || null;
+  document.querySelectorAll('#tab-presupuesto .budget-table tbody tr[data-cat-id]').forEach(row => {
+    row.classList.toggle('is-top-category', row.dataset.catId === String(topLiveCategory || ''));
+  });
   financeState.categories.forEach((cat, cIdx) => {
     const v = Number(cat.values[focusIdx] ?? 0);
     const pctNum = (focusTotal > 0 && v > 0) ? Math.min(100, Math.round((v / focusTotal) * 100)) : 0;
