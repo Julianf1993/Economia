@@ -536,6 +536,7 @@ function renderResumenTab() {
     ? `<div class="help-legend-list">${data.slices.map((s, idx) => `<button type="button" class="home-legend-row" data-donut-select="${idx}"><span class="home-legend-main"><i class="home-legend-dot" style="background:${s.color}"></i><span class="home-legend-name">${esc(s.name)}</span></span><span class="home-legend-meta"><strong class="home-legend-amt tabular">${formatEuro(s.amount)}</strong><span class="home-legend-pct tabular">${formatPercent(s.pct)}%</span></span></button>`).join('')}</div>`
     : 'Añade categorías en Presupuesto para ver su reparto.';
 
+  const barFocusSeries = data.barSeries.find(item => item.isFocus) || data.barSeries[data.barSeries.length - 1] || null;
   const barHelpHtml = `<div class="help-legend-list"><div class="help-legend-row"><span class="help-legend-left"><i class="home-legend-dot" style="background:var(--secondary)"></i><span>Ingresos netos</span></span><span>Sueldo activo</span></div><div class="help-legend-row"><span class="help-legend-left"><i class="home-legend-dot" style="background:var(--primary)"></i><span>Presupuesto planeado</span></span><span>Últimos ${data.barSeries.length || 6} meses</span></div></div>`;
   const savExpanded = Boolean(uiPrefs.homeSavingsExpanded);
   const upExpanded = Boolean(uiPrefs.homeUpcomingExpanded);
@@ -654,7 +655,13 @@ function renderResumenTab() {
               ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Leyenda del gráfico', barHelpHtml) : ''}
             </div>
           </div>
-          ${hasBars ? buildHomeSixMonthBarsSvg(data.barSeries) : `
+          ${hasBars ? `
+            <div class="home-bars-visible-legend" aria-label="Leyenda del gráfico">
+              <div class="home-bars-visible-legend-item"><span class="home-bars-visible-dot is-income"></span><span>Ingresos netos</span><strong class="tabular">${formatEuro(barFocusSeries?.income || 0)}</strong></div>
+              <div class="home-bars-visible-legend-item"><span class="home-bars-visible-dot is-budget"></span><span>Presupuesto</span><strong class="tabular">${formatEuro(barFocusSeries?.budget || 0)}</strong></div>
+            </div>
+            ${buildHomeSixMonthBarsSvg(data.barSeries)}
+          ` : `
             <div class="home-empty">
               <p class="home-empty-title">Aún no hay datos comparativos</p>
               <div class="home-empty-actions">
