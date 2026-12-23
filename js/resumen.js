@@ -616,6 +616,7 @@ function renderResumenTab() {
           </button>
         </div>
       </div>
+      ${buildHomeCalendarPreviewHtml()}
 
       <!-- SINGLE PRIMARY HERO CARD -->
       <div class="home-hero-card primary-surface ${isFreePositive ? '' : 'is-alert'} home-reveal" style="--stagger:0">
