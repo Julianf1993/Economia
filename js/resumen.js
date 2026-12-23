@@ -523,6 +523,9 @@ function renderResumenTab() {
   const incomeSparkColor = hasIncome ? 'var(--secondary)' : 'var(--primary)';
   const budgetSparkColor = (hasIncome && data.budgeted > data.netIncome + 0.005) ? 'var(--rose)' : 'var(--primary)';
 
+  const compareMax = Math.max(data.netIncome, data.budgeted, 1);
+  const incomeComparePct = (data.netIncome / compareMax) * 100;
+  const budgetComparePct = (data.budgeted / compareMax) * 100;
   const savTotalText = formatEuro(data.savingsOverview.totalSaved);
   const heroDetailText = !hasIncome && !hasBudget
     ? 'Carga tu sueldo y tu presupuesto planeado para ver cuánto te queda libre.'
@@ -606,6 +609,17 @@ function renderResumenTab() {
           </span>
           <span class="home-kpi-val tabular" data-countup="${data.budgeted}">${formatEuro(data.budgeted)}</span>
         </button>
+      </div>
+
+      <div class="home-income-budget-compare" aria-label="Comparación de ingresos y presupuesto">
+        <div class="home-income-budget-item is-income">
+          <div class="home-income-budget-label"><span><i></i>Ingresos</span><strong class="tabular">${formatEuro(data.netIncome)}</strong></div>
+          <div class="home-income-budget-track"><span style="width:${incomeComparePct.toFixed(2)}%"></span></div>
+        </div>
+        <div class="home-income-budget-item is-budget">
+          <div class="home-income-budget-label"><span><i></i>Presupuesto</span><strong class="tabular">${formatEuro(data.budgeted)}</strong></div>
+          <div class="home-income-budget-track"><span style="width:${budgetComparePct.toFixed(2)}%"></span></div>
+        </div>
       </div>
 
       <!-- FLAT CHARTS SECTION -->
