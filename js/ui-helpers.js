@@ -45,7 +45,7 @@ function animateMonthChange(container, direction = 1) {
   setTimeout(()=>container.classList.remove('month-slide-left','month-slide-right'),260);
 }
 function renderCategoryIconSvg(label, size = 18) {
-  const s = String(label || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+  const s = String(label || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   let p = '<circle cx="12" cy="12" r="8"/><path d="M8 12h8"/>';
   if (/alquiler|vivienda|hogar|casa|hipoteca/.test(s)) p = '<path d="M3 11 12 4l9 7M5 10v10h14V10M9 20v-6h6v6"/>';
   else if (/comida|aliment|supermercado|restaurante/.test(s)) p = '<path d="M4 3v7m3-7v7M4 7h3m-1.5 3v11M14 3v18m0-18c4 2 5 6 0 8"/>';
