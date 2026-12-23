@@ -9529,8 +9529,12 @@ html.is-dark .card {
 }
 
 .home-reveal {
-  animation: uiCardFadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--stagger, 0) * 42ms);
+  animation: none;
+}
+
+.home-wrap.home-entry-animate .home-reveal {
+  animation: uiCardFadeUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--stagger, 0) * 58ms);
 }
 
 .tab-enter {
@@ -12231,14 +12235,33 @@ body.app-lock-active > *:not(#app-lock-screen) {
   visibility: visible;
   opacity: 1;
   pointer-events: auto;
-  transition: opacity 180ms ease;
+  transform: translateY(0);
+  transition: opacity 190ms ease, transform 230ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 #app-lock-screen.app-lock-screen.is-leaving {
   opacity: 0;
+  transform: translateY(-7px);
   pointer-events: none;
 }
+@keyframes uiAppContentEnter {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.app-entry-reveal {
+  animation: uiAppContentEnter 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 @media (prefers-reduced-motion: reduce) {
-  #app-lock-screen.app-lock-screen { transition-duration: 1ms; }
+  #app-lock-screen.app-lock-screen {
+    transition: none !important;
+    transform: none !important;
+  }
+  .app-entry-reveal,
+  .home-wrap.home-entry-animate .home-reveal {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
 #app-lock-screen.hidden { display: none !important; }
 .app-lock-card {
