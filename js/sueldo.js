@@ -667,7 +667,7 @@ function renderSalaryTab() {
         <div class="card flat-section allow-popover-overflow">
           <div class="card-header collapsible ${uiPrefs.earningsExpanded ? 'open' : ''}" id="toggle-earnings">
             <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
-              <span class="salary-section-icon is-earnings" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg></span><div class="card-header-title">Devengos</div>
+              <span class="salary-section-icon is-earnings" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span><div class="card-header-title">Devengos</div>
               <span class="subtle-meta-text tabular">${m.earningsBreakdown.length}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
