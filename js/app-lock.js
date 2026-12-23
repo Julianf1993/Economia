@@ -101,23 +101,33 @@
       requestAnimationFrame(()=>{ if(state.locked) unlockBio(true, 'automatic-load-or-resume'); });
     }
   }
-  function completeUnlockTransition() {
-    if (!state.pendingUnlock || (!state.appReady && !state.unlockFallbackExpired) || !state.locked) return;
+  function revealAfterAuthenticatedUnlock() {
+    if (!state.pendingUnlock || !state.locked) return;
     if (state.unlockFallbackTimer) { clearTimeout(state.unlockFallbackTimer); state.unlockFallbackTimer = null; }
-    const el = document.getElementById('app-lock-screen');
-    if (!el) { state.pendingUnlock = false; state.locked = false; document.body.classList.remove('app-lock-active'); return; }
     state.pendingUnlock = false;
     state.locked = false;
-    // Reveal the fully rendered app underneath, then fade the still-opaque cover away.
-    document.body.classList.remove('app-lock-active');
-    window.dispatchEvent(new Event('app:unlock-start'));
-    el.classList.add('is-leaving');
-    if (state.fadeTimer) clearTimeout(state.fadeTimer);
-    state.fadeTimer = setTimeout(() => {
-      state.fadeTimer = null;
-      if (!state.locked) el.classList.add('hidden');
-      el.classList.remove('is-leaving');
-    }, 220);
+    // Authentication is authoritative: reveal the app even if rendering or sync failed.
+    try { document.body.classList.remove('app-lock-active'); } catch (_) {}
+    try { window.dispatchEvent(new Event('app:unlock-start')); } catch (_) {}
+    const el = document.getElementById('app-lock-screen');
+    if (!el) return;
+    try {
+      el.classList.add('is-leaving');
+      if (state.fadeTimer) clearTimeout(state.fadeTimer);
+      state.fadeTimer = setTimeout(() => {
+        state.fadeTimer = null;
+        try {
+          if (!state.locked) el.classList.add('hidden');
+          el.classList.remove('is-leaving');
+        } catch (_) {}
+      }, 220);
+    } catch (_) {
+      try { el.classList.add('hidden'); el.classList.remove('is-leaving'); } catch (_) {}
+    }
+  }
+  function completeUnlockTransition() {
+    if (!state.pendingUnlock || (!state.appReady && !state.unlockFallbackExpired) || !state.locked) return;
+    revealAfterAuthenticatedUnlock();
   }
   function hide() {
     if (!state.locked) return;
@@ -128,7 +138,9 @@
     state.unlockFallbackTimer = setTimeout(() => {
       state.unlockFallbackTimer = null;
       state.unlockFallbackExpired = true;
-      completeUnlockTransition();
+      // Do not route the deadline through appReady: successful authentication
+      // must always release the lock, even if app rendering/sync threw.
+      revealAfterAuthenticatedUnlock();
     }, 2000);
     completeUnlockTransition();
   }
