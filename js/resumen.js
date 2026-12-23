@@ -532,7 +532,20 @@ function renderResumenTab() {
   const hasIncome = data.netIncome > 0.005;
   const hasBudget = data.donutTotal > 0.005;
   const hasBars = data.barSeries.some(x => x.income > 0.005 || x.budget > 0.005);
-  const savPct = clamp(Number(data.savingsOverview.globalPct) || 0, 0, 100);
+  // Derive the home-card progress from the same normalized goals shown below.
+  // This is a presentation-only aggregate; it does not change savings balances or totals.
+  const savingsTargetTotal = data.goals.reduce((sum, item) => {
+    const target = Math.max(0, Number(item.goal.targetAmount) || 0);
+    return sum + (target > 0.005 ? target : 0);
+  }, 0);
+  const savingsTargetSaved = data.goals.reduce((sum, item) => {
+    const target = Math.max(0, Number(item.goal.targetAmount) || 0);
+    const saved = Math.max(0, Number(item.goal.currentAmount) || 0);
+    return sum + (target > 0.005 ? Math.min(saved, target) : 0);
+  }, 0);
+  const savPct = savingsTargetTotal > 0
+    ? clamp((savingsTargetSaved / savingsTargetTotal) * 100, 0, 100)
+    : 0;
 
   const freeSeries = data.barSeries.map(d => round2(d.income - d.budget));
   const incomeSeries = data.barSeries.map(d => round2(d.income));
@@ -715,7 +728,7 @@ function renderResumenTab() {
                     <button type="button" class="btn btn-tonal" data-home-jump="AHORROS">Crear objetivo</button>
                   </div>
                 ` : `
-                  ${data.savingsOverview.withTargetSum > 0 ? `
+                  ${savingsTargetTotal > 0 ? `
                     <div class="home-sav-overall">
                       <div class="home-sav-overall-row">
                         <span>Avance global</span>
