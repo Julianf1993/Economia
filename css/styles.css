@@ -13701,8 +13701,8 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .home-debt-shortcut-right strong { font-size:.88rem; font-weight:800; }
 .home-debt-shortcut-right small { color:var(--text-muted); font-size:.62rem; }
 .home-debt-shortcut-right svg { width:13px; height:13px; margin-top:.08rem; color:var(--text-muted); }
-.cal-day-cell.is-current-week { background:color-mix(in srgb,var(--primary) 7%,var(--bg-subtle)); border-color:color-mix(in srgb,var(--primary) 26%,var(--border)); }
-.cal-day-cell.is-current-week.is-marked { background:color-mix(in srgb,var(--primary) 7%,color-mix(in srgb,var(--day-color,var(--primary)) 16%,var(--bg-card))); }
+.cal-day-cell.is-current-week:not(.is-selected) { background:color-mix(in srgb,var(--primary) 7%,var(--bg-subtle)); border-color:color-mix(in srgb,var(--primary) 26%,var(--border)); }
+.cal-day-cell.is-current-week.is-marked:not(.is-selected) { background:color-mix(in srgb,var(--primary) 7%,color-mix(in srgb,var(--day-color,var(--primary)) 16%,var(--bg-card))); }
 .salary-net-hourly { margin:.12rem 0 .45rem; color:var(--text-muted); font-size:.68rem; font-weight:600; }
 .savings-total-progress { display:flex; align-items:center; gap:.42rem; margin-top:.5rem; }
 .savings-total-progress-track { flex:1; height:5px; overflow:hidden; border-radius:999px; background:var(--border); }
