@@ -12251,3 +12251,13 @@ body.app-lock-active > *:not(#app-lock-screen) {
 #app-lock-message { min-height: 2.5em; margin: 0; color: #cbd5e1; font-size: .88rem; }
 .app-lock-card label { text-align: left; font-size: .8rem; font-weight: 700; }
 .app-lock-card .input { color: #111827; background: #fff; text-align: center; letter-spacing: .5em; font-size: 1.25rem; }
+
+
+/* Opaque sticky section headers: keep scrolling content fully behind the header. */
+:is(body, body.has-ambient-glass, body.has-wallpaper, html.is-dark) .card > .card-header:first-child:not(.cal-top-row) {
+  background: var(--bg-page) !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  z-index: 38;
+}
