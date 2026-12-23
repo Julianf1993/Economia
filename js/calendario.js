@@ -993,6 +993,14 @@ function renderCalendarTab() {
     `);
   }
 
+  const todayHolidayIso = todayIsoLocal();
+  const nextHolidayEntry = Object.entries(calendarState.days || {}).filter(([iso, day]) =>
+    iso >= todayHolidayIso && Array.isArray(day?.tagIds) && day.tagIds.some(id => weekHolidayIds.has(id))
+  ).sort((a, b) => a[0].localeCompare(b[0]))[0] || null;
+  const nextHolidayHtml = nextHolidayEntry ? (() => {
+    const holidayTag = (nextHolidayEntry[1].tagIds || []).map(id => tagsMap.get(id)).find(tag => tag && weekHolidayIds.has(tag.id));
+    return '<div class="cal-next-holiday"><span class="cal-next-holiday-icon">☀️</span><span><strong>Próximo festivo</strong><small>' + esc(formatShortIsoSpanish(nextHolidayEntry[0])) + (holidayTag?.name ? ' · ' + esc(holidayTag.name) : '') + '</small></span></div>';
+  })() : '';
   const markedMonthEntries = [];
   const prefix = stats.monthPrefix;
   Object.entries(calendarState.days || {}).forEach(([iso, day]) => {
@@ -1104,6 +1112,7 @@ function renderCalendarTab() {
           <span class="cal-month-summary-pill is-holiday">Festivos <strong class="tabular">${holidayDaysThisMonth}</strong></span>
         </div>
 
+        ${nextHolidayHtml}
         <div class="cal-weekdays">
           <div class="cal-weekdays-days">${CALENDAR_WEEKDAY_HEADERS.map(d => `<div class="cal-weekday">${d}</div>`).join('')}</div>
           <span class="cal-weekday cal-week-hours-heading">Horas</span>
