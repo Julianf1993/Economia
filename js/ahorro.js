@@ -105,6 +105,8 @@ function computeSavingsOverview() {
   let emergencySaved = 0;
   let withTargetSaved = 0;
   let withTargetSum = 0;
+  let allGoalsProgressSaved = 0;
+  let allGoalsProgressTarget = 0;
   let plannedMonthly = 0;
   let activeCount = 0;
   let completedCount = 0;
@@ -117,6 +119,8 @@ function computeSavingsOverview() {
     const g = normalizeSavingsGoal(raw);
     const st = computeSavingsGoalStats(g);
     totalSaved = round2(totalSaved + g.currentAmount);
+    allGoalsProgressSaved = round2(allGoalsProgressSaved + (st.hasTarget ? Math.min(g.currentAmount, g.targetAmount) : g.currentAmount));
+    allGoalsProgressTarget = round2(allGoalsProgressTarget + (st.hasTarget ? g.targetAmount : g.currentAmount));
     if (g.category === 'emergencia') emergencySaved = round2(emergencySaved + g.currentAmount);
     if (st.hasTarget) {
       withTargetSaved = round2(withTargetSaved + Math.min(g.currentAmount, g.targetAmount));
@@ -142,6 +146,7 @@ function computeSavingsOverview() {
 
   const totalRemaining = round2(Math.max(0, withTargetSum - withTargetSaved));
   const globalPct = withTargetSum > 0 ? clamp(round2((withTargetSaved / withTargetSum) * 100), 0, 100) : (totalSaved > 0 ? 100 : 0);
+  const allGoalsGlobalPct = allGoalsProgressTarget > 0 ? clamp(round2((allGoalsProgressSaved / allGoalsProgressTarget) * 100), 0, 100) : 0;
 
   // Compute monthly recommendation to reach the remaining target amount
   let recommendedMonthly = 0;
@@ -246,6 +251,7 @@ function computeSavingsOverview() {
     monthlyFree,
     effectiveFree,
     totalSaved,
+    allGoalsGlobalPct,
     emergencySaved,
     withTargetSum,
     totalRemaining,
@@ -876,6 +882,10 @@ function renderSavingsTab() {
           <div class="savings-kpi-row">
             <span class="savings-kpi-label">Total ahorrado</span>
             <span class="savings-kpi-val tabular" style="color:var(--secondary)">${formatEuro(ov.totalSaved)}</span>
+          </div>
+          <div class="savings-total-progress" aria-label="Progreso conjunto de todas las metas">
+            <div class="savings-total-progress-track"><span style="width:${ov.allGoalsGlobalPct}%"></span></div>
+            <span class="savings-total-progress-label">${formatPercent(ov.allGoalsGlobalPct)}% de progreso conjunto</span>
           </div>
         </div>
 
