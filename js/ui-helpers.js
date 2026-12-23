@@ -84,7 +84,7 @@ function resolveThemePaletteSnapshot() {
   const primary = customBtnHex || (isDark ? pal.dark.primary : pal.light.primary);
   // Semantic green ONLY for positive values (unless user explicitly overrides it)
   const secondary = customPosHex || fullThemeColors?.secondary || (isDark ? '#34D399' : '#059669');
-  const secondaryVibrant = customPosHex || '#34D399';
+  const secondaryVibrant = customPosHex || fullThemeColors?.secondary || '#34D399';
   // Semantic red ONLY for real alerts/errors (unless user explicitly overrides it)
   const rose = customNegHex || (isDark ? '#F87171' : '#DC2626');
   const roseVibrant = customNegHex || '#F87171';
@@ -118,24 +118,24 @@ function applyCustomizationStyles() {
   const primaryTint = customBtnHex ? hexAlpha(customBtnHex, isDark ? 0.22 : 0.11) : (isDark ? hexAlpha(primary, 0.20) : hexAlpha(primary, 0.10));
   const primaryBorder = customBtnHex ? hexAlpha(customBtnHex, isDark ? 0.45 : 0.28) : (isDark ? hexAlpha(primary, 0.42) : hexAlpha(primary, 0.26));
 
-  const secondaryBg = customPosHex ? hexAlpha(secondary, isDark ? 0.20 : 0.10) : (isDark ? 'rgba(52, 211, 153, 0.14)' : '#ECFDF5');
-  const secondaryBorder = customPosHex ? hexAlpha(secondary, isDark ? 0.42 : 0.28) : (isDark ? 'rgba(52, 211, 153, 0.34)' : '#A7F3D0');
+  const secondaryBg = (customPosHex || fullThemeColors?.secondary) ? hexAlpha(secondary, isDark ? 0.20 : 0.10) : (isDark ? 'rgba(52, 211, 153, 0.14)' : '#ECFDF5');
+  const secondaryBorder = (customPosHex || fullThemeColors?.secondary) ? hexAlpha(secondary, isDark ? 0.42 : 0.28) : (isDark ? 'rgba(52, 211, 153, 0.34)' : '#A7F3D0');
   const roseBg = customNegHex ? hexAlpha(rose, isDark ? 0.22 : 0.09) : (isDark ? 'rgba(248, 113, 113, 0.14)' : '#FEF2F2');
   const violetBg = customAccHex ? hexAlpha(violet, isDark ? 0.22 : 0.10) : primaryTint;
   const violetText = customAccHex ? violet : primary;
 
   // Guaranteed WCAG AA >= 4.5:1 contrast for secondary & subtle labels in both light and dark modes
   const textMuted = customTextHex ? hexAlpha(textMain, 0.78) : (fullThemeColors?.textMuted || (isDark ? '#A9B7CA' : '#475569'));
-  const textSubtle = customTextHex ? hexAlpha(textMain, 0.64) : (isDark ? '#8B9BB2' : '#5B6B82');
+  const textSubtle = customTextHex ? hexAlpha(textMain, 0.64) : (fullThemeColors?.textMuted ? hexAlpha(fullThemeColors.textMuted, 0.82) : (isDark ? '#8B9BB2' : '#5B6B82'));
 
   const cardIsDark = !isColorLight(cardBg);
-  const bgSubtle = customCardHex
+  const bgSubtle = (customCardHex || fullThemeColors)
     ? (cardIsDark ? `color-mix(in srgb, ${cardBg} 90%, #ffffff)` : `color-mix(in srgb, ${cardBg} 95%, #0f172a)`)
     : (isDark ? '#1A2436' : '#F6F8FB');
-  const borderCol = customCardHex
+  const borderCol = (customCardHex || fullThemeColors)
     ? (cardIsDark ? `color-mix(in srgb, ${cardBg} 78%, #ffffff)` : `color-mix(in srgb, ${cardBg} 84%, #0f172a)`)
     : (isDark ? '#243247' : '#E2E8F0');
-  const borderStrong = customCardHex
+  const borderStrong = (customCardHex || fullThemeColors)
     ? (cardIsDark ? `color-mix(in srgb, ${cardBg} 64%, #ffffff)` : `color-mix(in srgb, ${cardBg} 72%, #0f172a)`)
     : (isDark ? '#33465E' : '#CBD5E1');
 
