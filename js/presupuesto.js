@@ -127,6 +127,7 @@ function renderBudgetTab() {
                         <span style="display:inline-flex;align-items:center;gap:0.32rem;min-width:0;flex:1">
                           ${financeState.categories.length > 1 ? `<span class="cat-drag-handle" title="Mantén apretado y arrastra para reordenar" style="color:var(--text-muted);opacity:0.6;display:inline-flex;align-items:center;cursor:grab;padding:2px"><svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>` : ''}
                           ${chevronHtml}
+                          ${renderCategoryIconSvg(cat.name, 17)}
                           <span class="budget-cat-trigger-name">${esc(cat.name)}</span>
                         </span>
                         <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-shrink:0">
