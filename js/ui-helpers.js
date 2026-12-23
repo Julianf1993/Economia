@@ -33,8 +33,24 @@ function isColorLight(hex) {
   return contrastRatio(hex, '#0F172A') >= contrastRatio(hex, '#FFFFFF');
 }
 
+
 function prefersReducedMotion() {
   return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+function renderCategoryIconSvg(label, size = 18) {
+  const s = String(label || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+  let p = '<circle cx="12" cy="12" r="8"/><path d="M8 12h8"/>';
+  if (/alquiler|vivienda|hogar|casa|hipoteca/.test(s)) p = '<path d="M3 11 12 4l9 7M5 10v10h14V10M9 20v-6h6v6"/>';
+  else if (/comida|aliment|supermercado|restaurante/.test(s)) p = '<path d="M4 3v7m3-7v7M4 7h3m-1.5 3v11M14 3v18m0-18c4 2 5 6 0 8"/>';
+  else if (/transporte|coche|gasolina|viaje/.test(s)) p = '<path d="m5 16-1-5 2-5h12l2 5-1 5M5 16h14v4H5zM7 11h10"/>';
+  else if (/salud|medic|farmac/.test(s)) p = '<path d="M12 21s-8-4.5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.5-8 11-8 11Z"/><path d="M12 8v7m-3.5-3.5h7"/>';
+  else if (/ocio|entreten|deporte|gimnas/.test(s)) p = '<path d="M7 4h10v5a5 5 0 0 1-10 0V4Zm5 10v6m-4 0h8M7 6H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/>';
+  else if (/servicio|luz|agua|internet|telefono/.test(s)) p = '<path d="m13 2-8 11h6l-1 9 9-12h-6l1-8Z"/>';
+  else if (/ahorro|objetivo|emergencia/.test(s)) p = '<circle cx="12" cy="12" r="8"/><path d="M12 7v10m-4-4 4 4 4-4"/>';
+  else if (/educacion|formacion|libro/.test(s)) p = '<path d="M3 5.5A3.5 3.5 0 0 1 6.5 2H21v17H6.5A3.5 3.5 0 0 0 3 22V5.5Z"/><path d="M3 6h18"/>';
+  else if (/tecnologia|electron/.test(s)) p = '<rect x="4" y="3" width="16" height="13" rx="2"/><path d="M2 20h20m-13-4-1 4m7-4 1 4"/>';
+  else if (/inversion|financ/.test(s)) p = '<path d="m3 17 6-6 4 3 8-9m-6 0h6v6"/>';
+  return '<svg class="ico category-icon-svg" style="width:' + size + 'px;height:' + size + 'px;flex:0 0 ' + size + 'px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
 }
 
 function hexAlpha(hex, alpha) {
