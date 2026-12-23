@@ -1313,6 +1313,8 @@ function initQuickFab() {
     } else if (Math.abs(delta) > 20) {
       fabLastScrollY = currentY;
     }
+    // Re-check the fixed button against moving controls on every scroll frame.
+    if (!fabScrollHidden && !fabMenuOpen) refreshQuickFabVisibility();
   };
   window.addEventListener('scroll', handleFabScroll, { passive: true });
   document.addEventListener('scroll', handleFabScroll, { passive: true, capture: true });
