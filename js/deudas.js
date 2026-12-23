@@ -1482,11 +1482,18 @@ function buildDebtTimelineData(debtList = debts, refDate = new Date()) {
 function buildDebtTimelineHtml(debtList = debts) {
   const nodes = buildDebtTimelineData(debtList);
   if (!nodes.length) return '';
+  const debtProgress=computeAllDebtsSummary(), freeNode=nodes.find(node=>node.kind==='free');
+  const freeLabel=freeNode?.dateShort||(debtProgress.maxMonthlySteps>0?`~${debtProgress.maxMonthlySteps} meses`:'Sin fecha estimable');
   return `
     <div class="debt-timeline-card flat-section">
       <div class="debt-timeline-head">
         <span class="debt-timeline-title">Línea de tiempo de vencimientos</span>
         ${renderHelpQBtn('Línea de tiempo', 'Desliza horizontalmente y toca cualquier punto para ver su próxima cuota y tu fecha estimada libre de deudas.')}
+      </div>
+      <div class="debt-free-progress" aria-label="Progreso global de deuda pagada">
+        <div class="debt-free-progress-meta"><span>Camino para quedar libre</span><strong class="tabular">${formatPercent(debtProgress.globalPct)}%</strong></div>
+        <div class="debt-free-progress-track"><i style="width:${clamp(debtProgress.globalPct,0,100)}%"></i></div>
+        <div class="debt-free-progress-foot">${debtProgress.totalRemaining>0.005?`Fecha estimada · ${esc(freeLabel)}`:'¡Ya estás libre de deudas!'}</div>
       </div>
       <div class="debt-timeline-scroll" role="list" aria-label="Próximos vencimientos de deudas">
         <div class="debt-timeline-track">
