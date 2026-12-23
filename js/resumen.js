@@ -279,6 +279,10 @@ function computeHomeSummaryData() {
     ? { diffDays: nextDebtDue.diffDays, title: nextDebtDue.title, kind: 'Deuda' }
     : (nextPayday ? { diffDays: nextPayday.diffDays, title: nextPayday.dateLabel, kind: 'Cobro' } : null);
 
+  // Recorded net payslips only: no estimates and no changes to income totals.
+  const netHistory = (Array.isArray(payslips) ? payslips : []).filter(item => Number(item?.netSalary) > 0.005).slice()
+    .sort((a,b)=>(Number(a.createdAtMillis)||0)-(Number(b.createdAtMillis)||0)).slice(-6)
+    .map(item=>({label:String(item.periodLabel||'Nómina').trim().slice(0,12),amount:round2(Number(item.netSalary)||0)}));
   // Draft salary indicator if user has another salary in progress
   const activeProfiles = typeof getSalaryProfilesList === 'function' ? getSalaryProfilesList() : [];
   const draftCount = activeProfiles.filter(p => !p.isPrimary).length;
@@ -293,6 +297,7 @@ function computeHomeSummaryData() {
     slices,
     donutTotal,
     barSeries,
+    netHistory,
     savingsOverview,
     goals,
     nearestSavingsGoal,
@@ -341,6 +346,14 @@ function buildSparklineSvg(values, strokeColor = 'var(--primary)', gradId = 'spk
   `;
 }
 
+function buildHomeNetHistoryHtml(history) {
+  const values=Array.isArray(history)?history:[]; if(!values.length)return '';
+  const nums=values.map(item=>Math.max(0,Number(item.amount)||0)),max=Math.max(...nums,1);
+  return `<section class="home-net-history flat-section" aria-label="Evolución del neto en las últimas nóminas">
+    <div class="home-net-history-head"><strong>Neto · últimas nóminas</strong><span class="tabular">${formatEuro(nums[nums.length-1])}</span></div>
+    <div class="home-net-history-bars">${values.map((item,index)=>`<div class="home-net-history-item" title="${esc(item.label)} · ${esc(formatEuro(item.amount))}">
+      <span class="home-net-history-value tabular">${esc(formatEuro(item.amount))}</span><span class="home-net-history-track"><i style="height:${Math.max(4,nums[index]/max*100).toFixed(1)}%"></i></span><span class="home-net-history-label">${esc(item.label)}</span></div>`).join('')}</div></section>`;
+}
 function buildHomeProgressRingSvg(usedPct, free, hasIncome) {
   const size = 116;
   const stroke = 10;
@@ -743,6 +756,7 @@ function renderResumenTab() {
         </div>
       </div>
 
+      ${buildHomeNetHistoryHtml(data.netHistory)}
       <!-- FLAT CHARTS SECTION -->
       <div class="home-charts-grid">
         <section class="home-card flat-section home-reveal" style="--stagger:3">
