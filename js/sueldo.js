@@ -238,18 +238,20 @@ function getSalaryCalendarSyncSettings(profile = getActiveSalaryProfile()) {
   return profile.calendarSync;
 }
 
-function saveSalaryCalendarSyncSettings() {
-  const profile = getActiveSalaryProfile();
+function saveSalaryCalendarSyncSettings(profileId = activeSalaryProfileId, settingsOverride = null) {
+  const profile = getSalaryProfilesList().find(item => item.id === profileId);
   if (!profile) return;
-  const settings = getSalaryCalendarSyncSettings(profile);
-  settings.enabled = Boolean(settings.enabled);
-  settings.start = String(settings.start || '');
-  settings.end = String(settings.end || '');
+  const current = settingsOverride || getSalaryCalendarSyncSettings(profile);
+  profile.calendarSync = {
+    enabled: Boolean(current.enabled),
+    start: String(current.start || ''),
+    end: String(current.end || '')
+  };
   profile.updatedAt = Date.now();
   if (typeof saveSalaryProfilesLocal === 'function') saveSalaryProfilesLocal();
 }
 
-function applyCalendarSyncToSalary({ silent = false, pushUndo = true, source = 'manual', profileId = null } = {}) {
+function applyCalendarSyncToSalary({ silent = false, pushUndo = true, source = 'manual', profileId = null, syncSettingsOverride = null } = {}) {
   if (isApplyingCalendarSync) return { changed: false, updatedNoct: 0, updatedFest: 0, counts: null };
   const profile = profileId
     ? getSalaryProfilesList().find(p => p.id === profileId)
@@ -257,7 +259,10 @@ function applyCalendarSyncToSalary({ silent = false, pushUndo = true, source = '
   if (!profile) return { changed: false, updatedNoct: 0, updatedFest: 0, counts: null };
   isApplyingCalendarSync = true;
   try {
-    const syncSettings = getSalaryCalendarSyncSettings(profile);
+    const storedSettings = getSalaryCalendarSyncSettings(profile);
+    const syncSettings = syncSettingsOverride
+      ? { enabled: Boolean(syncSettingsOverride.enabled), start: String(syncSettingsOverride.start || ''), end: String(syncSettingsOverride.end || '') }
+      : { enabled: Boolean(storedSettings.enabled), start: String(storedSettings.start || ''), end: String(storedSettings.end || '') };
     const targetState = profile.isPrimary ? financeState : {
       incomeMode: financeState?.incomeMode || 'conjunto',
       baremoGeneral: profile.baremoGeneral,
@@ -338,13 +343,14 @@ function applyCalendarSyncToAllProfiles() {
   profileIds.forEach(profileId => {
     const profile = getSalaryProfilesList().find(item => item.id === profileId);
     if (!profile) return;
-    const settings = getSalaryCalendarSyncSettings(profile);
+    const settings = { ...getSalaryCalendarSyncSettings(profile) };
     if (!settings.enabled) return;
     results.push(applyCalendarSyncToSalary({
       silent: true,
       pushUndo: false,
       source: 'calendar',
-      profileId
+      profileId,
+      syncSettingsOverride: settings
     }));
   });
   return results;
@@ -1520,26 +1526,29 @@ function bindSalaryEvents() {
   const calSyncStart = document.getElementById('cal-sync-start');
   if (calSyncStart) {
     calSyncStart.onchange = () => {
-      const settings = getSalaryCalendarSyncSettings();
+      const profileId = getActiveSalaryProfile()?.id;
+      const settings = { ...getSalaryCalendarSyncSettings() };
       settings.start = calSyncStart.value || '';
-      saveSalaryCalendarSyncSettings();
+      saveSalaryCalendarSyncSettings(profileId, settings);
       refreshSalaryCalendarSyncPreview();
-      if (settings.enabled) applyCalendarSyncToSalary({ silent: true, pushUndo: true, source: 'range' });
+      if (settings.enabled) applyCalendarSyncToSalary({ silent: true, pushUndo: true, source: 'range', profileId, syncSettingsOverride: settings });
     };
   }
   const calSyncEnd = document.getElementById('cal-sync-end');
   if (calSyncEnd) {
     calSyncEnd.onchange = () => {
-      const settings = getSalaryCalendarSyncSettings();
+      const profileId = getActiveSalaryProfile()?.id;
+      const settings = { ...getSalaryCalendarSyncSettings() };
       settings.end = calSyncEnd.value || '';
-      saveSalaryCalendarSyncSettings();
+      saveSalaryCalendarSyncSettings(profileId, settings);
       refreshSalaryCalendarSyncPreview();
-      if (settings.enabled) applyCalendarSyncToSalary({ silent: true, pushUndo: true, source: 'range' });
+      if (settings.enabled) applyCalendarSyncToSalary({ silent: true, pushUndo: true, source: 'range', profileId, syncSettingsOverride: settings });
     };
   }
   document.querySelectorAll('[data-cal-sync-preset]').forEach(btn => {
     btn.onclick = () => {
-      const settings = getSalaryCalendarSyncSettings();
+      const profileId = getActiveSalaryProfile()?.id;
+      const settings = { ...getSalaryCalendarSyncSettings() };
       const preset = btn.dataset.calSyncPreset;
       const now = new Date();
       if (preset === 'ALL') {
@@ -1555,19 +1564,20 @@ function bindSalaryEvents() {
         settings.start = bounds.start;
         settings.end = bounds.end;
       }
-      saveSalaryCalendarSyncSettings();
-      if (settings.enabled) applyCalendarSyncToSalary({ silent: true, pushUndo: true, source: 'preset' });
+      saveSalaryCalendarSyncSettings(profileId, settings);
+      if (settings.enabled) applyCalendarSyncToSalary({ silent: true, pushUndo: true, source: 'preset', profileId, syncSettingsOverride: settings });
       renderSalaryTab();
     };
   });
   const calSyncAutoChk = document.getElementById('cal-sync-auto-chk');
   if (calSyncAutoChk) {
     calSyncAutoChk.onchange = () => {
-      const settings = getSalaryCalendarSyncSettings();
+      const profileId = getActiveSalaryProfile()?.id;
+      const settings = { ...getSalaryCalendarSyncSettings() };
       settings.enabled = Boolean(calSyncAutoChk.checked);
-      saveSalaryCalendarSyncSettings();
+      saveSalaryCalendarSyncSettings(profileId, settings);
       if (settings.enabled) {
-        const res = applyCalendarSyncToSalary({ silent: true, pushUndo: true, source: 'toggle' });
+        const res = applyCalendarSyncToSalary({ silent: true, pushUndo: true, source: 'toggle', profileId, syncSettingsOverride: settings });
         if (res.updatedNoct > 0 || res.updatedFest > 0) {
           showToast(`Sincronización automática activada · Noc.: ${res.nextNoct} d · Fest.: ${res.nextFest} d`);
         } else showToast('Sincronización automática activada');
@@ -1578,7 +1588,9 @@ function bindSalaryEvents() {
   const calSyncApplyBtn = document.getElementById('btn-cal-sync-apply');
   if (calSyncApplyBtn) {
     calSyncApplyBtn.onclick = () => {
-      applyCalendarSyncToSalary({ silent: false, pushUndo: true, source: 'manual' });
+      const profileId = getActiveSalaryProfile()?.id;
+      const settings = { ...getSalaryCalendarSyncSettings() };
+      applyCalendarSyncToSalary({ silent: false, pushUndo: true, source: 'manual', profileId, syncSettingsOverride: settings });
     };
   }
 
