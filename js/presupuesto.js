@@ -949,6 +949,7 @@ function openCopyBudgetMonthModal() {
 }
 
 function bindBudgetEvents() {
+  const container = document.getElementById('tab-presupuesto');
   const moreBtn = document.getElementById('btn-budget-more');
   const moreMenu = document.getElementById('budget-options-menu');
   const setBudgetMenuLayer = open => {
