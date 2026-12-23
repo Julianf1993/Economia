@@ -13084,3 +13084,96 @@ body .sim-offer-card .sim-adv-toggle {
   .cal-month-type-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cal-month-type-card { flex-direction: row; justify-content: space-between; padding: 0.52rem 0.62rem; text-align: left; }
 }
+
+
+/* v55 · ajustes visuales localizados */
+.debt-card {
+  position: relative;
+  margin: 0.42rem 0;
+  padding: 0.9rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
+}
+.debt-card:hover { background: var(--bg-subtle); }
+.debt-head-main { align-items: center; }
+.debt-card-icon {
+  width: 34px; height: 34px; flex: 0 0 34px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 11px;
+  color: var(--primary);
+  background: var(--primary-tint);
+}
+.debt-card-icon svg { width: 18px; height: 18px; }
+.debt-balance-big {
+  color: var(--primary);
+  font-size: clamp(1.05rem, 3.8vw, 1.3rem);
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.debt-card-progress-mini {
+  width: 100%; height: 4px; overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary) 12%, var(--bg-subtle));
+}
+.debt-card-progress-mini > span {
+  display: block; height: 100%; border-radius: inherit;
+  background: var(--primary);
+  transition: width 0.22s ease;
+}
+
+#tab-sueldo .item-row-amount.emerald {
+  display: inline-flex; align-items: center; justify-content: flex-end;
+  min-height: 28px; padding: 0.18rem 0.48rem;
+  border: 1px solid var(--emerald-border);
+  border-radius: 8px;
+  background: var(--emerald-bg);
+  color: var(--secondary);
+  font-weight: 800;
+}
+#tab-sueldo .item-row-amount.rose {
+  display: inline-flex; align-items: center; justify-content: flex-end;
+  min-height: 28px; padding: 0.18rem 0.48rem;
+  border: 1px solid color-mix(in srgb, var(--rose) 25%, var(--border));
+  border-radius: 8px;
+  background: var(--rose-bg);
+  color: var(--rose);
+  font-weight: 800;
+}
+
+#tab-resumen .home-greeting-copy strong { font-size: 1rem; }
+#tab-resumen .home-greeting-copy span { font-size: 0.82rem; }
+#tab-resumen .home-hero-value:not(.is-danger) {
+  background: linear-gradient(112deg, var(--primary), color-mix(in srgb, var(--primary) 48%, var(--secondary)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  font-size: clamp(2.35rem, 9vw, 3.2rem);
+  font-weight: 900;
+}
+#tab-resumen .home-hero-value.is-danger {
+  background: none;
+  -webkit-text-fill-color: var(--rose);
+  color: var(--rose);
+}
+
+@keyframes tabFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.tab-enter,
+.tab-enter-from-right,
+.tab-enter-from-left {
+  animation: tabFadeIn 0.2s ease both !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-enter,
+  .tab-enter-from-right,
+  .tab-enter-from-left,
+  .debt-card-progress-mini > span {
+    animation: none !important;
+    transition: none !important;
+  }
+}
