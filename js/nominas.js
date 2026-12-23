@@ -145,7 +145,7 @@ function renderPayslipsTab() {
                     </div>
                     <div class="payslip-card-head-meta" style="display:flex;align-items:center;justify-content:flex-end;gap:4px 6px;flex:0 1 auto;min-width:0;flex-wrap:wrap">
                       ${isLatest ? '<span class="payslip-latest-badge">Última</span>' : ''}
-                      ${isHighestNet ? '<span class="payslip-highest-badge">Más alta</span>' : ''}
+                      ${isHighestNet ? '<span class="payslip-highest-badge payslip-best-label" aria-label="Nómina más alta">★ Más alta</span>' : ''}
                       ${netTrendHtml}
                       <span class="tabular payslip-net" style="font-weight:800;font-size:0.95rem;color:var(--secondary)">${formatEuro(p.netSalary)}</span>
                     </div>
