@@ -136,7 +136,7 @@ function renderPayslipsTab() {
                       <svg class="payslip-chevron" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
                       <strong style="font-size:0.93rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.periodLabel)}</strong>
                     </div>
-                    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+                    <div class="payslip-card-head-meta" style="display:flex;align-items:center;justify-content:flex-end;gap:4px 6px;flex:0 1 auto;min-width:0;flex-wrap:wrap">
                       ${isLatest ? '<span class="payslip-latest-badge">Última</span>' : ''}
                       ${isHighestNet ? '<span class="payslip-highest-badge">Más alta</span>' : ''}
                       ${netTrendHtml}
