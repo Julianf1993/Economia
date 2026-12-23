@@ -13035,3 +13035,52 @@ body .sim-offer-card .sim-adv-toggle {
   padding: 0.12rem 0.15rem 0.4rem;
   scroll-snap-type: x proximity;
 }
+
+
+/* v54 · pulido visual localizado */
+.budget-cat-trigger { gap: 0.42rem; }
+.budget-cat-icon {
+  width: 27px; height: 27px; flex: 0 0 27px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  color: var(--budget-cat-icon-color, var(--text-muted));
+  background: color-mix(in srgb, var(--budget-cat-icon-color, var(--text-muted)) 13%, var(--bg-card));
+}
+.budget-cat-icon svg { width: 15px; height: 15px; }
+.budget-cat-trigger-name { flex: 1 1 auto; }
+.budget-cell-input, .budget-cell-sum { text-align: right; }
+
+.cal-month-type-summary { padding: 0.15rem 0; display: flex; flex-direction: column; gap: 0.45rem; }
+.cal-month-type-summary-title { color: var(--text-muted); font-size: 0.76rem; font-weight: 800; }
+.cal-month-type-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.42rem; }
+.cal-month-type-card {
+  min-width: 0; padding: 0.5rem 0.42rem;
+  border: 1px solid color-mix(in srgb, var(--month-type-color) 28%, var(--border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--month-type-color) 9%, var(--bg-card));
+  display: flex; flex-direction: column; align-items: center; gap: 0.12rem; text-align: center;
+}
+.cal-month-type-label { color: var(--text-muted); font-size: 0.65rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.cal-month-type-count { color: var(--month-type-color); font-size: 1.05rem; font-weight: 800; line-height: 1.1; }
+
+.savings-card-icon.has-cover-image {
+  background-image: var(--goal-cover-image); background-size: cover; background-position: center;
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+}
+.savings-card-icon.has-cover-image svg { display: none; }
+.savings-goal-amounts-compact { gap: 0.12rem; padding: 0.28rem 0.48rem; border-radius: 10px; background: var(--primary-tint); }
+.savings-goal-remaining-label { color: var(--primary); font-size: 0.62rem; font-weight: 800; line-height: 1; text-transform: uppercase; letter-spacing: 0.025em; }
+.savings-goal-cur-compact { color: var(--primary); font-size: 0.94rem; font-weight: 850; font-variant-numeric: tabular-nums; }
+.savings-goal-summary.has-cover-image { background-image: none; color: inherit; }
+.savings-goal-summary.has-cover-image .savings-card-name,
+.savings-goal-summary.has-cover-image .savings-goal-cur-compact,
+.savings-goal-summary.has-cover-image .savings-collapse-btn { color: inherit; }
+
+.modal-card { border-radius: var(--radius-xl); }
+.alert-box { border-radius: var(--radius-md); }
+.toast { border-radius: var(--radius-xl); }
+.modal-actions .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+@media (max-width: 520px) {
+  .cal-month-type-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cal-month-type-card { flex-direction: row; justify-content: space-between; padding: 0.52rem 0.62rem; text-align: left; }
+}
