@@ -13713,3 +13713,20 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
   .home-debt-shortcut-sub { max-width:42vw; }
   .budget-month-variation-row { justify-content:space-between; }
 }
+
+ 
+/* v81 · detalles visuales de la siguiente tanda */
+.home-nearest-savings { display:flex; flex-direction:column; gap:.42rem; width:100%; padding:.5rem .9rem .65rem; border:0; border-bottom:1px solid var(--border); background:transparent; color:var(--text-main); text-align:left; cursor:pointer; }
+.home-nearest-savings-copy { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.2rem .55rem; min-width:0; }
+.home-nearest-savings-copy strong { min-width:0; overflow:hidden; font-size:.72rem; font-weight:800; text-overflow:ellipsis; white-space:nowrap; }
+.home-nearest-savings-copy small { color:var(--text-muted); font-size:.63rem; font-weight:650; }
+.home-nearest-savings-track { display:block; height:6px; overflow:hidden; border-radius:999px; background:var(--border); }
+.home-nearest-savings-track i { display:block; height:100%; border-radius:inherit; background:var(--secondary); }
+#tab-presupuesto .budget-cat-icon { color:var(--budget-cat-color,var(--text-muted)) !important; background:color-mix(in srgb,var(--budget-cat-color,var(--text-muted)) 12%,var(--bg-card)); border-radius:7px; }
+#tab-presupuesto .budget-cat-trigger { box-shadow:inset 2px 0 0 color-mix(in srgb,var(--budget-cat-color,var(--primary)) 72%,transparent); }
+.cal-month-summary-pill.is-worked small { color:var(--secondary); font-size:.62rem; font-weight:850; }
+.payslip-bar-item.is-highest { padding:.28rem .12rem .18rem; border:1px solid color-mix(in srgb,var(--primary) 36%,var(--border)); border-radius:9px; background:color-mix(in srgb,var(--primary) 6%,var(--bg-card)); }
+.payslip-bar-item.is-highest .payslip-bar-value { color:var(--primary); font-weight:850; }
+.payslip-best-label { color:var(--primary); font-size:.48rem; font-weight:900; letter-spacing:.04em; line-height:1; }
+#tab-nominas .payslip-card.is-highest { border-left:3px solid var(--primary); background:color-mix(in srgb,var(--primary) 4%,var(--bg-card)); }
+#tab-nominas .payslip-card.is-highest .payslip-card-head { background:transparent; }
