@@ -1249,11 +1249,17 @@ function bindBudgetEvents() {
     };
   });
 
-  document.querySelectorAll('[data-cat-open]').forEach(el => {
-    el.onclick = () => {
-      const cIdx = Number(el.dataset.catOpen);
-      openBudgetCategoryModal(cIdx);
-    };
+  document.querySelectorAll('[data-cat-open]').forEach(el => { el.onclick = () => openBudgetCategoryModal(Number(el.dataset.catOpen)); });
+  document.querySelectorAll('#tab-presupuesto tr[data-cat-row]').forEach(row => {
+    if (row.dataset.categoryEditorTapBound === 'true') return;
+    row.dataset.categoryEditorTapBound = 'true';
+    row.addEventListener('click', event => {
+      if (event.target.closest('input, select, textarea, a, .row-action-btns, .cat-drag-handle, [data-cat-del], [data-sub-quick-edit-c]')) return;
+      const trigger = event.target.closest('.budget-cat-trigger');
+      if (!trigger && event.target.closest('button')) return;
+      event.preventDefault(); event.stopPropagation();
+      openBudgetCategoryModal(Number(row.dataset.catRow));
+    }, true);
   });
 
   const confirmDeleteBudgetCategory = cIdx => {
