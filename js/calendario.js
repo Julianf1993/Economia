@@ -994,11 +994,14 @@ function renderCalendarTab() {
   }
 
   const todayHolidayIso = todayIsoLocal();
+  const visibleHolidayIds = new Set((calendarState.tags || [])
+    .filter(tag => tag && (tag.id === 'tag_holiday' || /festiv|feriad/i.test(String(tag.name || ''))))
+    .map(tag => tag.id));
   const nextHolidayEntry = Object.entries(calendarState.days || {}).filter(([iso, day]) =>
-    iso >= todayHolidayIso && Array.isArray(day?.tagIds) && day.tagIds.some(id => weekHolidayIds.has(id))
+    iso >= todayHolidayIso && Array.isArray(day?.tagIds) && day.tagIds.some(id => visibleHolidayIds.has(id))
   ).sort((a, b) => a[0].localeCompare(b[0]))[0] || null;
   const nextHolidayHtml = nextHolidayEntry ? (() => {
-    const holidayTag = (nextHolidayEntry[1].tagIds || []).map(id => tagsMap.get(id)).find(tag => tag && weekHolidayIds.has(tag.id));
+    const holidayTag = (nextHolidayEntry[1].tagIds || []).map(id => tagsMap.get(id)).find(tag => tag && visibleHolidayIds.has(tag.id));
     return '<div class="cal-next-holiday"><span class="cal-next-holiday-icon">☀️</span><span><strong>Próximo festivo</strong><small>' + esc(formatShortIsoSpanish(nextHolidayEntry[0])) + (holidayTag?.name ? ' · ' + esc(holidayTag.name) : '') + '</small></span></div>';
   })() : '';
   const markedMonthEntries = [];
