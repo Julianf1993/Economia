@@ -584,6 +584,8 @@ function initPwaSupport() {
         return;
       }
       swReloading = true;
+      // Preserve the one-shot unlock marker only for this deliberate update reload.
+      window.__appSwUpdateReloading = true;
       window.location.reload();
     });
     navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
