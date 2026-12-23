@@ -545,6 +545,8 @@ function defaultUiPrefs() {
     savingsGoalsExpanded: false,
     expandedSavingsIds: {},
     summaryStripCollapsed: false,
+    homeCardLayout: ['hero','kpis','charts','bottom'],
+    homeCardVisibility: {},
     simCurAdvExpanded: false,
     simOffAdvExpanded: false,
     simCurBreakdownExpanded: false,
