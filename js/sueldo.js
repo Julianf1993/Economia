@@ -542,6 +542,10 @@ function renderSalaryTab() {
 
   container.innerHTML = `
     ${buildSalaryProfilesBarHtml()}
+    <div class="salary-net-highlight" aria-label="Sueldo neto del mes">
+      <span class="salary-net-highlight-label">NETO DEL MES</span>
+      <span class="salary-net-highlight-amount tabular" id="salary-net-highlight-amount">${formatEuro(m.totalNetoConjunto)}</span>
+    </div>
     <div class="salary-grid">
       <div class="stack">
         <!-- EARNINGS SECTION (FLAT COLLAPSIBLE) -->
@@ -781,7 +785,7 @@ function buildLedgerHtml(m) {
 
   return `
     <div class="ledger-card primary-surface mobile-collapsible ${isMobileLedgerOpen('salary') ? 'is-open' : ''}">
-      ${renderMobileLedgerToggle('salary', 'Resumen', formatEuro(m.totalNetoConjunto), m.partnerBreakdown.length === 0 ? 'Tu sueldo neto' : 'Total neto conjunto')}
+      ${renderMobileLedgerToggle('salary', 'Resumen', '', 'Ver desglose')}
       <div class="ledger-collapsible-body">
         <div class="ledger-header">
           <div class="ledger-title">Resumen</div>
@@ -810,23 +814,12 @@ function buildLedgerHtml(m) {
           <span class="ledger-line-label">${esc(discountsLabel)}</span>
           <span class="ledger-line-val tabular" style="color:var(--rose-vibrant)">− ${formatEuro(m.totalDescuentos)}</span>
         </div>
-        <div class="ledger-net-pill">
-          <span>Tu Sueldo Neto</span>
-          <span class="tabular" style="color:var(--secondary-vibrant)">${formatEuro(m.tuNeto)}</span>
-        </div>
         ${m.partnerBreakdown.map(p => `
           <div class="ledger-line">
             <span class="ledger-line-label">(+) ${esc((p.name || '').trim() || 'Nómina adicional')}</span>
             <span class="ledger-line-val tabular" style="color:var(--secondary-vibrant)">+ ${formatEuro(p.amount)}</span>
           </div>
         `).join('')}
-        <div class="ledger-hero">
-          <div>
-            <div class="ledger-hero-kicker">${m.partnerBreakdown.length === 0 ? 'TOTAL NETO' : 'TOTAL NETO CONJUNTO'}</div>
-            <div class="ledger-hero-sub">${esc(partnerSubtitle)}</div>
-          </div>
-          <div class="ledger-hero-amount tabular">${formatEuro(m.totalNetoConjunto)}</div>
-        </div>
       </div>
     </div>
   `;
@@ -845,6 +838,8 @@ function refreshSalaryLiveTotals() {
   if (db) db.textContent = formatEuro(m.totalDescuentos);
   if (df) df.textContent = formatEuro(m.totalDescuentos);
   if (pb) pb.textContent = formatEuro(m.sueldoNovia);
+  const netHighlight = document.getElementById('salary-net-highlight-amount');
+  if (netHighlight) netHighlight.textContent = formatEuro(m.totalNetoConjunto);
   if (lh) {
     lh.innerHTML = buildLedgerHtml(m);
     bindCopySummaryBtn();
