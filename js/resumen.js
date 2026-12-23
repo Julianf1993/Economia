@@ -524,6 +524,9 @@ function renderResumenTab() {
   container.innerHTML = `
     <div class="home-wrap">
       <div class="home-head">
+        <div class="home-greeting-row">
+          ${(() => { const u = (typeof cloudState !== 'undefined' && cloudState.user) || {}; const name = String(u.displayName || u.name || '').trim().split(/\\s+/)[0]; const photo = u.photoURL || u.photoUrl || u.avatar || ''; const month = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(new Date()); return `<span class="home-avatar">${photo ? `<img src="${esc(photo)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc((name || 'T').charAt(0).toUpperCase())}</span>`}</span><span class="home-greeting-copy"><strong>Hola${name ? `, ${esc(name)}` : ''}</strong><span>${esc(month.charAt(0).toUpperCase() + month.slice(1))}</span></span>`; })()}
+        </div>
         <div class="home-head-title-row">
           <h1 class="home-title">Resumen del mes</h1>
           ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Resumen del mes', `${esc(data.monthLabel)} · Vista de tu presupuesto planeado respecto a tu sueldo neto activo.`) : ''}
