@@ -13683,3 +13683,33 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .budget-month-variation { display:inline-flex; align-items:center; gap:.16rem; margin:.12rem 0 0 .1rem; color:var(--text-muted); font-size:.65rem; font-weight:700; white-space:nowrap; }
 .budget-month-variation.is-up { color:var(--rose); }
 .budget-month-variation.is-down { color:var(--secondary); }
+
+/* v80 · accesos y resúmenes visuales */
+.budget-month-variation-row { display:flex; align-items:center; justify-content:flex-end; gap:.45rem; flex-wrap:wrap; padding:.25rem .9rem .45rem; color:var(--text-muted); }
+.budget-month-variation-row .budget-total-label { font-size:.66rem; }
+.budget-month-variation { display:inline-flex; align-items:center; gap:.16rem; color:var(--text-muted); font-size:.68rem; font-weight:750; white-space:nowrap; }
+.budget-month-variation.is-up { color:var(--rose); }
+.budget-month-variation.is-down { color:var(--secondary); }
+.budget-month-variation.is-neutral { color:var(--text-muted); }
+.home-debt-shortcut { display:flex; align-items:center; gap:.7rem; width:100%; margin:.7rem 0; padding:.8rem .9rem; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--bg-card); color:var(--text-main); text-align:left; cursor:pointer; }
+.home-debt-shortcut-icon { display:grid; place-items:center; flex:0 0 36px; width:36px; height:36px; border-radius:11px; color:var(--primary); background:color-mix(in srgb,var(--primary) 10%,var(--bg-card)); }
+.home-debt-shortcut-icon svg { width:19px; height:19px; }
+.home-debt-shortcut-main { display:flex; flex:1; min-width:0; flex-direction:column; gap:.15rem; }
+.home-debt-shortcut-title { font-size:.82rem; font-weight:800; }
+.home-debt-shortcut-sub { overflow:hidden; color:var(--text-muted); font-size:.68rem; text-overflow:ellipsis; white-space:nowrap; }
+.home-debt-shortcut-right { display:flex; align-items:flex-end; flex-direction:column; gap:.05rem; flex-shrink:0; }
+.home-debt-shortcut-right strong { font-size:.88rem; font-weight:800; }
+.home-debt-shortcut-right small { color:var(--text-muted); font-size:.62rem; }
+.home-debt-shortcut-right svg { width:13px; height:13px; margin-top:.08rem; color:var(--text-muted); }
+.cal-day-cell.is-current-week { background:color-mix(in srgb,var(--primary) 7%,var(--bg-subtle)); border-color:color-mix(in srgb,var(--primary) 26%,var(--border)); }
+.cal-day-cell.is-current-week.is-marked { background:color-mix(in srgb,var(--primary) 7%,color-mix(in srgb,var(--day-color,var(--primary)) 16%,var(--bg-card))); }
+.salary-net-hourly { margin:.12rem 0 .45rem; color:var(--text-muted); font-size:.68rem; font-weight:600; }
+.savings-total-progress { display:flex; align-items:center; gap:.42rem; margin-top:.5rem; }
+.savings-total-progress-track { flex:1; height:5px; overflow:hidden; border-radius:999px; background:var(--border); }
+.savings-total-progress-track span { display:block; height:100%; border-radius:inherit; background:var(--secondary); }
+.savings-total-progress-label { color:var(--text-muted); font-size:.61rem; font-weight:650; white-space:nowrap; }
+@media (max-width:380px) {
+  .home-debt-shortcut { gap:.5rem; padding:.72rem; }
+  .home-debt-shortcut-sub { max-width:42vw; }
+  .budget-month-variation-row { justify-content:space-between; }
+}
