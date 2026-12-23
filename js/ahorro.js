@@ -734,7 +734,7 @@ function renderSavingsTab() {
               </div>
               <div class="savings-goal-summary-right">
                 <div class="savings-goal-amounts-compact">
-                  <span class="savings-goal-remaining-label">${summaryAmountLabel}</span>
+                  <span class="savings-goal-remaining-label">${st.isCompleted ? '🎉 Meta completada' : summaryAmountLabel}</span>
                   <div class="savings-goal-cur-compact tabular">${formatEuro(summaryAmountValue)}</div>
                 </div>
                 <span class="savings-collapse-btn" aria-hidden="true">
