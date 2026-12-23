@@ -814,6 +814,7 @@ function ensureCalendarSemanticTags() {
 }
 
 function renderCalendarTab() {
+  ensureCalendarSemanticTags();
   const container = document.getElementById('tab-calendario');
   if (!container) return;
 
