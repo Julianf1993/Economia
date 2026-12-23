@@ -212,7 +212,12 @@
       // Android may briefly hide the page while the platform biometric sheet is shown.
       // Do not count that interruption as leaving the app or reset this lock episode.
       if(inUnlockGrace()){state.hiddenAt=0;return;}
-      if(document.hidden){if(!state.hiddenAt)state.hiddenAt=Date.now();}
+      if(document.hidden){
+        // A genuine app switch/exit must invalidate the one-shot reload bypass.
+        // The SW update path sets this flag immediately before its intentional reload.
+        if(!window.__appSwUpdateReloading){try{sessionStorage.removeItem(RECENT_UNLOCK_RELOAD_KEY);}catch(_){}}
+        if(!state.hiddenAt)state.hiddenAt=Date.now();
+      }
       else if(state.hiddenAt){
         const elapsed=(Date.now()-state.hiddenAt)/1000;
         state.hiddenAt=0;
@@ -224,6 +229,9 @@
       }
     });
     window.addEventListener('pagehide',()=>{
+      // Do not let a stale unlock marker survive a real close/navigation.
+      // Keep it only when app.js is deliberately reloading for an SW update.
+      if(!window.__appSwUpdateReloading){try{sessionStorage.removeItem(RECENT_UNLOCK_RELOAD_KEY);}catch(_){}}
       if(!state.cfg || state.busy || inUnlockGrace()) return;
       // Defer the lock decision until the page becomes visible again, so the
       // configured timeout (including 1 and 5 minutes) is respected.
