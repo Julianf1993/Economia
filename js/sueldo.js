@@ -667,7 +667,7 @@ function renderSalaryTab() {
         <div class="card flat-section allow-popover-overflow">
           <div class="card-header collapsible ${uiPrefs.earningsExpanded ? 'open' : ''}" id="toggle-earnings">
             <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
-              <div class="card-header-title">Devengos</div>
+              <span class="salary-section-icon is-earnings" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg></span><div class="card-header-title">Devengos</div>
               <span class="subtle-meta-text tabular">${m.earningsBreakdown.length}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
@@ -776,7 +776,7 @@ function renderSalaryTab() {
         <div class="card flat-section allow-popover-overflow">
           <div class="card-header collapsible ${uiPrefs.deductionsExpanded ? 'open' : ''}" id="toggle-deductions">
             <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
-              <div class="card-header-title">Deducciones</div>
+              <span class="salary-section-icon is-deductions" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg></span><div class="card-header-title">Deducciones</div>
               <span class="subtle-meta-text tabular">${m.deductionBreakdown.length}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
