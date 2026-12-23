@@ -713,7 +713,7 @@ function openCustomizationSheet() {
 
     if (themePreviewSnapshot) {
       root.querySelectorAll('#sheet-backdrop button, #sheet-backdrop input, #sheet-backdrop select').forEach(control => {
-        if (!control.matches('[data-full-theme], [data-seasonal-theme], [data-theme-mode], [data-theme-preview-action]')) control.disabled = true;
+        if (!control.matches('#sheet-close, [data-full-theme], [data-seasonal-theme], [data-theme-mode], [data-theme-preview-action]')) control.disabled = true;
       });
     }
   }
