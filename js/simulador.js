@@ -520,7 +520,7 @@ function renderSimulatorTab() {
         </div>
 
         <!-- OFFER / RAISE CARD -->
-        <div class="card flat-section">
+        <div class="card flat-section sim-offer-card">
           <div class="card-header">
             <div>
               <div class="card-header-title">Nueva oferta</div>
