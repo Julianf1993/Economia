@@ -786,7 +786,7 @@ function renderResumenTab() {
         <section class="home-card flat-section home-reveal" style="--stagger:6">
           <div class="card-header collapsible ${upExpanded ? 'open' : ''}" id="toggle-home-upcoming" role="button" tabindex="0" aria-expanded="${upExpanded ? 'true' : 'false'}">
             <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
-              <h2 class="home-card-title">Próximos vencimientos</h2>
+              <h2 class="home-card-title"><span class="home-section-icon">${HOME_ICONS.due}</span>Próximos vencimientos</h2>
               <span class="subtle-meta-text tabular">${data.upcoming.length}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
