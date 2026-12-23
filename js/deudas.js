@@ -668,6 +668,7 @@ function buildDebtLedgerHtml() {
             <div class="ledger-hero-sub">${esc(heroSub)}</div>
           </div>
           <div class="ledger-hero-amount tabular" style="color:${sum.totalRemaining === 0 && debts.length > 0 ? 'var(--secondary-vibrant)' : 'var(--ledger-text)'}">${formatEuro(sum.totalRemaining)}</div>
+          <div class="debt-ledger-hero-paid"><span>Total pagado histórico</span><strong class="tabular">${formatEuro(sum.totalPaid)}</strong></div>
         </div>
 
         <div class="debt-ledger-list tabular">
