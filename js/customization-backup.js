@@ -56,7 +56,7 @@ function openCustomizationSheet() {
         saveCustomization(); applyCustomizationStyles(); drawSheet();
       });
       bodyHtml = `
-        <div class="field-group"><div class="field-label" style="color:var(--text-main);font-size:0.84rem">Temas completos</div><div class="seasonal-theme-grid" role="radiogroup" aria-label="Temas completos">${Object.values(FULL_THEMES).map(st => `<button type="button" class="seasonal-theme-card ${customization.fullTheme === st.key ? 'selected' : ''}" data-full-theme="${st.key}" role="radio" aria-checked="${customization.fullTheme === st.key ? 'true' : 'false'}"><span class="seasonal-theme-swatches"><span class="seasonal-swatch-dot" style="background:${st.previewPrimary}"></span><span class="seasonal-swatch-dot" style="background:${st.previewSecondary}"></span></span><span class="seasonal-theme-text"><span class="seasonal-theme-name">${esc(st.label)}</span><span class="seasonal-theme-desc">${esc(st.desc)}</span></span></button>`).join('')}</div></div>
+        <div class="field-group"><div class="field-label" style="color:var(--text-main);font-size:0.84rem">Temas completos</div><div class="seasonal-theme-grid" role="radiogroup" aria-label="Temas completos">${Object.values(FULL_THEMES).map(st => `<button type="button" class="seasonal-theme-card ${customization.fullTheme === st.key ? 'selected' : ''}" data-full-theme="${st.key}" role="radio" aria-checked="${customization.fullTheme === st.key ? 'true' : 'false'}"><span class="theme-mode-preview theme-mode-preview-custom" style="--preview-bg:var(--bg-subtle);--preview-card:var(--bg-card);--preview-text:${st.previewSecondary};--preview-accent:${st.previewPrimary}" aria-hidden="true"><span class="theme-preview-top"></span><span class="theme-preview-card"></span><span class="theme-preview-accent"></span></span><span class="seasonal-theme-text"><span class="seasonal-theme-name">${esc(st.label)}</span><span class="seasonal-theme-desc">${esc(st.desc)}</span></span></button>`).join('')}</div></div>
         <!-- SEASONAL THEMES -->
         <div class="field-group">
           <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Temas de temporada</div>
@@ -65,9 +65,8 @@ function openCustomizationSheet() {
               const isSelected = customization.seasonalTheme === st.key;
               return `
                 <button type="button" class="seasonal-theme-card ${isSelected ? 'selected' : ''}" data-seasonal-theme="${st.key}" role="radio" aria-checked="${isSelected ? 'true' : 'false'}">
-                  <span class="seasonal-theme-swatches" aria-hidden="true">
-                    <span class="seasonal-swatch-dot" style="background:${st.previewPrimary}"></span>
-                    <span class="seasonal-swatch-dot" style="background:${st.previewSecondary}"></span>
+                  <span class="theme-mode-preview theme-mode-preview-custom" style="--preview-bg:var(--bg-subtle);--preview-card:var(--bg-card);--preview-text:${st.previewSecondary};--preview-accent:${st.previewPrimary}" aria-hidden="true">
+                    <span class="theme-preview-top"></span><span class="theme-preview-card"></span><span class="theme-preview-accent"></span>
                   </span>
                   <span class="seasonal-theme-text">
                     <span class="seasonal-theme-name">${esc(st.label)}</span>
