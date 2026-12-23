@@ -119,7 +119,7 @@ function findNextHomePayday() {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const todayIso = formatIsoDateLocal(today.getFullYear(), today.getMonth(), today.getDate());
   const upcoming = Object.entries(days).filter(([iso, day]) =>
-    /^\\d{4}-\\d{2}-\\d{2}$/.test(iso) && iso >= todayIso &&
+    /^\d{4}-\d{2}-\d{2}$/.test(iso) && iso >= todayIso &&
     Array.isArray(day?.tagIds) && day.tagIds.some(id => paydayIds.has(id))
   ).sort((a, b) => a[0].localeCompare(b[0]));
   if (!upcoming.length) return null;
@@ -127,7 +127,7 @@ function findNextHomePayday() {
   const [y, m, d] = iso.split('-').map(Number);
   const date = new Date(y, m - 1, d);
   const diffDays = Math.round((date - today) / 86400000);
-  return { iso, diffDays, dateLabel: formatShortIsoSpanish(iso) };
+  return { iso, diffDays, dateLabel: date.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' }) };
 }
 
 function collectUpcomingHomeItems(maxItems = 5) {
