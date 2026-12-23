@@ -105,6 +105,7 @@
     state.locked = false;
     // Reveal the fully rendered app underneath, then fade the still-opaque cover away.
     document.body.classList.remove('app-lock-active');
+    window.dispatchEvent(new Event('app:unlock-start'));
     el.classList.add('is-leaving');
     if (state.fadeTimer) clearTimeout(state.fadeTimer);
     state.fadeTimer = setTimeout(() => {
