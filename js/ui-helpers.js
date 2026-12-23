@@ -67,7 +67,8 @@ function hexAlpha(hex, alpha) {
 
 function resolveThemePaletteSnapshot() {
   const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const isDark = customization.themeMode === 'DARK' || (customization.themeMode === 'SYSTEM' && prefersDark);
+  const isOled = customization.themeMode === 'OLED_BLACK';
+  const isDark = isOled || customization.themeMode === 'DARK' || (customization.themeMode === 'SYSTEM' && prefersDark);
   const pal = PALETTES[customization.palette] || PALETTES.INDIGO_EMERALD;
   const fullTheme = FULL_THEMES[customization.fullTheme] || null;
   const fullThemeColors = fullTheme ? fullTheme[isDark ? 'dark' : 'light'] : null;
@@ -91,8 +92,8 @@ function resolveThemePaletteSnapshot() {
   // Harmonize non-semantic accent token to the single active accent (unless user explicitly overrides it)
   const violet = customAccHex || primary;
   const textMain = customTextHex || fullThemeColors?.textMain || (isDark ? '#F8FAFC' : '#0F172A');
-  const cardBg = customCardHex || fullThemeColors?.cardBg || (isDark ? '#111827' : '#FFFFFF');
-  const pageBg = customPageHex || fullThemeColors?.pageBg || (isDark ? '#0B1120' : '#F4F6F9');
+  const cardBg = isOled ? (customCardHex || '#050505') : (customCardHex || fullThemeColors?.cardBg || (isDark ? '#111827' : '#FFFFFF'));
+  const pageBg = isOled ? (customPageHex || '#000000') : (customPageHex || fullThemeColors?.pageBg || (isDark ? '#0B1120' : '#F4F6F9'));
 
   return {
     isDark, pal, fullThemeColors,
@@ -140,8 +141,9 @@ function applyCustomizationStyles() {
     : (isDark ? '#33465E' : '#CBD5E1');
 
   const root = document.documentElement.style;
-  document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-theme', isOled ? 'oled' : (isDark ? 'dark' : 'light'));
   document.documentElement.classList.toggle('is-dark', isDark);
+  document.documentElement.classList.toggle('is-oled', isOled);
   const fontScaleRaw = normalizeFontScale ? normalizeFontScale(customization.fontScale) : (customization.fontScale || 'MD');
   const fontScaleAttr = fontScaleRaw === 'SM' ? 'sm' : (fontScaleRaw === 'LG' ? 'lg' : 'md');
   const fontKey = (typeof FONT_FAMILIES !== 'undefined' && FONT_FAMILIES[customization.fontFamily]) ? customization.fontFamily : 'DEFAULT';
