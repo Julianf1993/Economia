@@ -494,6 +494,7 @@ function applySingleDebtReduction(debtId) {
       scheduleDebtCloudSave(d, true);
     }
     renderDebtsTab();
+    refreshDebtActiveCountHeader();
     if (purged.deletedDebtIds.includes(d.id)) {
       if (typeof triggerAchievementCelebration === 'function') {
         triggerAchievementCelebration(`debt_${d.id}`, `¡Deuda "${d.name}" saldada por completo!`);
@@ -530,6 +531,7 @@ function applySingleDebtReduction(debtId) {
     scheduleDebtCloudSave(d, true);
   }
   renderDebtsTab();
+    refreshDebtActiveCountHeader();
   if (deleted && typeof triggerAchievementCelebration === 'function') {
     triggerAchievementCelebration(`debt_${d.id}`, `¡Deuda "${d.name}" saldada por completo!`);
   } else {
@@ -563,6 +565,7 @@ function applySubDebtReduction(debtId, subId) {
     scheduleDebtCloudSave(d, true);
   }
   renderDebtsTab();
+    refreshDebtActiveCountHeader();
   if (parentDeleted) {
     if (typeof triggerAchievementCelebration === 'function') {
       triggerAchievementCelebration(`debt_${d.id}`, `¡Deuda "${parentName}" saldada por completo!`);
@@ -593,6 +596,7 @@ function markSubDebtPaid(debtId, subId) {
   const purged = purgeSettledDebts(true);
   const parentDeleted = purged.deletedDebtIds.includes(d.id);
   renderDebtsTab();
+    refreshDebtActiveCountHeader();
   if (typeof triggerAchievementCelebration === 'function') {
     triggerAchievementCelebration(
       parentDeleted ? `debt_${d.id}` : `subdebt_${s.id}`,
@@ -624,6 +628,7 @@ function undoLastDebtReduction() {
     saveDebts();
     restored.forEach(d => scheduleDebtCloudSave(d, true));
     renderDebtsTab();
+    refreshDebtActiveCountHeader();
     showToast('Último descuento deshecho');
   }
 }
@@ -933,6 +938,7 @@ function openAddDebtModal() {
     if (cloudState.user) saveDebtToCloud(newDebt);
     closeModal();
     renderDebtsTab();
+    refreshDebtActiveCountHeader();
     showToast(`Deuda "${newDebt.name}" añadida`);
   };
 
@@ -1087,6 +1093,7 @@ function openAddSubDebtModal(debtId) {
     if (cloudState.user) saveDebtToCloud(parent);
     closeModal();
     renderDebtsTab();
+    refreshDebtActiveCountHeader();
     showToast(`"${newSub.name}" añadido dentro de "${parent.name}"`);
   };
 
@@ -1201,6 +1208,7 @@ function openEditDebtModal(debtId) {
         saveDebts();
         if (cloudState.user) deleteDebtFromCloud(debtId);
         renderDebtsTab();
+    refreshDebtActiveCountHeader();
         showToast('Deuda eliminada');
       }
     });
@@ -1236,6 +1244,7 @@ function openEditDebtModal(debtId) {
     scheduleDebtCloudSave(debt, true);
     closeModal();
     renderDebtsTab();
+    refreshDebtActiveCountHeader();
     showToast(debt.remainingAmount <= 0.005 && !hasSubs
       ? `Deuda "${debt.name}" marcada como saldada`
       : `Deuda "${debt.name}" actualizada`);
@@ -1331,6 +1340,7 @@ function openEditSubDebtModal(debtId, subId) {
         saveDebts();
         scheduleDebtCloudSave(parent, true);
         renderDebtsTab();
+    refreshDebtActiveCountHeader();
         showToast(`"${sub.name}" quitado`);
       }
     });
@@ -1371,6 +1381,7 @@ function openEditSubDebtModal(debtId, subId) {
     }
     closeModal();
     renderDebtsTab();
+    refreshDebtActiveCountHeader();
     if (parentDeleted) {
       showToast(`"${subName}" y "${parentName}" saldadas y eliminadas automáticamente`);
     } else if (purged.deletedSubNames.length > 0) {
@@ -1496,6 +1507,13 @@ function buildDebtTimelineHtml(debtList = debts) {
       <div class="debt-tl-detail hidden" id="debt-tl-detail" role="status" aria-live="polite"></div>
     </div>
   `;
+}
+
+function refreshDebtActiveCountHeader() {
+  const countEl = document.querySelector('#tab-deudas #toggle-debts-list .subtle-meta-text');
+  if (!countEl) return;
+  const activeCount = debts.filter(d => Number(d.remainingAmount) > 0.005).length;
+  countEl.textContent = `${activeCount} ${activeCount === 1 ? 'activa' : 'activas'}`;
 }
 
 function renderDebtsTab() {
@@ -1825,6 +1843,7 @@ function renderDebtsTab() {
       }
       saveUiPrefs();
       renderDebtsTab();
+    refreshDebtActiveCountHeader();
     };
   });
 
@@ -1855,6 +1874,7 @@ function renderDebtsTab() {
         saveDebts();
         if (cloudState.user) deleteDebtFromCloud(debtId);
         renderDebtsTab();
+    refreshDebtActiveCountHeader();
         showToast('Deuda eliminada');
       }
     });
@@ -1953,6 +1973,7 @@ function renderDebtsTab() {
           saveDebts();
           saveUiPrefs();
           renderDebtsTab();
+    refreshDebtActiveCountHeader();
           showToast('Orden de deudas guardado');
         }
       });
@@ -1990,6 +2011,7 @@ function renderDebtsTab() {
               saveDebts();
               scheduleDebtCloudSave(debt, true);
               renderDebtsTab();
+    refreshDebtActiveCountHeader();
               showToast(`"${sub.name}" eliminado`);
             }
           });
