@@ -898,19 +898,21 @@ function renderCalendarTab() {
         if (dayTags.some(tag => String(tag.color || '').trim().toLowerCase() === color)) dayTypeClasses.push(type);
       });
     }
-    const dayTypeColors = dayTypeClasses.map(type => dayTypeColorMap[type]).filter(Boolean);
-    const dayColor = dayTypeColors[0] || dayObj?.color || dayTags[0]?.color || 'var(--text-muted)';
-    const dayTypeBackground = dayTypeColors.length
-      ? 'linear-gradient(135deg, ' + dayTypeColors.map((color, index) => {
-          const start = Math.round(index * 100 / dayTypeColors.length);
-          const end = Math.round((index + 1) * 100 / dayTypeColors.length);
+    // Los colores visibles salen siempre de las etiquetas guardadas, no del acento ni de su tipo semántico.
+    const dayTagColors = dayTags.map(tag => normalizeHex6(tag.color, '#64748B'));
+    const dayColor = dayObj?.color || dayTagColors[0] || 'var(--text-muted)';
+    const dayPaintColors = dayObj?.color ? [dayObj.color] : dayTagColors;
+    const dayTypeBackground = dayPaintColors.length
+      ? 'linear-gradient(135deg, ' + dayPaintColors.map((color, index) => {
+          const start = Math.round(index * 100 / dayPaintColors.length);
+          const end = Math.round((index + 1) * 100 / dayPaintColors.length);
           return 'color-mix(in srgb, ' + color + ' 38%, var(--bg-card)) ' + start + '% ' + end + '%';
         }).join(', ') + ')'
       : '';
-    const dayTypeBar = dayTypeColors.length
-      ? 'linear-gradient(90deg, ' + dayTypeColors.map((color, index) => {
-          const start = Math.round(index * 100 / dayTypeColors.length);
-          const end = Math.round((index + 1) * 100 / dayTypeColors.length);
+    const dayTypeBar = dayPaintColors.length
+      ? 'linear-gradient(90deg, ' + dayPaintColors.map((color, index) => {
+          const start = Math.round(index * 100 / dayPaintColors.length);
+          const end = Math.round((index + 1) * 100 / dayPaintColors.length);
           return color + ' ' + start + '% ' + end + '%';
         }).join(', ') + ')'
       : '';
@@ -922,7 +924,7 @@ function renderCalendarTab() {
 
     cellsHtml.push(`
       <button type="button"
-        class="cal-day-cell ${dayTypeClasses.join(' ')} ${isToday ? 'is-today' : ''} ${isWeekend ? 'is-weekend' : ''} ${isMarked ? 'is-marked' : ''} ${heatClass} ${inActiveRange ? 'is-in-range' : ''} ${isSelected ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}"
+        class="cal-day-cell ${dayTypeClasses.join(' ')} ${dayTags.length ? 'has-tag-color' : ''} ${isToday ? 'is-today' : ''} ${isWeekend ? 'is-weekend' : ''} ${isMarked ? 'is-marked' : ''} ${heatClass} ${inActiveRange ? 'is-in-range' : ''} ${isSelected ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}"
         data-cal-date="${iso}"
         style="--day-color:${dayColor};--day-type-background:${dayTypeBackground};--day-type-bar:${dayTypeBar}"
         aria-pressed="${isMultiMode ? (isSelected ? 'true' : 'false') : 'false'}"
