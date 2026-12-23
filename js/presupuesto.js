@@ -1015,18 +1015,26 @@ function bindBudgetEvents() {
     };
   });
 
-  container.querySelectorAll('[data-budget-month-select]').forEach(btn => {
-    btn.onclick = () => {
+  // Delegación en el contenedor estable: las pastillas se recrean en cada render.
+  // El listener en captura recibe el toque antes de cualquier manejador de los nodos hijos.
+  if (!container.dataset.budgetMonthDelegationBound) {
+    container.dataset.budgetMonthDelegationBound = 'true';
+    container.addEventListener('click', e => {
+      const btn = e.target.closest('[data-budget-month-select]');
+      if (!btn || !container.contains(btn)) return;
+      e.preventDefault();
+      e.stopPropagation();
       const nextIdx = Number(btn.dataset.budgetMonthSelect);
       if (!Number.isInteger(nextIdx) || nextIdx < 0 || nextIdx >= financeState.months.length) return;
       const previousIdx = Math.min(Math.max(0, Number(uiPrefs.budgetFocusMonthIdx) || 0), financeState.months.length - 1);
+      if (nextIdx === previousIdx && uiPrefs.budgetViewMode !== 'ALL') return;
       uiPrefs.budgetFocusMonthIdx = nextIdx;
       uiPrefs.budgetViewMode = 'FOCUS';
       saveUiPrefs();
       window.__monthSlideDirection = nextIdx < previousIdx ? -1 : (nextIdx > previousIdx ? 1 : 0);
       renderBudgetTab();
-    };
-  });
+    }, true);
+  }
 
   const addConceptBtn = document.getElementById('btn-add-concept');
   const addConceptHandler = () => {
