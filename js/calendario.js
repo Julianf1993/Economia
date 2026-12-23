@@ -1269,6 +1269,7 @@ function renderCalendarTab() {
     </div>
   `;
 
+  if (window.__monthSlideDirection) { animateMonthChange(container, window.__monthSlideDirection); window.__monthSlideDirection = 0; }
   document.getElementById('btn-cal-prev-month').onclick = () => {
     if (calendarUiState.month === 0) {
       calendarUiState.month = 11;
@@ -1276,6 +1277,7 @@ function renderCalendarTab() {
     } else {
       calendarUiState.month--;
     }
+    window.__monthSlideDirection = -1;
     renderCalendarTab();
   };
 
@@ -1286,6 +1288,7 @@ function renderCalendarTab() {
     } else {
       calendarUiState.month++;
     }
+    window.__monthSlideDirection = 1;
     renderCalendarTab();
   };
 
