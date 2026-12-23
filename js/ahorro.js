@@ -71,6 +71,7 @@ function computeSavingsGoalStats(goal) {
     etaDateLabel = formatYearMonthLabel(etaYm);
     etaLabel = monthsToGoal === 1 ? `1 mes (${etaDateLabel})` : `~${monthsToGoal} meses (${etaDateLabel})`;
   } else if (g.targetDate) {
+    etaDateLabel = formatYearMonthLabel(g.targetDate);
     const now = new Date();
     const [ty, tm] = g.targetDate.split('-').map(Number);
     const diffMonths = (ty - now.getFullYear()) * 12 + (tm - (now.getMonth() + 1));
@@ -810,7 +811,7 @@ function renderSavingsTab() {
                   <span>${g.monthlyContribution > 0 ? `<span class="savings-monthly-plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"></rect><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17"></path></svg>Plan: +${formatEuro(g.monthlyContribution)}/mes</span>` : 'Aporte libre'}</span>
                   <span>${st.isCompleted ? 'Completada' : esc(st.etaLabel)}</span>
                   ${!st.isCompleted && twelveMonthSuggestion > 0 ? `<span class="savings-12m-hint" title="Aporte mensual orientativo para alcanzar la meta en 12 meses">En 12 meses · ${formatEuro(twelveMonthSuggestion)}/mes</span>` : ''}
-                  ${!st.isCompleted && st.hasTarget && g.monthlyContribution > 0 && st.etaDateLabel ? `<span class="savings-eta-pill">Cumplimiento · ${esc(st.etaDateLabel)}</span>` : ''}
+                  ${!st.isCompleted && st.hasTarget && st.etaDateLabel ? `<span class="savings-eta-pill">Fecha estimada · ${esc(st.etaDateLabel)}</span>` : ''}
                 </div>
 
                 ${g.notes ? `<div class="savings-card-notes">${esc(g.notes)}</div>` : ''}
