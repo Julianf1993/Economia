@@ -1249,6 +1249,25 @@ function refreshQuickFabVisibility() {
   const hide = gated || !hasActions || (fabScrollHidden && !fabMenuOpen);
   root.classList.toggle('is-unavailable', gated || !hasActions);
   root.classList.toggle('is-hidden', hide);
+  root.classList.remove('is-collision-hidden');
+  if (!hide && !fabMenuOpen) {
+    requestAnimationFrame(() => {
+      if (!root.isConnected || root.classList.contains('is-hidden') || fabMenuOpen) return;
+      const fab = document.getElementById('fab-main-btn');
+      if (!fab) return;
+      const rect = fab.getBoundingClientRect();
+      const candidates = document.querySelectorAll(
+        'main.container button, main.container a, main.container input, main.container select, main.container textarea, main.container [role="button"], main.container .budget-cell-sum, main.container .budget-sub-row-amt, main.container .budget-cell-input, main.container .home-kpi-val, main.container .home-due-amt'
+      );
+      const overlaps = Array.from(candidates).some(el => {
+        if (!el.getClientRects().length || el.closest('#fab-root') || el.closest('.hidden')) return false;
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0 || r.bottom <= 0 || r.top >= window.innerHeight) return false;
+        return rect.left < r.right && rect.right > r.left && rect.top < r.bottom && rect.bottom > r.top;
+      });
+      root.classList.toggle('is-collision-hidden', overlaps);
+    });
+  }
 }
 
 function initQuickFab() {
@@ -1297,6 +1316,7 @@ function initQuickFab() {
   };
   window.addEventListener('scroll', handleFabScroll, { passive: true });
   document.addEventListener('scroll', handleFabScroll, { passive: true, capture: true });
+  window.addEventListener('resize', refreshQuickFabVisibility, { passive: true });
 
   refreshQuickFabVisibility();
 }
