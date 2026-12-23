@@ -2318,18 +2318,18 @@ function openEarningModal({ idx = null, initialSubId = null, startSplit = false,
       });
 
       draft.subItems.forEach(activeSub => {
-        const sNameInp = root.querySelector(\`[data-earn-subname="\${safeCssEscape(activeSub.id)}"]\`);
+        const sNameInp = root.querySelector(`[data-earn-subname="${safeCssEscape(activeSub.id)}"]`);
         if (sNameInp) {
           let prevSubName = String(activeSub.name || '').trim();
           sNameInp.oninput = e => {
             const nextRaw = String(e.target.value || '').slice(0, 60);
             const nextTrim = nextRaw.trim();
             if (prevSubName && nextTrim && prevSubName.toLowerCase() !== nextTrim.toLowerCase()) {
-              const escRe = prevSubName.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
-              const rx = new RegExp(\`\\\\[\${escRe}\\\\]\`, 'gi');
+              const escRe = prevSubName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              const rx = new RegExp(`\\\\[${escRe}\\\\]`, 'gi');
               draft.subItems.forEach(sib => {
                 if (sib.id !== activeSub.id && sib.calcMode === 'formula' && sib.formula) {
-                  sib.formula = sib.formula.replace(rx, \`[\${nextTrim}]\`).slice(0, 200);
+                  sib.formula = sib.formula.replace(rx, `[${nextTrim}]`).slice(0, 200);
                 }
               });
             }
@@ -2338,7 +2338,7 @@ function openEarningModal({ idx = null, initialSubId = null, startSplit = false,
             syncLiveCalculations();
           };
         }
-        bindCalcWidgetEvents(activeSub, activeSub.id, \`sub_\${activeSub.id}\`);
+        bindCalcWidgetEvents(activeSub, activeSub.id, `sub_${activeSub.id}`);
       });
       root.querySelectorAll('[data-earn-inline-amount]').forEach(btn => {
         btn.onclick = () => {
