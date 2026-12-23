@@ -13396,3 +13396,20 @@ html.is-oled .home-goal-mini-ring::before { background:var(--bg-card); }
 .cal-type-legend-chip.cal-tag-legend-chip { border-color:color-mix(in srgb,var(--tag-color) 38%,var(--border)); background:color-mix(in srgb,var(--tag-color) 9%,var(--bg-card)); color:var(--text-main); }
 .cal-type-legend-chip.cal-tag-legend-chip.active { border-color:var(--tag-color); background:color-mix(in srgb,var(--tag-color) 19%,var(--bg-card)); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tag-color) 22%,transparent); }
 .cal-tag-legend-chip svg { flex:0 0 13px; }
+.cal-tag-legend-count { display:inline-flex; align-items:center; justify-content:center; min-width:1.05rem; margin-left:.12rem; padding:.06rem .24rem; border-radius:999px; background:color-mix(in srgb,var(--tag-color) 15%,var(--bg-card)); color:var(--text-muted); font-size:.62rem; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.2; }
+
+
+/* v68 · indicadores compactos de presupuesto, nómina y deudas */
+.home-budget-progress { display:flex; flex-direction:column; gap:.28rem; width:min(100%, 260px); margin:.38rem 0 .1rem; }
+.home-budget-progress-meta { display:flex; align-items:center; justify-content:space-between; gap:.5rem; color:var(--text-muted); font-size:.67rem; font-weight:700; }
+.home-budget-progress-meta strong { color:var(--text-main); font-size:.7rem; }
+.home-budget-progress-track { width:100%; height:5px; overflow:hidden; border-radius:999px; background:color-mix(in srgb,var(--border) 72%,transparent); }
+.home-budget-progress-track > span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--primary),var(--secondary)); }
+.home-budget-progress-track > span.is-over { background:linear-gradient(90deg,var(--rose),color-mix(in srgb,var(--rose) 58%,#f59e0b)); }
+#tab-sueldo .item-row-right { justify-content:flex-end; }
+#tab-sueldo .item-row-amount { min-width:7.8rem; text-align:right; font-variant-numeric:tabular-nums; }
+#tab-sueldo .salary-net-highlight { border:1.5px solid color-mix(in srgb,var(--primary) 48%,var(--border)); box-shadow:inset 3px 0 0 color-mix(in srgb,var(--primary) 72%,transparent); }
+.debt-head-summary-right { flex-wrap:wrap; justify-content:flex-end; }
+.debt-head-paid-pct { display:inline-flex; align-items:center; padding:.14rem .42rem; border:1px solid color-mix(in srgb,var(--primary) 24%,var(--border)); border-radius:999px; background:color-mix(in srgb,var(--primary) 8%,var(--bg-card)); color:var(--primary); font-size:.66rem; font-weight:800; white-space:nowrap; }
+.debt-card.is-paid .debt-head-paid-pct { color:var(--secondary); border-color:color-mix(in srgb,var(--secondary) 26%,var(--border)); background:color-mix(in srgb,var(--secondary) 10%,var(--bg-card)); }
+.debt-card-progress-mini > span { background:linear-gradient(90deg,var(--primary),var(--secondary)); }
