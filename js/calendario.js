@@ -878,30 +878,15 @@ function renderCalendarTab() {
       'type-payday': '#10b981',
       'type-due': '#f59e0b'
     };
-    // Tags are user-defined: classify by normalized label AND by their saved color.
-    // The previous label-only check silently missed custom labels, leaving every cell
-    // to the single-accent heatmap rule.
-    const normalizeTypeText = value => String(value || '')
-      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    const dayTypeMatchers = {
-      'type-night': /nocturn|noche|turno.?noche|night/,
-      'type-holiday': /festiv|feriado|fiesta|holiday/,
-      'type-payday': /cobro|nomina|salario|sueldo|payday|ingreso/,
-      'type-due': /vencim|factura|pago|cuota|recibo|due|cargo/
-    };
-    const dayTypeHex = Object.fromEntries(Object.entries(dayTypeColorMap).map(([type, color]) => [type, color.toLowerCase()]));
-    const normalizedTagNames = dayTags.map(tag => normalizeTypeText(tag.name));
-    const labelMatchedTypes = Object.entries(dayTypeMatchers)
-      .filter(([type, matcher]) => normalizedTagNames.some(name => matcher.test(name)))
-      .map(([type]) => type);
-    if (labelMatchedTypes.length) {
-      dayTypeClasses.push(...labelMatchedTypes);
+    const semanticTypes = new Set(dayTags.map(tag => getCalendarSemanticType(tag)).filter(Boolean));
+    if (semanticTypes.size) {
+      dayTypeClasses.push(...Object.keys(dayTypeColorMap).filter(type => semanticTypes.has(type)));
     } else {
-      // Only use the saved tag color as a fallback when no semantic label matched.
-      const colorMatchedTypes = Object.entries(dayTypeHex)
-        .filter(([type, color]) => dayTags.some(tag => String(tag.color || '').trim().toLowerCase() === color))
-        .map(([type]) => type);
-      dayTypeClasses.push(...colorMatchedTypes);
+      // Color is only a fallback for custom tags that have no recognized semantic label.
+      const dayTypeHex = Object.fromEntries(Object.entries(dayTypeColorMap).map(([type, color]) => [type, color.toLowerCase()]));
+      Object.entries(dayTypeHex).forEach(([type, color]) => {
+        if (dayTags.some(tag => String(tag.color || '').trim().toLowerCase() === color)) dayTypeClasses.push(type);
+      });
     }
     const dayTypeColors = dayTypeClasses.map(type => dayTypeColorMap[type]).filter(Boolean);
     const dayColor = dayTypeColors[0] || dayObj?.color || dayTags[0]?.color || 'var(--text-muted)';
