@@ -367,9 +367,6 @@ function openCustomizationSheet() {
       if (!cloudState.user) {
         return `<span class="pill-badge" id="sheet-appearance-status-badge" style="font-size:0.68rem;background:var(--bg-subtle);color:var(--text-muted);border:1px solid var(--border)">Solo local · Invitado</span>`;
       }
-      if (appearanceCloudErrorAt && appearanceCloudErrorMsg) {
-        return `<span class="pill-badge badge-rose" id="sheet-appearance-status-badge" style="font-size:0.68rem" title="${esc(appearanceCloudErrorMsg)}">Error: ${esc(appearanceCloudErrorMsg)}</span>`;
-      }
       const isPending = Boolean(appearanceCloudTimer || appearanceCloudInFlight || hasPendingAppearanceSync(cloudState.user.uid));
       return isPending
         ? `<span class="pill-badge badge-violet" id="sheet-appearance-status-badge" style="font-size:0.68rem">Sincronizando ajustes...</span>`
@@ -700,13 +697,6 @@ function openCustomizationSheet() {
       badge.style.cssText = 'font-size:0.68rem;background:var(--bg-subtle);color:var(--text-muted);border:1px solid var(--border)';
       badge.textContent = 'Solo local · Invitado';
       badge.removeAttribute('title');
-      return;
-    }
-    if (appearanceCloudErrorAt && appearanceCloudErrorMsg) {
-      badge.className = 'pill-badge badge-rose';
-      badge.style.cssText = 'font-size:0.68rem';
-      badge.textContent = `Error: ${appearanceCloudErrorMsg}`;
-      badge.title = appearanceCloudErrorMsg;
       return;
     }
     const isPending = Boolean(appearanceCloudTimer || appearanceCloudInFlight || hasPendingAppearanceSync(cloudState.user.uid));
