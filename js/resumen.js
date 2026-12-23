@@ -728,6 +728,14 @@ function renderResumenTab() {
                       </div>
                     </div>
                   ` : ''}
+                  <div class="home-goal-ring-strip" aria-label="Progreso de cada objetivo">
+                    ${data.goals.slice(0, 6).map(({ goal, stats }) => `
+                      <button type="button" class="home-goal-ring-item" data-home-jump="AHORROS" title="${esc(goal.name || 'Objetivo')}: ${formatPercent(clamp(stats.pct, 0, 100))}%">
+                        <span class="home-goal-mini-ring ${stats.pct >= 100 ? 'is-completed' : ''}" style="--progress-pct:${clamp(stats.pct, 0, 100)}%"><span>${formatPercent(clamp(stats.pct, 0, 100))}%</span></span>
+                        <span class="home-goal-ring-name">${esc(goal.name || 'Objetivo')}</span>
+                      </button>
+                    `).join('')}
+                  </div>
                   <div class="home-goal-list">
                     ${data.goals.slice(0, 4).map(({ goal, stats }) => `
                       <button type="button" class="home-goal-row" data-home-jump="AHORROS">
