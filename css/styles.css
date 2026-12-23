@@ -13837,3 +13837,23 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .cal-month-heatmap i.is-empty { visibility:hidden; }
 .budget-daily-equivalent { margin-left:auto; color:var(--text-muted); font-size:.62rem; font-weight:650; white-space:nowrap; }
 .salary-net-annual-estimate { flex:1 1 100%; margin-top:.12rem; color:var(--text-muted); font-size:.68rem; font-weight:650; }
+
+
+/* v87 · días trabajados, variación visible y vista previa reversible */
+.home-calendar-preview-head { flex-wrap:wrap; }
+.home-calendar-worked-pill { display:inline-flex; align-items:center; min-height:23px; padding:.2rem .48rem; border:1px solid color-mix(in srgb,var(--secondary) 30%,var(--border)); border-radius:999px; background:color-mix(in srgb,var(--secondary) 8%,var(--bg-card)); color:var(--secondary-vibrant); font-size:.62rem; font-weight:800; white-space:nowrap; }
+.payslip-net-trend { display:inline-flex; align-items:center; gap:.12rem; font-size:.72rem; font-weight:900; white-space:nowrap; }
+.payslip-net-trend small { font-size:.56rem; font-weight:800; }
+.theme-preview-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.6rem; margin:.25rem 0 .85rem; padding:.75rem; border:1px solid color-mix(in srgb,var(--primary) 30%,var(--border)); border-radius:12px; background:color-mix(in srgb,var(--primary) 6%,var(--bg-card)); }
+.theme-preview-actions > span { color:var(--text-muted); font-size:.7rem; font-weight:650; }
+.theme-preview-actions > div { display:flex; gap:.45rem; }
+#tab-presupuesto .budget-table tbody.is-dragging-list,
+#tab-presupuesto .budget-table tbody.is-dragging-list * { -webkit-user-select:none; user-select:none; }
+#tab-presupuesto tr[data-cat-row].is-drop-before td,
+#tab-presupuesto tr[data-cat-row].is-drop-after td { background-color:transparent; }
+@media (max-width:380px) {
+  .home-calendar-preview-head { gap:.35rem; }
+  .home-calendar-worked-pill { font-size:.58rem; }
+  .theme-preview-actions > div { width:100%; }
+  .theme-preview-actions > div .btn { flex:1; }
+}
