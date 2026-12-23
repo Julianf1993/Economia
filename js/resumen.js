@@ -264,6 +264,18 @@ function computeHomeSummaryData() {
       const st = computeSavingsGoalStats(g);
       return { goal: g, stats: st };
     });
+  const nearestSavingsGoal = goals
+    .filter(item => item.stats.hasTarget && !item.stats.isCompleted)
+    .map(item => {
+      const targetDate = String(item.goal.targetDate || '');
+      const validDate = /^\d{4}-\d{2}$/.test(targetDate);
+      const [targetYear, targetMonth] = validDate ? targetDate.split('-').map(Number) : [0, 0];
+      const now = new Date();
+      const dateMonths = targetYear ? Math.max(0, (targetYear - now.getFullYear()) * 12 + targetMonth - (now.getMonth() + 1)) : Infinity;
+      const months = Number.isFinite(item.stats.monthsToGoal) ? item.stats.monthsToGoal : dateMonths;
+      return { ...item, sortMonths: months };
+    })
+    .sort((a, b) => a.sortMonths - b.sortMonths || a.stats.remaining - b.stats.remaining)[0] || null;
 
   // Upcoming items (debts + calendar notes)
   const upcomingAll = collectUpcomingHomeItems(50);
@@ -292,6 +304,7 @@ function computeHomeSummaryData() {
     barSeries,
     savingsOverview,
     goals,
+    nearestSavingsGoal,
     debtSummary,
     nextDebtInstallment,
     upcoming,
@@ -769,6 +782,15 @@ function renderResumenTab() {
               <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
             </div>
           </div>
+          ${data.nearestSavingsGoal ? `
+            <button type="button" class="home-nearest-savings" data-home-jump="AHORROS" aria-label="Abrir meta de ahorro más cercana">
+              <span class="home-nearest-savings-copy">
+                <strong>Meta más cercana · ${esc(data.nearestSavingsGoal.goal.name || 'Objetivo')}</strong>
+                <small>${data.nearestSavingsGoal.stats.etaLabel} · faltan ${formatEuro(data.nearestSavingsGoal.stats.remaining)}</small>
+              </span>
+              <span class="home-nearest-savings-track"><i style="width:${clamp(data.nearestSavingsGoal.stats.pct, 0, 100)}%"></i></span>
+            </button>
+          ` : ''}
           <div class="accordion-body ${savExpanded ? '' : 'is-collapsed'}" id="home-savings-collapse">
             <div class="accordion-inner">
               <div class="home-collapse-content">
