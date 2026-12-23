@@ -590,18 +590,30 @@ function normalizeHex6(raw, fallback = '#4F46E5') {
   return fallback;
 }
 
-const CALENDAR_TAG_FALLBACK_COLORS = [
-  '#059669', '#0284C7', '#E11D48', '#8B5CF6', '#10B981',
-  '#F59E0B', '#0D9488', '#D97706', '#7C3AED', '#2563EB',
-  '#DB2777', '#65A30D'
-];
+function getCalendarTagFallbackColor(index = 0) {
+  const n = Math.max(0, Number(index) || 0);
+  const hue = (n * 137.508) % 360;
+  const lightness = n % 2 === 0 ? 46 : 56;
+  const saturation = 72;
+  const chroma = (1 - Math.abs(2 * lightness / 100 - 1)) * saturation / 100;
+  const x = chroma * (1 - Math.abs((hue / 60) % 2 - 1));
+  const m = lightness / 100 - chroma / 2;
+  let rgb;
+  if (hue < 60) rgb = [chroma, x, 0];
+  else if (hue < 120) rgb = [x, chroma, 0];
+  else if (hue < 180) rgb = [0, chroma, x];
+  else if (hue < 240) rgb = [0, x, chroma];
+  else if (hue < 300) rgb = [x, 0, chroma];
+  else rgb = [chroma, 0, x];
+  return '#' + rgb.map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
 
 function normalizeCalendarTag(raw, idx = 0) {
   if (!raw || typeof raw !== 'object') return null;
   const safeId = String(raw.id || `tag_${idx}_${uid('t')}`).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40);
   const safeName = String(raw.name || '').trim().slice(0, 40);
   if (!safeId || !safeName) return null;
-  const fallbackColor = CALENDAR_TAG_FALLBACK_COLORS[Math.abs(Number(idx) || 0) % CALENDAR_TAG_FALLBACK_COLORS.length];
+  const fallbackColor = getCalendarTagFallbackColor(idx);
   return {
     id: safeId,
     name: safeName,
