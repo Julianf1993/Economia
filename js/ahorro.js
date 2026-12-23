@@ -791,7 +791,7 @@ function renderSavingsTab() {
                 </div>
 
                 <div class="savings-progress-wrap">
-                  <span class="savings-progress-ring ${st.isCompleted ? 'is-completed' : ''}" style="--progress-pct:${st.pct}%" role="img" aria-label="Progreso: ${formatPercent(st.pct)}%"></span>
+                  <span class="savings-progress-ring ${st.isCompleted ? 'is-completed' : ''} ${isClosestGoal ? 'is-closest-ring' : ''}" style="--progress-pct:${st.pct}%" role="img" aria-label="Progreso: ${formatPercent(st.pct)}%"></span>
                   <span class="savings-progress-pct">${formatPercent(st.pct)}%</span>
                   <div class="savings-progress-milestones" role="img" aria-label="Barra de progreso con marcas al 25, 50 y 75 por ciento">
                     <div class="savings-progress-milestones-track"><span style="width:${st.pct}%"></span><i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i></div>
