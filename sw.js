@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-23-simulator-flow-headers-v21';
+const SW_ASSET_VERSION = '2026-12-23-biometric-ready-fade-v22';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
