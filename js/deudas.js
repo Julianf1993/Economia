@@ -369,11 +369,11 @@ function purgeSettledDebts(pushCloud = true) {
       if (subRemoved) {
         changed = true;
         if (keptSubs.length === 0) {
-          deletedDebtIds.push(d.id);
-          deletedDebtNames.push(d.name || 'deuda');
-          if (uiPrefs.expandedDebtIds && uiPrefs.expandedDebtIds[d.id]) {
-            delete uiPrefs.expandedDebtIds[d.id];
-          }
+          d.subDebts = [];
+          d.remainingAmount = 0;
+          d.updatedAtMillis = Date.now();
+          updatedParents.push(d);
+          nextDebts.push(d);
           return;
         }
         d.subDebts = keptSubs;
@@ -382,14 +382,8 @@ function purgeSettledDebts(pushCloud = true) {
         updatedParents.push(d);
       }
       nextDebts.push(d);
-    } else if ((Number(d.remainingAmount) || 0) <= 0.005) {
-      changed = true;
-      deletedDebtIds.push(d.id);
-      deletedDebtNames.push(d.name || 'deuda');
-      if (uiPrefs.expandedDebtIds && uiPrefs.expandedDebtIds[d.id]) {
-        delete uiPrefs.expandedDebtIds[d.id];
-      }
     } else {
+      // Las deudas saldadas se conservan para mostrarlas al final con su insignia.
       nextDebts.push(d);
     }
   });
