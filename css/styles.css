@@ -13309,7 +13309,7 @@ body .sim-offer-card .sim-adv-toggle {
 .home-income-budget-item.is-budget .home-income-budget-track > span { background:linear-gradient(90deg,color-mix(in srgb,var(--primary) 68%,white),var(--primary)); }
 #tab-presupuesto .budget-table tbody tr.is-top-category > td:first-child .budget-cat-trigger { border-radius:var(--radius-md); outline:1px solid color-mix(in srgb,var(--primary) 32%,var(--border)); outline-offset:-1px; background:color-mix(in srgb,var(--primary-tint) 48%,var(--bg-card)); }
 #tab-presupuesto .budget-table tbody tr.is-top-category > td:first-child { background:color-mix(in srgb,var(--primary-tint) 22%,var(--bg-card)); }
-#tab-calendario .cal-day-cell.is-weekend:not(.is-marked) { background:color-mix(in srgb,var(--bg-subtle) 72%,var(--bg-card)); }
+#tab-calendario .cal-day-cell.is-weekend:not(.is-marked) { background:color-mix(in srgb,var(--text-muted) 9%,var(--bg-card)) !important; border-color:color-mix(in srgb,var(--text-muted) 16%,var(--border)); }
 .btn-primary, .entry-google-btn, .btn-emerald { background-image:linear-gradient(135deg,color-mix(in srgb,var(--primary) 82%,white),var(--primary) 58%,color-mix(in srgb,var(--primary) 88%,black)); border-color:color-mix(in srgb,var(--primary) 78%,var(--border)); box-shadow:0 3px 9px -5px color-mix(in srgb,var(--primary) 58%,transparent),inset 0 1px 0 color-mix(in srgb,white 16%,transparent); }
 .btn-primary:hover:not(:disabled), .entry-google-btn:hover:not(:disabled), .btn-emerald:hover:not(:disabled) { filter:brightness(1.035); box-shadow:0 4px 12px -5px color-mix(in srgb,var(--primary) 62%,transparent),inset 0 1px 0 color-mix(in srgb,white 18%,transparent); }
 html.is-oled .home-income-budget-compare { background:color-mix(in srgb,var(--bg-card) 96%,var(--primary)); }
