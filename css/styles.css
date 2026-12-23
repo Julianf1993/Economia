@@ -13952,3 +13952,16 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 @media (max-width:380px) {
   .bcat-modal-card .bcat-appearance-fields { grid-template-columns:minmax(0,1fr); }
 }
+
+
+/* v94 · estado, avance mensual y logros */
+.home-greeting-status { display:inline-flex; align-items:center; gap:.28rem; }
+.home-greeting-status-icon { flex:0 0 auto; font-size:.62rem; line-height:1; }
+.budget-month-elapsed { margin:.25rem 0 .7rem; padding:.48rem .65rem; border:1px solid var(--border); border-radius:10px; background:var(--bg-subtle); }
+.budget-month-elapsed-meta { display:flex; align-items:center; justify-content:space-between; gap:.5rem; color:var(--text-muted); font-size:.63rem; font-weight:750; }
+.budget-month-elapsed-meta strong { color:var(--primary); font-size:.66rem; }
+.budget-month-elapsed-track { height:6px; margin-top:.38rem; overflow:hidden; border-radius:999px; background:var(--border); }
+.budget-month-elapsed-track span { display:block; height:100%; border-radius:inherit; background:var(--primary); transition:width .25s ease; }
+.savings-goal-trophy { display:inline-flex; align-items:center; margin-left:.16rem; font-size:.88em; vertical-align:middle; }
+.debt-free-trophy { display:inline-flex; align-items:center; margin-left:.3rem; padding:.1rem .38rem; border:1px solid color-mix(in srgb,var(--secondary) 30%,transparent); border-radius:999px; background:color-mix(in srgb,var(--secondary) 10%,transparent); color:var(--secondary-vibrant); font-size:.66rem; font-weight:850; white-space:nowrap; }
+#tab-nominas .payslip-best-label { display:inline-flex; align-items:center; gap:.12rem; color:var(--secondary-vibrant); font-weight:900; }
