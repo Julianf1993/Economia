@@ -119,8 +119,8 @@ function buildDebtNextInstallmentPillHtml(payDay, amount = 0) {
 function buildDebtCardNextInstallmentHtml(debt) {
   const d = normalizeDebt(debt);
   const candidates = d.subDebts.length
-    ? d.subDebts.filter(s => s.frequency === 'monthly' && s.remainingAmount > 0.005)
-    : (d.frequency === 'monthly' && d.remainingAmount > 0.005 ? [d] : []);
+    ? d.subDebts.filter(s => s.frequency === 'monthly' && s.remainingAmount > 0.005 && s.reductionAmount > 0.005)
+    : (d.frequency === 'monthly' && d.remainingAmount > 0.005 && d.reductionAmount > 0.005 ? [d] : []);
   if (!candidates.length) return '';
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1672,7 +1672,7 @@ function renderDebtsTab() {
             ${!hasSubs ? `
               <div class="debt-card-eta-row tabular" style="margin-top:-0.35rem">
                 <span class="debt-meta-inline">${d.frequency === 'monthly' ? `Auto día ${d.payDay}${appliedThisMonth ? ' · aplicado' : ''}` : 'Manual'}</span>
-                ${d.frequency === 'monthly' && d.remainingAmount > 0.005 ? buildDebtNextInstallmentPillHtml(d.payDay) : ''}
+
                 ${d.frequency === 'monthly' && st.finishMonthKey ? `<span>Últ. cuota: ${esc(formatMonthKeyEs(st.finishMonthKey))}</span>` : ''}
               </div>
             ` : ''}
