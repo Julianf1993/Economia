@@ -639,6 +639,7 @@ function renderResumenTab() {
         </div>
         <div class="home-head-title-row">
           <h1 class="home-title">Resumen del mes</h1>
+          <span class="home-month-days-left">${Math.max(0, new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() - new Date().getDate())} días restantes</span>
           ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Resumen del mes', `${esc(data.monthLabel)} · Vista de tu presupuesto planeado respecto a tu sueldo neto activo.`) : ''}
           ${(typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance')) ? '<span class="subtle-meta-text">Solo ver</span>' : ''}
         </div>
@@ -801,7 +802,7 @@ function renderResumenTab() {
             <button type="button" class="home-nearest-savings" data-home-jump="AHORROS" aria-label="Abrir meta de ahorro más cercana">
               <span class="home-nearest-savings-copy">
                 <strong><span class="home-nearest-savings-kicker">META DE AHORRO MÁS CERCANA</span><span class="home-nearest-savings-name">${esc(data.nearestSavingsGoal.goal.name || 'Objetivo')}</span></strong>
-                <small>${/^faltan\s/i.test(String(data.nearestSavingsGoal.stats.etaLabel || '')) ? data.nearestSavingsGoal.stats.etaLabel : (data.nearestSavingsGoal.stats.etaLabel + ' · faltan ' + formatEuro(data.nearestSavingsGoal.stats.remaining))}</small>
+                <small>${String(data.nearestSavingsGoal.stats.etaLabel || '').toLocaleLowerCase('es').includes(formatEuro(data.nearestSavingsGoal.stats.remaining).toLocaleLowerCase('es')) ? data.nearestSavingsGoal.stats.etaLabel : (data.nearestSavingsGoal.stats.etaLabel + ' · faltan ' + formatEuro(data.nearestSavingsGoal.stats.remaining))}</small>
               </span>
               <span class="home-nearest-savings-track"><i style="width:${clamp(data.nearestSavingsGoal.stats.pct, 0, 100)}%"></i></span>
             </button>
