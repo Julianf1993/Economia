@@ -4,7 +4,7 @@
   const KEY = 'finanzas_local_app_lock_v1';
   const RECENT_UNLOCK_RELOAD_KEY = 'finanzas_local_unlock_reload_once_v1';
   const RECENT_UNLOCK_RELOAD_TTL_MS = 8000;
-  const state = { cfg: null, locked: false, hiddenAt: 0, lastUnlockAt: 0, busy: false, attempts: 0, until: 0, autoAttempted: false, gestureAttempted: false, appReady: false, pendingUnlock: false, fadeTimer: null };
+  const state = { cfg: null, locked: false, hiddenAt: 0, lastUnlockAt: 0, busy: false, attempts: 0, until: 0, autoAttempted: false, gestureAttempted: false, appReady: false, pendingUnlock: false, fadeTimer: null, unlockFallbackTimer: null, unlockFallbackExpired: false };
   const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   const unb64 = s => Uint8Array.from(atob(String(s).replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
   const random = n => { const a=new Uint8Array(n); crypto.getRandomValues(a); return a; };
@@ -88,6 +88,8 @@
     const wasLocked=state.locked;
     state.locked=true;
     state.pendingUnlock=false;
+    state.unlockFallbackExpired = false;
+    if (state.unlockFallbackTimer) { clearTimeout(state.unlockFallbackTimer); state.unlockFallbackTimer = null; }
     document.body.classList.add('app-lock-active');
     if (state.fadeTimer) { clearTimeout(state.fadeTimer); state.fadeTimer = null; }
     el.classList.remove('hidden', 'is-leaving');
@@ -100,7 +102,8 @@
     }
   }
   function completeUnlockTransition() {
-    if (!state.pendingUnlock || !state.appReady || !state.locked) return;
+    if (!state.pendingUnlock || (!state.appReady && !state.unlockFallbackExpired) || !state.locked) return;
+    if (state.unlockFallbackTimer) { clearTimeout(state.unlockFallbackTimer); state.unlockFallbackTimer = null; }
     const el = document.getElementById('app-lock-screen');
     if (!el) { state.pendingUnlock = false; state.locked = false; document.body.classList.remove('app-lock-active'); return; }
     state.pendingUnlock = false;
@@ -119,6 +122,14 @@
   function hide() {
     if (!state.locked) return;
     state.pendingUnlock = true;
+    state.unlockFallbackExpired = false;
+    // Never hold a successfully authenticated user behind a stalled sync/render.
+    if (state.unlockFallbackTimer) clearTimeout(state.unlockFallbackTimer);
+    state.unlockFallbackTimer = setTimeout(() => {
+      state.unlockFallbackTimer = null;
+      state.unlockFallbackExpired = true;
+      completeUnlockTransition();
+    }, 2000);
     completeUnlockTransition();
   }
   function markAppReady() {
