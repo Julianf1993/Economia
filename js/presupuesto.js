@@ -196,6 +196,8 @@ function renderBudgetTab() {
   `;
 
   if (window.__monthSlideDirection) { animateMonthChange(container, window.__monthSlideDirection); window.__monthSlideDirection = 0; }
+  const activeBudgetMonthChip = container.querySelector('.budget-month-chip.active');
+  if (activeBudgetMonthChip) activeBudgetMonthChip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   bindBudgetEvents();
 }
 
@@ -1011,9 +1013,6 @@ function bindBudgetEvents() {
       renderBudgetTab();
     };
   });
-
-  const activeBudgetMonthChip = container.querySelector('.budget-month-chip.active');
-  if (activeBudgetMonthChip) activeBudgetMonthChip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 
   container.querySelectorAll('[data-budget-month-select]').forEach(btn => {
     btn.onclick = () => {
