@@ -9655,6 +9655,16 @@ html[data-density="compact"] .cal-day-cell {
 .savings-goal-summary.has-cover-image .savings-collapse-btn { color:#fff; }
 .sav-goal-cover-preview { min-height:88px;border-radius:12px;background-color:var(--bg-subtle);background-size:cover;background-position:center;border:1px solid var(--border); }
 
+.month-slide-left,.month-slide-right { animation:month-slide-in .24s cubic-bezier(.2,.7,.25,1) both; }
+.month-slide-left { --month-slide-x:-18px; }
+.month-slide-right { --month-slide-x:18px; }
+@keyframes month-slide-in { from {opacity:.72;transform:translate3d(var(--month-slide-x,18px),0,0)} to {opacity:1;transform:translate3d(0,0,0)} }
+@media(prefers-reduced-motion:reduce){.month-slide-left,.month-slide-right{animation:none!important}}
+html[data-density="comfortable"] { --card-pad:1.3rem; }
+html[data-density="comfortable"] .card-body { gap:1rem;padding:1.2rem 1.25rem; }
+html[data-density="comfortable"] .card-header { padding-top:.95rem;padding-bottom:.95rem; }
+html[data-density="comfortable"] .item-row,html[data-density="comfortable"] .budget-cat-trigger,html[data-density="comfortable"] .savings-goal-summary { min-height:58px; }
+
 .home-hero-main-row {
   display: flex;
   align-items: center;
