@@ -2160,98 +2160,68 @@ function openEarningModal({ idx = null, initialSubId = null, startSplit = false,
 
     root.innerHTML = `
       <div class="modal-backdrop" id="m-backdrop">
-        <div class="modal-card bcat-modal-card" role="dialog" aria-modal="true">
-          <div>
-            <div class="modal-title">${isCreate ? 'Nuevo devengo' : `Editar "${esc((draft.name || '').trim() || 'Devengo')}"`}</div>
+        <div class="modal-card bcat-modal-card earn-editor-redesign" role="dialog" aria-modal="true">
+          <div class="earn-editor-heading">
+            <div class="modal-title">${isCreate ? 'Nuevo devengo' : 'Editar devengo'}</div>
+            <input class="input earn-editor-name" id="m-earn-name" type="text" maxlength="60" value="${esc(draft.name || '')}" placeholder="Nombre del concepto" aria-label="Nombre del concepto" />
           </div>
-
-          <div class="bcat-modal-scroll">
-            <div class="field-group">
-              <label class="field-label" for="m-earn-name">Nombre del devengo</label>
-              <input class="input" id="m-earn-name" type="text" maxlength="60" value="${esc(draft.name || '')}" placeholder="Ej. Monto fijo, Plus transporte, Dietas..." />
+          <div class="bcat-modal-scroll earn-editor-scroll">
+            <div class="earn-editor-primary">
+              ${!isSplit ? (draft.calcMode === 'fixed' ? `
+                <label class="earn-editor-amount-label" for="m-earn-primary-amount">Importe</label>
+                <div class="earn-editor-amount-wrap"><span>€</span><input id="m-earn-primary-amount" class="earn-editor-amount tabular" type="number" inputmode="decimal" step="0.01" min="0" value="${draft.amount ?? 0}" aria-label="Importe del devengo" /></div>
+              ` : `<div class="earn-editor-live-total"><span>Importe calculado</span><strong class="tabular">${formatEuro(totalVal)}</strong></div>`) : `
+                <div class="earn-editor-live-total"><span>Suma de ${draft.subItems.length} ${draft.subItems.length === 1 ? 'ítem' : 'ítems'}</span><strong class="tabular" id="earn-modal-total">${formatEuro(totalVal)}</strong></div>
+              `}
             </div>
-
-            <div class="pill-row">
-              <button class="choice-pill ${!isSplit ? 'selected' : ''}" type="button" id="m-struct-single">Importe único / cálculo</button>
-              <button class="choice-pill ${isSplit ? 'selected' : ''}" type="button" id="m-struct-split">Dividir en ítems</button>
+            <div class="earn-editor-calc-row" role="group" aria-label="Tipo de cálculo">
+              ${[['fixed','Fijo (€)'],['qty_rate','Cant. × €'],['ref_op','Otro ítem'],['formula','Calculadora']].map(([mode,label])=>`<button type="button" class="${draft.calcMode === mode && !isSplit ? 'active' : ''}" data-earn-primary-mode="${mode}" ${isSplit ? 'disabled' : ''}>${label}</button>`).join('')}
             </div>
-
-            <div class="earn-modal-summary">
-              <div>
-                <div class="earn-modal-summary-label">${isSplit ? `Suma de ${draft.subItems.length} ${draft.subItems.length === 1 ? 'ítem' : 'ítems'}` : 'Importe total del devengo'}</div>
-              </div>
-              <div class="earn-modal-total tabular" id="earn-modal-total">${formatEuro(totalVal)}</div>
-            </div>
-
-            ${!isSplit ? `
-              <div style="display:flex;flex-direction:column;gap:0.55rem">
-                ${renderCalcEditorHtml(draft, draft.id, 'single')}
-              </div>
-            ` : `
-              <div style="display:flex;flex-direction:column;gap:0.5rem">
-                ${renderBaremoEditorHtml(draft, 'parent', 'Baremo sobre el devengo')}
-                ${draft.subItems.map((sub, sIdx) => {
-                  const isEd = editingSubId === sub.id;
-                  const sRes = resolved.results.get(sub.id) || { ok: true, value: 0, error: '' };
-                  const tag = modeTagMeta[sub.calcMode] || modeTagMeta.fixed;
-                  const sName = (sub.name || '').trim() || 'Ítem sin nombre';
-                  const existingOtherNames = new Set(draft.subItems.map(x => (x.name || '').trim().toLowerCase()));
-                  return `
-                    <div class="earn-sub-card ${isEd ? 'is-editing' : ''}">
-                      <div class="earn-sub-card-head" data-earn-sub-head="${esc(sub.id)}">
-                        <div class="earn-sub-left">
-                          <span class="earn-mode-tag ${tag.cls}">${tag.label}</span>
-                          <div class="earn-sub-text">
-                            <span class="earn-sub-name" data-earn-sub-name="${esc(sub.id)}">${esc(sName)}</span>
-                            <span class="earn-sub-meta tabular" data-earn-sub-meta="${esc(sub.id)}"${sRes.error ? ' style="color:var(--rose)"' : ''}>${esc(sRes.error || formatEarningCalcMeta(sub, sRes, resolved.nodeById, curBaremoGen))}</span>
-                          </div>
-                        </div>
-                        <div style="display:flex;align-items:center;gap:0.2rem;flex-shrink:0">
-                          <span class="earn-sub-amt tabular" data-earn-sub-amt="${esc(sub.id)}">${formatEuro(sRes.value)}</span>
-                          <button class="sim-item-del-btn" type="button" data-earn-sub-del="${sIdx}" title="Quitar ítem" aria-label="Quitar ${esc(sName)}">
-                            <svg class="ico" style="width:15px;height:15px" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-                          </button>
-                        </div>
-                      </div>
-                      ${isEd ? `
-                        <div class="earn-calc-box">
-                          <div class="field-group" style="gap:0.2rem">
-                            <label class="field-label" style="font-size:0.71rem">Nombre del ítem</label>
-                            <input class="input" type="text" maxlength="60" value="${esc(sub.name || '')}" data-earn-subname="${esc(sub.id)}" placeholder="Ej. Salario base, Antigüedad, Trienio..." style="min-height:38px" />
-                          </div>
-                          ${!(sub.name || '').trim() ? `
-                            <div class="sim-bd-quick-chips">
-                              ${quickPresets.filter(p => !existingOtherNames.has(p.toLowerCase())).slice(0, 4).map(p => `<button type="button" class="sim-bd-quick-chip" data-earn-subpreset="${esc(p)}">${esc(p)}</button>`).join('')}
-                            </div>
-                          ` : ''}
-                          ${renderCalcEditorHtml(sub, sub.id, 'sub')}
-                        </div>
-                      ` : ''}
-                    </div>
-                  `;
+            ${isSplit ? `
+              <section class="earn-editor-items" aria-label="Ítems del devengo">
+                ${draft.subItems.map((sub,sIdx)=>{
+                  const sRes=resolved.results.get(sub.id)||{ok:true,value:0,error:''};
+                  return `<div class="earn-editor-item-row">
+                    <input class="earn-editor-item-name" type="text" maxlength="60" value="${esc(sub.name||'')}" data-earn-subname="${esc(sub.id)}" aria-label="Nombre del ítem" placeholder="Nombre del ítem" />
+                    <button type="button" class="earn-editor-item-amount tabular" data-earn-inline-amount="${esc(sub.id)}" aria-label="Editar importe de ${esc(sub.name||'ítem')}">${formatEuro(sRes.value)}</button>
+                    <button class="sim-item-del-btn" type="button" data-earn-sub-del="${sIdx}" title="Quitar ítem" aria-label="Quitar ítem">×</button>
+                  </div>`;
                 }).join('')}
-
-                <div style="display:flex;gap:0.45rem;flex-wrap:wrap">
-                  <button class="btn btn-emerald-outline" type="button" id="m-earn-add-sub" style="flex:1 1 130px;min-height:38px;font-size:0.8rem">
-                    <svg class="ico" style="width:15px;height:15px" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-                    Añadir ítem
-                  </button>
-                  <button class="btn btn-tonal" type="button" id="m-earn-add-calc" style="flex:1 1 140px;min-height:38px;font-size:0.8rem" title="Añadir un ítem calculado multiplicando o aplicando % a otro ítem">
-                    + Ítem calculado
-                  </button>
+              </section>
+            ` : ''}
+            <details class="earn-editor-advanced">
+              <summary>Opciones avanzadas <span aria-hidden="true">⌄</span></summary>
+              <div class="earn-editor-advanced-body">
+                <div class="pill-row">
+                  <button class="choice-pill ${!isSplit ? 'selected' : ''}" type="button" id="m-struct-single">Importe único / cálculo</button>
+                  <button class="choice-pill ${isSplit ? 'selected' : ''}" type="button" id="m-struct-split">Dividir en ítems</button>
                 </div>
-                ${showQuickPresets ? `
-                  <div class="sim-bd-quick-chips">
-                    <span style="font-size:0.68rem;color:var(--text-muted);font-weight:700">Rápidos:</span>
-                    ${quickPresets.filter(p => !draft.subItems.some(x => (x.name || '').trim().toLowerCase() === p.toLowerCase())).slice(0, 4).map(p => `<button type="button" class="sim-bd-quick-chip" data-earn-quickadd="${esc(p)}">+ ${esc(p)}</button>`).join('')}
+                ${!isSplit ? `
+                  <div class="earn-advanced-calc">
+                    ${draft.calcMode === 'fixed' ? renderBaremoEditorHtml(draft,'parent','Baremo sobre el devengo') : renderCalcEditorHtml(draft,draft.id,'single')}
                   </div>
-                ` : ''}
+                ` : `
+                  <div class="earn-advanced-calc">
+                    ${renderBaremoEditorHtml(draft,'parent','Baremo sobre el devengo')}
+                    ${draft.subItems.map(sub=>{
+                      const sRes=resolved.results.get(sub.id)||{ok:true,value:0,error:''};
+                      return `<div class="earn-editor-sub-advanced">
+                        <strong>${esc((sub.name||'').trim()||'Ítem sin nombre')}</strong>
+                        ${renderCalcEditorHtml(sub,sub.id,'sub')}
+                      </div>`;
+                    }).join('')}
+                    <div class="earn-editor-add-actions">
+                      <button class="btn btn-emerald-outline" type="button" id="m-earn-add-sub">＋ Añadir ítem</button>
+                      <button class="btn btn-tonal" type="button" id="m-earn-add-calc">＋ Ítem calculado</button>
+                    </div>
+                    ${showQuickPresets ? `<div class="sim-bd-quick-chips"><span>Rápidos:</span>${quickPresets.filter(p=>!draft.subItems.some(x=>(x.name||'').trim().toLowerCase()===p.toLowerCase())).slice(0,4).map(p=>`<button type="button" class="sim-bd-quick-chip" data-earn-quickadd="${esc(p)}">+ ${esc(p)}</button>`).join('')}</div>` : ''}
+                  </div>
+                `}
               </div>
-            `}
+            </details>
           </div>
-
-          <div class="modal-actions ${isCreate ? '' : 'split'}">
-            ${isCreate ? '' : `<button class="btn btn-ghost" type="button" id="m-del" style="color:var(--rose)">Eliminar</button>`}
+          <div class="modal-actions earn-editor-actions">
+            ${isCreate ? '' : `<button class="btn btn-ghost earn-editor-delete" type="button" id="m-del">Eliminar</button>`}
             <div class="modal-actions-right">
               <button class="btn btn-ghost" type="button" id="m-cancel">Cancelar</button>
               <button class="btn btn-emerald" type="button" id="m-ok">${isCreate ? 'Añadir' : 'Guardar'}</button>
