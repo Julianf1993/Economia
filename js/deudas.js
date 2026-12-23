@@ -1514,6 +1514,9 @@ function renderDebtsTab() {
   const isReadOnlyDebts = typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('debts');
 
   const sortedDebts = getOrderedDebtsList(debts).sort((a, b) => {
+    const paidA = computeDebtStats(a).isPaid;
+    const paidB = computeDebtStats(b).isPaid;
+    if (paidA !== paidB) return paidA ? 1 : -1;
     const getNextDue = debt => {
       const d = normalizeDebt(debt);
       if (d.remainingAmount <= 0.005) return null;
