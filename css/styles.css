@@ -13223,3 +13223,14 @@ body .sim-offer-card .sim-adv-toggle {
 .theme-mode-preview-oled_black { --preview-bg:#000; --preview-card:#090909; --preview-text:#e5e7eb; --preview-accent:#818cf8; }
 .theme-mode-label { font-size:0.76rem; font-weight:800; }
 @media (prefers-reduced-motion: reduce) { .theme-mode-card { transition:none !important; } }
+
+ 
+/* v57 · el color guardado de cada etiqueta prevalece sobre el mapa de intensidad/acento. */
+#tab-calendario .cal-day-cell.is-marked.has-tag-color {
+  background: var(--day-type-background) !important;
+  border-color: color-mix(in srgb, var(--day-color) 58%, var(--border)) !important;
+}
+#tab-calendario .cal-day-cell.is-marked.has-tag-color::after {
+  background: var(--day-type-bar) !important;
+  opacity: 1 !important;
+}
