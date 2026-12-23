@@ -606,7 +606,7 @@ function normalizeCalendarTag(raw, idx = 0) {
 function getCalendarSemanticType(tag) {
   if (!tag || typeof tag !== 'object') return '';
   const id = String(tag.id || '').toLowerCase();
-  const name = String(tag.name || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().trim();
+  const name = String(tag.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   if (id === 'tag_night' || /nocturn|noche|turno.?noche|night/.test(name)) return 'type-night';
   if (id === 'tag_holiday' || /festiv|feriado|fiesta|holiday/.test(name)) return 'type-holiday';
   if (id === 'tag_payday' || /cobro|nomina|salario|sueldo|payday|ingreso|paga/.test(name)) return 'type-payday';
