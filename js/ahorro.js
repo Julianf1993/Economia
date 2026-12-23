@@ -741,8 +741,11 @@ function renderSavingsTab() {
                   </div>
                 </div>
 
-                <div class="savings-progress-bar" style="height:6px">
-                  <div class="savings-progress-fill" style="width:${st.pct}%"></div>
+                <div class="savings-progress-wrap">
+                  <div class="savings-progress-bar">
+                    <div class="savings-progress-fill" style="width:${st.pct}%"></div>
+                  </div>
+                  <span class="savings-progress-pct">${formatPercent(st.pct)}%</span>
                 </div>
 
                 <div class="savings-meta-footer tabular">
