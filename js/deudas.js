@@ -668,7 +668,7 @@ function buildDebtLedgerHtml() {
         <div class="ledger-hero ${sum.totalRemaining === 0 && debts.length > 0 ? '' : 'sim-hero-neutral'}">
           <div>
             <div class="ledger-hero-kicker">DEUDA PENDIENTE TOTAL</div>
-            <div class="ledger-hero-sub">${esc(heroSub)}</div>
+            <div class="ledger-hero-sub">${esc(heroSub)}${debts.length > 0 && sum.activeCount === 0 ? ' <span class="debt-free-trophy" role="status">🏆 ¡Libre de deudas!</span>' : ''}</div>
           </div>
           <div class="ledger-hero-amount tabular" style="color:${sum.totalRemaining === 0 && debts.length > 0 ? 'var(--secondary-vibrant)' : 'var(--ledger-text)'}">${formatEuro(sum.totalRemaining)}</div>
           <div class="debt-ledger-global-progress">
