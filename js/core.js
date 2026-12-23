@@ -1437,6 +1437,8 @@ function normalizeFinanceState(raw) {
         const cat = {
           id: String(c.id || `cat_${i}_${uid('c')}`),
           name: String(c.name ?? `Concepto ${i + 1}`).slice(0, 60),
+          icon: ['default','home','food','car','heart','shopping','briefcase','plane','gift','star','wallet','tag'].includes(c.icon) ? c.icon : 'default',
+          color: /^#[0-9a-f]{6}$/i.test(String(c.color || '')) ? String(c.color) : '',
           values: months.map((_, mIdx) => clamp(round2(parseNum(c.values?.[mIdx] ?? 0)), 0, 1e6)),
           subItems
         };
