@@ -37,6 +37,13 @@ function isColorLight(hex) {
 function prefersReducedMotion() {
   return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
+function animateMonthChange(container, direction = 1) {
+  if (!container) return;
+  if (prefersReducedMotion()) { container.classList.remove('month-slide-left','month-slide-right'); return; }
+  container.classList.remove('month-slide-left','month-slide-right'); void container.offsetWidth;
+  container.classList.add(Number(direction)<0?'month-slide-left':'month-slide-right');
+  setTimeout(()=>container.classList.remove('month-slide-left','month-slide-right'),260);
+}
 function renderCategoryIconSvg(label, size = 18) {
   const s = String(label || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
   let p = '<circle cx="12" cy="12" r="8"/><path d="M8 12h8"/>';
