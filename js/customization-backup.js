@@ -83,7 +83,7 @@ function openCustomizationSheet() {
         <div class="field-group">
           <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Tema</div>
           <div class="pill-row">
-            ${[['SYSTEM', 'Sistema'], ['LIGHT', 'Claro'], ['DARK', 'Oscuro']].map(([k, lbl]) => `
+            ${[['SYSTEM', 'Sistema'], ['LIGHT', 'Claro'], ['DARK', 'Oscuro'], ['OLED_BLACK', 'Negro OLED']].map(([k, lbl]) => `
               <button type="button" class="choice-pill ${customization.themeMode === k ? 'selected' : ''}" data-theme-mode="${k}">${lbl}</button>
             `).join('')}
           </div>
