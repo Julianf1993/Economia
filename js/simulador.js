@@ -458,7 +458,7 @@ function renderSimulatorTab() {
     <div class="salary-grid">
       <div class="stack">
         <!-- CURRENT JOB CARD -->
-        <div class="card flat-section">
+        <div class="card flat-section sim-current-card">
           <div class="card-header">
             <div>
               <div class="card-header-title">Situación actual</div>
