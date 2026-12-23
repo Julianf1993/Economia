@@ -534,6 +534,14 @@ function openSavingsGoalModal({ goalId = null, template = null } = {}) {
           </div>
         </div>
 
+
+        <div class="field-group">
+          <label class="field-label" for="sav-goal-cover">Foto de fondo (opcional)</label>
+          <input class="input" id="sav-goal-cover" type="file" accept="image/png,image/jpeg,image/webp" />
+          <div class="subtle-meta-text">PNG, JPG o WebP · máximo 500 KB. El velo oscuro mantiene el texto legible.</div>
+          <div id="sav-goal-cover-preview" class="sav-goal-cover-preview"></div>
+          <button class="btn btn-ghost hidden" id="sav-goal-cover-clear" type="button">Quitar foto</button>
+        </div>
         <div class="field-group">
           <span class="field-label">Prioridad</span>
           <div class="pill-row">
@@ -562,7 +570,25 @@ function openSavingsGoalModal({ goalId = null, template = null } = {}) {
   backdrop.onclick = e => { if (e.target === backdrop) closeModal(); };
   document.getElementById('sav-goal-cancel').onclick = closeModal;
 
+
   iconInp.oninput = () => { customIconTouched = true; };
+  let coverImage = initialData.coverImage || '';
+  const coverInput = document.getElementById('sav-goal-cover');
+  const coverPreview = document.getElementById('sav-goal-cover-preview');
+  const clearCover = document.getElementById('sav-goal-cover-clear');
+  const paintCover = () => { if (coverPreview) coverPreview.style.backgroundImage = coverImage ? 'linear-gradient(rgba(0,0,0,.42),rgba(0,0,0,.42)),url("' + coverImage + '")' : ''; };
+  paintCover();
+  if (coverImage && clearCover) clearCover.classList.remove('hidden');
+  if (clearCover) clearCover.onclick = () => { coverImage=''; paintCover(); clearCover.classList.add('hidden'); if(coverInput)coverInput.value=''; };
+  if (coverInput) coverInput.onchange = () => {
+    const file = coverInput.files && coverInput.files[0];
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/i.test(file.type) || file.size > 500000) { showToast('Elige una imagen PNG, JPG o WebP de hasta 500 KB'); coverInput.value=''; return; }
+    const reader = new FileReader();
+    reader.onload = () => { coverImage=String(reader.result||''); paintCover(); if(clearCover)clearCover.classList.remove('hidden'); };
+    reader.readAsDataURL(file);
+  };
+
 
   root.querySelectorAll('[data-sav-cat]').forEach(btn => {
     btn.onclick = () => {
@@ -608,6 +634,7 @@ function openSavingsGoalModal({ goalId = null, template = null } = {}) {
       priority: selPrio,
       targetDate,
       notes,
+      coverImage,
       createdAtMillis: isEdit ? existing.createdAtMillis : now,
       updatedAtMillis: now
     });
@@ -865,6 +892,16 @@ function renderSavingsTab() {
       ${goalsSectionHtml}
     </div>
   `;
+
+
+  container.querySelectorAll('.savings-goal-item[data-sav-id]').forEach(card => {
+    const goal = savingsGoals.find(g => g.id === card.dataset.savId);
+    const summary = card.querySelector('.savings-goal-summary');
+    if (goal && goal.coverImage && summary) {
+      summary.classList.add('has-cover-image');
+      summary.style.setProperty('--goal-cover-image', 'url("' + goal.coverImage + '")');
+    }
+  });
 
   const toggleGroupBtn = document.getElementById('toggle-savings-group');
   if (toggleGroupBtn) {
