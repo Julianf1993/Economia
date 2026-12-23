@@ -116,7 +116,14 @@ function normalizeSalaryProfile(raw, idx = 0) {
     baremoGeneral: tempState.baremoGeneral,
     earnings: tempState.earnings,
     deductions: tempState.deductions,
-    partnerSalaries: tempState.partnerSalaries
+    partnerSalaries: tempState.partnerSalaries,
+    calendarSync: raw.calendarSync && typeof raw.calendarSync === 'object'
+      ? {
+          enabled: Boolean(raw.calendarSync.enabled),
+          start: String(raw.calendarSync.start || ''),
+          end: String(raw.calendarSync.end || '')
+        }
+      : null
   };
 }
 
@@ -270,7 +277,8 @@ function createSalaryProfile({ name = '', copyFromCurrent = true, makePrimary = 
     name: safeName,
     isPrimary: false,
     updatedAt: Date.now(),
-    ...baseSlice
+    ...baseSlice,
+    calendarSync: { enabled: false, start: '', end: '' }
   };
   salaryProfiles.push(created);
   activeSalaryProfileId = created.id;
@@ -994,8 +1002,8 @@ function saveCalendarState(immediateCloud = false, skipCloud = false) {
     calendarCloudErrorAt = 0;
     scheduleCalendarCloudSave(immediateCloud);
   }
-  if (!skipCloud && uiPrefs && uiPrefs.calSyncEnabled && typeof applyCalendarSyncToSalary === 'function') {
-    applyCalendarSyncToSalary({ silent: true, pushUndo: false, source: 'calendar' });
+  if (!skipCloud && typeof applyCalendarSyncToAllProfiles === 'function') {
+    applyCalendarSyncToAllProfiles();
   }
 }
 
@@ -3248,8 +3256,8 @@ function attachCloudListeners(user) {
         const data = snap.data() || {};
         calendarState = normalizeCalendarState(data);
         saveCalendarState(false, true);
-        if (uiPrefs && uiPrefs.calSyncEnabled && typeof applyCalendarSyncToSalary === 'function') {
-          applyCalendarSyncToSalary({ silent: true, pushUndo: false, source: 'calendar_cloud' });
+        if (typeof applyCalendarSyncToAllProfiles === 'function') {
+          applyCalendarSyncToAllProfiles();
         }
         const activeTag = document.activeElement?.tagName;
         if (uiPrefs.activeTab === 'CALENDARIO' && (firstCalendar || (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA'))) {
