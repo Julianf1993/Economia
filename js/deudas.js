@@ -1648,6 +1648,7 @@ function renderDebtsTab() {
           </div>
           <div class="debt-head-summary-right">
             <div class="debt-balance-big tabular" data-debt-toggle-area="${esc(d.id)}">${formatEuro(d.remainingAmount)}</div>
+            <span class="debt-mini-ring" style="--debt-pct:${st.pct}%" role="img" aria-label="${formatPercent(st.pct)}% pagado"><span>${Math.round(st.pct)}%</span></span>
             <span class="debt-head-paid-pct tabular">${formatPercent(st.pct)}% pagado</span>
             <div class="debt-head-right">
               <div class="overflow-menu-wrap">
