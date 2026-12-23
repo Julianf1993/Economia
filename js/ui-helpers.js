@@ -95,7 +95,7 @@ function resolveThemePaletteSnapshot() {
   const pageBg = customPageHex || fullThemeColors?.pageBg || (isDark ? '#0B1120' : '#F4F6F9');
 
   return {
-    isDark, pal,
+    isDark, pal, fullThemeColors,
     customBtnHex, customPosHex, customNegHex, customNumHex,
     customTextHex, customCardHex, customPageHex, customAccHex,
     primary, secondary, secondaryVibrant, rose, roseVibrant, violet,
@@ -106,7 +106,7 @@ function resolveThemePaletteSnapshot() {
 function applyCustomizationStyles() {
   const t = resolveThemePaletteSnapshot();
   const {
-    isDark, pal,
+    isDark, pal, fullThemeColors,
     customBtnHex, customPosHex, customNegHex, customNumHex,
     customTextHex, customCardHex, customAccHex,
     primary, secondary, secondaryVibrant, rose, roseVibrant, violet,
@@ -125,7 +125,7 @@ function applyCustomizationStyles() {
   const violetText = customAccHex ? violet : primary;
 
   // Guaranteed WCAG AA >= 4.5:1 contrast for secondary & subtle labels in both light and dark modes
-  const textMuted = customTextHex ? hexAlpha(textMain, 0.78) : (isDark ? '#A9B7CA' : '#475569');
+  const textMuted = customTextHex ? hexAlpha(textMain, 0.78) : (fullThemeColors?.textMuted || (isDark ? '#A9B7CA' : '#475569'));
   const textSubtle = customTextHex ? hexAlpha(textMain, 0.64) : (isDark ? '#8B9BB2' : '#5B6B82');
 
   const cardIsDark = !isColorLight(cardBg);
