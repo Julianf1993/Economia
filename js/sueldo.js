@@ -333,16 +333,18 @@ function applyCalendarSyncToSalary({ silent = false, pushUndo = true, source = '
 }
 
 function applyCalendarSyncToAllProfiles() {
-  const profiles = getSalaryProfilesList();
+  const profileIds = getSalaryProfilesList().map(profile => profile.id);
   const results = [];
-  profiles.forEach(profile => {
+  profileIds.forEach(profileId => {
+    const profile = getSalaryProfilesList().find(item => item.id === profileId);
+    if (!profile) return;
     const settings = getSalaryCalendarSyncSettings(profile);
     if (!settings.enabled) return;
     results.push(applyCalendarSyncToSalary({
       silent: true,
       pushUndo: false,
       source: 'calendar',
-      profileId: profile.id
+      profileId
     }));
   });
   return results;
