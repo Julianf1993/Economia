@@ -119,8 +119,8 @@ function buildDebtNextInstallmentPillHtml(payDay, amount = 0) {
 function buildDebtCardNextInstallmentHtml(debt) {
   const d = normalizeDebt(debt);
   const candidates = d.subDebts.length
-    ? d.subDebts.filter(s => s.frequency === 'monthly' && s.remainingAmount > 0.005 && s.reductionAmount > 0)
-    : (d.frequency === 'monthly' && d.remainingAmount > 0.005 && d.reductionAmount > 0 ? [d] : []);
+    ? d.subDebts.filter(s => s.frequency === 'monthly' && s.remainingAmount > 0.005)
+    : (d.frequency === 'monthly' && d.remainingAmount > 0.005 ? [d] : []);
   if (!candidates.length) return '';
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -1635,11 +1635,11 @@ function renderDebtsTab() {
               </div>
             </div>
           </div>
+          ${buildDebtCardNextInstallmentHtml(d)}
         </div>
         <div class="debt-card-progress-mini" role="progressbar" aria-valuenow="${Math.round(st.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(d.name)}: ${formatPercent(st.pct)}% pagado">
           <span style="width:${st.pct}%"></span>
         </div>
-        ${buildDebtCardNextInstallmentHtml(d)}
         ${buildDebtInstallmentDotsHtml(d, st)}
 
         <div class="debt-card-body">
