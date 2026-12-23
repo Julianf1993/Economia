@@ -105,6 +105,16 @@ function computeSubDebtStats(sub) {
   return { paid, pct, isPaid, stepsLeft, payoffLabel };
 }
 
+function buildDebtNextInstallmentPillHtml(payDay) {
+  const safeDay = Math.round(clamp(Number(payDay) || 1, 1, 28));
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let due = new Date(now.getFullYear(), now.getMonth(), safeDay);
+  if (due < today) due = new Date(now.getFullYear(), now.getMonth() + 1, safeDay);
+  const label = due.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '');
+  return `<span class="debt-next-installment-pill" title="Próxima cuota: ${label}">Próxima cuota · ${esc(label)}</span>`;
+}
+
 function buildDebtInstallmentDotsHtml(debt, stats) {
   const d = normalizeDebt(debt);
   if (d.subDebts.length > 0 || d.reductionAmount <= 0 || d.originalAmount <= 0) return '';
@@ -1512,7 +1522,8 @@ function renderDebtsTab() {
                       : (s.frequency === 'monthly'
                           ? `<span class="debt-meta-inline">Auto día ${s.payDay}${sApplied ? ' · aplicado' : ''}</span>`
                           : `<span class="debt-meta-inline">Manual</span>`)}
-                    <span class="subdebt-bal tabular">${formatEuro(s.remainingAmount)}</span>
+                    ${s.frequency === 'monthly' && s.remainingAmount > 0.005 ? buildDebtNextInstallmentPillHtml(s.payDay) : ''}
+                  <span class="subdebt-bal tabular">${formatEuro(s.remainingAmount)}</span>
                   </div>
                   <div class="overflow-menu-wrap">
                     <button class="overflow-menu-btn" type="button" data-overflow-toggle aria-expanded="false" aria-label="Opciones de ${esc(s.name)}" title="Más opciones">${DOTS_ICON_SVG}</button>
@@ -1626,6 +1637,7 @@ function renderDebtsTab() {
             ${!hasSubs ? `
               <div class="debt-card-eta-row tabular" style="margin-top:-0.35rem">
                 <span class="debt-meta-inline">${d.frequency === 'monthly' ? `Auto día ${d.payDay}${appliedThisMonth ? ' · aplicado' : ''}` : 'Manual'}</span>
+                ${d.frequency === 'monthly' && d.remainingAmount > 0.005 ? buildDebtNextInstallmentPillHtml(d.payDay) : ''}
                 ${d.frequency === 'monthly' && st.finishMonthKey ? `<span>Últ. cuota: ${esc(formatMonthKeyEs(st.finishMonthKey))}</span>` : ''}
               </div>
             ` : ''}
