@@ -12432,3 +12432,6 @@ body .sim-offer-card > .card-header:first-child {
 .earn-editor-actions { flex:0 0 auto; position:relative; z-index:2; padding:.65rem 1rem calc(.65rem + env(safe-area-inset-bottom)); background:var(--surface, var(--bg)); border-top:1px solid var(--border); box-shadow:0 -5px 16px rgba(0,0,0,.07); }
 .earn-editor-actions .earn-editor-delete { margin-right:auto; opacity:.72; font-size:.76rem; min-height:34px; }
 @media(max-width:390px) { .earn-editor-heading {padding-left:.75rem;padding-right:.75rem} .earn-editor-scroll {padding-left:.75rem;padding-right:.75rem} .earn-editor-actions {padding-left:.75rem;padding-right:.75rem} }
+
+.earn-editor-inline-amount { width:7.8rem; max-width:42vw; min-width:0; border:1px solid var(--primary); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; font-weight:800; font-size:.95rem; padding:.4rem; text-align:right; }
+.earn-editor-item-row:focus-within { border-color:var(--primary); }
