@@ -9665,6 +9665,15 @@ html[data-density="comfortable"] .card-body { gap:1rem;padding:1.2rem 1.25rem; }
 html[data-density="comfortable"] .card-header { padding-top:.95rem;padding-bottom:.95rem; }
 html[data-density="comfortable"] .item-row,html[data-density="comfortable"] .budget-cat-trigger,html[data-density="comfortable"] .savings-goal-summary { min-height:58px; }
 
+.home-wrap.home-custom-order { display:flex; flex-direction:column; }
+.home-wrap.home-custom-order > .home-head { order:0; }
+.home-custom-hidden { display:none !important; }
+.home-card-sort-row { display:flex;align-items:center;gap:.8rem;padding:.75rem;border:1px solid var(--border);border-radius:12px;background:var(--bg-subtle);margin:.4rem 0; }
+.home-card-sort-row label { display:flex;align-items:center;gap:.6rem;flex:1; }
+.home-card-sort-grip { color:var(--text-muted);font-size:1.2rem;cursor:grab; }
+.home-card-sort-row.is-dragging { opacity:.45; }
+.home-cards-modal { max-width:440px; }
+
 .home-hero-main-row {
   display: flex;
   align-items: center;
