@@ -785,7 +785,7 @@ function renderResumenTab() {
           ${data.nearestSavingsGoal ? `
             <button type="button" class="home-nearest-savings" data-home-jump="AHORROS" aria-label="Abrir meta de ahorro más cercana">
               <span class="home-nearest-savings-copy">
-                <strong>Meta más cercana · ${esc(data.nearestSavingsGoal.goal.name || 'Objetivo')}</strong>
+                <strong><span class="home-nearest-savings-kicker">META DE AHORRO MÁS CERCANA</span><span class="home-nearest-savings-name">${esc(data.nearestSavingsGoal.goal.name || 'Objetivo')}</span></strong>
                 <small>${data.nearestSavingsGoal.stats.etaLabel} · faltan ${formatEuro(data.nearestSavingsGoal.stats.remaining)}</small>
               </span>
               <span class="home-nearest-savings-track"><i style="width:${clamp(data.nearestSavingsGoal.stats.pct, 0, 100)}%"></i></span>
@@ -879,6 +879,23 @@ function renderResumenTab() {
 
   const homeWrap=container.querySelector('.home-wrap');
   const blocks={hero:container.querySelector('.home-hero-card'),kpis:container.querySelector('.home-kpi-grid'),charts:container.querySelector('.home-charts-grid'),bottom:container.querySelector('.home-bottom-grid')};
+  const debtShortcut=container.querySelector('.home-debt-shortcut');
+  const bottomGrid=blocks.bottom;
+  const savingsSection=container.querySelector('#toggle-home-savings')?.closest('section');
+  const upcomingSection=container.querySelector('#toggle-home-upcoming')?.closest('section');
+  if(bottomGrid && debtShortcut && savingsSection && upcomingSection){
+    bottomGrid.insertBefore(debtShortcut,upcomingSection);
+    savingsSection.style.order='1';
+    debtShortcut.style.order='2';
+    upcomingSection.style.order='3';
+  }
+  if(homeWrap){
+    if(blocks.hero) blocks.hero.style.order='1';
+    if(blocks.charts) blocks.charts.style.order='2';
+    if(blocks.bottom) blocks.bottom.style.order='3';
+    if(blocks.kpis) blocks.kpis.style.order='4';
+    const compare=container.querySelector('.home-income-budget-compare'); if(compare) compare.style.order='5';
+  }
   const keys=['hero','kpis','charts','bottom']; const order=Array.isArray(uiPrefs.homeCardLayout)?uiPrefs.homeCardLayout.filter(k=>keys.includes(k)):keys.slice(); keys.forEach(k=>{if(!order.includes(k))order.push(k);});
   if(homeWrap){homeWrap.classList.add('home-custom-order');Object.keys(blocks).forEach(k=>{const el=blocks[k];if(el){el.style.order=String(order.indexOf(k)+1);el.classList.toggle('home-custom-hidden',uiPrefs.homeCardVisibility && uiPrefs.homeCardVisibility[k]===false);}});}
   const homeCustomizeBtn=document.getElementById('btn-home-customize'); if(homeCustomizeBtn)homeCustomizeBtn.onclick=openHomeCardsCustomizer;
