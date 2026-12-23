@@ -611,6 +611,12 @@ function renderResumenTab() {
         <div class="home-hero-main-row">
           <div class="home-hero-left">
             <div class="home-hero-value tabular ${data.free > 0.005 ? 'is-positive' : (isFreePositive ? '' : 'is-danger')}" data-countup="${data.free}" data-countup-signed="1">${formatSignedEuro(data.free)}</div>
+            ${hasIncome ? `
+                        <div class="home-budget-progress" aria-label="${formatPercent(clamp(data.usedPct, 0, 100))}% del ingreso presupuestado">
+                          <div class="home-budget-progress-meta"><span>Presupuestado</span><strong class="tabular">${formatPercent(clamp(data.usedPct, 0, 100))}%</strong></div>
+                          <div class="home-budget-progress-track"><span class="${data.usedPct > 100 ? 'is-over' : ''}" style="width:${clamp(data.usedPct, 0, 100)}%"></span></div>
+                        </div>
+                      ` : ''}
             ${(hasIncome || hasBudget) ? `
               <button type="button" class="home-detail-toggle" id="btn-home-hero-detail" aria-expanded="false">
                 <span>Ver tendencia</span>
@@ -624,12 +630,7 @@ function renderResumenTab() {
           </div>
           ${buildHomeProgressRingSvg(data.usedPct, data.free, hasIncome)}
         </div>
-          ${hasIncome ? `
-            <div class="home-budget-progress" aria-label="${formatPercent(clamp(data.usedPct, 0, 100))}% del ingreso presupuestado">
-              <div class="home-budget-progress-meta"><span>Presupuestado</span><strong class="tabular">${formatPercent(clamp(data.usedPct, 0, 100))}%</strong></div>
-              <div class="home-budget-progress-track"><span class="${data.usedPct > 100 ? 'is-over' : ''}" style="width:${clamp(data.usedPct, 0, 100)}%"></span></div>
-            </div>
-          ` : ''}
+
       </div>
 
       <!-- TWO FLAT KPI ROWS (LEFT TITLE / RIGHT VALUE) -->
