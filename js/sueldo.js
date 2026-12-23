@@ -668,13 +668,16 @@ function renderSalaryTab() {
   const salaryMonthBounds = getMonthPresetBounds(salaryNow.getFullYear(), salaryNow.getMonth());
   const salaryHourRange = normalizeDateRange(salaryMonthBounds.start, salaryMonthBounds.end);
   const salaryWorkTags = getWorkedAndHolidayTagIds(calendarState?.tags || []);
-  const salaryCalendarHours = computeHoursBucket(
+  const salaryCalendarBucket = computeHoursBucket(
     Object.entries(calendarState?.days || {}),
     salaryWorkTags.workedIds,
     salaryWorkTags.holidayIds,
     salaryHourRange
-  ).hours;
+  );
+  const salaryCalendarHours = salaryCalendarBucket.hours;
+  const salaryWorkedDays = Number(salaryCalendarBucket.workedDays) || 0;
   const estimatedNetPerHour = salaryCalendarHours > 0 ? round2(m.totalNetoConjunto / salaryCalendarHours) : null;
+  const estimatedNetPerDay = salaryWorkedDays > 0 ? round2(m.totalNetoConjunto / salaryWorkedDays) : null;
 
   container.innerHTML = `
     ${buildSalaryProfilesBarHtml()}
@@ -684,6 +687,7 @@ function renderSalaryTab() {
       <span class="salary-net-annual-estimate">Neto anual estimado · ${formatEuro(round2(m.totalNetoConjunto * 12))} (proyección × 12)</span>
       ${buildSalaryMonthComparisonHtml()}
       ${incentiveRowsHtml}
+      ${estimatedNetPerDay !== null ? `<div class="salary-net-daily">≈ ${formatEuro(estimatedNetPerDay)}/día trabajado · ${salaryWorkedDays} días en calendario</div>` : ''}
       ${estimatedNetPerHour !== null ? `<div class="salary-net-hourly">≈ ${formatEuro(estimatedNetPerHour)}/h estimados · ${formatHoursSpanish(salaryCalendarHours)} en calendario</div>` : ''}
       <div class="salary-proportion" aria-label="Proporción de devengos y deducciones">
         <div class="salary-proportion-track" role="img" aria-label="Devengos ${formatEuro(m.totalBruto)}; deducciones ${formatEuro(m.totalDescuentos)}">
