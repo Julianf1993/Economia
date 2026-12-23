@@ -13302,3 +13302,19 @@ body .sim-offer-card .sim-adv-toggle {
 .btn-primary:hover:not(:disabled), .entry-google-btn:hover:not(:disabled), .btn-emerald:hover:not(:disabled) { filter:brightness(1.035); box-shadow:0 4px 12px -5px color-mix(in srgb,var(--primary) 62%,transparent),inset 0 1px 0 color-mix(in srgb,white 18%,transparent); }
 html.is-oled .home-income-budget-compare { background:color-mix(in srgb,var(--bg-card) 96%,var(--primary)); }
 @media (prefers-reduced-motion:reduce) { .home-income-budget-track > span { transition:none !important; } }
+
+
+/* v62 · retoques visuales pequeños y localizados */
+.home-bars-visible-legend { display:flex; flex-wrap:wrap; gap:.45rem 1rem; padding:.15rem .1rem .55rem; }
+.home-bars-visible-legend-item { display:inline-flex; align-items:center; gap:.38rem; min-width:0; color:var(--text-muted); font-size:.72rem; font-weight:650; }
+.home-bars-visible-legend-item strong { color:var(--text-main); font-size:.73rem; font-weight:800; margin-left:.1rem; }
+.home-bars-visible-dot { width:8px; height:8px; flex:0 0 8px; border-radius:50%; background:var(--secondary); }
+.home-bars-visible-dot.is-budget { background:var(--primary); }
+.savings-achievement-badge { display:inline-flex; align-items:center; gap:.28rem; padding:.22rem .52rem; border:1px solid color-mix(in srgb,var(--secondary) 26%,var(--border)); border-radius:999px; background:color-mix(in srgb,var(--secondary) 10%,var(--bg-card)); color:var(--secondary); font-size:.68rem; font-weight:750; line-height:1.2; white-space:nowrap; }
+.debt-next-installment-pill { display:inline-flex; align-items:center; padding:.2rem .48rem; border:1px solid color-mix(in srgb,var(--primary) 25%,var(--border)); border-radius:999px; background:color-mix(in srgb,var(--primary) 9%,var(--bg-card)); color:var(--primary); font-size:.67rem; font-weight:750; line-height:1.25; white-space:nowrap; }
+.cal-month-bar .cal-month-title-btn { font-size:1.22rem; font-weight:850; letter-spacing:-.025em; }
+.cal-month-bar .icon-btn { width:36px; height:36px; min-width:36px; border:1px solid color-mix(in srgb,var(--primary) 18%,var(--border)); border-radius:50%; background:color-mix(in srgb,var(--primary) 7%,var(--bg-card)); color:var(--primary); box-shadow:0 2px 7px -5px color-mix(in srgb,var(--primary) 38%,transparent); }
+.cal-month-bar .icon-btn:hover { background:color-mix(in srgb,var(--primary) 12%,var(--bg-card)); }
+.payslip-net-trend { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; flex:0 0 20px; border-radius:50%; font-size:.8rem; font-weight:850; line-height:1; }
+.payslip-net-trend.is-up { color:var(--secondary); background:color-mix(in srgb,var(--secondary) 11%,var(--bg-card)); }
+.payslip-net-trend.is-down { color:var(--rose); background:color-mix(in srgb,var(--rose) 9%,var(--bg-card)); }
