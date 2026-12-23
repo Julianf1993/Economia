@@ -10,6 +10,15 @@ function renderBudgetTab() {
   uiPrefs.budgetFocusMonthIdx = focusIdx;
   const isFocusMode = numMonths > 1 && uiPrefs.budgetViewMode !== 'ALL';
   const visibleMonthIndices = isFocusMode ? [focusIdx] : financeState.months.map((_, i) => i);
+  const budgetCategoryPalette = ['var(--primary)', 'var(--chart-c2)', 'var(--chart-c3)', 'var(--chart-c4)'];
+  const rankedBudgetCategories = financeState.categories
+    .map(cat => ({ id: cat.id, value: Math.max(0, Number(cat.values?.[focusIdx] ?? 0)) }))
+    .filter(item => item.value > 0.005)
+    .sort((a, b) => b.value - a.value);
+  const budgetCategoryColors = new Map(rankedBudgetCategories.map((item, index) => [
+    item.id,
+    index < 4 ? budgetCategoryPalette[index] : 'var(--chart-c5)'
+  ]));
   container.innerHTML = `
     <div class="card primary-surface">
       <div class="card-header" style="border-bottom:none;padding-bottom:0.65rem">
@@ -125,7 +134,7 @@ function renderBudgetTab() {
                         <span style="display:inline-flex;align-items:center;gap:0.32rem;min-width:0;flex:1">
                           ${financeState.categories.length > 1 ? `<span class="cat-drag-handle" title="Mantén apretado y arrastra para reordenar" style="color:var(--text-muted);opacity:0.6;display:inline-flex;align-items:center;cursor:grab;padding:2px"><svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>` : ''}
                           ${chevronHtml}
-                          ${renderCategoryIconSvg(cat.name, 17)}
+                          <span class="budget-cat-icon" style="--budget-cat-icon-color:${budgetCategoryColors.get(cat.id) || 'var(--text-muted)'}" aria-hidden="true">${renderCategoryIconSvg(cat.name, 17)}</span>
                           <span class="budget-cat-trigger-name">${esc(cat.name)}</span>
                         </span>
                         <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-shrink:0">
