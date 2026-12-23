@@ -22,9 +22,9 @@ function renderBudgetTab() {
     .filter(item => item.value > 0.005)
     .sort((a, b) => b.value - a.value);
   const topBudgetCategoryId = rankedBudgetCategories[0]?.id || null;
-  const budgetCategoryColors = new Map(rankedBudgetCategories.map((item, index) => [
-    item.id,
-    index < 4 ? budgetCategoryPalette[index] : 'var(--chart-c5)'
+  const budgetCategoryColors = new Map(financeState.categories.map((cat, index) => [
+    cat.id,
+    budgetCategoryPalette[index % budgetCategoryPalette.length]
   ]));
   container.innerHTML = `
     <div class="card primary-surface">
@@ -146,7 +146,7 @@ function renderBudgetTab() {
                 const isReadOnlyFinance = typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance');
                 const canDeleteCat = !isReadOnlyFinance && financeState.categories.length > 1;
                 return `
-              <tr data-cat-row="${cIdx}" data-cat-id="${esc(cat.id)}" data-cat-search="${esc([cat.name, ...subs.map(sub => sub.name)].join(' ').toLowerCase())}" style="--row-share:${pctNum}%" class="${cat.id === topBudgetCategoryId ? 'is-top-category' : ''}">
+              <tr data-cat-row="${cIdx}" data-cat-id="${esc(cat.id)}" data-cat-search="${esc([cat.name, ...subs.map(sub => sub.name)].join(' ').toLowerCase())}" style="--row-share:${pctNum}%;--budget-cat-color:${budgetCategoryColors.get(cat.id) || 'var(--text-muted)'}" class="${cat.id === topBudgetCategoryId ? 'is-top-category' : ''}">
                 <td class="sticky-col-cell">
                   <div class="cell-inline">
                     <div class="budget-cat-swipe-wrap" data-cat-swipe="${cIdx}">
