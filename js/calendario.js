@@ -338,6 +338,7 @@ function handleCalendarDayTap(isoDate) {
   }
 
   if (mode === 'TAG' && calendarUiState.brushTagId && tagsMap.has(calendarUiState.brushTagId)) {
+    calendarUiState.inspectedDate = isoDate;
     const tagId = calendarUiState.brushTagId;
     const cur = calendarState.days[isoDate] ? clone(calendarState.days[isoDate]) : { tagIds: [] };
     const idx = cur.tagIds.indexOf(tagId);
@@ -352,16 +353,18 @@ function handleCalendarDayTap(isoDate) {
   }
 
   if (mode === 'ERASE') {
+    calendarUiState.inspectedDate = isoDate;
     if (calendarState.days[isoDate]) {
       delete calendarState.days[isoDate];
       saveCalendarState();
-      renderCalendarTab();
       showToast('Marca borrada');
     }
+    renderCalendarTab();
     return;
   }
 
-  openCalendarDayModal(isoDate);
+  calendarUiState.inspectedDate = isoDate;
+  renderCalendarTab();
 }
 
 function openCalendarMonthPickerModal() {
@@ -924,7 +927,7 @@ function renderCalendarTab() {
 
     cellsHtml.push(`
       <button type="button"
-        class="cal-day-cell ${dayTypeClasses.join(' ')} ${dayTags.length ? 'has-tag-color' : ''} ${isToday ? 'is-today' : ''} ${isWeekend ? 'is-weekend' : ''} ${isMarked ? 'is-marked' : ''} ${heatClass} ${inActiveRange ? 'is-in-range' : ''} ${isSelected ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}"
+        class="cal-day-cell ${dayTypeClasses.join(' ')} ${dayTags.length ? 'has-tag-color' : ''} ${calendarUiState.inspectedDate === iso ? 'is-inspected' : ''} ${isToday ? 'is-today' : ''} ${isWeekend ? 'is-weekend' : ''} ${isMarked ? 'is-marked' : ''} ${heatClass} ${inActiveRange ? 'is-in-range' : ''} ${isSelected ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}"
         data-cal-date="${iso}"
         style="--day-color:${dayColor};--day-type-background:${dayTypeBackground};--day-type-bar:${dayTypeBar}"
         aria-pressed="${isMultiMode ? (isSelected ? 'true' : 'false') : 'false'}"
@@ -993,6 +996,22 @@ function renderCalendarTab() {
         ? 'Borrador activo: toca un día marcado para limpiar sus marcas'
         : 'Toca un día para añadir etiquetas, color o nota';
 
+  const inspectedDate = calendarUiState.inspectedDate && calendarUiState.inspectedDate.startsWith(stats.monthPrefix) ? calendarUiState.inspectedDate : null;
+  if (!inspectedDate) calendarUiState.inspectedDate = null;
+  const inspectedDay = inspectedDate ? (calendarState.days[inspectedDate] || { tagIds: [], note: '' }) : null;
+  const inspectedTags = inspectedDay ? (inspectedDay.tagIds || []).map(id => tagsMap.get(id)).filter(Boolean) : [];
+  const inspectedDayPanelHtml = inspectedDate ? `
+    <div class="cal-inspected-day-panel" aria-live="polite">
+      <div class="cal-inspected-day-head">
+        <div><strong>${esc(formatSpanishLongDate(inspectedDate))}</strong><span>${inspectedTags.length ? `${inspectedTags.length} etiqueta${inspectedTags.length === 1 ? '' : 's'}` : 'Sin etiquetas'}</span></div>
+        <button type="button" class="cal-inspected-edit" data-cal-edit-row="${inspectedDate}">Editar día</button>
+      </div>
+      <div class="cal-inspected-tag-row">
+        ${inspectedTags.length ? inspectedTags.map(tag => `<span class="cal-inspected-tag" style="--tag-color:${esc(tag.color)}">${getCalendarTagIconSvg(tag, 13, tag.color)}<span>${esc(tag.name)}</span></span>`).join('') : '<span class="cal-inspected-empty">Este día no tiene etiquetas asignadas.</span>'}
+      </div>
+      ${inspectedDay.note ? `<div class="cal-inspected-note">${esc(inspectedDay.note)}</div>` : ''}
+    </div>
+  ` : '';
   const activeFilterTag = calendarUiState.filterTagId ? tagsMap.get(calendarUiState.filterTagId) : null;
   const calChevronSvg = '<svg class="cal-collapse-chevron" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>';
   const toolsOpen = Boolean(calendarUiState.toolsExpanded);
@@ -1057,6 +1076,7 @@ function renderCalendarTab() {
         <div class="cal-days-grid">
           ${cellsHtml.join('')}
         </div>
+        ${inspectedDayPanelHtml}
         <div class="cal-type-legend" aria-label="Tipos de día"><span><i class="type-night"></i>Nocturnidad</span><span><i class="type-holiday"></i>Festivo</span><span><i class="type-payday"></i>Cobro</span><span><i class="type-due"></i>Vencimiento</span></div>
 
         ${isMultiMode ? `
