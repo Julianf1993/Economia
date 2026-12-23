@@ -322,7 +322,7 @@ function buildSimulatorLedgerHtml(cur, off) {
         <div class="ledger-hero sim-result-hero ${heroClass}">
           <div>
             <div class="ledger-hero-kicker">DIFERENCIA NETA MENSUAL (PRORR. 12)</div>
-            <div class="ledger-hero-sub">${diffSign}${formatEuro(Math.abs(diffAnnualNet))} al año${esc(pctBadge)}</div>
+            <div class="ledger-hero-sub"><span class="sim-annual-diff-badge ${isGain ? 'is-gain' : (isLoss ? 'is-loss' : 'is-neutral')}">Diferencia anual · ${diffSign}${formatEuro(Math.abs(diffAnnualNet))}${esc(pctBadge)}</span></div>
           </div>
           <div class="ledger-hero-amount tabular" style="color:${diffColor}">${diffSign}${formatEuro(Math.abs(diffMonthly12))}</div>
         </div>
