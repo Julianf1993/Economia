@@ -776,7 +776,7 @@ function renderSalaryTab() {
         <div class="card flat-section allow-popover-overflow">
           <div class="card-header collapsible ${uiPrefs.deductionsExpanded ? 'open' : ''}" id="toggle-deductions">
             <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
-              <span class="salary-section-icon is-deductions" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></svg></span><div class="card-header-title">Deducciones</div>
+              <span class="salary-section-icon is-deductions" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span><div class="card-header-title">Deducciones</div>
               <span class="subtle-meta-text tabular">${m.deductionBreakdown.length}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
