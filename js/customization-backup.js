@@ -6,6 +6,16 @@ function openCustomizationSheet() {
   let sheetOpen = true;
   window.__customSheetOpen = true;
   let sheetMounted = false;
+  let themePreviewSnapshot = null;
+  const beginThemePreview = () => {
+    if (!themePreviewSnapshot) themePreviewSnapshot = clone(customization);
+  };
+  const restoreThemePreview = () => {
+    if (!themePreviewSnapshot) return;
+    Object.assign(customization, themePreviewSnapshot);
+    themePreviewSnapshot = null;
+    applyCustomizationStyles();
+  };
   const sheetLifecycleId = (window.__customSheetLifecycleId || 0) + 1;
   window.__customSheetLifecycleId = sheetLifecycleId;
   console.debug('[modal lifecycle] opening Ajustes', { lifecycleId: sheetLifecycleId, rootChildrenBefore: root?.children.length || 0 });
@@ -47,14 +57,6 @@ function openCustomizationSheet() {
 
     let bodyHtml = '';
     if (customSheetTab === 'APPEARANCE') {
-      document.querySelectorAll('[data-full-theme]').forEach(b => b.onclick = () => {
-        const key = b.dataset.fullTheme;
-        if (!FULL_THEMES[key]) return;
-        customization.fullTheme = key; customization.seasonalTheme = 'NONE';
-        customization.customPageBgColorHex = null; customization.customCardColorHex = null;
-        customization.customTextColorHex = null; customization.customButtonColorHex = null; customization.customAccentColorHex = null;
-        saveCustomization(); applyCustomizationStyles(); drawSheet();
-      });
       bodyHtml = `
         <div class="field-group"><div class="field-label" style="color:var(--text-main);font-size:0.84rem">Temas completos</div><div class="seasonal-theme-grid" role="radiogroup" aria-label="Temas completos">${Object.values(FULL_THEMES).map(st => `<button type="button" class="seasonal-theme-card ${customization.fullTheme === st.key ? 'selected' : ''}" data-full-theme="${st.key}" role="radio" aria-checked="${customization.fullTheme === st.key ? 'true' : 'false'}"><span class="theme-mode-preview theme-mode-preview-custom" style="--preview-bg:var(--bg-subtle);--preview-card:var(--bg-card);--preview-text:${st.previewSecondary};--preview-accent:${st.previewPrimary}" aria-hidden="true"><span class="theme-preview-top"></span><span class="theme-preview-card"></span><span class="theme-preview-accent"></span></span><span class="seasonal-theme-text"><span class="seasonal-theme-name">${esc(st.label)}</span><span class="seasonal-theme-desc">${esc(st.desc)}</span></span></button>`).join('')}</div></div>
         <!-- SEASONAL THEMES -->
@@ -92,6 +94,7 @@ function openCustomizationSheet() {
             `).join('')}
           </div>
         </div>
+        ${themePreviewSnapshot ? `<div class="theme-preview-actions" role="group" aria-label="Confirmar vista previa del tema"><span>Vista previa activa · todavía no se ha guardado</span><div><button type="button" class="btn btn-ghost" data-theme-preview-action="cancel">Cancelar</button><button type="button" class="btn btn-primary" data-theme-preview-action="apply">Aplicar tema</button></div></div>` : ''}
 
         <!-- TYPOGRAPHY -->
         <div class="field-group">
@@ -426,12 +429,38 @@ function openCustomizationSheet() {
     document.getElementById('sheet-backdrop').onclick = e => { if (e.target.id === 'sheet-backdrop') closeModal(); };
 
     document.querySelectorAll('[data-sheet-tab]').forEach(b => b.onclick = () => {
+      if (themePreviewSnapshot && b.dataset.sheetTab !== 'APPEARANCE') {
+        showToast('Aplica o cancela la vista previa antes de cambiar de sección');
+        return;
+      }
       customSheetTab = b.dataset.sheetTab;
       if (newSheetCard) newSheetCard.scrollTop = 0;
       drawSheet();
     });
 
     if (customSheetTab === 'APPEARANCE') {
+      document.querySelectorAll('[data-full-theme]').forEach(b => b.onclick = () => {
+        const key = b.dataset.fullTheme;
+        if (!FULL_THEMES[key]) return;
+        beginThemePreview();
+        customization.fullTheme = key; customization.seasonalTheme = 'NONE';
+        customization.customPageBgColorHex = null; customization.customCardColorHex = null;
+        customization.customTextColorHex = null; customization.customButtonColorHex = null; customization.customAccentColorHex = null;
+        applyCustomizationStyles(); drawSheet();
+      });
+
+      document.querySelectorAll('[data-theme-preview-action]').forEach(b => b.onclick = () => {
+        const action = b.dataset.themePreviewAction;
+        if (action === 'apply' && themePreviewSnapshot) {
+          themePreviewSnapshot = null;
+          saveCustomization();
+          showToast('Tema aplicado');
+        } else if (action === 'cancel') {
+          restoreThemePreview();
+        }
+        drawSheet();
+      });
+
       document.querySelectorAll('[data-seasonal-theme]').forEach(b => b.onclick = () => {
         const key = b.dataset.seasonalTheme;
         const st = typeof SEASONAL_THEMES !== 'undefined' ? SEASONAL_THEMES[key] : null;
@@ -447,13 +476,14 @@ function openCustomizationSheet() {
         customization.customAccentColorHex = null;
         customization.customPageBgColorHex = null;
         customization.customCardColorHex = null;
-        saveCustomization(); applyCustomizationStyles(); drawSheet();
-        showToast(`Tema "${st.label}" aplicado`);
+        beginThemePreview();
+        applyCustomizationStyles(); drawSheet();
       });
 
       document.querySelectorAll('[data-theme-mode]').forEach(b => b.onclick = () => {
+        beginThemePreview();
         customization.themeMode = b.dataset.themeMode;
-        saveCustomization(); applyCustomizationStyles(); drawSheet();
+        applyCustomizationStyles(); drawSheet();
       });
 
       document.querySelectorAll('[data-font-family]').forEach(b => b.onclick = () => {
@@ -680,6 +710,12 @@ function openCustomizationSheet() {
       }
       document.getElementById('sheet-import-json').onclick = () => document.getElementById('json-import-input').click();
     }
+
+    if (themePreviewSnapshot) {
+      root.querySelectorAll('#sheet-backdrop button, #sheet-backdrop input, #sheet-backdrop select').forEach(control => {
+        if (!control.matches('[data-full-theme], [data-seasonal-theme], [data-theme-mode], [data-theme-preview-action]')) control.disabled = true;
+      });
+    }
   }
 
   // Replace any stale modal before mounting exactly one settings sheet.
@@ -696,6 +732,7 @@ function openCustomizationSheet() {
   };
   window._closeCustomSheet = () => {
     if (!sheetOpen) return;
+    restoreThemePreview();
     sheetOpen = false;
     window.__customSheetOpen = false;
     console.debug('[modal lifecycle] Ajustes invalidated', {
