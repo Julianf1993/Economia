@@ -878,12 +878,29 @@ function renderCalendarTab() {
     if (/cobro|n[oó]mina|salario|sueldo/.test(dayTypeText)) dayTypeClasses.push('type-payday');
     if (/vencim|factura|pago|cuota/.test(dayTypeText)) dayTypeClasses.push('type-due');
 
-    // Semantic day types take priority over the theme accent so the cell matches the legend.
-    const dayColor = dayTypeClasses.includes('type-night') ? '#8b5cf6'
-      : dayTypeClasses.includes('type-holiday') ? '#ef4444'
-        : dayTypeClasses.includes('type-payday') ? '#10b981'
-          : dayTypeClasses.includes('type-due') ? '#f59e0b'
-            : (dayObj?.color || dayTags[0]?.color || 'var(--text-muted)');
+    // Semantic day types take priority over theme heatmap/accent colors.
+    const dayTypeColorMap = {
+      'type-night': '#8b5cf6',
+      'type-holiday': '#ef4444',
+      'type-payday': '#10b981',
+      'type-due': '#f59e0b'
+    };
+    const dayTypeColors = dayTypeClasses.map(type => dayTypeColorMap[type]).filter(Boolean);
+    const dayColor = dayTypeColors[0] || dayObj?.color || dayTags[0]?.color || 'var(--text-muted)';
+    const dayTypeBackground = dayTypeColors.length
+      ? 'linear-gradient(135deg, ' + dayTypeColors.map((color, index) => {
+          const start = Math.round(index * 100 / dayTypeColors.length);
+          const end = Math.round((index + 1) * 100 / dayTypeColors.length);
+          return 'color-mix(in srgb, ' + color + ' 22%, var(--bg-card)) ' + start + '% ' + end + '%';
+        }).join(', ') + ')'
+      : '';
+    const dayTypeBar = dayTypeColors.length
+      ? 'linear-gradient(90deg, ' + dayTypeColors.map((color, index) => {
+          const start = Math.round(index * 100 / dayTypeColors.length);
+          const end = Math.round((index + 1) * 100 / dayTypeColors.length);
+          return color + ' ' + start + '% ' + end + '%';
+        }).join(', ') + ')'
+      : '';
 
     const titleParts = [formatSpanishLongDate(iso)];
     if (dayTags.length) titleParts.push(dayTags.map(t => t.name).join(', '));
@@ -894,7 +911,7 @@ function renderCalendarTab() {
       <button type="button"
         class="cal-day-cell ${dayTypeClasses.join(' ')} ${isToday ? 'is-today' : ''} ${isWeekend ? 'is-weekend' : ''} ${isMarked ? 'is-marked' : ''} ${heatClass} ${inActiveRange ? 'is-in-range' : ''} ${isSelected ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}"
         data-cal-date="${iso}"
-        style="--day-color:${dayColor}"
+        style="--day-color:${dayColor};--day-type-background:${dayTypeBackground};--day-type-bar:${dayTypeBar}"
         aria-pressed="${isMultiMode ? (isSelected ? 'true' : 'false') : 'false'}"
         title="${esc(titleParts.join(' · '))}">
         <div class="cal-day-num-row">
