@@ -12612,3 +12612,14 @@ html.is-oled { --bg-page:#000; --bg-card:#050505; --bg-subtle:#090909; }
   background: var(--day-type-background) !important;
   border-color: color-mix(in srgb, var(--day-color) 58%, var(--border)) !important;
 }
+
+
+/* Single-type Cobro and Vencimiento cells use solid semantic fills, not the accent heatmap tint. */
+.cal-day-cell.is-marked.type-payday:not(.type-night):not(.type-holiday):not(.type-due) {
+  background: color-mix(in srgb, #10b981 58%, var(--bg-card)) !important;
+  border-color: color-mix(in srgb, #10b981 68%, var(--border)) !important;
+}
+.cal-day-cell.is-marked.type-due:not(.type-night):not(.type-holiday):not(.type-payday) {
+  background: color-mix(in srgb, #f59e0b 58%, var(--bg-card)) !important;
+  border-color: color-mix(in srgb, #f59e0b 68%, var(--border)) !important;
+}
