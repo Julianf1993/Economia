@@ -760,6 +760,7 @@ function renderSalaryTab() {
     </div>
   `;
 
+  if (window.__monthSlideDirection) { animateMonthChange(container, window.__monthSlideDirection); window.__monthSlideDirection = 0; }
   bindSalaryEvents();
 }
 
@@ -1388,6 +1389,7 @@ function bindSalaryEvents() {
   document.querySelectorAll('[data-sal-profile-switch]').forEach(btn => {
     btn.onclick = () => {
       if (switchSalaryProfile(btn.dataset.salProfileSwitch)) {
+        window.__monthSlideDirection = 1;
         renderSalaryTab();
       }
     };
