@@ -577,7 +577,7 @@ function openCalendarTagEditModal(existingTag = null, onDone = null) {
   const root = document.getElementById('modal-root');
   const isEdit = Boolean(existingTag);
   let name = existingTag ? existingTag.name : '';
-  let color = existingTag ? existingTag.color : '#4F46E5';
+  let color = existingTag ? existingTag.color : getCalendarTagFallbackColor((calendarState.tags || []).length);
   let emoji = existingTag ? existingTag.emoji : '⭐';
   const validColors = COMPACT_COLOR_SWATCHES.filter(c => c.hex !== '#FFFFFF');
 
