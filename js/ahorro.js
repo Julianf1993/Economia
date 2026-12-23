@@ -746,9 +746,7 @@ function renderSavingsTab() {
                 </div>
 
                 <div class="savings-progress-wrap">
-                  <div class="savings-progress-bar">
-                    <div class="savings-progress-fill" style="width:${st.pct}%"></div>
-                  </div>
+                  <span class="savings-progress-ring ${st.isCompleted ? 'is-completed' : ''}" style="--progress-pct:${st.pct}%" role="img" aria-label="Progreso: ${formatPercent(st.pct)}%"></span>
                   <span class="savings-progress-pct">${formatPercent(st.pct)}%</span>
                 </div>
 
