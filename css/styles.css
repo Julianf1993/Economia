@@ -13581,3 +13581,74 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
   #tab-presupuesto .card-header:has(.budget-category-search) { align-items:flex-start; }
   .home-next-due-countdown { font-size:.6rem; }
 }
+
+
+/* v78 · detalles visuales localizados */
+#tab-resumen .home-wrap .home-card.flat-section,
+#tab-resumen .home-wrap .home-kpi-card,
+#tab-resumen .home-wrap .home-hero-card {
+  border-top:2px solid color-mix(in srgb,var(--primary) 48%,var(--border)) !important;
+}
+#tab-resumen .home-hero-value.is-tight {
+  color:#d97706;
+}
+#tab-resumen .home-hero-value.is-tight {
+  -webkit-text-fill-color:#d97706;
+}
+.salary-section-icon {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:19px;
+  height:19px;
+  flex:0 0 19px;
+  border-radius:6px;
+  background:color-mix(in srgb,var(--text-muted) 9%,var(--bg-card));
+}
+.salary-section-icon svg {
+  display:block;
+  width:13px;
+  height:13px;
+}
+.salary-section-icon.is-earnings {
+  color:var(--secondary);
+  background:color-mix(in srgb,var(--secondary) 10%,var(--bg-card));
+}
+.salary-section-icon.is-deductions {
+  color:var(--rose);
+  background:color-mix(in srgb,var(--rose) 9%,var(--bg-card));
+}
+#tab-presupuesto .budget-sub-row-inner {
+  position:relative;
+  padding-left:1.45rem;
+}
+#tab-presupuesto .budget-sub-row-inner::before {
+  left:.64rem;
+  background:color-mix(in srgb,var(--text-muted) 26%,var(--border));
+}
+#tab-presupuesto .budget-sub-row-inner::after {
+  left:.64rem;
+  background:color-mix(in srgb,var(--text-muted) 26%,var(--border));
+}
+.cal-day-event-dots {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  min-height:5px;
+  width:100%;
+  margin-top:auto;
+  padding-bottom:1px;
+}
+.cal-day-event-dots i {
+  display:block;
+  width:5px;
+  height:5px;
+  flex:0 0 5px;
+  border-radius:50%;
+  background:var(--event-dot-color,var(--text-muted));
+  box-shadow:0 0 0 1.5px color-mix(in srgb,var(--event-dot-color,var(--text-muted)) 17%,var(--bg-card));
+}
+@media (max-width:380px) {
+  #tab-presupuesto .budget-sub-row-inner { padding-left:1.35rem; }
+}
