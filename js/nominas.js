@@ -104,6 +104,9 @@ function renderPayslipsTab() {
                 const isLatest = idx === 0;
                 const pKey = p.id || String(idx);
                 const isOpen = !!(uiPrefs.expandedPayslipIds && uiPrefs.expandedPayslipIds[pKey]);
+                const previousNet = idx + 1 < payslips.length ? (Number(payslips[idx + 1].netSalary) || 0) : null;
+                const netDelta = previousNet === null ? 0 : (Number(p.netSalary) || 0) - previousNet;
+                const netTrendHtml = previousNet === null || Math.abs(netDelta) < 0.005 ? '' : `<span class="payslip-net-trend ${netDelta > 0 ? 'is-up' : 'is-down'}" title="${netDelta > 0 ? 'Subida' : 'Bajada'} de ${formatEuro(Math.abs(netDelta))} respecto a la nómina anterior" aria-label="${netDelta > 0 ? 'Subida' : 'Bajada'} respecto a la nómina anterior">${netDelta > 0 ? '↑' : '↓'}</span>`;
                 return `
                 <div class="payslip-card flat-row ${isOpen ? 'is-expanded' : 'is-collapsed'} ${isLatest ? 'is-latest' : ''}" data-payslip-card="${esc(pKey)}">
                   <div class="payslip-card-head" data-payslip-toggle="${esc(pKey)}">
@@ -113,6 +116,7 @@ function renderPayslipsTab() {
                     </div>
                     <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
                       ${isLatest ? '<span class="payslip-latest-badge">Última</span>' : ''}
+                      ${netTrendHtml}
                       <span class="tabular payslip-net" style="font-weight:800;font-size:0.95rem;color:var(--secondary)">${formatEuro(p.netSalary)}</span>
                     </div>
                   </div>
