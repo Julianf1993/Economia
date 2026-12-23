@@ -561,6 +561,14 @@ function buildHomeCalendarPreviewHtml() {
   const tags = Array.isArray(calendarState?.tags) ? calendarState.tags : [];
   const tagsById = new Map(tags.map(tag => [tag.id, tag]));
   const today = new Date();
+  const monthPrefix = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-`;
+  const monthEntries = Object.entries(days).filter(([iso]) => iso.startsWith(monthPrefix));
+  const workedTagInfo = typeof getWorkedAndHolidayTagIds === 'function'
+    ? getWorkedAndHolidayTagIds(tags)
+    : { workedIds: new Set(), holidayIds: new Set() };
+  const workedDaysThisMonth = typeof computeHoursBucket === 'function'
+    ? computeHoursBucket(monthEntries, workedTagInfo.workedIds, workedTagInfo.holidayIds, { active: false, start: '', end: '' }).workedDays
+    : 0;
   const previewDays = Array.from({ length: 7 }, (_, offset) => {
     const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
     const iso = formatIsoDateLocal(date.getFullYear(), date.getMonth(), date.getDate());
@@ -572,7 +580,7 @@ function buildHomeCalendarPreviewHtml() {
     const title = date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
     return `<button type="button" class="home-calendar-day ${marked ? 'is-marked' : ''} ${offset === 0 ? 'is-today' : ''}" data-home-jump="CALENDARIO" ${offset === 0 ? 'aria-current="date"' : ''} style="--home-day-color:${esc(color || 'var(--primary)')}" title="${esc(title)}${dayTags.length ? ' · ' + esc(dayTags.map(tag => tag.name).join(', ')) : ''}"><span>${esc(weekday)}</span><strong class="tabular">${date.getDate()}</strong><i aria-hidden="true"></i></button>`;
   }).join('');
-  return `<div class="home-calendar-preview"><div class="home-calendar-preview-head"><strong>Próximos días</strong><button type="button" data-home-jump="CALENDARIO">Ver calendario →</button></div><div class="home-calendar-preview-days">${previewDays}</div></div>`;
+  return `<div class="home-calendar-preview"><div class="home-calendar-preview-head"><strong>Próximos días</strong><span class="home-calendar-worked-pill" title="Días con etiqueta de trabajo en el mes actual">${workedDaysThisMonth} trabajados este mes</span><button type="button" data-home-jump="CALENDARIO">Ver calendario →</button></div><div class="home-calendar-preview-days">${previewDays}</div></div>`;
 }
 function renderResumenTab() {
   const container = document.getElementById('tab-resumen');
