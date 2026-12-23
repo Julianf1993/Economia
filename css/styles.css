@@ -12814,3 +12814,69 @@ html.is-oled { --bg-page:#000; --bg-card:#050505; --bg-subtle:#090909; }
 }
 .salary-net-highlight-label { color:var(--text-muted); font-size:0.8rem; font-weight:700; }
 .salary-net-highlight-amount { color:var(--text-main); font-size:clamp(1.25rem, 4vw, 1.65rem); font-weight:900; letter-spacing:-0.025em; white-space:nowrap; }
+
+
+/* v49 · ajustes visuales localizados */
+/* Resumen: acabado consistente sin alterar dimensiones. */
+#tab-resumen .home-hero-card,
+#tab-resumen .home-kpi-card,
+#tab-resumen .home-card {
+  border-radius: var(--radius-lg);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.045);
+}
+
+/* Nóminas: neto alineado al borde derecho y cifras tabulares. */
+.payslip-card-head > div:last-child {
+  margin-left: auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* Simulador: separadores discretos y resultado principal con acento suave. */
+body .sim-current-card > .card-header:first-child,
+body .sim-offer-card > .card-header:first-child {
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  padding-bottom: 0.65rem;
+}
+
+body .sim-current-card .sim-adv-toggle,
+body .sim-offer-card .sim-adv-toggle {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--border) 78%, transparent);
+}
+
+.sim-result-hero {
+  background: var(--primary-tint) !important;
+  border: 1px solid var(--primary-border);
+  color: var(--text-main) !important;
+}
+
+.sim-result-hero .ledger-hero-kicker,
+.sim-result-hero .ledger-hero-sub {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+/* Navegación móvil: el acento queda detrás del icono, sin desplazar pestañas. */
+@media (max-width: 720px) {
+  .main-tabs .nav-active-pill {
+    opacity: 0 !important;
+  }
+  .main-tabs .tab-btn {
+    isolation: isolate;
+  }
+  .main-tabs .tab-btn.active::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 2px;
+    left: 50%;
+    width: 34px;
+    height: 29px;
+    transform: translateX(-50%);
+    border-radius: 10px;
+    background: var(--primary-tint);
+    pointer-events: none;
+  }
+}
