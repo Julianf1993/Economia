@@ -972,6 +972,7 @@ function renderCalendarTab() {
           <span class="cal-day-num tabular">${dayNum}</span>
           ${isSelected ? '<span class="cal-select-check" aria-hidden="true">✓</span>' : (dayObj?.note ? '<span class="cal-note-dot" title="Tiene nota"></span>' : '')}
           ${isToday ? '<span class="cal-today-dot" aria-hidden="true"></span>' : ''}
+          ${isWeekend ? '<span class="cal-weekend-mark" aria-label="Fin de semana" title="Fin de semana">·</span>' : ''}
         </div>
         <div class="cal-day-badges">
           ${cellIcons.length > 0 ? `<div class="cal-day-emoji-row">${cellIcons.map(t => `<span class="cal-day-icon-chip">${getCalendarTagIconSvg(t, 11, 'var(--primary)')}</span>`).join('')}</div>` : ''}
