@@ -711,6 +711,16 @@ function refreshDebtLiveTotals() {
     if (!card) return;
     const st = computeDebtStats(d);
     card.classList.toggle('is-paid', st.isPaid);
+    const headMain = card.querySelector('.debt-head-main');
+    let paidBadge = card.querySelector('.debt-card-paid-badge');
+    if (st.isPaid && headMain && !paidBadge) {
+      paidBadge = document.createElement('span');
+      paidBadge.className = 'debt-badge debt-badge-paid debt-card-paid-badge';
+      paidBadge.textContent = 'Saldada';
+      headMain.appendChild(paidBadge);
+    } else if (!st.isPaid && paidBadge) {
+      paidBadge.remove();
+    }
     const balEl = card.querySelector('.debt-balance-big');
     if (balEl) balEl.textContent = formatEuro(d.remainingAmount);
     const etaEl = card.querySelector('.debt-eta-text');
@@ -1612,6 +1622,7 @@ function renderDebtsTab() {
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
             </button>
             <span class="debt-name-text">${esc(d.name)}</span>
+            ${st.isPaid ? '<span class="debt-badge debt-badge-paid debt-card-paid-badge">Saldada</span>' : ''}
           </div>
           <div class="debt-head-summary-right">
             <div class="debt-balance-big tabular" data-debt-toggle-area="${esc(d.id)}">${formatEuro(d.remainingAmount)}</div>
