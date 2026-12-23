@@ -12460,3 +12460,23 @@ body .sim-offer-card > .card-header:first-child {
 
 .earn-editor-inline-amount { width:7.8rem; max-width:42vw; min-width:0; border:1px solid var(--primary); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; font-weight:800; font-size:.95rem; padding:.4rem; text-align:right; }
 .earn-editor-item-row:focus-within { border-color:var(--primary); }
+
+/* Density modes across the full app */
+html[data-density="compact"] .item-row,
+html[data-density="compact"] .budget-cat-trigger,
+html[data-density="compact"] .savings-goal-summary,
+html[data-density="compact"] .debt-card,
+html[data-density="compact"] .payslip-card,
+html[data-density="compact"] .ledger-card { min-height:42px; }
+html[data-density="compact"] .item-row { padding-top:.35rem;padding-bottom:.35rem; }
+html[data-density="compact"] .budget-table th,
+html[data-density="compact"] .budget-table td { padding-top:.38rem;padding-bottom:.38rem; }
+html[data-density="compact"] .savings-goal-summary { padding-top:.48rem;padding-bottom:.48rem; }
+html[data-density="compact"] .debt-card,
+html[data-density="compact"] .payslip-card,
+html[data-density="compact"] .ledger-card { padding:.65rem .75rem; }
+html[data-density="comfortable"] .budget-table th,
+html[data-density="comfortable"] .budget-table td { padding-top:.72rem;padding-bottom:.72rem; }
+html[data-density="comfortable"] .debt-card,
+html[data-density="comfortable"] .payslip-card,
+html[data-density="comfortable"] .ledger-card { padding:1rem 1.1rem; }
