@@ -13389,6 +13389,9 @@ html.is-oled .home-goal-mini-ring::before { background:var(--bg-card); }
 .home-goal-mini-ring > span { font-size:.62rem; }
 .home-goal-ring-saved { max-width:100%; overflow:hidden; color:var(--text-muted); font-size:.6rem; font-weight:700; text-overflow:ellipsis; white-space:nowrap; }
 .budget-total-label { display:inline-block; margin-right:.42rem; white-space:nowrap; }
+.budget-total-status { display:inline-flex; align-items:center; gap:.28rem; max-width:100%; margin:.1rem 0; padding:.24rem .58rem; border:1px solid color-mix(in srgb,var(--border) 72%,transparent); border-radius:999px; background:var(--bg-subtle); font-size:.72rem; line-height:1.25; white-space:nowrap; }
+.budget-total-status.is-ok { color:var(--secondary); border-color:color-mix(in srgb,var(--secondary) 26%,var(--border)); background:color-mix(in srgb,var(--secondary) 10%,var(--bg-card)); }
+.budget-total-status.is-over { color:var(--rose); border-color:color-mix(in srgb,var(--rose) 25%,var(--border)); background:color-mix(in srgb,var(--rose) 9%,var(--bg-card)); }
 #budget-month-status { display:inline-flex; vertical-align:middle; margin:.1rem 0; }
 .cal-type-legend-chip.cal-tag-legend-chip { border-color:color-mix(in srgb,var(--tag-color) 38%,var(--border)); background:color-mix(in srgb,var(--tag-color) 9%,var(--bg-card)); color:var(--text-main); }
 .cal-type-legend-chip.cal-tag-legend-chip.active { border-color:var(--tag-color); background:color-mix(in srgb,var(--tag-color) 19%,var(--bg-card)); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tag-color) 22%,transparent); }
