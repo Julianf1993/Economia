@@ -693,6 +693,8 @@ function renderSavingsTab() {
         const st = computeSavingsGoalStats(g);
         const catMeta = SAVINGS_CATEGORY_META[g.category] || SAVINGS_CATEGORY_META.otro;
         const prioLabels = { high: 'Alta', medium: 'Media', low: 'Baja' };
+        const summaryAmountLabel = st.hasTarget ? 'Falta' : 'Ahorrado';
+        const summaryAmountValue = st.hasTarget ? st.remaining : g.currentAmount;
         const canQuickStep = g.monthlyContribution > 0 && !st.isCompleted;
         const stepAmount = canQuickStep
           ? (st.hasTarget ? round2(Math.min(g.monthlyContribution, st.remaining)) : g.monthlyContribution)
@@ -710,7 +712,8 @@ function renderSavingsTab() {
               </div>
               <div class="savings-goal-summary-right">
                 <div class="savings-goal-amounts-compact">
-                  <div class="savings-goal-cur-compact tabular">${formatEuro(g.currentAmount)}</div>
+                  <span class="savings-goal-remaining-label">${summaryAmountLabel}</span>
+                  <div class="savings-goal-cur-compact tabular">${formatEuro(summaryAmountValue)}</div>
                 </div>
                 <span class="savings-collapse-btn" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
@@ -900,10 +903,10 @@ function renderSavingsTab() {
 
   container.querySelectorAll('.savings-goal-item[data-sav-id]').forEach(card => {
     const goal = savingsGoals.find(g => g.id === card.dataset.savId);
-    const summary = card.querySelector('.savings-goal-summary');
-    if (goal && goal.coverImage && summary) {
-      summary.classList.add('has-cover-image');
-      summary.style.setProperty('--goal-cover-image', 'url("' + goal.coverImage + '")');
+    const icon = card.querySelector('.savings-card-icon');
+    if (goal && goal.coverImage && icon) {
+      icon.classList.add('has-cover-image');
+      icon.style.setProperty('--goal-cover-image', 'url("' + goal.coverImage + '")');
     }
   });
 
