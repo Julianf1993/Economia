@@ -1039,7 +1039,6 @@ function renderCalendarTab() {
                 <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
               </button>
               <div class="overflow-menu-popover" data-overflow-menu="cal-actions" role="menu">
-                ${!isCurrentMonthYear ? `<button class="overflow-menu-item" type="button" id="btn-cal-today" role="menuitem">Ir a hoy</button>` : ''}
                 <button class="overflow-menu-item" type="button" id="btn-cal-toggle-multi" role="menuitem">${isMultiMode ? 'Salir de selección múltiple' : 'Seleccionar varios días'}</button>
                 <button class="overflow-menu-item" type="button" id="btn-cal-manage-tags" role="menuitem">Gestionar etiquetas</button>
                 <button class="overflow-menu-item is-danger" type="button" id="btn-cal-clear-all" role="menuitem" ${stats.totalEntriesAll === 0 ? 'disabled' : ''}>Borrar todo el calendario</button>
