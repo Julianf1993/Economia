@@ -5,6 +5,8 @@ function renderPayslipsTab() {
   const container = document.getElementById('tab-nominas');
   const rec = calculateIrpfRecommendation(payslips, uiPrefs.payersMode, uiPrefs.annualPeriodsOverride, taxRules);
   const avgSummary = computePayslipAveragesSummary(payslips, payslipBreakdowns);
+  const highestNetPayslipIndex = payslips.reduce((bestIdx, item, idx, list) =>
+    (Number(item.netSalary) || 0) > (Number(list[bestIdx]?.netSalary) || 0) ? idx : bestIdx, 0);
   const isAnalyzing = payslipAnalysisState.status === 'analyzing';
   const isAuditing = aiAuditState.status === 'loading';
 
@@ -102,6 +104,7 @@ function renderPayslipsTab() {
               ` : payslips.map((p, idx) => {
                 const hasBreakdown = Boolean(payslipBreakdowns[p.id]);
                 const isLatest = idx === 0;
+                const isHighestNet = idx === highestNetPayslipIndex;
                 const pKey = p.id || String(idx);
                 const isOpen = !!(uiPrefs.expandedPayslipIds && uiPrefs.expandedPayslipIds[pKey]);
                 const previousNet = idx + 1 < payslips.length ? (Number(payslips[idx + 1].netSalary) || 0) : null;
@@ -116,6 +119,7 @@ function renderPayslipsTab() {
                     </div>
                     <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
                       ${isLatest ? '<span class="payslip-latest-badge">Última</span>' : ''}
+                      ${isHighestNet ? '<span class="payslip-highest-badge">Más alta</span>' : ''}
                       ${netTrendHtml}
                       <span class="tabular payslip-net" style="font-weight:800;font-size:0.95rem;color:var(--secondary)">${formatEuro(p.netSalary)}</span>
                     </div>
