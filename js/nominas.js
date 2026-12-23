@@ -108,10 +108,10 @@ function renderPayslipsTab() {
                   <div class="payslip-card-head" data-payslip-toggle="${esc(pKey)}">
                     <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
                       <svg class="payslip-chevron" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
-                      <strong style="font-size:0.93rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.periodLabel)}</strong>
+                      <strong style="font-size:0.93rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.periodLabel)}</strong>
                     </div>
                     <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
-                      <span class="tabular" style="font-weight:800;font-size:0.95rem;color:var(--secondary)">${formatEuro(p.netSalary)}</span>
+                      <span class="tabular payslip-net" style="font-weight:800;font-size:0.95rem;color:var(--secondary)">${formatEuro(p.netSalary)}</span>
                     </div>
                   </div>
                   <div class="payslip-card-body">
