@@ -12293,3 +12293,101 @@ body .sim-offer-card > .card-header:first-child {
   top: auto !important;
   z-index: auto !important;
 }
+
+
+/* Salary profile selector: keep month chips on their own horizontal rail. */
+.salary-profiles-top {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  flex-wrap: nowrap !important;
+  gap: 0.65rem !important;
+  min-width: 0;
+  width: 100%;
+}
+
+.salary-profiles-chips {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  flex-flow: row nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 1px 6px;
+  scrollbar-width: thin;
+}
+
+.salary-profiles-chips .salary-profile-chip {
+  flex: 0 0 auto !important;
+  width: max-content;
+  max-width: none !important;
+  min-width: max-content;
+  white-space: nowrap !important;
+  overflow: visible !important;
+}
+
+.salary-profiles-chips .salary-profile-chip > span {
+  flex: 0 0 auto;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+
+.salary-profiles-chips .salary-profile-chip .subtle-meta-text {
+  display: inline-block;
+  max-width: none !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+
+.salary-profiles-actions {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  flex-flow: row wrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 0.4rem !important;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.salary-profiles-actions > * {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.salary-profiles-actions .salary-profile-new-btn,
+.salary-profiles-actions .salary-profile-act-btn,
+.salary-profiles-actions .salary-profile-menu-btn {
+  flex-shrink: 0;
+}
+
+.salary-profiles-actions .overflow-menu-wrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 380px) {
+  .salary-profiles-card {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  .salary-profiles-actions {
+    column-gap: 0.35rem !important;
+    row-gap: 0.4rem !important;
+  }
+
+  .salary-profiles-actions .salary-profile-act-btn {
+    white-space: nowrap;
+  }
+}
