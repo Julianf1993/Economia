@@ -737,7 +737,7 @@ function renderSavingsTab() {
         const catMeta = SAVINGS_CATEGORY_META[g.category] || SAVINGS_CATEGORY_META.otro;
         const prioLabels = { high: 'Alta', medium: 'Media', low: 'Baja' };
         const isClosestGoal = Boolean(closestSavingsGoalRaw && raw === closestSavingsGoalRaw);
-        const isTrophyGoal = completedSavingsGoalRaw ? raw === completedSavingsGoalRaw : isClosestGoal;
+        const isTrophyGoal = st.isCompleted || (completedSavingsGoalRaw ? raw === completedSavingsGoalRaw : isClosestGoal);
         const summaryAmountLabel = isClosestGoal ? 'Te faltan' : (st.hasTarget ? 'Falta' : 'Ahorrado');
         const summaryAmountValue = st.hasTarget ? st.remaining : g.currentAmount;
         const canQuickStep = g.monthlyContribution > 0 && !st.isCompleted;
@@ -761,7 +761,7 @@ function renderSavingsTab() {
               <div class="savings-goal-summary-left">
                 <div class="savings-card-icon" aria-hidden="true">${renderCategoryIconSvg(catMeta.label, 20)}</div>
                 <div class="savings-goal-summary-text">
-                  <div class="savings-card-name" title="${esc(g.name)}">${esc(g.name)}${isTrophyGoal ? ' <span class="savings-goal-trophy" aria-label="Meta destacada">🏆</span>' : ''}</div>
+                  <div class="savings-card-name" title="${esc(g.name)}">${esc(g.name)}${isTrophyGoal ? ' <span class="savings-goal-trophy" aria-label="Meta completada">🏅</span>' : ''}</div>
                   ${isClosestGoal && !st.isCompleted && (st.etaDateLabel || g.targetDate) ? `<span class="savings-closest-eta">Fecha estimada · ${esc(st.etaDateLabel || formatYearMonthLabel(g.targetDate))}</span>` : ''}
                 </div>
               </div>
