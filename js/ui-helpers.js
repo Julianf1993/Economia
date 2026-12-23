@@ -46,6 +46,8 @@ function resolveThemePaletteSnapshot() {
   const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   const isDark = customization.themeMode === 'DARK' || (customization.themeMode === 'SYSTEM' && prefersDark);
   const pal = PALETTES[customization.palette] || PALETTES.INDIGO_EMERALD;
+  const fullTheme = FULL_THEMES[customization.fullTheme] || null;
+  const fullThemeColors = fullTheme ? fullTheme[isDark ? 'dark' : 'light'] : null;
 
   const customBtnHex = parseHexColor(customization.customButtonColorHex);
   const customPosHex = parseHexColor(customization.customPositiveColorHex);
@@ -58,16 +60,16 @@ function resolveThemePaletteSnapshot() {
 
   const primary = customBtnHex || (isDark ? pal.dark.primary : pal.light.primary);
   // Semantic green ONLY for positive values (unless user explicitly overrides it)
-  const secondary = customPosHex || (isDark ? '#34D399' : '#059669');
+  const secondary = customPosHex || fullThemeColors?.secondary || (isDark ? '#34D399' : '#059669');
   const secondaryVibrant = customPosHex || '#34D399';
   // Semantic red ONLY for real alerts/errors (unless user explicitly overrides it)
   const rose = customNegHex || (isDark ? '#F87171' : '#DC2626');
   const roseVibrant = customNegHex || '#F87171';
   // Harmonize non-semantic accent token to the single active accent (unless user explicitly overrides it)
   const violet = customAccHex || primary;
-  const textMain = customTextHex || (isDark ? '#F8FAFC' : '#0F172A');
-  const cardBg = customCardHex || (isDark ? '#111827' : '#FFFFFF');
-  const pageBg = customPageHex || (isDark ? '#0B1120' : '#F4F6F9');
+  const textMain = customTextHex || fullThemeColors?.textMain || (isDark ? '#F8FAFC' : '#0F172A');
+  const cardBg = customCardHex || fullThemeColors?.cardBg || (isDark ? '#111827' : '#FFFFFF');
+  const pageBg = customPageHex || fullThemeColors?.pageBg || (isDark ? '#0B1120' : '#F4F6F9');
 
   return {
     isDark, pal,
@@ -166,11 +168,11 @@ function applyCustomizationStyles() {
   root.setProperty('--ledger-num-color', (customNumHex && isColorLight(customNumHex)) ? customNumHex : 'inherit');
 
   // Cohesive monochromatic + neutral slate chart ramp derived from single accent (no rainbow clashes)
-  root.setProperty('--chart-c2', isDark ? `color-mix(in srgb, ${primary} 68%, #94a3b8)` : `color-mix(in srgb, ${primary} 68%, #cbd5e1)`);
-  root.setProperty('--chart-c3', isDark ? '#94A3B8' : '#475569');
-  root.setProperty('--chart-c4', isDark ? '#64748B' : '#64748B');
-  root.setProperty('--chart-c5', isDark ? '#475569' : '#94A3B8');
-  root.setProperty('--chart-c6', isDark ? '#334155' : '#CBD5E1');
+  root.setProperty('--chart-c2', fullThemeColors?.chart?.[0] || (isDark ? `color-mix(in srgb, ${primary} 68%, #94a3b8)` : `color-mix(in srgb, ${primary} 68%, #cbd5e1)`));
+  root.setProperty('--chart-c3', fullThemeColors?.chart?.[1] || (isDark ? '#94A3B8' : '#475569'));
+  root.setProperty('--chart-c4', fullThemeColors?.chart?.[2] || '#64748B');
+  root.setProperty('--chart-c5', fullThemeColors?.chart?.[3] || (isDark ? '#475569' : '#94A3B8'));
+  root.setProperty('--chart-c6', fullThemeColors?.chart?.[3] || (isDark ? '#334155' : '#CBD5E1'));
 
   root.setProperty('--radius-sm', '10px');
   root.setProperty('--radius-md', '12px');
