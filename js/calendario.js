@@ -882,7 +882,7 @@ function renderCalendarTab() {
     // The previous label-only check silently missed custom labels, leaving every cell
     // to the single-accent heatmap rule.
     const normalizeTypeText = value => String(value || '')
-      .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase();
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const dayTypeMatchers = {
       'type-night': /nocturn|noche|turno.?noche|night/,
       'type-holiday': /festiv|feriado|fiesta|holiday/,
