@@ -98,9 +98,18 @@ function renderBudgetTab() {
               ${visibleMonthIndices.map(mIdx => {
                 const mName = financeState.months[mIdx];
                 const activeCls = mIdx === focusIdx && !isFocusMode ? 'is-active-month' : '';
+                const monthTotal = round2(Number(bm.monthTotals[mIdx] ?? 0));
+                const monthNet = round2(Math.max(0, Number(sm.activeSyncedIncome) || 0));
+                const monthFree = round2(monthNet - monthTotal);
+                const monthMeta = monthNet > 0.005
+                  ? `Total ${formatEuro(monthTotal)} · ${monthFree >= 0 ? 'Libre' : 'Exceso'} ${formatSignedEuro(monthFree)}`
+                  : `Total ${formatEuro(monthTotal)}`;
                 return `
                 <th class="month-header-cell ${activeCls}">
-                  <button type="button" class="month-header-btn" data-month-rename="${mIdx}" title="Toca para renombrar el mes">${esc(mName)}</button>
+                  <div class="budget-month-head-wrap">
+                    <button type="button" class="month-header-btn" data-month-rename="${mIdx}" title="Toca para renombrar el mes">${esc(mName)}</button>
+                    <span class="budget-month-header-meta tabular">${monthMeta}</span>
+                  </div>
                 </th>
               `;
               }).join('')}
