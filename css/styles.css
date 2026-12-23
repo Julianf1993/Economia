@@ -13457,3 +13457,29 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .savings-plan-row { align-items:center; flex-wrap:wrap; gap:.35rem .5rem; }
 .savings-eta-pill { display:inline-flex; align-items:center; width:max-content; max-width:100%; padding:.16rem .42rem; border:1px solid color-mix(in srgb,var(--primary) 26%,var(--border)); border-radius:999px; background:color-mix(in srgb,var(--primary) 8%,var(--bg-card)); color:var(--primary); font-size:.62rem; font-weight:800; line-height:1.2; }
 @media (max-width:380px) { .budget-month-header-meta { font-size:.5rem; } .home-calendar-preview { padding:.48rem; } .home-calendar-preview-days { gap:.2rem; } }
+
+
+/* v74 · ajustes visuales confirmados y nueva tanda */
+#tab-calendario .cal-day-cell.is-weekend:not(.is-marked) {
+  background:color-mix(in srgb,var(--text-muted) 22%,var(--bg-card)) !important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text-muted) 13%,transparent);
+}
+.cal-today-visible { min-height:32px !important; padding:.28rem .7rem !important; font-size:.72rem !important; font-weight:800 !important; }
+.home-calendar-preview { display:block !important; flex:0 0 auto; width:100%; box-sizing:border-box; }
+.home-section-icon { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; flex:0 0 28px; margin-right:.42rem; border-radius:9px; background:var(--primary-tint); color:var(--primary); vertical-align:middle; }
+.home-section-icon .ico { width:15px; height:15px; }
+.home-card-title { display:flex; align-items:center; gap:.1rem; }
+.budget-month-chip { display:flex !important; flex-direction:column !important; align-items:flex-start !important; justify-content:center !important; gap:.12rem !important; min-height:48px !important; padding:.35rem .62rem !important; }
+.budget-month-chip-name { font-size:.76rem; font-weight:800; line-height:1.1; }
+.budget-month-chip-meta { display:block !important; color:var(--text-muted); font-size:.53rem; font-weight:750; line-height:1.1; white-space:nowrap; }
+.budget-month-chip.active .budget-month-chip-meta { color:var(--primary); }
+.salary-profiles-chips .salary-profile-chip { min-height:54px !important; align-items:center !important; padding:.3rem .72rem !important; }
+.salary-profiles-chips .salary-profile-chip .salary-profile-chip-copy { display:flex !important; flex:0 0 auto !important; flex-direction:column !important; align-items:flex-start !important; justify-content:center !important; gap:.12rem !important; min-width:0; }
+.salary-profiles-chips .salary-profile-chip .salary-profile-net { display:block !important; visibility:visible !important; opacity:1 !important; color:var(--text-muted) !important; font-size:.62rem !important; font-weight:800 !important; line-height:1.1 !important; }
+.salary-profiles-chips .salary-profile-chip.active .salary-profile-net { color:var(--primary) !important; }
+.debt-mini-ring { --debt-pct:0%; display:inline-flex; align-items:center; justify-content:center; flex:0 0 34px; width:34px; height:34px; border-radius:50%; background:conic-gradient(var(--primary) var(--debt-pct),color-mix(in srgb,var(--border) 78%,var(--bg-subtle)) 0); position:relative; }
+.debt-mini-ring::before { content:""; position:absolute; inset:4px; border-radius:50%; background:var(--bg-card); }
+.debt-mini-ring > span { position:relative; z-index:1; color:var(--text-main); font-size:.48rem; font-weight:900; font-variant-numeric:tabular-nums; }
+.debt-head-summary-right { gap:.28rem; }
+#tab-presupuesto .budget-table tbody tr[data-cat-row] > td:not(.sticky-col-cell) { background-image:linear-gradient(90deg,color-mix(in srgb,var(--primary) 7%,transparent) var(--row-share,0%),transparent var(--row-share,0%)); }
+#tab-presupuesto .budget-table tbody tr[data-cat-row].is-top-category > td:not(.sticky-col-cell) { background-image:linear-gradient(90deg,color-mix(in srgb,var(--primary) 11%,transparent) var(--row-share,0%),transparent var(--row-share,0%)); }
