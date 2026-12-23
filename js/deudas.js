@@ -672,6 +672,8 @@ function refreshDebtLiveTotals() {
     if (etaEl) etaEl.textContent = st.payoffLabel;
     const fillEl = card.querySelector('.debt-progress-wrap .debt-progress-fill');
     if (fillEl) fillEl.style.width = `${st.pct}%`;
+    const miniFillEl = card.querySelector('.debt-card-progress-mini > span');
+    if (miniFillEl) miniFillEl.style.width = `${st.pct}%`;
     const pctInlineEl = card.querySelector('.debt-progress-wrap .debt-progress-pct-inline');
     if (pctInlineEl) pctInlineEl.textContent = `${formatPercent(st.pct)}% pagado`;
     const metaPctEl = card.querySelector('.debt-meta-pct');
