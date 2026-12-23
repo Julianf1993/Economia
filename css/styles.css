@@ -12778,3 +12778,39 @@ html.is-oled { --bg-page:#000; --bg-card:#050505; --bg-subtle:#090909; }
   background: color-mix(in srgb, var(--primary) 7%, var(--bg-card)) !important;
   color: var(--text-main) !important;
 }
+
+
+/* v46: monthly total uses the active theme text color, including nested ledger labels. */
+#tab-presupuesto .budget-table tfoot .budget-month-total-row > td,
+#tab-presupuesto .budget-table tfoot .budget-month-total-row > td * {
+  color: var(--text-main) !important;
+  font-weight: 800 !important;
+}
+
+/* Savings goal progress: accent gradient with its percentage aligned at the end. */
+.savings-progress-wrap { display:flex; align-items:center; gap:0.65rem; width:100%; min-width:0; }
+.savings-progress-wrap .savings-progress-bar { flex:1 1 auto; min-width:0; height:9px !important; }
+.savings-progress-wrap .savings-progress-fill {
+  background:linear-gradient(90deg, color-mix(in srgb, var(--primary) 72%, #9b91ff), var(--primary), color-mix(in srgb, var(--primary) 78%, #2635a8)) !important;
+}
+.savings-progress-pct { flex:0 0 auto; min-width:3.2em; color:var(--text-main); font-size:0.76rem; font-weight:800; text-align:right; font-variant-numeric:tabular-nums; }
+.savings-goal-item.is-completed .savings-progress-fill {
+  background:linear-gradient(90deg, color-mix(in srgb, var(--secondary) 65%, #a7f3d0), var(--secondary)) !important;
+}
+
+/* Debt timeline: the current-day marker has a distinct accent ring. */
+.debt-tl-node.is-today .debt-tl-dot {
+  background:var(--primary) !important; border:3px solid var(--bg-card) !important;
+  box-shadow:0 0 0 3px var(--primary), 0 0 0 6px color-mix(in srgb, var(--primary) 22%, transparent) !important;
+}
+.debt-tl-node.is-today .debt-tl-date, .debt-tl-node.is-today .debt-tl-name { color:var(--primary); font-weight:800; }
+
+/* Salary net amount is presented once, in a soft theme-aware card at the top. */
+.salary-net-highlight {
+  display:flex; align-items:center; justify-content:space-between; gap:1rem; width:100%;
+  margin:0 0 1rem; padding:0.9rem 1.1rem;
+  border:1px solid color-mix(in srgb, var(--primary) 24%, var(--border));
+  border-radius:var(--radius-lg); background:color-mix(in srgb, var(--primary) 7%, var(--bg-card)); color:var(--text-main);
+}
+.salary-net-highlight-label { color:var(--text-muted); font-size:0.8rem; font-weight:700; }
+.salary-net-highlight-amount { color:var(--text-main); font-size:clamp(1.25rem, 4vw, 1.65rem); font-weight:900; letter-spacing:-0.025em; white-space:nowrap; }
