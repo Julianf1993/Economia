@@ -12534,3 +12534,25 @@ html.is-oled { --bg-page:#000; --bg-card:#050505; --bg-subtle:#090909; }
   *, *::before, *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
   button:active, [role="button"]:active { transform:none !important; }
 }
+
+
+/* Regression fix: Budget title stays pinned above its long table with an opaque page surface. */
+#tab-presupuesto .card.primary-surface > .card-header:first-child {
+  position: sticky !important;
+  top: var(--sticky-top, 66px) !important;
+  z-index: 38 !important;
+  background: var(--bg-page) !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Semantic calendar colors must win over the later !important heatmap/accent rules. */
+.cal-day-cell.is-marked[class*="type-"] {
+  background: var(--day-type-background) !important;
+  border-color: color-mix(in srgb, var(--day-color) 58%, var(--border)) !important;
+}
+.cal-day-cell.is-marked[class*="type-"]::after {
+  background: var(--day-type-bar) !important;
+  opacity: 1 !important;
+}
