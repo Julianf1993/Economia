@@ -6,7 +6,7 @@ function renderPayslipsTab() {
   const rec = calculateIrpfRecommendation(payslips, uiPrefs.payersMode, uiPrefs.annualPeriodsOverride, taxRules);
   const avgSummary = computePayslipAveragesSummary(payslips, payslipBreakdowns);
   const highestNetPayslipIndex = payslips.reduce((bestIdx, item, idx, list) =>
-    (Number(item.netSalary) || 0) > (Number(list[bestIdx]?.netSalary) || 0) ? idx : bestIdx, 0);
+    (Number(item.grossSalary) || Number(item.netSalary) || 0) > (Number(list[bestIdx]?.grossSalary) || Number(list[bestIdx]?.netSalary) || 0) ? idx : bestIdx, 0);
   const isAnalyzing = payslipAnalysisState.status === 'analyzing';
   const isAuditing = aiAuditState.status === 'loading';
 
