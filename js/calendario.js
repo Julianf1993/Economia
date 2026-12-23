@@ -895,6 +895,7 @@ function renderCalendarTab() {
     const isDimmedByRange = Boolean(!isMultiMode && stats.tagRange.active && !inActiveRange);
     const isDimmed = isDimmedByTag || isDimmedByRange;
     const cellIcons = dayTags.slice(0, 3);
+    const dayEventDots = dayTags.filter(tag => ['type-payday', 'type-due'].includes(getCalendarSemanticType(tag)));
     const dayTypeClasses = [];
     const dayTypeColorMap = {
       'type-night': '#8b5cf6',
@@ -951,6 +952,11 @@ function renderCalendarTab() {
         <div class="cal-day-badges">
           ${cellIcons.length > 0 ? `<div class="cal-day-emoji-row">${cellIcons.map(t => `<span class="cal-day-icon-chip">${getCalendarTagIconSvg(t, 11, 'var(--primary)')}</span>`).join('')}</div>` : ''}
         </div>
+        ${dayEventDots.length ? `<span class="cal-day-event-dots" aria-hidden="true">${dayEventDots.map(tag => {
+          const type = getCalendarSemanticType(tag);
+          const fallback = type === 'type-payday' ? '#10b981' : '#f59e0b';
+          return `<i style="--event-dot-color:${esc(normalizeHex6(tag.color, fallback))}" title="${esc(tag.name)}"></i>`;
+        }).join('')}</span>` : ''}
       </button>
     `);
   }
