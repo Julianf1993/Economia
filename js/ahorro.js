@@ -507,7 +507,7 @@ function openSavingsGoalModal({ goalId = null, template = null } = {}) {
           <div class="pill-row savings-category-pills">
             ${VALID_SAVINGS_CATEGORIES.map(catKey => {
               const meta = SAVINGS_CATEGORY_META[catKey];
-              return `<button class="choice-pill ${selCat === catKey ? 'selected' : ''}" type="button" data-sav-cat="${catKey}">${meta.icon} ${esc(meta.label)}</button>`;
+              return `<button class="choice-pill ${selCat === catKey ? 'selected' : ''}" type="button" data-sav-cat="${catKey}">${renderCategoryIconSvg(meta.label, 16)} ${esc(meta.label)}</button>`;
             }).join('')}
           </div>
         </div>
@@ -675,7 +675,7 @@ function renderSavingsTab() {
           <article class="savings-goal-item flat-row ${isExpanded ? 'is-expanded' : 'is-collapsed'} ${st.isCompleted ? 'is-completed' : ''}" data-sav-id="${esc(g.id)}">
             <button class="savings-goal-summary" type="button" data-sav-toggle="${esc(g.id)}" aria-expanded="${isExpanded ? 'true' : 'false'}">
               <div class="savings-goal-summary-left">
-                <div class="savings-card-icon" aria-hidden="true">${esc(g.icon)}</div>
+                <div class="savings-card-icon" aria-hidden="true">${renderCategoryIconSvg(catMeta.label, 20)}</div>
                 <div class="savings-goal-summary-text">
                   <div class="savings-card-name" title="${esc(g.name)}">${esc(g.name)}</div>
                 </div>
