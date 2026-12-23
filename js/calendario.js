@@ -860,6 +860,15 @@ function renderCalendarTab() {
     calendarUiState.hoursRangeEnd
   );
   const isMultiMode = calendarUiState.brushMode === 'MULTI';
+  const monthUsedTagIds = new Set();
+  Object.entries(calendarState.days || {}).forEach(([iso, day]) => {
+    if (!iso.startsWith(stats.monthPrefix) || !Array.isArray(day?.tagIds)) return;
+    day.tagIds.forEach(id => { if (tagsMap.has(id)) monthUsedTagIds.add(id); });
+  });
+  if (calendarUiState.filterTagId && !monthUsedTagIds.has(calendarUiState.filterTagId)) {
+    calendarUiState.filterTagId = null;
+  }
+  const monthUsedTags = tags.filter(tag => monthUsedTagIds.has(tag.id));
 
   const cellsHtml = [];
   for (let i = 0; i < startOffset; i++) {
@@ -881,9 +890,8 @@ function renderCalendarTab() {
     const isSelected = isMultiMode && selectedSet.has(iso);
     const inActiveRange = stats.tagRange.active && isIsoInRange(iso, stats.tagRange);
     const isDimmedByTag = Boolean(calendarUiState.filterTagId && (!dayObj || !dayObj.tagIds?.includes(calendarUiState.filterTagId)));
-    const isDimmedByType = Boolean(calendarUiState.highlightType && !dayTags.some(tag => getCalendarSemanticType(tag) === calendarUiState.highlightType));
     const isDimmedByRange = Boolean(!isMultiMode && stats.tagRange.active && !inActiveRange);
-    const isDimmed = isDimmedByTag || isDimmedByType || isDimmedByRange;
+    const isDimmed = isDimmedByTag || isDimmedByRange;
     const cellIcons = dayTags.slice(0, 3);
     const dayTypeClasses = [];
     const dayTypeColorMap = {
@@ -1078,14 +1086,11 @@ function renderCalendarTab() {
           ${cellsHtml.join('')}
         </div>
         ${inspectedDayPanelHtml}
-        <div class="cal-type-legend" aria-label="Resaltar tipos de día">
-          ${[
-            ['type-night', 'Nocturnidad'],
-            ['type-holiday', 'Festivo'],
-            ['type-payday', 'Cobro'],
-            ['type-due', 'Vencimiento']
-          ].map(([type, label]) => `<button type="button" class="cal-type-legend-chip ${calendarUiState.highlightType === type ? 'active' : ''}" data-cal-highlight-type="${type}" aria-pressed="${calendarUiState.highlightType === type ? 'true' : 'false'}"><i class="${type}"></i>${label}</button>`).join('')}
-        </div>
+        ${monthUsedTags.length ? `
+          <div class="cal-type-legend" aria-label="Etiquetas utilizadas en este mes">
+            ${monthUsedTags.map(tag => `<button type="button" class="cal-type-legend-chip cal-tag-legend-chip ${calendarUiState.filterTagId === tag.id ? 'active' : ''}" data-cal-filter-tag="${esc(tag.id)}" aria-pressed="${calendarUiState.filterTagId === tag.id ? 'true' : 'false'}" style="--tag-color:${esc(tag.color || '#64748B')}" title="Resaltar días: ${esc(tag.name)}">${getCalendarTagIconSvg(tag, 13, tag.color || '#64748B')}<span>${esc(tag.name)}</span></button>`).join('')}
+          </div>
+        ` : ''}
 
         ${isMultiMode ? `
           <div class="cal-multi-bar" role="region" aria-label="Selección múltiple de días">
@@ -1675,15 +1680,7 @@ function renderCalendarTab() {
       renderCalendarTab();
     };
   });
-  container.querySelectorAll('[data-cal-highlight-type]').forEach(btn => {
-    btn.onclick = () => {
-      const type = btn.dataset.calHighlightType;
-      calendarUiState.highlightType = calendarUiState.highlightType === type ? null : type;
-      renderCalendarTab();
-    };
-  });
-
-  container.querySelectorAll('[data-cal-edit-row]').forEach(btn => {
+    container.querySelectorAll('[data-cal-edit-row]').forEach(btn => {
     btn.onclick = () => openCalendarDayModal(btn.dataset.calEditRow);
   });
 
