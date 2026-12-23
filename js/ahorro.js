@@ -682,7 +682,13 @@ function renderSavingsTab() {
     if (activeFilter === 'COMPLETED') return st.isCompleted;
     return true;
   });
-  const sortedGoals = sortSavingsGoalsList(filteredGoals, sortMode);
+  const sortedGoals = [...filteredGoals].sort((a, b) => {
+    const sa = computeSavingsGoalStats(a);
+    const sb = computeSavingsGoalStats(b);
+    if (sa.isCompleted !== sb.isCompleted) return sa.isCompleted ? 1 : -1;
+    if (Math.abs(sb.pct - sa.pct) > 0.01) return sb.pct - sa.pct;
+    return sa.remaining - sb.remaining;
+  });
   const completedSavingsGoalRaw = sortedGoals.find(raw => computeSavingsGoalStats(raw).isCompleted) || null;
   const closestSavingsGoalRaw = filteredGoals
     .map(raw => ({ raw, stats: computeSavingsGoalStats(raw) }))
