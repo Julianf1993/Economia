@@ -602,7 +602,8 @@ function buildSalaryPayslipMiniChartHtml() {
   const now = new Date();
   const monthLabel = `${MONTH_SUGGESTIONS[now.getMonth()] || ''} ${now.getFullYear()}`.trim().toLocaleLowerCase('es');
   const bars = entries.map(item => {
-    const value = Math.max(0, Number(item.netSalary) || 0);
+    const value = displayAmount(item);
+    const isHighest = item === highestItem;
     const period = String(item.periodLabel || 'Nómina').trim();
     const parts = period.split(/\\s+/);
     const shortLabel = `${(parts[0] || 'Mes').slice(0, 3)}${parts[1] ? ` '${parts[1].slice(-2)}` : ''}`;
