@@ -1559,7 +1559,7 @@ function renderDebtsTab() {
           <div class="debt-head-main" data-debt-toggle-head="${esc(d.id)}">
             <span class="debt-card-icon" aria-hidden="true">${renderCategoryIconSvg(d.name, 18)}</span>
             <button class="debt-collapse-btn" type="button" data-debt-toggle="${esc(d.id)}" aria-expanded="${isExpanded ? 'true' : 'false'}" aria-label="${isExpanded ? 'Contraer deuda' : 'Desplegar deuda'}" title="${isExpanded ? 'Contraer' : 'Desplegar'}">
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l-4.58 4.59L18 10l-6-6-6 6 1.41 1.41z"/></svg>
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
             </button>
             <span class="debt-name-text">${esc(d.name)}</span>
           </div>
