@@ -92,6 +92,7 @@ function renderBudgetTab() {
       <div class="budget-month-variation-row" aria-label="Variación del total respecto al mes anterior">
         <span class="budget-total-label">TOTAL DEL MES</span>
         ${budgetMonthVariationHtml}
+        <span class="budget-daily-equivalent">≈ ${formatEuro(round2(Number(bm.monthTotals[focusIdx] ?? 0) / 30))}/día</span>
       </div>
       ${buildBudgetCategoryProportionHtml(focusIdx, budgetCategoryColors)}
 
@@ -1310,18 +1311,22 @@ function bindBudgetEvents() {
     });
   }
 
-  // Capture the category button tap before row gesture handlers can consume it.
-  container.querySelectorAll('.budget-cat-trigger').forEach(trigger => {
-    if (trigger.dataset.editorTapBound === 'true') return;
-    trigger.dataset.editorTapBound = 'true';
-    trigger.addEventListener('click', event => {
-      event.preventDefault();
-      event.stopImmediatePropagation();
+  // Root capture runs before bindCardGestureSuite's row-level click guard.
+  // This prevents a long-press suppression from swallowing an ordinary category tap.
+  if (!container.dataset.categoryEditorRootBound) {
+    container.dataset.categoryEditorRootBound = 'true';
+    container.addEventListener('click', event => {
+      const trigger = event.target?.closest?.('.budget-cat-trigger');
+      if (!trigger || !container.contains(trigger)) return;
       const rawIndex = trigger.dataset.catOpen !== undefined ? trigger.dataset.catOpen : trigger.dataset.catToggle;
       const cIdx = Number(rawIndex);
-      if (Number.isInteger(cIdx)) openBudgetCategoryModal(cIdx);
+      if (!Number.isInteger(cIdx) || !financeState.categories[cIdx]) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      openBudgetCategoryModal(cIdx);
     }, true);
-  });
+  }
 
   document.querySelectorAll('[data-cell-c]').forEach(inp => {
     inp.oninput = e => {
