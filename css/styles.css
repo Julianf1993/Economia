@@ -13730,3 +13730,17 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .payslip-best-label { color:var(--primary); font-size:.48rem; font-weight:900; letter-spacing:.04em; line-height:1; }
 #tab-nominas .payslip-card.is-highest { border-left:3px solid var(--primary); background:color-mix(in srgb,var(--primary) 4%,var(--bg-card)); }
 #tab-nominas .payslip-card.is-highest .payslip-card-head { background:transparent; }
+
+
+/* v82 · controles de categoría y destacados */
+.bcat-appearance-fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(100px,.7fr); gap:.7rem; align-items:end; }
+.bcat-color-input { min-height:42px; padding:.25rem; cursor:pointer; }
+.home-nearest-savings-kicker { display:block; margin-bottom:.12rem; color:var(--primary); font-size:.58rem; font-weight:900; letter-spacing:.075em; }
+.home-nearest-savings-name { display:block; font-size:.78rem; font-weight:850; }
+.home-nearest-savings-copy strong { white-space:normal; }
+.salary-incentive-highlight { display:flex; align-items:center; justify-content:center; gap:.55rem; width:max-content; max-width:100%; margin:.35rem auto .1rem; padding:.35rem .7rem; border:1px solid color-mix(in srgb,var(--secondary) 34%,var(--border)); border-radius:999px; background:color-mix(in srgb,var(--secondary) 9%,var(--bg-card)); color:var(--text-main); font-size:.72rem; }
+.salary-incentive-highlight strong { color:var(--secondary); font-size:.8rem; font-weight:900; }
+.cal-type-legend-count { display:inline-flex; min-width:1.15rem; height:1.15rem; align-items:center; justify-content:center; padding:0 .25rem; border-radius:999px; background:color-mix(in srgb,var(--tag-color) 15%,var(--bg-card)); color:var(--text-main); font-size:.58rem; font-weight:850; font-variant-numeric:tabular-nums; }
+.debt-ledger-hero-paid { display:flex; align-items:center; justify-content:flex-end; gap:.35rem; margin-top:.22rem; color:var(--ledger-text-muted,var(--text-muted)); font-size:.66rem; }
+.debt-ledger-hero-paid strong { color:var(--secondary-vibrant); font-size:.78rem; font-weight:850; }
+@media (max-width:380px) { .bcat-appearance-fields { grid-template-columns:minmax(0,1fr) minmax(90px,.65fr); gap:.45rem; } }
