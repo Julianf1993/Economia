@@ -1510,7 +1510,30 @@ function renderDebtsTab() {
   const curMonth = getCurrentMonthKey();
   const isReadOnlyDebts = typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('debts');
 
-  const sortedDebts = getOrderedDebtsList(debts);
+  const sortedDebts = getOrderedDebtsList(debts).sort((a, b) => {
+    const getNextDue = debt => {
+      const d = normalizeDebt(debt);
+      if (d.remainingAmount <= 0.005) return null;
+      const payDays = d.subDebts.length
+        ? d.subDebts.filter(sub => sub.frequency === 'monthly' && sub.remainingAmount > 0.005).map(sub => sub.payDay)
+        : (d.frequency === 'monthly' ? [d.payDay] : []);
+      if (!payDays.length) return null;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      return payDays.map(payDay => {
+        const day = Math.max(1, Math.min(28, Number(payDay) || 1));
+        let due = new Date(today.getFullYear(), today.getMonth(), day);
+        if (due < today) due = new Date(today.getFullYear(), today.getMonth() + 1, day);
+        return due;
+      }).sort((x, y) => x - y)[0];
+    };
+    const dueA = getNextDue(a);
+    const dueB = getNextDue(b);
+    if (dueA && dueB) return dueA - dueB;
+    if (dueA) return -1;
+    if (dueB) return 1;
+    return 0;
+  });
 
   const cardsHtml = sortedDebts.length === 0 ? `
     <div class="debt-empty-state empty-state-box">
