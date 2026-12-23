@@ -13282,3 +13282,23 @@ body .sim-offer-card .sim-adv-toggle {
 .salary-history-bar-label { max-width:100%; color:var(--text-muted); font-size:0.62rem; font-weight:700; white-space:nowrap; }
 .card-header-title::before,.ledger-title::before,.debt-timeline-title::before,.savings-header-title::before,.cal-collapse-title::before { content:"✦"; display:inline-block; margin-right:0.42rem; color:var(--primary); font-size:0.78em; line-height:1; vertical-align:0.08em; }
 @media (prefers-reduced-motion: reduce) { .savings-progress-ring,.debt-installment-dot,.salary-history-bar-fill { transition:none !important; } }
+
+
+/* v61 · pulido visual: comparación, categoría destacada, fines de semana y acciones principales */
+.home-income-budget-compare { display:flex; flex-direction:column; gap:.7rem; margin:-.15rem 0 .25rem; padding:.8rem .9rem; border:1px solid color-mix(in srgb,var(--border) 62%,transparent); border-radius:var(--radius-md); background:color-mix(in srgb,var(--bg-card) 94%,var(--primary-tint)); }
+.home-income-budget-item { display:flex; flex-direction:column; gap:.32rem; min-width:0; }
+.home-income-budget-label { display:flex; align-items:center; justify-content:space-between; gap:.6rem; color:var(--text-muted); font-size:.72rem; font-weight:700; }
+.home-income-budget-label > span { display:inline-flex; align-items:center; gap:.38rem; }
+.home-income-budget-label i { width:8px; height:8px; flex:0 0 8px; border-radius:50%; background:var(--secondary); }
+.home-income-budget-item.is-budget .home-income-budget-label i { background:var(--primary); }
+.home-income-budget-label strong { color:var(--text-main); font-size:.76rem; font-weight:800; }
+.home-income-budget-track { width:100%; height:9px; overflow:hidden; border-radius:999px; background:color-mix(in srgb,var(--border) 48%,var(--bg-subtle)); }
+.home-income-budget-track > span { display:block; height:100%; min-width:0; border-radius:inherit; background:linear-gradient(90deg,color-mix(in srgb,var(--secondary) 68%,white),var(--secondary)); }
+.home-income-budget-item.is-budget .home-income-budget-track > span { background:linear-gradient(90deg,color-mix(in srgb,var(--primary) 68%,white),var(--primary)); }
+#tab-presupuesto .budget-table tbody tr.is-top-category > td:first-child .budget-cat-trigger { border-radius:var(--radius-md); outline:1px solid color-mix(in srgb,var(--primary) 32%,var(--border)); outline-offset:-1px; background:color-mix(in srgb,var(--primary-tint) 48%,var(--bg-card)); }
+#tab-presupuesto .budget-table tbody tr.is-top-category > td:first-child { background:color-mix(in srgb,var(--primary-tint) 22%,var(--bg-card)); }
+#tab-calendario .cal-day-cell.is-weekend:not(.is-marked) { background:color-mix(in srgb,var(--bg-subtle) 72%,var(--bg-card)); }
+.btn-primary, .entry-google-btn, .btn-emerald { background-image:linear-gradient(135deg,color-mix(in srgb,var(--primary) 82%,white),var(--primary) 58%,color-mix(in srgb,var(--primary) 88%,black)); border-color:color-mix(in srgb,var(--primary) 78%,var(--border)); box-shadow:0 3px 9px -5px color-mix(in srgb,var(--primary) 58%,transparent),inset 0 1px 0 color-mix(in srgb,white 16%,transparent); }
+.btn-primary:hover:not(:disabled), .entry-google-btn:hover:not(:disabled), .btn-emerald:hover:not(:disabled) { filter:brightness(1.035); box-shadow:0 4px 12px -5px color-mix(in srgb,var(--primary) 62%,transparent),inset 0 1px 0 color-mix(in srgb,white 18%,transparent); }
+html.is-oled .home-income-budget-compare { background:color-mix(in srgb,var(--bg-card) 96%,var(--primary)); }
+@media (prefers-reduced-motion:reduce) { .home-income-budget-track > span { transition:none !important; } }
