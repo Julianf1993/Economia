@@ -105,14 +105,34 @@ function computeSubDebtStats(sub) {
   return { paid, pct, isPaid, stepsLeft, payoffLabel };
 }
 
-function buildDebtNextInstallmentPillHtml(payDay) {
+function buildDebtNextInstallmentPillHtml(payDay, amount = 0) {
   const safeDay = Math.round(clamp(Number(payDay) || 1, 1, 28));
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   let due = new Date(now.getFullYear(), now.getMonth(), safeDay);
   if (due < today) due = new Date(now.getFullYear(), now.getMonth() + 1, safeDay);
   const label = due.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '');
-  return `<span class="debt-next-installment-pill" title="Próxima cuota: ${label}">Próxima cuota · ${esc(label)}</span>`;
+  const amountLabel = Number(amount) > 0 ? ` · ${formatEuro(amount)}` : '';
+  return `<span class="debt-next-installment-pill" title="Próxima cuota: ${label}">Próxima cuota · ${esc(label)}${amountLabel}</span>`;
+}
+
+function buildDebtCardNextInstallmentHtml(debt) {
+  const d = normalizeDebt(debt);
+  const candidates = d.subDebts.length
+    ? d.subDebts.filter(s => s.frequency === 'monthly' && s.remainingAmount > 0.005 && s.reductionAmount > 0)
+    : (d.frequency === 'monthly' && d.remainingAmount > 0.005 && d.reductionAmount > 0 ? [d] : []);
+  if (!candidates.length) return '';
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dueItems = candidates.map(item => {
+    const day = Math.round(clamp(Number(item.payDay) || 1, 1, 28));
+    let due = new Date(now.getFullYear(), now.getMonth(), day);
+    if (due < today) due = new Date(now.getFullYear(), now.getMonth() + 1, day);
+    return { due, amount: Math.min(Number(item.reductionAmount) || 0, Number(item.remainingAmount) || 0) };
+  }).sort((a, b) => a.due - b.due);
+  const next = dueItems[0];
+  const amount = round2(dueItems.filter(item => item.due.getTime() === next.due.getTime()).reduce((sum, item) => sum + item.amount, 0));
+  return `<div class="debt-card-next-installment" data-debt-next-installment>${buildDebtNextInstallmentPillHtml(next.due.getDate(), amount)}</div>`;
 }
 
 function buildDebtInstallmentDotsHtml(debt, stats) {
@@ -701,6 +721,8 @@ function refreshDebtLiveTotals() {
     if (miniFillEl) miniFillEl.style.width = `${st.pct}%`;
     const installmentDotsEl = card.querySelector('.debt-installment-dots-wrap');
     if (installmentDotsEl) installmentDotsEl.outerHTML = buildDebtInstallmentDotsHtml(d, st);
+    const nextInstallmentEl = card.querySelector('[data-debt-next-installment]');
+    if (nextInstallmentEl) nextInstallmentEl.outerHTML = buildDebtCardNextInstallmentHtml(d) || '<span></span>';
     const pctInlineEl = card.querySelector('.debt-progress-wrap .debt-progress-pct-inline');
     if (pctInlineEl) pctInlineEl.textContent = `${formatPercent(st.pct)}% pagado`;
     const metaPctEl = card.querySelector('.debt-meta-pct');
@@ -1617,6 +1639,7 @@ function renderDebtsTab() {
         <div class="debt-card-progress-mini" role="progressbar" aria-valuenow="${Math.round(st.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(d.name)}: ${formatPercent(st.pct)}% pagado">
           <span style="width:${st.pct}%"></span>
         </div>
+        ${buildDebtCardNextInstallmentHtml(d)}
         ${buildDebtInstallmentDotsHtml(d, st)}
 
         <div class="debt-card-body">
