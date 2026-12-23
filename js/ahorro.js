@@ -745,6 +745,14 @@ function renderSavingsTab() {
           ? (st.hasTarget ? round2(Math.min(g.monthlyContribution, st.remaining)) : g.monthlyContribution)
           : 0;
         const twelveMonthSuggestion = st.hasTarget && !st.isCompleted ? round2(st.remaining / 12) : 0;
+        const targetDateParts = /^\d{4}-\d{2}$/.test(String(g.targetDate || '')) ? g.targetDate.split('-').map(Number) : null;
+        const nowForTarget = new Date();
+        const targetDateMonthsLeft = targetDateParts
+          ? (targetDateParts[0] - nowForTarget.getFullYear()) * 12 + (targetDateParts[1] - (nowForTarget.getMonth() + 1))
+          : 0;
+        const targetDateSuggestion = st.hasTarget && !st.isCompleted && targetDateMonthsLeft > 0
+          ? round2(st.remaining / targetDateMonthsLeft)
+          : null;
         const isExpanded = Boolean(expandedMap[g.id]);
 
         return `
@@ -810,6 +818,7 @@ function renderSavingsTab() {
                 <div class="savings-meta-footer savings-plan-row tabular">
                   <span>${g.monthlyContribution > 0 ? `<span class="savings-monthly-plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"></rect><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17"></path></svg>Plan: +${formatEuro(g.monthlyContribution)}/mes</span>` : 'Aporte libre'}</span>
                   <span>${st.isCompleted ? 'Completada' : esc(st.etaLabel)}</span>
+                  ${targetDateSuggestion !== null ? `<span class="savings-date-target-hint" title="Aporte mensual orientativo para alcanzar la meta antes de la fecha objetivo">Para llegar en fecha · ${formatEuro(targetDateSuggestion)}/mes</span>` : ''}
                   ${!st.isCompleted && twelveMonthSuggestion > 0 ? `<span class="savings-12m-hint" title="Aporte mensual orientativo para alcanzar la meta en 12 meses">En 12 meses · ${formatEuro(twelveMonthSuggestion)}/mes</span>` : ''}
                   ${!st.isCompleted && st.hasTarget && st.etaDateLabel ? `<span class="savings-eta-pill">Fecha estimada · ${esc(st.etaDateLabel)}</span>` : ''}
                 </div>
