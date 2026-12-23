@@ -12601,3 +12601,14 @@ html.is-oled { --bg-page:#000; --bg-card:#050505; --bg-subtle:#090909; }
 .cal-day-cell.is-marked[class*="type-"] {
   background: var(--day-type-background) !important;
 }
+
+
+/* Semantic calendar type backgrounds must outrank the more-specific single-accent heatmap selectors. */
+.cal-day-cell.is-marked[class*="type-"]:not(.cal-heat-1):not(.cal-heat-2):not(.cal-heat-3),
+.cal-day-cell.is-marked[class*="type-"].cal-heat-1,
+.cal-day-cell.is-marked[class*="type-"].cal-heat-2,
+.cal-day-cell.is-marked[class*="type-"].cal-heat-3,
+.cal-day-cell.is-marked[class*="type-"].cal-heat-marked {
+  background: var(--day-type-background) !important;
+  border-color: color-mix(in srgb, var(--day-color) 58%, var(--border)) !important;
+}
