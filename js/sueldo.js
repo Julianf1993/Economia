@@ -2207,7 +2207,7 @@ function openEarningModal({ idx = null, initialSubId = null, startSplit = false,
                       const sRes=resolved.results.get(sub.id)||{ok:true,value:0,error:''};
                       return `<div class="earn-editor-sub-advanced">
                         <strong>${esc((sub.name||'').trim()||'Ítem sin nombre')}</strong>
-                        ${renderCalcEditorHtml(sub,sub.id,'sub')}
+                        ${renderCalcEditorHtml(sub,sub.id,`sub_${sub.id}`)}
                       </div>`;
                     }).join('')}
                     <div class="earn-editor-add-actions">
@@ -2323,7 +2323,7 @@ function openEarningModal({ idx = null, initialSubId = null, startSplit = false,
           activeSub.name = String(e.target.value || '').slice(0, 60);
           syncLiveCalculations();
         };
-        bindCalcWidgetEvents(activeSub, activeSub.id, 'sub');
+        bindCalcWidgetEvents(activeSub, activeSub.id, `sub_${activeSub.id}`);
       });
       root.querySelectorAll('[data-earn-inline-amount]').forEach(btn => {
         btn.onclick = () => {
