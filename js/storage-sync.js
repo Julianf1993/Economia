@@ -3368,10 +3368,15 @@ function enterAppSession(via) {
 
   applyCustomizationStyles();
   applyPrivacyModeUi();
+  const firstEntry = !hasEnteredAppOnce;
+  const initialTabKey = firstEntry ? getInitialTabKey() : uiPrefs.activeTab;
+  // Resolve the target before visibility updates so they cannot trigger a
+  // hidden first render followed by a second render of the same screen.
+  if (firstEntry) uiPrefs.activeTab = initialTabKey;
   applyTabVisibility();
-  if (!hasEnteredAppOnce) {
+  if (firstEntry) {
     hasEnteredAppOnce = true;
-    switchTab(getInitialTabKey());
+    switchTab(initialTabKey);
     if (!shortcutActionHandled && launchShortcutAction === 'add_debt' && uiPrefs.activeTab === 'DEUDAS') {
       shortcutActionHandled = true;
       setTimeout(() => { if (typeof openAddDebtModal === 'function') openAddDebtModal(); }, 60);
