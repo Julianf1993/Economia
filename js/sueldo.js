@@ -2182,8 +2182,8 @@ function openEarningModal({ idx = null, initialSubId = null, startSplit = false,
                 ${draft.subItems.map((sub,sIdx)=>{
                   const sRes=resolved.results.get(sub.id)||{ok:true,value:0,error:''};
                   return `<div class="earn-editor-item-row">
-                    <input class="earn-editor-item-name" type="text" maxlength="60" value="${esc(sub.name||'')}" data-earn-subname="${esc(sub.id)}" aria-label="Nombre del ítem" placeholder="Nombre del ítem" />
-                    <button type="button" class="earn-editor-item-amount tabular" data-earn-inline-amount="${esc(sub.id)}" aria-label="Editar importe de ${esc(sub.name||'ítem')}">${formatEuro(sRes.value)}</button>
+                    <input class="earn-editor-item-name" type="text" maxlength="60" value="${esc(sub.name||'')}" data-earn-subname="${esc(sub.id)}" data-earn-sub-name="${esc(sub.id)}" aria-label="Nombre del ítem" placeholder="Nombre del ítem" />
+                    <button type="button" class="earn-editor-item-amount tabular" data-earn-inline-amount="${esc(sub.id)}" data-earn-sub-amt="${esc(sub.id)}" aria-label="Editar importe de ${esc(sub.name||'ítem')}">${formatEuro(sRes.value)}</button>
                     <button class="sim-item-del-btn" type="button" data-earn-sub-del="${sIdx}" title="Quitar ítem" aria-label="Quitar ítem">×</button>
                   </div>`;
                 }).join('')}
