@@ -2369,7 +2369,12 @@ function normalizeSavingsGoal(raw) {
     notes: String(src.notes ?? '').slice(0, 400),
     coverImage: (typeof src.coverImage === 'string' && /^data:image\/(png|jpeg|webp);base64,/i.test(src.coverImage) && src.coverImage.length <= 700000) ? src.coverImage : '',
     createdAtMillis: Number.isFinite(Number(src.createdAtMillis)) ? Number(src.createdAtMillis) : Date.now(),
-    updatedAtMillis: Number.isFinite(Number(src.updatedAtMillis)) ? Number(src.updatedAtMillis) : Date.now()
+    updatedAtMillis: Number.isFinite(Number(src.updatedAtMillis)) ? Number(src.updatedAtMillis) : Date.now(),
+    movementHistory: (Array.isArray(src.movementHistory) ? src.movementHistory : []).slice(-120).map(entry => ({
+      month: /^\d{4}-\d{2}$/.test(String(entry?.month || '')) ? String(entry.month) : '',
+      delta: clamp(round2(Number(entry?.delta) || 0), -1e7, 1e7),
+      atMillis: Number.isFinite(Number(entry?.atMillis)) ? Number(entry.atMillis) : Date.now()
+    })).filter(entry => entry.month && Math.abs(entry.delta) > 0.005)
   };
 }
 
