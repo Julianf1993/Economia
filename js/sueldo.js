@@ -642,6 +642,17 @@ function renderSalaryTab() {
   const container = document.getElementById('tab-sueldo');
   const editState = getEditingSalaryState();
   const m = computeSalaryMetrics(editState);
+  const salaryNow = new Date();
+  const salaryMonthBounds = getMonthPresetBounds(salaryNow.getFullYear(), salaryNow.getMonth());
+  const salaryHourRange = normalizeDateRange(salaryMonthBounds.start, salaryMonthBounds.end);
+  const salaryWorkTags = getWorkedAndHolidayTagIds(calendarState?.tags || []);
+  const salaryCalendarHours = computeHoursBucket(
+    Object.entries(calendarState?.days || {}),
+    salaryWorkTags.workedIds,
+    salaryWorkTags.holidayIds,
+    salaryHourRange
+  ).hours;
+  const estimatedNetPerHour = salaryCalendarHours > 0 ? round2(m.totalNetoConjunto / salaryCalendarHours) : null;
 
   container.innerHTML = `
     ${buildSalaryProfilesBarHtml()}
@@ -649,6 +660,7 @@ function renderSalaryTab() {
       <span class="salary-net-highlight-label">NETO DEL MES</span>
       <span class="salary-net-highlight-amount tabular" id="salary-net-highlight-amount">${formatEuro(m.totalNetoConjunto)}</span>
       ${buildSalaryMonthComparisonHtml()}
+      ${estimatedNetPerHour !== null ? `<div class="salary-net-hourly">≈ ${formatEuro(estimatedNetPerHour)}/h estimados · ${formatHoursSpanish(salaryCalendarHours)} en calendario</div>` : ''}
       <div class="salary-proportion" aria-label="Proporción de devengos y deducciones">
         <div class="salary-proportion-track" role="img" aria-label="Devengos ${formatEuro(m.totalBruto)}; deducciones ${formatEuro(m.totalDescuentos)}">
           <span class="salary-proportion-earnings" style="width:${(Math.max(0, Number(m.totalBruto) || 0) + Math.max(0, Number(m.totalDescuentos) || 0)) > 0 ? (Math.max(0, Number(m.totalBruto) || 0) / (Math.max(0, Number(m.totalBruto) || 0) + Math.max(0, Number(m.totalDescuentos) || 0)) * 100).toFixed(2) : 0}%"></span>
