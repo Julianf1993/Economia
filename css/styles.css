@@ -12537,6 +12537,11 @@ html.is-oled { --bg-page:#000; --bg-card:#050505; --bg-subtle:#090909; }
 
 
 /* Regression fix: Budget title stays pinned above its long table with an opaque page surface. */
+/* The card's overflow:clip was preventing sticky positioning from ever engaging.
+   Disable clipping only on this one long Budget card; the table keeps its own horizontal scroller. */
+#tab-presupuesto .card.primary-surface {
+  overflow: visible !important;
+}
 #tab-presupuesto .card.primary-surface > .card-header:first-child {
   position: sticky !important;
   top: var(--sticky-top, 66px) !important;
