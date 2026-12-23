@@ -73,6 +73,8 @@ function renderBudgetTab() {
         ` : ''}
       </div>
 
+      ${buildBudgetCategoryProportionHtml(focusIdx, budgetCategoryColors)}
+
       <div class="budget-dist-wrap" id="budget-dist-wrap">
         ${buildBudgetDistHtml(bm, focusIdx, sm.activeSyncedIncome)}
       </div>
@@ -278,6 +280,20 @@ function buildBudgetDistHtml(bm, focusIdx, netIncome) {
   `;
 }
 
+function buildBudgetCategoryProportionHtml(focusIdx, suppliedColors = null) {
+  const entries = financeState.categories.map(cat => ({ cat, value: Math.max(0, Number(cat.values?.[focusIdx] ?? 0)) })).filter(item => item.value > 0.005);
+  const total = entries.reduce((sum, item) => sum + item.value, 0);
+  if (total <= 0.005) return '';
+  const palette = ['var(--primary)', 'var(--chart-c2)', 'var(--chart-c3)', 'var(--chart-c4)', 'var(--chart-c5)'];
+  const ranked = entries.slice().sort((a, b) => b.value - a.value);
+  const colors = suppliedColors || new Map(ranked.map((item, index) => [item.cat.id, palette[Math.min(index, palette.length - 1)]]));
+  return `<div class="budget-header-proportion" id="budget-header-proportion" role="img" aria-label="Proporción de cada categoría en el presupuesto">${entries.map(item => {
+    const pct = (item.value / total) * 100;
+    const color = colors.get(item.cat.id) || 'var(--chart-c5)';
+    return `<span class="budget-header-proportion-segment" style="width:${pct.toFixed(3)}%;background:${color}" title="${esc(item.cat.name || 'Concepto')}: ${formatPercent(pct)}%"></span>`;
+  }).join('')}</div>`;
+}
+
 function refreshBudgetLiveTotals() {
   const sm = computeSalaryMetrics(financeState);
   const bm = computeMonthlyMetrics(financeState, sm.activeSyncedIncome);
@@ -298,6 +314,8 @@ function refreshBudgetLiveTotals() {
   });
   const distEl = document.getElementById('budget-dist-wrap');
   if (distEl) distEl.innerHTML = buildBudgetDistHtml(bm, focusIdx, sm.activeSyncedIncome);
+  const proportionEl = document.getElementById('budget-header-proportion');
+  if (proportionEl) proportionEl.outerHTML = buildBudgetCategoryProportionHtml(focusIdx);
   renderSummaryStrip();
 }
 
