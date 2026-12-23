@@ -152,15 +152,21 @@ function renderBudgetTab() {
                   const v = cat.values[mIdx] ?? 0;
                   const activeCls = mIdx === focusIdx && !isFocusMode ? 'is-active-month' : '';
                   if (hasSubs) {
+                    const cellTotal = Number(bm.monthTotals[mIdx] ?? 0);
+                    const sharePct = cellTotal > 0 && Number(v) > 0 ? Math.min(100, Math.round((Number(v) / cellTotal) * 100)) : 0;
+                    const shareColor = `color-mix(in srgb, var(--primary) ${Math.min(34, Math.max(8, sharePct))}%, var(--text-main))`;
                     return `
                       <td class="${activeCls}">
-                        <button type="button" class="budget-cell-sum" data-cat-open="${cIdx}" title="Suma de ${subCount} subítem(s). Toca para gestionar">${formatEuro(v)}</button>
+                        <button type="button" class="budget-cell-sum" style="color:${shareColor}" data-cat-open="${cIdx}" title="Suma de ${subCount} subítem(s). Toca para gestionar">${formatEuro(v)}</button>
                       </td>
                     `;
                   }
+                  const cellTotal = Number(bm.monthTotals[mIdx] ?? 0);
+                  const sharePct = cellTotal > 0 && Number(v) > 0 ? Math.min(100, Math.round((Number(v) / cellTotal) * 100)) : 0;
+                  const shareColor = `color-mix(in srgb, var(--primary) ${Math.min(34, Math.max(8, sharePct))}%, var(--text-main))`;
                   return `
                     <td class="${activeCls}">
-                      <input class="budget-cell-input" type="number" step="0.01" min="0" value="${v}" data-cell-c="${cIdx}" data-cell-m="${mIdx}" />
+                      <input class="budget-cell-input" style="color:${shareColor}" type="number" step="0.01" min="0" value="${v}" data-cell-c="${cIdx}" data-cell-m="${mIdx}" />
                     </td>
                   `;
                 }).join('')}
@@ -178,9 +184,12 @@ function renderBudgetTab() {
                 ${visibleMonthIndices.map(mIdx => {
                   const sv = sub.values?.[mIdx] ?? 0;
                   const activeCls = mIdx === focusIdx && !isFocusMode ? 'is-active-month' : '';
+                  const cellTotal = Number(bm.monthTotals[mIdx] ?? 0);
+                  const sharePct = cellTotal > 0 && Number(sv) > 0 ? Math.min(100, Math.round((Number(sv) / cellTotal) * 100)) : 0;
+                  const shareColor = `color-mix(in srgb, var(--primary) ${Math.min(34, Math.max(8, sharePct))}%, var(--text-main))`;
                   return `
                     <td class="${activeCls}">
-                      <button type="button" class="budget-sub-row-amt" data-sub-quick-edit-c="${cIdx}" data-sub-quick-edit-id="${esc(sub.id)}" title="Editar ${esc(sub.name)}">${formatEuro(sv)}</button>
+                      <button type="button" class="budget-sub-row-amt" style="color:${shareColor}" data-sub-quick-edit-c="${cIdx}" data-sub-quick-edit-id="${esc(sub.id)}" title="Editar ${esc(sub.name)}">${formatEuro(sv)}</button>
                     </td>
                   `;
                 }).join('')}
