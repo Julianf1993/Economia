@@ -620,6 +620,7 @@ function sanitizeCloudCustomization(raw) {
     themeMode: ['SYSTEM', 'LIGHT', 'DARK'].includes(src.themeMode) ? src.themeMode : def.themeMode,
     palette: PALETTES[src.palette] ? src.palette : def.palette,
     seasonalTheme: (src.seasonalTheme && SEASONAL_THEMES[src.seasonalTheme]) ? src.seasonalTheme : 'NONE',
+    fullTheme: (src.fullTheme && FULL_THEMES[src.fullTheme]) ? src.fullTheme : 'NONE',
     fontFamily: (src.fontFamily && FONT_FAMILIES[src.fontFamily]) ? src.fontFamily : def.fontFamily,
     autoPrivacyOnBackground: Boolean(src.autoPrivacyOnBackground),
     autoPrivacyIdleSec: validIdleValues.includes(parsedIdle) ? parsedIdle : def.autoPrivacyIdleSec,
