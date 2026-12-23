@@ -16,8 +16,9 @@ function renderPayslipsTab() {
         ${payslips.map((p, idx) => {
           const amount = payslipDisplayAmount(p);
           const height = payslipMaxAmount > 0 ? Math.max(4, amount / payslipMaxAmount * 100) : 4;
-          return `<div class="payslip-bar-item" title="${esc(p.periodLabel)} · ${formatEuro(amount)}">
+          return `<div class="payslip-bar-item ${idx === highestNetPayslipIndex ? 'is-highest' : ''}" title="${esc(p.periodLabel)} · ${formatEuro(amount)}">
             <span class="payslip-bar-value tabular">${formatEuro(amount)}</span>
+            ${idx === highestNetPayslipIndex ? '<span class="payslip-best-label">MEJOR</span>' : ''}
             <span class="payslip-bar ${idx === highestNetPayslipIndex ? 'is-highest' : ''}" style="height:${height.toFixed(1)}%"></span>
             <span class="payslip-bar-label">${esc(p.periodLabel)}</span>
           </div>`;
@@ -129,7 +130,7 @@ function renderPayslipsTab() {
                 const netDelta = previousNet === null ? 0 : (Number(p.netSalary) || 0) - previousNet;
                 const netTrendHtml = previousNet === null || Math.abs(netDelta) < 0.005 ? '' : `<span class="payslip-net-trend ${netDelta > 0 ? 'is-up' : 'is-down'}" title="${netDelta > 0 ? 'Subida' : 'Bajada'} de ${formatEuro(Math.abs(netDelta))} respecto a la nómina anterior" aria-label="${netDelta > 0 ? 'Subida' : 'Bajada'} respecto a la nómina anterior">${netDelta > 0 ? '↑' : '↓'}</span>`;
                 return `
-                <div class="payslip-card flat-row ${isOpen ? 'is-expanded' : 'is-collapsed'} ${isLatest ? 'is-latest' : ''}" data-payslip-card="${esc(pKey)}">
+                <div class="payslip-card flat-row ${isOpen ? 'is-expanded' : 'is-collapsed'} ${isLatest ? 'is-latest' : ''} ${isHighestNet ? 'is-highest' : ''}" data-payslip-card="${esc(pKey)}">
                   <div class="payslip-card-head" data-payslip-toggle="${esc(pKey)}">
                     <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
                       <svg class="payslip-chevron" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
