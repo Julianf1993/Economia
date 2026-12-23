@@ -414,6 +414,7 @@ function openCalendarMonthPickerModal() {
 }
 
 function openCalendarDayModal(isoDate) {
+  ensureCalendarSemanticTags();
   const root = document.getElementById('modal-root');
   const tags = calendarState.tags || [];
   const existing = calendarState.days[isoDate] || { tagIds: [], color: '', note: '' };
@@ -705,6 +706,7 @@ function openCalendarTagEditModal(existingTag = null, onDone = null) {
 }
 
 function openCalendarTagsManagerModal(onCloseBack = null) {
+  ensureCalendarSemanticTags();
   const root = document.getElementById('modal-root');
 
   function draw() {
@@ -802,6 +804,13 @@ function openCalendarTagsManagerModal(onCloseBack = null) {
   }
 
   draw();
+}
+
+function ensureCalendarSemanticTags() {
+  const before = JSON.stringify((calendarState && Array.isArray(calendarState.tags)) ? calendarState.tags : []);
+  calendarState = normalizeCalendarState(calendarState);
+  const after = JSON.stringify(calendarState.tags || []);
+  if (before !== after) saveCalendarState(true);
 }
 
 function renderCalendarTab() {
