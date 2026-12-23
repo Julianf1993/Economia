@@ -201,7 +201,7 @@ function renderBudgetTab() {
           </tbody>
           <tfoot>
             <tr class="budget-month-total-row">
-              <td class="sticky-col-cell">TOTAL MES</td>
+              <td class="sticky-col-cell"><span class="budget-total-label">TOTAL MES</span>${buildBudgetMonthStatusHtml(bm, focusIdx, sm.activeSyncedIncome)}</td>
               ${visibleMonthIndices.map(mIdx => {
                 const tot = bm.monthTotals[mIdx] ?? 0;
                 return `
@@ -220,6 +220,16 @@ function renderBudgetTab() {
   const activeBudgetMonthChip = container.querySelector('.budget-month-chip.active');
   if (activeBudgetMonthChip) activeBudgetMonthChip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   bindBudgetEvents();
+}
+
+function buildBudgetMonthStatusHtml(bm, focusIdx, netIncome) {
+  const monthTotal = round2(Number(bm.monthTotals[focusIdx] ?? 0));
+  const net = round2(Math.max(0, Number(netIncome) || 0));
+  if (net <= 0) return `<span class="budget-dist-status" id="budget-month-status">Gasto <span class="budget-dist-val tabular">${formatEuro(monthTotal)}</span></span>`;
+  const free = round2(net - monthTotal);
+  return free >= 0
+    ? `<span class="budget-dist-status is-ok" id="budget-month-status">Libre <span class="budget-dist-val tabular">${formatSignedEuro(free)}</span></span>`
+    : `<span class="budget-dist-status is-over" id="budget-month-status">Exceso <span class="budget-dist-val tabular">${formatSignedEuro(free)}</span></span>`;
 }
 
 function buildBudgetDistHtml(bm, focusIdx, netIncome) {
@@ -258,13 +268,7 @@ function buildBudgetDistHtml(bm, focusIdx, netIncome) {
     });
   }
 
-  const statusHtml = net > 0
-    ? (free >= 0
-        ? `<span class="budget-dist-status is-ok">Libre <span class="budget-dist-val tabular">${formatSignedEuro(free)}</span></span>`
-        : `<span class="budget-dist-status is-over">Exceso <span class="budget-dist-val tabular">${formatSignedEuro(free)}</span></span>`)
-    : `<span class="budget-dist-status">Gasto <span class="budget-dist-val tabular">${formatEuro(monthTotal)}</span></span>`;
-
-  const spentRatioText = net > 0
+    const spentRatioText = net > 0
     ? `${Math.round((monthTotal / net) * 100)}% del neto`
     : '100% del gasto';
 
@@ -279,7 +283,6 @@ function buildBudgetDistHtml(bm, focusIdx, netIncome) {
         <span>Reparto · ${esc(monthName)}</span>
         ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn(`Reparto · ${monthName} (${spentRatioText})`, legendModalHtml) : ''}
       </span>
-      ${statusHtml}
     </div>
     <div class="budget-dist-bar" role="img" aria-label="Distribución visual del presupuesto">
       ${top.map(seg => {
@@ -331,6 +334,8 @@ function refreshBudgetLiveTotals() {
   });
   const distEl = document.getElementById('budget-dist-wrap');
   if (distEl) distEl.innerHTML = buildBudgetDistHtml(bm, focusIdx, sm.activeSyncedIncome);
+  const statusEl = document.getElementById('budget-month-status');
+  if (statusEl) statusEl.outerHTML = buildBudgetMonthStatusHtml(bm, focusIdx, sm.activeSyncedIncome);
   const proportionEl = document.getElementById('budget-header-proportion');
   if (proportionEl) proportionEl.outerHTML = buildBudgetCategoryProportionHtml(focusIdx);
   renderSummaryStrip();
