@@ -961,34 +961,6 @@ function renderCalendarTab() {
   });
   markedMonthEntries.sort((a, b) => a.iso.localeCompare(b.iso));
 
-  const monthDayTypeDefs = [
-    { id: 'type-night', label: 'Nocturnidad', color: '#8b5cf6' },
-    { id: 'type-holiday', label: 'Festivo', color: '#ef4444' },
-    { id: 'type-payday', label: 'Cobro', color: '#10b981' },
-    { id: 'type-due', label: 'Vencimiento', color: '#f59e0b' }
-  ];
-  const monthDayTypeCounts = new Map(monthDayTypeDefs.map(type => [type.id, 0]));
-  Object.entries(calendarState.days || {}).forEach(([iso, day]) => {
-    if (!iso.startsWith(stats.monthPrefix) || !day || !Array.isArray(day.tagIds)) return;
-    const typesForDay = new Set(day.tagIds
-      .map(tagId => getCalendarSemanticType(tagsMap.get(tagId)))
-      .filter(type => monthDayTypeCounts.has(type)));
-    typesForDay.forEach(type => monthDayTypeCounts.set(type, monthDayTypeCounts.get(type) + 1));
-  });
-  const monthDayTypeSummaryHtml = `
-    <section class="cal-month-type-summary" aria-label="Resumen del mes por tipo de día">
-      <div class="cal-month-type-summary-title">Resumen del mes</div>
-      <div class="cal-month-type-summary-grid">
-        ${monthDayTypeDefs.map(type => `
-          <div class="cal-month-type-card" style="--month-type-color:${type.color}">
-            <span class="cal-month-type-label">${type.label}</span>
-            <strong class="cal-month-type-count tabular">${monthDayTypeCounts.get(type.id) || 0}</strong>
-          </div>
-        `).join('')}
-      </div>
-    </section>
-  `;
-
   const activeBrushTag = calendarUiState.brushMode === 'TAG' ? tagsMap.get(calendarUiState.brushTagId) : null;
   const activeBrushLabel = isMultiMode
     ? `Varios (${selectedSet.size})`
@@ -1137,8 +1109,6 @@ function renderCalendarTab() {
           </div>
         ` : ''}
       </div>
-
-      ${monthDayTypeSummaryHtml}
 
       <div class="cal-collapse-card flat-section ${toolsOpen ? 'is-open' : ''}">
         <button type="button" class="cal-collapse-head" id="btn-cal-toggle-tools" aria-expanded="${toolsOpen ? 'true' : 'false'}">
