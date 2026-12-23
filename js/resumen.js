@@ -598,7 +598,6 @@ function renderResumenTab() {
         <div class="home-greeting-row">
           ${(() => { const u = (typeof cloudState !== 'undefined' && cloudState.user) || {}; const name = String(u.displayName || u.name || '').trim().split(/\\s+/)[0]; const photo = u.photoURL || u.photoUrl || u.avatar || ''; const month = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(new Date()); const status = data.free > 0.005 ? 'Tienes margen este mes' : (data.free < -0.005 ? 'El presupuesto supera tus ingresos' : 'Mes equilibrado'); return `<span class="home-avatar">${photo ? `<img src="${esc(photo)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc((name || 'T').charAt(0).toUpperCase())}</span>`}</span><span class="home-greeting-copy"><strong>Hola${name ? `, ${esc(name)}` : ''}</strong><span>${esc(month.charAt(0).toUpperCase() + month.slice(1))}</span><small class="home-greeting-status">${esc(status)}</small></span>`; })()}
         </div>
-        ${buildHomeCalendarPreviewHtml()}
         <div class="home-head-title-row">
           <h1 class="home-title">Resumen del mes</h1>
           ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Resumen del mes', `${esc(data.monthLabel)} · Vista de tu presupuesto planeado respecto a tu sueldo neto activo.`) : ''}
