@@ -12975,3 +12975,63 @@ body .sim-offer-card .sim-adv-toggle {
   border-color: var(--primary-border);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 8%, transparent);
 }
+
+
+/* v51 · correcciones visuales confirmadas */
+#tab-resumen .home-kpi-grid > .home-kpi-card.flat-section,
+#tab-resumen .home-charts-grid > .home-card.flat-section,
+#tab-resumen .home-bottom-grid > .home-card.flat-section {
+  background: var(--bg-card) !important;
+  border: 1px solid color-mix(in srgb, var(--border) 62%, transparent) !important;
+  border-radius: var(--radius-card) !important;
+  box-shadow: var(--shadow-sm) !important;
+  padding: var(--card-pad) !important;
+}
+#tab-resumen .home-bottom-grid > .home-card.flat-section > .card-header {
+  background: var(--bg-subtle) !important;
+  border: 1px solid color-mix(in srgb, var(--border) 42%, transparent) !important;
+  border-radius: var(--radius-lg) !important;
+  padding: 0.85rem 0.95rem !important;
+}
+#tab-sueldo .salary-partners-empty .empty-state-illust,
+#tab-ahorros .savings-filter-empty .empty-state-illust {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0.1rem 0 0.35rem;
+}
+#tab-sueldo .salary-partners-empty .empty-illust-svg,
+#tab-ahorros .savings-filter-empty .empty-illust-svg {
+  display: block;
+  width: 140px;
+  height: 98px;
+  opacity: 0.48;
+}
+#tab-sueldo .salary-partners-empty,
+#tab-ahorros .savings-filter-empty {
+  text-align: center;
+}
+#tab-presupuesto .budget-toolbar-row {
+  flex-wrap: wrap;
+}
+#tab-presupuesto .budget-month-strip {
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding-inline: 0.15rem;
+  scroll-snap-type: x proximity;
+}
+#tab-presupuesto .budget-month-chip,
+#tab-sueldo .salary-profile-chip {
+  scroll-snap-align: start;
+}
+#tab-sueldo .salary-profiles-chips {
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  max-width: 100%;
+  padding: 0.12rem 0.15rem 0.4rem;
+  scroll-snap-type: x proximity;
+}
