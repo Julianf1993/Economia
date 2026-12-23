@@ -519,6 +519,24 @@ function openHomeCardsCustomizer() {
   let dragging=null; list.querySelectorAll('[data-home-sort]').forEach(row=>{row.addEventListener('dragstart',()=>{dragging=row;row.classList.add('is-dragging');});row.addEventListener('dragend',()=>{row.classList.remove('is-dragging');dragging=null;});row.addEventListener('dragover',e=>{e.preventDefault();if(!dragging||dragging===row)return;const r=row.getBoundingClientRect();list.insertBefore(dragging,e.clientY<r.top+r.height/2?row:row.nextSibling);});});
   document.getElementById('home-cards-save').onclick=()=>{uiPrefs.homeCardLayout=Array.from(list.querySelectorAll('[data-home-sort]')).map(el=>el.dataset.homeSort);uiPrefs.homeCardVisibility={};keys.forEach(k=>{const box=list.querySelector('[data-home-visible="'+k+'"]');uiPrefs.homeCardVisibility[k]=!!(box&&box.checked);});saveUiPrefs(true);closeModal();renderResumenTab();};
 }
+function buildHomeCalendarPreviewHtml() {
+  const days = calendarState?.days && typeof calendarState.days === 'object' ? calendarState.days : {};
+  const tags = Array.isArray(calendarState?.tags) ? calendarState.tags : [];
+  const tagsById = new Map(tags.map(tag => [tag.id, tag]));
+  const today = new Date();
+  const previewDays = Array.from({ length: 7 }, (_, offset) => {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+    const iso = formatIsoDateLocal(date.getFullYear(), date.getMonth(), date.getDate());
+    const day = days[iso] || null;
+    const dayTags = Array.isArray(day?.tagIds) ? day.tagIds.map(id => tagsById.get(id)).filter(Boolean) : [];
+    const color = day?.color || dayTags[0]?.color || '';
+    const marked = Boolean(day?.note || color || dayTags.length);
+    const weekday = date.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '');
+    const title = date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+    return `<button type="button" class="home-calendar-day ${marked ? 'is-marked' : ''}" data-home-jump="CALENDARIO" style="--home-day-color:${esc(color || 'var(--primary)')}" title="${esc(title)}${dayTags.length ? ' · ' + esc(dayTags.map(tag => tag.name).join(', ')) : ''}"><span>${esc(weekday)}</span><strong class="tabular">${date.getDate()}</strong><i aria-hidden="true"></i></button>`;
+  }).join('');
+  return `<div class="home-calendar-preview"><div class="home-calendar-preview-head"><strong>Próximos días</strong><button type="button" data-home-jump="CALENDARIO">Ver calendario →</button></div><div class="home-calendar-preview-days">${previewDays}</div></div>`;
+}
 function renderResumenTab() {
   const container = document.getElementById('tab-resumen');
   if (!container) return;
