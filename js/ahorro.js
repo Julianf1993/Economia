@@ -677,10 +677,10 @@ function renderSavingsTab() {
     return true;
   });
   const sortedGoals = sortSavingsGoalsList(filteredGoals, sortMode);
-  const closestSavingsGoalId = savingsGoals
-    .map(raw => ({ goal: normalizeSavingsGoal(raw), stats: computeSavingsGoalStats(raw) }))
+  const closestSavingsGoalRaw = filteredGoals
+    .map(raw => ({ raw, stats: computeSavingsGoalStats(raw) }))
     .filter(item => item.stats.hasTarget && !item.stats.isCompleted)
-    .sort((a, b) => b.stats.pct - a.stats.pct || a.stats.remaining - b.stats.remaining)[0]?.goal.id || null;
+    .sort((a, b) => b.stats.pct - a.stats.pct || a.stats.remaining - b.stats.remaining)[0]?.raw || null;
 
   const goalsGroupOpen = Boolean(uiPrefs.savingsGoalsExpanded);
   const expandedMap = uiPrefs.expandedSavingsIds && typeof uiPrefs.expandedSavingsIds === 'object' ? uiPrefs.expandedSavingsIds : {};
@@ -699,7 +699,7 @@ function renderSavingsTab() {
         const st = computeSavingsGoalStats(g);
         const catMeta = SAVINGS_CATEGORY_META[g.category] || SAVINGS_CATEGORY_META.otro;
         const prioLabels = { high: 'Alta', medium: 'Media', low: 'Baja' };
-        const isClosestGoal = Boolean(closestSavingsGoalId && g.id === closestSavingsGoalId);
+        const isClosestGoal = Boolean(closestSavingsGoalRaw && raw === closestSavingsGoalRaw);
         const summaryAmountLabel = isClosestGoal ? 'Te faltan' : (st.hasTarget ? 'Falta' : 'Ahorrado');
         const summaryAmountValue = st.hasTarget ? st.remaining : g.currentAmount;
         const canQuickStep = g.monthlyContribution > 0 && !st.isCompleted;
