@@ -96,7 +96,7 @@ function resolveThemePaletteSnapshot() {
   const pageBg = isOled ? (customPageHex || '#000000') : (customPageHex || fullThemeColors?.pageBg || (isDark ? '#0B1120' : '#F4F6F9'));
 
   return {
-    isDark, pal, fullThemeColors,
+    isDark, isOled, pal, fullThemeColors,
     customBtnHex, customPosHex, customNegHex, customNumHex,
     customTextHex, customCardHex, customPageHex, customAccHex,
     primary, secondary, secondaryVibrant, rose, roseVibrant, violet,
@@ -107,7 +107,7 @@ function resolveThemePaletteSnapshot() {
 function applyCustomizationStyles() {
   const t = resolveThemePaletteSnapshot();
   const {
-    isDark, pal, fullThemeColors,
+    isDark, isOled, pal, fullThemeColors,
     customBtnHex, customPosHex, customNegHex, customNumHex,
     customTextHex, customCardHex, customAccHex,
     primary, secondary, secondaryVibrant, rose, roseVibrant, violet,
