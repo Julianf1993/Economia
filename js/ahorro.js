@@ -753,6 +753,7 @@ function renderSavingsTab() {
                 <div class="savings-card-icon" aria-hidden="true">${renderCategoryIconSvg(catMeta.label, 20)}</div>
                 <div class="savings-goal-summary-text">
                   <div class="savings-card-name" title="${esc(g.name)}">${esc(g.name)}${isTrophyGoal ? ' <span class="savings-goal-trophy" aria-label="Meta destacada">🏆</span>' : ''}</div>
+                  ${isClosestGoal && !st.isCompleted && (st.etaDateLabel || g.targetDate) ? `<span class="savings-closest-eta">Fecha estimada · ${esc(st.etaDateLabel || formatYearMonthLabel(g.targetDate))}</span>` : ''}
                 </div>
               </div>
               <div class="savings-goal-summary-right">
