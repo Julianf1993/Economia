@@ -576,6 +576,13 @@ function initPwaSupport() {
     const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadController || swReloading) return;
+      // A newly activated worker can take control while the biometric overlay
+      // is visible or immediately after a successful unlock. Keep this session
+      // intact; the new worker will serve the updated shell on the next launch.
+      if (window.AppLocalLock?.isLocked?.() || window.AppLocalLock?.isRecentlyUnlocked?.()) {
+        window.__appSwUpdatePending = true;
+        return;
+      }
       swReloading = true;
       window.location.reload();
     });
