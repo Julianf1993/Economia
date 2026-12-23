@@ -377,6 +377,51 @@ function refreshBudgetLiveTotals() {
 }
 
 function openBudgetCategoryModal(cIdx, initialEditSubId = null) {
+  const cat = financeState.categories[cIdx]; if (!cat) return;
+  let root = document.getElementById('modal-root');
+  if (!root) { root = document.createElement('div'); root.id = 'modal-root'; document.body.appendChild(root); }
+  root.style.cssText = 'position:relative;z-index:10001;display:block;visibility:visible';
+  try {
+    openBudgetCategoryModalFull(cIdx, initialEditSubId);
+    const backdrop = document.getElementById('bcat-modal-backdrop');
+    if (!backdrop || !backdrop.isConnected) throw new Error('El editor no llegó a montar su capa visual');
+    backdrop.style.cssText += ';z-index:10002;display:flex;visibility:visible;opacity:1;pointer-events:auto';
+    const modal = backdrop.querySelector('.bcat-modal-card');
+    if (!modal) throw new Error('No se encontró el panel del editor');
+    modal.style.visibility = 'visible'; modal.style.opacity = '1';
+  } catch (error) { console.error('[Budget editor] Error al abrir el editor completo:', error); renderBudgetCategoryFallbackEditor(cIdx, error); }
+}
+function renderBudgetCategoryFallbackEditor(cIdx, error) {
+  const cat = financeState.categories[cIdx]; if (!cat) return;
+  let root = document.getElementById('modal-root');
+  if (!root) { root = document.createElement('div'); root.id = 'modal-root'; document.body.appendChild(root); }
+  root.style.cssText = 'position:relative;z-index:10001;display:block;visibility:visible';
+  const safeColor = /^#[0-9a-f]{6}$/i.test(String(cat.color || '')) ? cat.color : '#64748B';
+  root.innerHTML = `
+    <div class="modal-backdrop" id="bcat-modal-backdrop" style="z-index:10002;display:flex;visibility:visible;opacity:1;pointer-events:auto">
+      <div class="modal-card bcat-modal-card" role="dialog" aria-modal="true" aria-labelledby="bcat-fallback-title" style="visibility:visible;opacity:1">
+        <div class="modal-title" id="bcat-fallback-title">Editar «${esc(cat.name || 'Concepto')}»</div>
+        <div class="bcat-appearance-fields">
+          <div class="field-group"><label class="field-label" for="bcat-icon-select">Icono</label><select class="input" id="bcat-icon-select">${[['default','Automático'],['home','🏠 Hogar'],['food','🍽️ Comida'],['car','🚗 Transporte'],['heart','❤️ Salud'],['shopping','🛒 Compras'],['briefcase','💼 Trabajo'],['plane','✈️ Viajes'],['gift','🎁 Regalos'],['star','⭐ Favoritos'],['wallet','💶 Finanzas'],['tag','🏷️ General']].map(([v,l]) => `<option value="${v}" ${(cat.icon || 'default') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+          <div class="field-group"><label class="field-label" for="bcat-color-input">Color de categoría</label><input class="input bcat-color-input" id="bcat-color-input" type="color" value="${safeColor}" /></div>
+        </div>
+        <div class="field-group"><label class="field-label" for="bcat-fallback-name">Nombre del concepto</label><input class="input" id="bcat-fallback-name" maxlength="60" value="${esc(cat.name || '')}" /></div>
+        <p class="subtle-meta-text">Editor de recuperación activado. El resto del presupuesto no se modifica.</p>
+        <div class="modal-actions"><button type="button" class="btn btn-ghost" id="bcat-fallback-cancel">Cancelar</button><button type="button" class="btn btn-primary" id="bcat-fallback-save">Guardar</button></div>
+      </div>
+    </div>`;
+  const backdrop = root.querySelector('#bcat-modal-backdrop');
+  backdrop.onclick = event => { if (event.target === backdrop) closeModal(); };
+  root.querySelector('#bcat-fallback-cancel').onclick = closeModal;
+  root.querySelector('#bcat-fallback-save').onclick = () => {
+    const name = root.querySelector('#bcat-fallback-name').value.trim().slice(0,60);
+    if (!name) { showToast('Escribe un nombre para el concepto'); return; }
+    cat.name=name; cat.icon=root.querySelector('#bcat-icon-select').value; cat.color=root.querySelector('#bcat-color-input').value;
+    saveFinanceState(true); closeModal(); renderBudgetTab(); showToast('Apariencia de categoría guardada');
+  };
+  console.warn('[Budget editor] Se mostró el editor de recuperación:', error);
+}
+function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
   const cat = financeState.categories[cIdx];
   if (!cat) return;
   const targetCatId = cat.id;
@@ -1054,6 +1099,9 @@ function openCopyBudgetMonthModal() {
 
 function bindBudgetEvents() {
   const container = document.getElementById('tab-presupuesto');
+  if (container) container.querySelectorAll('[data-budget-cat-edit]').forEach(button => {
+    button.onclick = event => { event.preventDefault(); event.stopPropagation(); const cIdx=Number(button.dataset.budgetCatEdit); if(Number.isInteger(cIdx)&&financeState.categories[cIdx]) openBudgetCategoryModal(cIdx); };
+  });
   if (container && !container.dataset.budgetCatEditBound) {
     container.dataset.budgetCatEditBound = 'true';
     container.addEventListener('click', event => {
