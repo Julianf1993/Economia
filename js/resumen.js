@@ -367,7 +367,7 @@ function buildHomeProgressRingSvg(usedPct, free, hasIncome) {
   const isOver = hasIncome && free < -0.005;
   const ringTone = !hasIncome ? 'is-empty' : (isOver ? 'is-danger' : 'is-positive');
   const ringStroke = !hasIncome ? 'var(--border-strong)' : (isOver ? 'url(#homeRingGradDanger)' : 'url(#homeRingGradOk)');
-  const pctText = hasIncome ? `${formatPercent(clamp(usedPct, 0, 100))}%` : '—';
+  const pctText = hasIncome ? `${formatPercent(usedPct)}%` : '—';
 
   return `
     <div class="home-ring-wrap ${ringTone}" aria-label="${hasIncome ? `${esc(pctText)} del ingreso asignado` : 'Sin ingreso cargado'}">
