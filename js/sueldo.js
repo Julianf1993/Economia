@@ -783,7 +783,13 @@ function renderSalaryTab() {
           <div class="accordion-body ${uiPrefs.partnersExpanded ? '' : 'is-collapsed'}" id="partners-collapse">
             <div class="accordion-inner">
               <div class="card-body" id="partners-body">
-                ${m.partnerBreakdown.length === 0 ? `<div class="empty-box"><strong>Sin nóminas adicionales</strong><span>Puedes sumar otra nómina del hogar para ver el total conjunto.</span></div>` : m.partnerBreakdown.map((item, idx) => {
+                ${m.partnerBreakdown.length === 0 ? `
+                   <div class="empty-box empty-state-box salary-partners-empty">
+                     <div class="empty-state-illust" aria-hidden="true">${typeof buildEmptyStateIllustrationSvg === 'function' ? buildEmptyStateIllustrationSvg('nominas') : ''}</div>
+                     <strong>Sin nóminas adicionales</strong>
+                     <span>Puedes sumar otra nómina del hogar para ver el total conjunto.</span>
+                   </div>
+                 ` : m.partnerBreakdown.map((item, idx) => {
                   const pName = (item.name || '').trim() || 'Nómina adicional';
                   return `
                   <div class="item-row">
