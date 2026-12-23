@@ -411,6 +411,8 @@ function renderActiveTab() {
     lastRenderedWasSkeleton = true;
     renderSummaryStrip();
     activeEl.innerHTML = buildTabSkeletonHtml(uiPrefs.activeTab);
+    // The first usable shell is on screen; cloud sync may continue independently.
+    window.AppLocalLock?.appReady?.();
     if (!skeletonSafetyTimer) {
       skeletonSafetyTimer = setTimeout(() => {
         skeletonSafetyTimer = null;
@@ -451,8 +453,8 @@ function renderActiveTab() {
   }
   refreshNavBadges();
   if (typeof refreshQuickFabVisibility === 'function') refreshQuickFabVisibility();
-  const appDataReady = typeof cloudState === 'undefined' || !cloudState.user || cloudState.profileLoaded || cloudState.status !== 'syncing';
-  if (appDataReady) window.AppLocalLock?.appReady?.();
+  // Rendering the initial tab is sufficient for unlock; never wait for cloud sync.
+  window.AppLocalLock?.appReady?.();
   if (typeof updateBackgroundParallax === 'function') updateBackgroundParallax();
 }
 
