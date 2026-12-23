@@ -22,6 +22,7 @@ function renderBudgetTab() {
     .map(cat => ({ id: cat.id, value: Math.max(0, Number(cat.values?.[focusIdx] ?? 0)) }))
     .filter(item => item.value > 0.005)
     .sort((a, b) => b.value - a.value);
+  const topBudgetCategoryId = rankedBudgetCategories[0]?.id || null;
   const growthCandidates = focusIdx > 0 ? financeState.categories.map(cat => ({
     id: cat.id,
     growth: round2(Number(cat.values?.[focusIdx] ?? 0) - Number(cat.values?.[focusIdx - 1] ?? 0))
@@ -173,6 +174,7 @@ function renderBudgetTab() {
                           ${financeState.categories.length > 1 ? `<span class="cat-drag-handle" title="Mantén apretado y arrastra para reordenar" style="color:var(--text-muted);opacity:0.6;display:inline-flex;align-items:center;cursor:grab;padding:2px"><svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>` : ''}
                           ${chevronHtml}
                           <span class="budget-cat-icon" style="--budget-cat-icon-color:${cat.color || budgetCategoryColors.get(cat.id) || 'var(--text-muted)'};color:${cat.color || budgetCategoryColors.get(cat.id) || 'var(--text-muted)'}" aria-hidden="true">${cat.icon && cat.icon !== 'default' ? ({home:'⌂',food:'🍽️',car:'🚗',heart:'♥',shopping:'🛒',briefcase:'▣',plane:'✈',gift:'🎁',star:'★',wallet:'€',tag:'◆'}[cat.icon] || '◆') : renderCategoryIconSvg(cat.name, 17)}</span>
+                          ${cat.id === topBudgetCategoryId ? '<span class="budget-top-category-crown" title="Categoría con mayor importe del mes" aria-label="Mayor categoría del mes">♛</span>' : ''}
                           <span class="budget-cat-trigger-name">${esc(cat.name)}</span>
                           ${cat.id === topBudgetGrowthId ? '<span class="budget-growth-badge" title="Mayor aumento respecto al mes anterior">↑ ' + formatEuro(topBudgetGrowthAmount) + '</span>' : ''}
                         </span>
