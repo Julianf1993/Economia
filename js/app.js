@@ -1300,6 +1300,7 @@ function initQuickFab() {
         refreshQuickFabVisibility();
       }
       fabLastScrollY = currentY;
+      if (!fabScrollHidden && !fabMenuOpen) refreshQuickFabVisibility();
       return;
     }
     if (delta > 12 && !fabScrollHidden) {
