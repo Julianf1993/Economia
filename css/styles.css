@@ -12561,3 +12561,43 @@ html.is-oled { --bg-page:#000; --bg-card:#050505; --bg-subtle:#090909; }
   background: var(--day-type-bar) !important;
   opacity: 1 !important;
 }
+
+
+/* Budget donut: keep each transparent hit arc above all painted slices and show selection in the hole. */
+.home-donut-svg .home-donut-hit {
+  pointer-events: stroke !important;
+  opacity: 0 !important;
+  stroke-width: 46px;
+}
+.home-donut-svg .home-donut-hit:focus-visible {
+  opacity: .16 !important;
+  stroke: var(--primary) !important;
+  outline: none;
+}
+.home-donut-center-pct {
+  font-size: 8px;
+  font-weight: 650;
+  fill: var(--text-muted);
+  pointer-events: none;
+}
+.home-donut-kicker,
+.home-donut-total {
+  pointer-events: none;
+}
+
+/* FAB yields space whenever its resting position would cover a control or amount. */
+.fab-root.is-collision-hidden {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translate3d(0, 120px, 0) !important;
+}
+@media (max-width: 720px) {
+  main.container {
+    padding-bottom: calc(11rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* Semantic day backgrounds use the type hue strongly enough to distinguish all four legend colors. */
+.cal-day-cell.is-marked[class*="type-"] {
+  background: var(--day-type-background) !important;
+}
