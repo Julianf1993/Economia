@@ -890,22 +890,26 @@ function renderCalendarTab() {
       'type-due': /vencim|factura|pago|cuota|recibo|due|cargo/
     };
     const dayTypeHex = Object.fromEntries(Object.entries(dayTypeColorMap).map(([type, color]) => [type, color.toLowerCase()]));
-    Object.entries(dayTypeMatchers).forEach(([type, matcher]) => {
-      const expectedColor = dayTypeHex[type];
-      const matchesTag = dayTags.some(tag => {
-        const name = normalizeTypeText(tag.name);
-        const color = String(tag.color || '').trim().toLowerCase();
-        return matcher.test(name) || color === expectedColor;
-      });
-      if (matchesTag) dayTypeClasses.push(type);
-    });
+    const normalizedTagNames = dayTags.map(tag => normalizeTypeText(tag.name));
+    const labelMatchedTypes = Object.entries(dayTypeMatchers)
+      .filter(([type, matcher]) => normalizedTagNames.some(name => matcher.test(name)))
+      .map(([type]) => type);
+    if (labelMatchedTypes.length) {
+      dayTypeClasses.push(...labelMatchedTypes);
+    } else {
+      // Only use the saved tag color as a fallback when no semantic label matched.
+      const colorMatchedTypes = Object.entries(dayTypeHex)
+        .filter(([type, color]) => dayTags.some(tag => String(tag.color || '').trim().toLowerCase() === color))
+        .map(([type]) => type);
+      dayTypeClasses.push(...colorMatchedTypes);
+    }
     const dayTypeColors = dayTypeClasses.map(type => dayTypeColorMap[type]).filter(Boolean);
     const dayColor = dayTypeColors[0] || dayObj?.color || dayTags[0]?.color || 'var(--text-muted)';
     const dayTypeBackground = dayTypeColors.length
       ? 'linear-gradient(135deg, ' + dayTypeColors.map((color, index) => {
           const start = Math.round(index * 100 / dayTypeColors.length);
           const end = Math.round((index + 1) * 100 / dayTypeColors.length);
-          return 'color-mix(in srgb, ' + color + ' 22%, var(--bg-card)) ' + start + '% ' + end + '%';
+          return 'color-mix(in srgb, ' + color + ' 38%, var(--bg-card)) ' + start + '% ' + end + '%';
         }).join(', ') + ')'
       : '';
     const dayTypeBar = dayTypeColors.length
