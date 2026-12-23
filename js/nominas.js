@@ -8,6 +8,22 @@ function renderPayslipsTab() {
   const payslipDisplayAmount = item => Number(item?.netSalary) || Number(item?.grossSalary) || 0;
   const highestNetPayslipIndex = payslips.reduce((bestIdx, item, idx, list) =>
     payslipDisplayAmount(item) > payslipDisplayAmount(list[bestIdx]) ? idx : bestIdx, 0);
+  const payslipMaxAmount = Math.max(0, ...payslips.map(payslipDisplayAmount));
+  const payslipBarsHtml = payslips.length ? `
+    <div class="payslip-bars-card flat-section" aria-label="Comparación visual de importes netos por nómina">
+      <div class="payslip-bars-title">Importe por nómina</div>
+      <div class="payslip-bars">
+        ${payslips.map((p, idx) => {
+          const amount = payslipDisplayAmount(p);
+          const height = payslipMaxAmount > 0 ? Math.max(4, amount / payslipMaxAmount * 100) : 4;
+          return `<div class="payslip-bar-item" title="${esc(p.periodLabel)} · ${formatEuro(amount)}">
+            <span class="payslip-bar-value tabular">${formatEuro(amount)}</span>
+            <span class="payslip-bar ${idx === highestNetPayslipIndex ? 'is-highest' : ''}" style="height:${height.toFixed(1)}%"></span>
+            <span class="payslip-bar-label">${esc(p.periodLabel)}</span>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>` : '';
   const isAnalyzing = payslipAnalysisState.status === 'analyzing';
   const isAuditing = aiAuditState.status === 'loading';
 
@@ -76,6 +92,7 @@ function renderPayslipsTab() {
       </div>
 
       ${avgSummary ? buildPayslipAveragesHtml(avgSummary) : ''}
+      ${payslipBarsHtml}
 
       <!-- REGISTERED PAYSLIPS LIST (COLLAPSIBLE) -->
       <div class="card flat-section allow-popover-overflow">
