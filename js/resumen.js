@@ -642,11 +642,12 @@ function renderResumenTab() {
   const incomeComparePct = (data.netIncome / compareMax) * 100;
   const budgetComparePct = (data.budgeted / compareMax) * 100;
   const savTotalText = formatEuro(data.savingsOverview.totalSaved);
+  const paydayClosingText = data.nextPayday
+    ? `Próximo cobro: ${data.nextPayday.diffDays === 0 ? 'hoy' : (data.nextPayday.diffDays === 1 ? 'mañana' : `el ${data.nextPayday.dateLabel}`)}.`
+    : 'Aún no hay un próximo cobro marcado en el calendario.';
   const heroDetailText = !hasIncome && !hasBudget
     ? 'Carga tu sueldo y tu presupuesto planeado para ver cuánto te queda libre.'
-    : (isFreePositive
-      ? `${pctLabel} asignado en ${data.monthLabel}.`
-      : `Tu presupuesto supera tus ingresos en ${formatEuro(Math.abs(data.free))}.`);
+    : `${isFreePositive ? `Te quedan ${formatEuro(data.free)} libres.` : `El presupuesto supera tus ingresos en ${formatEuro(Math.abs(data.free))}.`} ${paydayClosingText}`;
   const donutHelpHtml = data.slices.length > 0
     ? `<div class="help-legend-list">${data.slices.map((s, idx) => `<button type="button" class="home-legend-row" data-donut-select="${idx}"><span class="home-legend-main"><i class="home-legend-dot" style="background:${s.color}"></i><span class="home-legend-name">${esc(s.name)}</span></span><span class="home-legend-meta"><strong class="home-legend-amt tabular">${formatEuro(s.amount)}</strong><span class="home-legend-pct tabular">${formatPercent(s.pct)}%</span></span></button>`).join('')}</div>`
     : 'Añade categorías en Presupuesto para ver su reparto.';
