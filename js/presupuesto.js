@@ -21,7 +21,12 @@ function renderBudgetTab() {
     .map(cat => ({ id: cat.id, value: Math.max(0, Number(cat.values?.[focusIdx] ?? 0)) }))
     .filter(item => item.value > 0.005)
     .sort((a, b) => b.value - a.value);
-  const topBudgetCategoryId = rankedBudgetCategories[0]?.id || null;
+  const growthCandidates = focusIdx > 0 ? financeState.categories.map(cat => ({
+    id: cat.id,
+    growth: round2(Number(cat.values?.[focusIdx] ?? 0) - Number(cat.values?.[focusIdx - 1] ?? 0))
+  })).filter(item => item.growth > 0.005).sort((a, b) => b.growth - a.growth) : [];
+  const topBudgetGrowthId = growthCandidates[0]?.id || null;
+  const topBudgetGrowthAmount = growthCandidates[0]?.growth || 0;
   const budgetCategoryColors = new Map(financeState.categories.map((cat, index) => [
     cat.id,
     /^#[0-9a-f]{6}$/i.test(String(cat.color || '')) ? cat.color : budgetCategoryPalette[index % budgetCategoryPalette.length]
@@ -146,7 +151,7 @@ function renderBudgetTab() {
                 const isReadOnlyFinance = typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance');
                 const canDeleteCat = !isReadOnlyFinance && financeState.categories.length > 1;
                 return `
-              <tr data-cat-row="${cIdx}" data-cat-id="${esc(cat.id)}" data-cat-search="${esc([cat.name, ...subs.map(sub => sub.name)].join(' ').toLowerCase())}" style="--row-share:${pctNum}%;--budget-cat-color:${budgetCategoryColors.get(cat.id) || 'var(--text-muted)'}" class="${cat.id === topBudgetCategoryId ? 'is-top-category' : ''}">
+              <tr data-cat-row="${cIdx}" data-cat-id="${esc(cat.id)}" data-cat-search="${esc([cat.name, ...subs.map(sub => sub.name)].join(' ').toLowerCase())}" style="--row-share:${pctNum}%;--budget-cat-color:${budgetCategoryColors.get(cat.id) || 'var(--text-muted)'}" class="${cat.id === topBudgetGrowthId ? 'is-growth-category' : ''}">
                 <td class="sticky-col-cell">
                   <div class="cell-inline">
                     <div class="budget-cat-swipe-wrap" data-cat-swipe="${cIdx}">
@@ -162,6 +167,7 @@ function renderBudgetTab() {
                           ${chevronHtml}
                           <span class="budget-cat-icon" style="--budget-cat-icon-color:${cat.color || budgetCategoryColors.get(cat.id) || 'var(--text-muted)'};color:${cat.color || budgetCategoryColors.get(cat.id) || 'var(--text-muted)'}" aria-hidden="true">${cat.icon && cat.icon !== 'default' ? ({home:'⌂',food:'🍽️',car:'🚗',heart:'♥',shopping:'🛒',briefcase:'▣',plane:'✈',gift:'🎁',star:'★',wallet:'€',tag:'◆'}[cat.icon] || '◆') : renderCategoryIconSvg(cat.name, 17)}</span>
                           <span class="budget-cat-trigger-name">${esc(cat.name)}</span>
+                          ${cat.id === topBudgetGrowthId ? '<span class="budget-growth-badge" title="Mayor aumento respecto al mes anterior">↑ ' + formatEuro(topBudgetGrowthAmount) + '</span>' : ''}
                         </span>
                         <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-shrink:0">
                           <span class="budget-cat-pct hidden" id="budget-cat-pct-${cIdx}">${pctText}</span>
@@ -1231,14 +1237,7 @@ function bindBudgetEvents() {
   });
 
   document.querySelectorAll('[data-cat-toggle]').forEach(el => {
-    el.onclick = () => {
-      const cIdx = Number(el.dataset.catToggle);
-      const cat = financeState.categories[cIdx];
-      if (!cat) return;
-      if (expandedBudgetCatIds.has(cat.id)) expandedBudgetCatIds.delete(cat.id);
-      else expandedBudgetCatIds.add(cat.id);
-      renderBudgetTab();
-    };
+    el.onclick = () => openBudgetCategoryModal(Number(el.dataset.catToggle));
   });
 
   document.querySelectorAll('[data-sub-quick-edit-c]').forEach(el => {
@@ -1250,18 +1249,6 @@ function bindBudgetEvents() {
   });
 
   document.querySelectorAll('[data-cat-open]').forEach(el => { el.onclick = () => openBudgetCategoryModal(Number(el.dataset.catOpen)); });
-  document.querySelectorAll('#tab-presupuesto tr[data-cat-row]').forEach(row => {
-    if (row.dataset.categoryEditorTapBound === 'true') return;
-    row.dataset.categoryEditorTapBound = 'true';
-    row.addEventListener('click', event => {
-      if (event.target.closest('input, select, textarea, a, .row-action-btns, .cat-drag-handle, [data-cat-del], [data-sub-quick-edit-c]')) return;
-      const trigger = event.target.closest('.budget-cat-trigger');
-      if (!trigger && event.target.closest('button')) return;
-      event.preventDefault(); event.stopPropagation();
-      openBudgetCategoryModal(Number(row.dataset.catRow));
-    }, true);
-  });
-
   const confirmDeleteBudgetCategory = cIdx => {
     if (financeState.categories.length <= 1) {
       showToast('Debe quedar al menos un concepto en el presupuesto');
@@ -1322,6 +1309,19 @@ function bindBudgetEvents() {
       });
     });
   }
+
+  // Capture the category button tap before row gesture handlers can consume it.
+  container.querySelectorAll('.budget-cat-trigger').forEach(trigger => {
+    if (trigger.dataset.editorTapBound === 'true') return;
+    trigger.dataset.editorTapBound = 'true';
+    trigger.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const rawIndex = trigger.dataset.catOpen !== undefined ? trigger.dataset.catOpen : trigger.dataset.catToggle;
+      const cIdx = Number(rawIndex);
+      if (Number.isInteger(cIdx)) openBudgetCategoryModal(cIdx);
+    }, true);
+  });
 
   document.querySelectorAll('[data-cell-c]').forEach(inp => {
     inp.oninput = e => {
