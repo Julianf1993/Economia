@@ -13513,6 +13513,31 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 @media (max-width:380px) { .payslip-annual-average { font-size:.55rem; } .cal-month-title-btn .cal-worked-days-count { font-size:.57rem; } }
 
 
+/* v77 · retoques visuales localizados */
+#tab-resumen .home-card,
+#tab-resumen .home-kpi-card {
+  border-top:2px solid color-mix(in srgb,var(--primary) 34%,var(--border));
+}
+#tab-deudas .debt-card.is-paid {
+  opacity:.66;
+  filter:saturate(.62);
+}
+#tab-deudas .debt-card.is-paid:hover {
+  opacity:.82;
+}
+.month-slide-left,.month-slide-right {
+  animation:month-slide-in .32s cubic-bezier(.22,.75,.22,1) both;
+}
+.month-slide-left { --month-slide-x:-20px; }
+.month-slide-right { --month-slide-x:20px; }
+@keyframes month-slide-in {
+  from { opacity:.58; transform:translate3d(var(--month-slide-x,20px),0,0); }
+  to { opacity:1; transform:translate3d(0,0,0); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .month-slide-left,.month-slide-right { animation:none!important; }
+}
+
 /* v76 · contadores y comparativas compactas */
 .home-next-due-countdown {
   display:inline-flex; align-items:center; padding:.2rem .48rem; border-radius:999px;
