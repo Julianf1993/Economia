@@ -24,7 +24,7 @@ function renderBudgetTab() {
   const topBudgetCategoryId = rankedBudgetCategories[0]?.id || null;
   const budgetCategoryColors = new Map(financeState.categories.map((cat, index) => [
     cat.id,
-    budgetCategoryPalette[index % budgetCategoryPalette.length]
+    /^#[0-9a-f]{6}$/i.test(String(cat.color || '')) ? cat.color : budgetCategoryPalette[index % budgetCategoryPalette.length]
   ]));
   container.innerHTML = `
     <div class="card primary-surface">
