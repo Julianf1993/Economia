@@ -727,7 +727,7 @@ function renderSavingsTab() {
                   <div class="savings-card-badges">
                     <span class="subtle-meta-text">${esc(catMeta.label)}</span>
                     ${st.isCompleted
-                      ? `<span class="subtle-meta-text" style="color:var(--secondary)">· Meta alcanzada</span>`
+                      ? `<span class="savings-achievement-badge" aria-label="Objetivo cumplido">✦ Objetivo cumplido</span>`
                       : `<span class="subtle-meta-text">· Prioridad ${prioLabels[g.priority] || 'Media'}</span>`}
                   </div>
                   <div class="overflow-menu-wrap">
