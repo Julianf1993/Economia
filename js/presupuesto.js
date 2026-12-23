@@ -132,7 +132,7 @@ function renderBudgetTab() {
                 const isReadOnlyFinance = typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance');
                 const canDeleteCat = !isReadOnlyFinance && financeState.categories.length > 1;
                 return `
-              <tr data-cat-row="${cIdx}" data-cat-id="${esc(cat.id)}" class="${cat.id === topBudgetCategoryId ? 'is-top-category' : ''}">
+              <tr data-cat-row="${cIdx}" data-cat-id="${esc(cat.id)}" style="--row-share:${pctNum}%" class="${cat.id === topBudgetCategoryId ? 'is-top-category' : ''}">
                 <td class="sticky-col-cell">
                   <div class="cell-inline">
                     <div class="budget-cat-swipe-wrap" data-cat-swipe="${cIdx}">
