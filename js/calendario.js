@@ -1060,7 +1060,7 @@ function renderCalendarTab() {
         ${inspectedDayPanelHtml}
         ${monthUsedTags.length ? `
           <div class="cal-type-legend" aria-label="Etiquetas utilizadas en este mes">
-            ${monthUsedTags.map(tag => `<button type="button" class="cal-type-legend-chip cal-tag-legend-chip ${calendarUiState.filterTagId === tag.id ? 'active' : ''}" data-cal-filter-tag="${esc(tag.id)}" aria-pressed="${calendarUiState.filterTagId === tag.id ? 'true' : 'false'}" style="--tag-color:${esc(tag.color || '#64748B')}" title="Resaltar días: ${esc(tag.name)}">${getCalendarTagIconSvg(tag, 13, tag.color || '#64748B')}<span>${esc(tag.name)}</span><small class="cal-tag-legend-count tabular">${stats.monthCounts.get(tag.id) || 0}</small></button>`).join('')}
+            ${monthUsedTags.map(tag => `<button type="button" class="cal-type-legend-chip cal-tag-legend-chip ${calendarUiState.filterTagId === tag.id ? 'active' : ''}" data-cal-filter-tag="${esc(tag.id)}" aria-pressed="${calendarUiState.filterTagId === tag.id ? 'true' : 'false'}" style="--tag-color:${esc(tag.color || '#64748B')}" title="Resaltar días: ${esc(tag.name)}">${getCalendarTagIconSvg(tag, 13, tag.color || '#64748B')}<span>${esc(tag.name)}</span><span class="cal-tag-legend-count tabular" aria-label="${stats.monthCounts.get(tag.id) || 0} días">${stats.monthCounts.get(tag.id) || 0}</span></button>`).join('')}
           </div>
         ` : ''}
 
