@@ -567,6 +567,9 @@ function defaultCalendarTags() {
     { id: 'tag_worked', name: 'Trabajado', color: '#059669', emoji: '💼' },
     { id: 'tag_vacation', name: 'Vacaciones', color: '#0284C7', emoji: '🏖️' },
     { id: 'tag_holiday', name: 'Festivo', color: '#E11D48', emoji: '🎉' },
+    { id: 'tag_night', name: 'Nocturnidad', color: '#8B5CF6', emoji: '🌙' },
+    { id: 'tag_payday', name: 'Cobro', color: '#10B981', emoji: '💶' },
+    { id: 'tag_due', name: 'Vencimiento', color: '#F59E0B', emoji: '⏰' },
     { id: 'tag_off', name: 'Libre / Descanso', color: '#0D9488', emoji: '🛋️' },
     { id: 'tag_medical', name: 'Médico / Baja', color: '#D97706', emoji: '🩺' },
     { id: 'tag_overtime', name: 'Horas extra', color: '#7C3AED', emoji: '⚡' }
@@ -598,6 +601,17 @@ function normalizeCalendarTag(raw, idx = 0) {
     color: normalizeHex6(raw.color, '#4F46E5'),
     emoji: String(raw.emoji || '').trim().slice(0, 12)
   };
+}
+
+function getCalendarSemanticType(tag) {
+  if (!tag || typeof tag !== 'object') return '';
+  const id = String(tag.id || '').toLowerCase();
+  const name = String(tag.name || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().trim();
+  if (id === 'tag_night' || /nocturn|noche|turno.?noche|night/.test(name)) return 'type-night';
+  if (id === 'tag_holiday' || /festiv|feriado|fiesta|holiday/.test(name)) return 'type-holiday';
+  if (id === 'tag_payday' || /cobro|nomina|salario|sueldo|payday|ingreso|paga/.test(name)) return 'type-payday';
+  if (id === 'tag_due' || /vencim|factura|cuota|recibo|due|cargo|pago/.test(name)) return 'type-due';
+  return '';
 }
 
 function normalizeCalendarDay(raw, validTagIds = null) {
@@ -632,7 +646,17 @@ function normalizeCalendarState(raw) {
       tags.push(norm);
     }
   });
-  const finalTags = tags.length > 0 ? tags : (Array.isArray(raw.tags) && raw.tags.length === 0 && raw.days && Object.keys(raw.days).length === 0 ? defaultCalendarTags() : (tags.length === 0 && raw.tags === undefined ? defaultCalendarTags() : []));
+  const baseTags = tags.length > 0 ? tags : (Array.isArray(raw.tags) && raw.tags.length === 0 && raw.days && Object.keys(raw.days).length === 0 ? defaultCalendarTags() : (tags.length === 0 && raw.tags === undefined ? defaultCalendarTags() : []));
+  // Preserve all user tags, but add any missing built-in semantic day types.
+  // Existing custom labels such as "Turno noche" or "Día de pago" satisfy the
+  // corresponding type and are never duplicated or replaced.
+  const finalTags = [...baseTags];
+  const semanticDefaults = defaultCalendarTags().filter(t => ['tag_night', 'tag_holiday', 'tag_payday', 'tag_due'].includes(t.id));
+  semanticDefaults.forEach(defaultTag => {
+    if (!finalTags.some(tag => getCalendarSemanticType(tag) === getCalendarSemanticType(defaultTag)) && finalTags.length < 40) {
+      finalTags.push(defaultTag);
+    }
+  });
   const validTagIds = new Set(finalTags.map(t => t.id));
   const days = {};
   if (raw.days && typeof raw.days === 'object' && !Array.isArray(raw.days)) {
