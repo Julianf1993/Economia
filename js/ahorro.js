@@ -56,6 +56,7 @@ function computeSavingsGoalStats(goal) {
   const pct = hasTarget ? clamp(round2((g.currentAmount / g.targetAmount) * 100), 0, 100) : 100;
   let monthsToGoal = null;
   let etaLabel = '';
+  let etaDateLabel = '';
 
   if (isCompleted) {
     monthsToGoal = 0;
@@ -67,7 +68,8 @@ function computeSavingsGoalStats(goal) {
     const now = new Date();
     const etaDate = new Date(now.getFullYear(), now.getMonth() + monthsToGoal, 1);
     const etaYm = `${etaDate.getFullYear()}-${String(etaDate.getMonth() + 1).padStart(2, '0')}`;
-    etaLabel = monthsToGoal === 1 ? `1 mes (${formatYearMonthLabel(etaYm)})` : `~${monthsToGoal} meses (${formatYearMonthLabel(etaYm)})`;
+    etaDateLabel = formatYearMonthLabel(etaYm);
+    etaLabel = monthsToGoal === 1 ? `1 mes (${etaDateLabel})` : `~${monthsToGoal} meses (${etaDateLabel})`;
   } else if (g.targetDate) {
     const now = new Date();
     const [ty, tm] = g.targetDate.split('-').map(Number);
@@ -82,7 +84,7 @@ function computeSavingsGoalStats(goal) {
     etaLabel = `Faltan ${formatEuro(remaining)}`;
   }
 
-  return { hasTarget, remaining, isCompleted, pct, monthsToGoal, etaLabel };
+  return { hasTarget, remaining, isCompleted, pct, monthsToGoal, etaLabel, etaDateLabel };
 }
 
 function computeSavingsOverview() {
@@ -759,6 +761,7 @@ function renderSavingsTab() {
                   <span>${g.monthlyContribution > 0 ? `Plan: +${formatEuro(g.monthlyContribution)}/mes` : 'Aporte libre'}</span>
                   <span>${st.isCompleted ? 'Completada' : esc(st.etaLabel)}</span>
                 </div>
+                ${!st.isCompleted && st.hasTarget && g.monthlyContribution > 0 && st.etaDateLabel ? `<span class="savings-eta-pill">Logro estimado · ${esc(st.etaDateLabel)}</span>` : ''}
 
                 ${g.notes ? `<div class="savings-card-notes">${esc(g.notes)}</div>` : ''}
 
