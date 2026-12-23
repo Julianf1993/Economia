@@ -1301,7 +1301,6 @@ function bindBudgetEvents() {
         listContainerEl: budgetTbody,
         siblingSelector: 'tr[data-cat-row]',
         ignoreClosest: 'input, textarea, select, a, .budget-cat-trigger, .overflow-menu-wrap, .row-action-btns',
-        clickGuardIgnoreClosest: '.budget-cat-trigger',
         enableSwipe: false,
         enableLongPress: financeState.categories.length > 1,
         holdMs: 280,
