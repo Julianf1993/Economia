@@ -1687,6 +1687,7 @@ function renderDebtsTab() {
             </div>
           </div>
           ${buildDebtCardNextInstallmentHtml(d)}
+          ${!st.isPaid ? `<span class="debt-finish-date-pill">${st.finishMonthKey ? `Fin estimado · ${esc(formatMonthKeyEs(st.finishMonthKey))}` : 'Fin estimado · sin fecha automática'}</span>` : ''}
         </div>
         <div class="debt-card-progress-mini" role="progressbar" aria-valuenow="${Math.round(st.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(d.name)}: ${formatPercent(st.pct)}% pagado">
           <span style="width:${st.pct}%"></span>
