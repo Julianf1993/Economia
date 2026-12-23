@@ -329,10 +329,14 @@ function applySavingsMovement(goalId, delta) {
   }
 
   pushSavingsUndo(`${amount > 0 ? '+' : '−'}${formatEuro(Math.abs(amount))} en ${cur.name}`, cur.id, cur);
+  const movementAt = Date.now();
+  const movementDate = new Date(movementAt);
+  const movementMonth = movementDate.getFullYear() + '-' + String(movementDate.getMonth() + 1).padStart(2, '0');
   const updated = normalizeSavingsGoal({
     ...cur,
     currentAmount: nextAmount,
-    updatedAtMillis: Date.now()
+    movementHistory: [...(Array.isArray(cur.movementHistory) ? cur.movementHistory : []), { month: movementMonth, delta: amount, atMillis: movementAt }].slice(-120),
+    updatedAtMillis: movementAt
   });
   savingsGoals[idx] = updated;
   saveSavingsGoals();
@@ -668,6 +672,25 @@ function openSavingsGoalModal({ goalId = null, template = null } = {}) {
   setTimeout(() => nameInp.focus(), 35);
 }
 
+function buildSavingsMonthlyHistoryHtml(goal) {
+  const history = Array.isArray(goal.movementHistory) ? goal.movementHistory : [];
+  const months = [];
+  const now = new Date();
+  for (let offset = 5; offset >= 0; offset--) {
+    const date = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+    months.push(date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0'));
+  }
+  const values = months.map(month => ({
+    month,
+    amount: round2(history.filter(entry => entry.month === month && Number(entry.delta) > 0).reduce((sum, entry) => sum + Number(entry.delta), 0))
+  }));
+  if (!values.some(item => item.amount > 0.005)) return '';
+  const max = Math.max(1, ...values.map(item => item.amount));
+  return '<div class="savings-month-history" aria-label="Aportes por mes"><strong>Aportes · últimos 6 meses</strong><div class="savings-month-history-bars">' +
+    values.map(item => '<span title="' + esc(formatYearMonthLabel(item.month)) + ' · ' + formatEuro(item.amount) + '"><i style="height:' + Math.max(3, item.amount / max * 100) + '%"></i><small>' + esc(item.month.slice(5)) + '</small></span>').join('') +
+    '</div></div>';
+}
+
 function renderSavingsTab() {
   const container = document.getElementById('tab-ahorros');
   if (!container) return;
@@ -781,6 +804,7 @@ function renderSavingsTab() {
                   <span>${st.hasTarget && !st.isCompleted ? `Faltan ${formatEuro(st.remaining)}` : esc(st.etaLabel)}</span>
                 </div>
 
+                ${buildSavingsMonthlyHistoryHtml(g)}
                 <div class="savings-meta-footer savings-plan-row tabular">
                   <span>${g.monthlyContribution > 0 ? `<span class="savings-monthly-plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"></rect><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17"></path></svg>Plan: +${formatEuro(g.monthlyContribution)}/mes</span>` : 'Aporte libre'}</span>
                   <span>${st.isCompleted ? 'Completada' : esc(st.etaLabel)}</span>
