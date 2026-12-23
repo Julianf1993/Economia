@@ -300,10 +300,12 @@ function buildBudgetCategoryProportionHtml(focusIdx, suppliedColors = null) {
   const palette = ['var(--primary)', 'var(--chart-c2)', 'var(--chart-c3)', 'var(--chart-c4)', 'var(--chart-c5)'];
   const ranked = entries.slice().sort((a, b) => b.value - a.value);
   const colors = suppliedColors || new Map(ranked.map((item, index) => [item.cat.id, palette[Math.min(index, palette.length - 1)]]));
+  const largestCategoryId = ranked[0]?.cat.id;
   return `<div class="budget-header-proportion" id="budget-header-proportion" role="img" aria-label="Proporción de cada categoría en el presupuesto">${entries.map(item => {
     const pct = (item.value / total) * 100;
-    const color = colors.get(item.cat.id) || 'var(--chart-c5)';
-    return `<span class="budget-header-proportion-segment" style="width:${pct.toFixed(3)}%;background:${color}" title="${esc(item.cat.name || 'Concepto')}: ${formatPercent(pct)}%"></span>`;
+    const isLargest = item.cat.id === largestCategoryId;
+    const color = isLargest ? 'var(--primary)' : (colors.get(item.cat.id) || 'var(--chart-c5)');
+    return `<span class="budget-header-proportion-segment ${isLargest ? 'is-largest' : 'is-muted'}" style="width:${pct.toFixed(3)}%;background:${color}" title="${esc(item.cat.name || 'Concepto')}: ${formatPercent(pct)}%"></span>`;
   }).join('')}</div>`;
 }
 
