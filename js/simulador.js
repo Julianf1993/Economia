@@ -312,7 +312,7 @@ function buildSimulatorLedgerHtml(cur, off) {
           </div>
         </div>
 
-        <div class="ledger-hero ${heroClass}">
+        <div class="ledger-hero sim-result-hero ${heroClass}">
           <div>
             <div class="ledger-hero-kicker">DIFERENCIA NETA MENSUAL (PRORR. 12)</div>
             <div class="ledger-hero-sub">${diffSign}${formatEuro(Math.abs(diffAnnualNet))} al año${esc(pctBadge)}</div>
