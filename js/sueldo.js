@@ -681,6 +681,7 @@ function renderSalaryTab() {
     <div class="salary-net-highlight" aria-label="Sueldo neto del mes">
       <span class="salary-net-highlight-label">NETO DEL MES</span>
       <span class="salary-net-highlight-amount tabular" id="salary-net-highlight-amount">${formatEuro(m.totalNetoConjunto)}</span>
+      <span class="salary-net-annual-estimate">Neto anual estimado · ${formatEuro(round2(m.totalNetoConjunto * 12))} (proyección × 12)</span>
       ${buildSalaryMonthComparisonHtml()}
       ${incentiveRowsHtml}
       ${estimatedNetPerHour !== null ? `<div class="salary-net-hourly">≈ ${formatEuro(estimatedNetPerHour)}/h estimados · ${formatHoursSpanish(salaryCalendarHours)} en calendario</div>` : ''}
