@@ -711,7 +711,7 @@ function renderResumenTab() {
         <section class="home-card flat-section home-reveal" style="--stagger:4">
           <div class="home-card-head">
             <div class="home-card-title-group">
-              <h2 class="home-card-title">Ingresos vs. presupuesto</h2>
+              <h2 class="home-card-title"><span class="home-section-icon">${HOME_ICONS.balance}</span>Ingresos vs. presupuesto</h2>
               ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Leyenda del gráfico', barHelpHtml) : ''}
             </div>
           </div>
