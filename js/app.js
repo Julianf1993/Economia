@@ -209,15 +209,14 @@ function switchTab(tab) {
   if (typeof hideLongPressPreview === 'function') hideLongPressPreview();
   dismissNavBadgeForTab(targetTab);
   renderActiveTab();
-  if (targetTab === 'CALENDARIO') {
-    requestAnimationFrame(() => {
-      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-      if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
-      const main = document.querySelector('main.container');
-      if (main) main.scrollTop = 0;
-      if (activeSection) activeSection.scrollTop = 0;
-    });
-  }
+  // Cada pestaña comienza desde su encabezado; no hereda el scroll de la anterior.
+  requestAnimationFrame(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+    const main = document.querySelector('main.container');
+    if (main) main.scrollTop = 0;
+    if (activeSection) activeSection.scrollTop = 0;
+  });
   refreshNavBadges();
   if (typeof closeQuickFabMenu === 'function') closeQuickFabMenu();
   if (typeof refreshQuickFabVisibility === 'function') refreshQuickFabVisibility();
