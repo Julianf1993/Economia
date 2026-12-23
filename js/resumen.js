@@ -615,7 +615,7 @@ function renderResumenTab() {
             <div class="home-donut-layout is-single">
               ${buildHomeDonutChartSvg(data.slices, data.donutTotal)}
               <div class="home-donut-legend" aria-label="Seleccionar categoría del presupuesto">
-                ${data.slices.map((s, idx) => `<button type="button" class="home-legend-row" data-donut-select="${idx}" aria-label="Ver ${esc(s.name)}: ${esc(formatEuro(s.amount))}, ${formatPercent(s.pct)} por ciento"><span class="help-legend-left"><i class="home-legend-dot" style="background:${s.color}"></i><span>${esc(s.name)}</span></span><span class="tabular"><strong>${formatEuro(s.amount)}</strong> · ${formatPercent(s.pct)}%</span></button>`).join('')}
+                ${data.slices.map((s, idx) => `<button type="button" class="home-legend-row" data-donut-select="${idx}" aria-label="Ver ${esc(s.name)}: ${esc(formatEuro(s.amount))}, ${formatPercent(s.pct)} por ciento"><span class="home-legend-main"><i class="home-legend-dot" style="background:${s.color}"></i><span class="home-legend-name">${esc(s.name)}</span></span><span class="home-legend-meta"><strong class="home-legend-amt tabular">${formatEuro(s.amount)}</strong><span class="home-legend-pct tabular">${formatPercent(s.pct)}%</span></span></button>`).join('')}
               </div>
             </div>
           ` : `
