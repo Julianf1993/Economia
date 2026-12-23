@@ -10709,8 +10709,36 @@ body.nav-more-open .fab-root {
 }
 
 /* Savings category pills: keep labels complete and wrap cleanly. */
-.savings-category-pills { display:flex; flex-wrap:wrap; align-items:stretch; gap:.55rem; }
-.savings-category-pills .choice-pill { flex:1 1 104px; min-width:max-content; white-space:normal; line-height:1.25; padding:.62rem .8rem; }
+.savings-category-pills {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: .55rem;
+  width: 100%;
+  min-width: 0;
+}
+.savings-category-pills .choice-pill {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  text-align: center;
+  line-height: 1.25;
+  padding: .62rem .5rem;
+}
+.sim-offer-card > .card-header:first-child {
+  background: var(--bg-subtle) !important;
+  z-index: 24;
+  opacity: 1;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.has-wallpaper .sim-offer-card > .card-header:first-child {
+  background: var(--bg-subtle) !important;
+}
 
 /* 11. Visual bug fixes: Sueldo overflow stacking, Deudas grid containment, Calendar non-overlapping headers */
 .salary-grid > *,
