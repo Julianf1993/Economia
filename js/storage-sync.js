@@ -617,7 +617,7 @@ function sanitizeCloudCustomization(raw) {
   const validIdleValues = [0, 30, 60, 180];
   const parsedIdle = Number(src.autoPrivacyIdleSec);
   const out = {
-    themeMode: ['SYSTEM', 'LIGHT', 'DARK'].includes(src.themeMode) ? src.themeMode : def.themeMode,
+    themeMode: ['SYSTEM', 'LIGHT', 'DARK', 'OLED_BLACK'].includes(src.themeMode) ? src.themeMode : def.themeMode,
     palette: PALETTES[src.palette] ? src.palette : def.palette,
     seasonalTheme: (src.seasonalTheme && SEASONAL_THEMES[src.seasonalTheme]) ? src.seasonalTheme : 'NONE',
     fullTheme: (src.fullTheme && FULL_THEMES[src.fullTheme]) ? src.fullTheme : 'NONE',
