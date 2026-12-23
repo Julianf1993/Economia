@@ -55,15 +55,13 @@ function renderBudgetTab() {
         <div class="budget-toolbar-actions">
           <button class="btn btn-primary" id="btn-add-concept" type="button" style="min-height:44px;padding:0.45rem 0.95rem">+ Concepto</button>
         </div>
-        ${numMonths > 1 && isFocusMode ? `
-          <div class="budget-month-nav">
-            <button type="button" class="budget-month-arrow" id="btn-budget-prev-month" aria-label="Mes anterior" ${focusIdx <= 0 ? 'disabled' : ''}>‹</button>
-            <span class="budget-month-pill">${esc(financeState.months[focusIdx] || `Mes ${focusIdx + 1}`)}</span>
-            <button type="button" class="budget-month-arrow" id="btn-budget-next-month" aria-label="Mes siguiente" ${focusIdx >= numMonths - 1 ? 'disabled' : ''}>›</button>
+        ${numMonths > 1 ? `
+          <div class="budget-month-strip" role="tablist" aria-label="Seleccionar mes del presupuesto">
+            ${financeState.months.map((month, idx) => `
+              <button type="button" class="budget-month-chip ${idx === focusIdx ? 'active' : ''}" data-budget-month-select="${idx}" role="tab" aria-selected="${idx === focusIdx ? 'true' : 'false'}">${esc(month || `Mes ${idx + 1}`)}</button>
+            `).join('')}
           </div>
-        ` : (numMonths > 1 ? `
-          <button type="button" class="btn btn-ghost" data-budget-view="FOCUS" style="min-height:44px;padding:0.35rem 0.75rem;font-size:0.8rem;border:1px solid var(--border)">Mes actual</button>
-        ` : '')}
+        ` : ''}
       </div>
 
       <div class="budget-dist-wrap" id="budget-dist-wrap">
@@ -1014,23 +1012,18 @@ function bindBudgetEvents() {
     };
   });
 
-  const prevMonthBtn = document.getElementById('btn-budget-prev-month');
-  if (prevMonthBtn) {
-    prevMonthBtn.onclick = () => {
-      uiPrefs.budgetFocusMonthIdx = Math.max(0, (Number(uiPrefs.budgetFocusMonthIdx) || 0) - 1);
-      saveUiPrefs(); window.__monthSlideDirection = -1;
+  container.querySelectorAll('[data-budget-month-select]').forEach(btn => {
+    btn.onclick = () => {
+      const nextIdx = Number(btn.dataset.budgetMonthSelect);
+      if (!Number.isInteger(nextIdx) || nextIdx < 0 || nextIdx >= financeState.months.length) return;
+      const previousIdx = Math.min(Math.max(0, Number(uiPrefs.budgetFocusMonthIdx) || 0), financeState.months.length - 1);
+      uiPrefs.budgetFocusMonthIdx = nextIdx;
+      uiPrefs.budgetViewMode = 'FOCUS';
+      saveUiPrefs();
+      window.__monthSlideDirection = nextIdx < previousIdx ? -1 : (nextIdx > previousIdx ? 1 : 0);
       renderBudgetTab();
     };
-  }
-
-  const nextMonthBtn = document.getElementById('btn-budget-next-month');
-  if (nextMonthBtn) {
-    nextMonthBtn.onclick = () => {
-      uiPrefs.budgetFocusMonthIdx = Math.min(financeState.months.length - 1, (Number(uiPrefs.budgetFocusMonthIdx) || 0) + 1);
-      saveUiPrefs(); window.__monthSlideDirection = 1;
-      renderBudgetTab();
-    };
-  }
+  });
 
   const addConceptBtn = document.getElementById('btn-add-concept');
   const addConceptHandler = () => {
