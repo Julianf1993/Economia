@@ -28,6 +28,9 @@ function renderBudgetTab() {
   })).filter(item => item.growth > 0.005).sort((a, b) => b.growth - a.growth) : [];
   const topBudgetGrowthId = growthCandidates[0]?.id || null;
   const topBudgetGrowthAmount = growthCandidates[0]?.growth || 0;
+  const budgetSortByAmount = Boolean(uiPrefs.budgetSortByAmount);
+  const budgetCategoryOrder = financeState.categories.map((cat, cIdx) => ({ cat, cIdx }));
+  if (budgetSortByAmount) budgetCategoryOrder.sort((a, b) => Number(b.cat.values?.[focusIdx] ?? 0) - Number(a.cat.values?.[focusIdx] ?? 0) || a.cIdx - b.cIdx);
   const budgetCategoryColors = new Map(financeState.categories.map((cat, index) => [
     cat.id,
     /^#[0-9a-f]{6}$/i.test(String(cat.color || '')) ? cat.color : budgetCategoryPalette[index % budgetCategoryPalette.length]
@@ -80,6 +83,7 @@ function renderBudgetTab() {
       <div class="budget-toolbar-row">
         <div class="budget-toolbar-actions">
           <button class="btn btn-primary" id="btn-add-concept" type="button" style="min-height:44px;padding:0.45rem 0.95rem">+ Concepto</button>
+          <button class="btn btn-ghost budget-sort-amount-btn ${budgetSortByAmount ? 'is-active' : ''}" id="btn-budget-sort-amount" type="button" data-budget-sort-amount aria-pressed="${budgetSortByAmount ? 'true' : 'false'}" title="Ordenar categorías por importe del mes">${budgetSortByAmount ? 'Importe ↓' : 'Ordenar por importe'}</button>
         </div>
         ${numMonths > 1 ? `
           <div class="budget-month-strip" role="tablist" aria-label="Seleccionar mes del presupuesto">
@@ -140,7 +144,7 @@ function renderBudgetTab() {
           <tbody>
             ${(() => {
               const focusMonthTotal = Number(bm.monthTotals[focusIdx] ?? 0);
-              return financeState.categories.map((cat, cIdx) => {
+              return budgetCategoryOrder.map(({ cat, cIdx }) => {
                 const subs = Array.isArray(cat.subItems) ? cat.subItems : [];
                 const subCount = subs.length;
                 const hasSubs = subCount > 0;
@@ -1099,6 +1103,8 @@ function openCopyBudgetMonthModal() {
 
 function bindBudgetEvents() {
   const container = document.getElementById('tab-presupuesto');
+  const sortAmountBtn = container?.querySelector('[data-budget-sort-amount]');
+  if (sortAmountBtn) sortAmountBtn.onclick = () => { uiPrefs.budgetSortByAmount = !Boolean(uiPrefs.budgetSortByAmount); saveUiPrefs(); renderBudgetTab(); };
   if (container) container.querySelectorAll('[data-budget-cat-edit]').forEach(button => {
     button.onclick = event => { event.preventDefault(); event.stopPropagation(); const cIdx=Number(button.dataset.budgetCatEdit); if(Number.isInteger(cIdx)&&financeState.categories[cIdx]) openBudgetCategoryModal(cIdx); };
   });
