@@ -688,7 +688,7 @@ function renderResumenTab() {
         <section class="home-card flat-section home-reveal" style="--stagger:3">
           <div class="home-card-head">
             <div class="home-card-title-group">
-              <h2 class="home-card-title">Presupuesto por categoría</h2>
+              <h2 class="home-card-title"><span class="home-section-icon">${HOME_ICONS.budget}</span>Presupuesto por categoría</h2>
               ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn(`Categorías · ${data.monthLabel}`, donutHelpHtml) : ''}
             </div>
             <button type="button" class="home-card-action" data-home-jump="PRESUPUESTO">Editar</button>
