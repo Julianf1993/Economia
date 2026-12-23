@@ -14,6 +14,7 @@ const HOME_ICONS = {
 
 let homeCountUpPlayed = false;
 let homeEntrancePlayed = false;
+let homeDonutClickHandler = null;
 
 function animateHomeCountUp(container) {
   if (!container || homeCountUpPlayed) return;
@@ -522,8 +523,9 @@ function renderResumenTab() {
       ? `${pctLabel} asignado en ${data.monthLabel}.`
       : `Tu presupuesto supera tus ingresos en ${formatEuro(Math.abs(data.free))}.`);
   const donutHelpHtml = data.slices.length > 0
-    ? `<div class="help-legend-list">${data.slices.map(s => `<div class="help-legend-row"><span class="help-legend-left"><i class="home-legend-dot" style="background:${s.color}"></i><span>${esc(s.name)}</span></span><span class="tabular"><strong>${formatEuro(s.amount)}</strong> · ${formatPercent(s.pct)}%</span></div>`).join('')}</div>`
+    ? `<div class="help-legend-list">${data.slices.map((s, idx) => `<button type="button" class="home-legend-row" data-donut-select="${idx}"><span class="help-legend-left"><i class="home-legend-dot" style="background:${s.color}"></i><span>${esc(s.name)}</span></span><span class="tabular"><strong>${formatEuro(s.amount)}</strong> · ${formatPercent(s.pct)}%</span></button>`).join('')}</div>`
     : 'Añade categorías en Presupuesto para ver su reparto.';
+
   const barHelpHtml = `<div class="help-legend-list"><div class="help-legend-row"><span class="help-legend-left"><i class="home-legend-dot" style="background:var(--secondary)"></i><span>Ingresos netos</span></span><span>Sueldo activo</span></div><div class="help-legend-row"><span class="help-legend-left"><i class="home-legend-dot" style="background:var(--primary)"></i><span>Presupuesto planeado</span></span><span>Últimos ${data.barSeries.length || 6} meses</span></div></div>`;
   const savExpanded = Boolean(uiPrefs.homeSavingsExpanded);
   const upExpanded = Boolean(uiPrefs.homeUpcomingExpanded);
@@ -612,6 +614,9 @@ function renderResumenTab() {
           ${hasBudget ? `
             <div class="home-donut-layout is-single">
               ${buildHomeDonutChartSvg(data.slices, data.donutTotal)}
+              <div class="home-donut-legend" aria-label="Seleccionar categoría del presupuesto">
+                ${data.slices.map((s, idx) => `<button type="button" class="home-legend-row" data-donut-select="${idx}" aria-label="Ver ${esc(s.name)}: ${esc(formatEuro(s.amount))}, ${formatPercent(s.pct)} por ciento"><span class="help-legend-left"><i class="home-legend-dot" style="background:${s.color}"></i><span>${esc(s.name)}</span></span><span class="tabular"><strong>${formatEuro(s.amount)}</strong> · ${formatPercent(s.pct)}%</span></button>`).join('')}
+              </div>
             </div>
           ` : `
             <div class="home-empty">
@@ -809,6 +814,10 @@ function renderResumenTab() {
       if (donutCenterKicker) donutCenterKicker.textContent = 'PRESUPUESTO';
       if (donutCenterValue) donutCenterValue.textContent = donutDefaultTotal;
       if (donutCenterPct) donutCenterPct.textContent = 'Selecciona un tramo';
+      document.querySelectorAll('[data-donut-select]').forEach(btn => {
+        btn.classList.remove('is-active');
+        btn.setAttribute('aria-pressed', 'false');
+      });
       return;
     }
     const seg = container.querySelector(`.home-donut-seg[data-donut-idx="${idx}"]`);
@@ -826,11 +835,60 @@ function renderResumenTab() {
       donutTip.innerHTML = `<strong>${esc(seg.dataset.tipTitle)}</strong><span class="tabular">${esc(seg.dataset.tipVal)}</span><span class="home-chart-tip-pct tabular">${esc(seg.dataset.tipPct)}</span>`;
       donutTip.classList.remove('hidden');
     }
+    document.querySelectorAll('[data-donut-select]').forEach(btn => {
+      btn.classList.toggle('is-active', Number(btn.dataset.donutSelect) === idx);
+      btn.setAttribute('aria-pressed', Number(btn.dataset.donutSelect) === idx ? 'true' : 'false');
+    });
   };
-  container.querySelectorAll('.home-donut-hit, .home-donut-seg').forEach(seg => {
-    seg.addEventListener('click', e => { e.stopPropagation(); selectDonutIdx(Number(seg.dataset.donutIdx)); });
-    seg.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectDonutIdx(Number(seg.dataset.donutIdx)); } });
-  });
+  if (homeDonutClickHandler) document.removeEventListener('click', homeDonutClickHandler, true);
+  homeDonutClickHandler = e => {
+    const target = e.target instanceof Element ? e.target : null;
+    if (!target) return;
+
+    const legendButton = target.closest('[data-donut-select]');
+    if (legendButton) {
+      const idx = Number(legendButton.dataset.donutSelect);
+      if (Number.isInteger(idx)) {
+        e.preventDefault();
+        selectDonutIdx(idx);
+      }
+      return;
+    }
+
+    const svg = target.closest('.home-donut-svg');
+    if (!svg || !container.contains(svg)) return;
+
+    const directSegment = target.closest('.home-donut-hit, .home-donut-seg');
+    if (directSegment && svg.contains(directSegment)) {
+      selectDonutIdx(Number(directSegment.dataset.donutIdx));
+      return;
+    }
+
+    // Some mobile browsers retarget taps on transparent SVG strokes to the SVG
+    // itself. Resolve the slice from the tap's position on the ring in that case.
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = ((e.clientX - rect.left) / rect.width) * 180;
+    const y = ((e.clientY - rect.top) / rect.height) * 180;
+    const dx = x - 90;
+    const dy = y - 90;
+    const radius = Math.hypot(dx, dy);
+    if (radius < 52 || radius > 103) return;
+
+    const angle = ((Math.atan2(dy, dx) * 180 / Math.PI + 90) % 360 + 360) % 360;
+    const total = Number(data.donutTotal) || 0;
+    if (total <= 0) return;
+    const targetAmount = angle / 360 * total;
+    let accumulated = 0;
+    for (let idx = 0; idx < data.slices.length; idx++) {
+      accumulated += Math.max(0, Number(data.slices[idx].amount) || 0);
+      if (targetAmount <= accumulated || idx === data.slices.length - 1) {
+        selectDonutIdx(idx);
+        return;
+      }
+    }
+  };
+  document.addEventListener('click', homeDonutClickHandler, true);
 
   // Interactive 6-month bar chart tooltips
   const barTip = document.getElementById('home-bar-tip');
