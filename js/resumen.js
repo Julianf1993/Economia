@@ -548,6 +548,8 @@ function renderResumenTab() {
 
   const data = computeHomeSummaryData();
   const isFreePositive = data.free >= 0;
+  const freeTightThreshold = Math.max(50, Math.max(0, data.netIncome) * 0.05);
+  const freeToneClass = data.free < -0.005 ? 'is-danger' : (data.free <= freeTightThreshold ? 'is-tight' : 'is-positive');
   const pctLabel = data.netIncome > 0
     ? `${formatPercent(clamp(data.usedPct, 0, 100))}% del ingreso`
     : 'Sin ingreso cargado';
@@ -634,7 +636,7 @@ function renderResumenTab() {
         </div>
         <div class="home-hero-main-row">
           <div class="home-hero-left">
-            <div class="home-hero-value tabular ${data.free > 0.005 ? 'is-positive' : (isFreePositive ? '' : 'is-danger')}" data-countup="${data.free}" data-countup-signed="1">${formatSignedEuro(data.free)}</div>
+            <div class="home-hero-value tabular ${freeToneClass}" data-countup="${data.free}" data-countup-signed="1">${formatSignedEuro(data.free)}</div>
             ${hasIncome ? `
                         <div class="home-budget-progress" aria-label="${formatPercent(clamp(data.usedPct, 0, 100))}% del ingreso presupuestado">
                           <div class="home-budget-progress-meta"><span>Presupuestado</span><strong class="tabular">${formatPercent(clamp(data.usedPct, 0, 100))}%</strong></div>
