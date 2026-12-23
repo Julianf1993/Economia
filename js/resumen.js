@@ -381,7 +381,7 @@ function buildHomeDonutChartSvg(slices, total) {
       aria-label="${esc(s.name)}: ${esc(formatEuro(s.amount))} (${esc(tipPct)})" />`);
     offset += dash;
     return seg;
-  }).join('');  }).join('');
+  }).join('');
 
   return `
     <div class="home-donut-wrap">
