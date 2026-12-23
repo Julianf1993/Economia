@@ -737,7 +737,7 @@ function renderResumenTab() {
         <section class="home-card flat-section home-reveal" style="--stagger:5">
           <div class="card-header collapsible ${savExpanded ? 'open' : ''}" id="toggle-home-savings" role="button" tabindex="0" aria-expanded="${savExpanded ? 'true' : 'false'}">
             <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
-              <h2 class="home-card-title">Progreso de ahorro</h2>
+              <h2 class="home-card-title"><span class="home-section-icon">${HOME_ICONS.savings}</span>Progreso de ahorro</h2>
               <span class="subtle-meta-text tabular">${data.goals.length}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
