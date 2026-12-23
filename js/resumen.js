@@ -266,7 +266,10 @@ function computeHomeSummaryData() {
     });
 
   // Upcoming items (debts + calendar notes)
-  const upcoming = collectUpcomingHomeItems(5);
+  const upcomingAll = collectUpcomingHomeItems(50);
+  const upcoming = upcomingAll.slice(0, 5);
+  const debtSummary = typeof computeAllDebtsSummary === 'function' ? computeAllDebtsSummary() : { totalRemaining: 0 };
+  const nextDebtInstallment = upcomingAll.find(item => item.isDebt) || null;
   const nextPayday = findNextHomePayday();
   const nextDebtDue = upcoming.find(item => item.isDebt) || null;
   const nextDueCountdown = nextDebtDue && (!nextPayday || nextDebtDue.diffDays <= nextPayday.diffDays)
@@ -289,6 +292,8 @@ function computeHomeSummaryData() {
     barSeries,
     savingsOverview,
     goals,
+    debtSummary,
+    nextDebtInstallment,
     upcoming,
     nextPayday,
     nextDueCountdown,
@@ -660,6 +665,18 @@ function renderResumenTab() {
       </div>
 
       <!-- TWO FLAT KPI ROWS (LEFT TITLE / RIGHT VALUE) -->
+      <button type="button" class="home-debt-shortcut flat-section home-reveal" style="--stagger:2" data-home-jump="DEUDAS">
+        <span class="home-debt-shortcut-icon">${HOME_ICONS.due}</span>
+        <span class="home-debt-shortcut-main">
+          <span class="home-debt-shortcut-title">Deudas</span>
+          <span class="home-debt-shortcut-sub">${data.nextDebtInstallment ? `Próxima cuota · ${esc(data.nextDebtInstallment.title)} · ${esc(data.nextDebtInstallment.subtitle)}` : 'Sin próxima cuota registrada'}</span>
+        </span>
+        <span class="home-debt-shortcut-right">
+          <strong class="tabular">${formatEuro(data.debtSummary.totalRemaining)}</strong>
+          <small>restante</small>
+          ${HOME_ICONS.chevron}
+        </span>
+      </button>
       <div class="home-kpi-grid">
         <button type="button" class="home-kpi-card flat-section home-reveal" style="--stagger:1" data-home-jump="SUELDO">
           <span class="home-kpi-left">
