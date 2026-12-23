@@ -20,6 +20,20 @@ function getInitialTabKey() {
 
 const MAX_PRIMARY_NAV_TABS = 5;
 
+window.addEventListener('app:unlock-start', () => {
+  const sectionIds = {
+    RESUMEN: 'tab-resumen', SUELDO: 'tab-sueldo', PRESUPUESTO: 'tab-presupuesto',
+    AHORROS: 'tab-ahorros', DEUDAS: 'tab-deudas', NOMINAS: 'tab-nominas',
+    SIMULADOR: 'tab-simulador', CALENDARIO: 'tab-calendario'
+  };
+  const section = document.getElementById(sectionIds[uiPrefs.activeTab] || 'tab-resumen');
+  if (!section || (typeof prefersReducedMotion === 'function' && prefersReducedMotion())) return;
+  section.classList.remove('app-entry-reveal');
+  void section.offsetWidth;
+  section.classList.add('app-entry-reveal');
+  setTimeout(() => section.classList.remove('app-entry-reveal'), 420);
+});
+
 function partitionVisibleNavTabs(visibleTabs = getVisibleTabs()) {
   const primary = visibleTabs.slice(0, MAX_PRIMARY_NAV_TABS);
   const overflow = visibleTabs.slice(MAX_PRIMARY_NAV_TABS);
@@ -87,8 +101,10 @@ function applyTabVisibility() {
     uiPrefs.startupTab = visible[0].key;
   }
   if (!visible.some(t => t.key === uiPrefs.activeTab)) {
-    switchTab(visible[0].key);
-  } else {
+    if (document.body.classList.contains('app-gated')) uiPrefs.activeTab = visible[0].key;
+    else switchTab(visible[0].key);
+  }
+  if (visible.some(t => t.key === uiPrefs.activeTab)) {
     const overflowActive = overflow.some(t => t.key === uiPrefs.activeTab);
     const moreBtn = document.getElementById('btn-tabs-more');
     if (moreBtn) {
@@ -196,7 +212,10 @@ function switchTab(tab) {
   if (typeof closeQuickFabMenu === 'function') closeQuickFabMenu();
   if (typeof refreshQuickFabVisibility === 'function') refreshQuickFabVisibility();
 
-  if (activeSection && !(typeof prefersReducedMotion === 'function' && prefersReducedMotion())) {
+  if (activeSection
+    && !document.body.classList.contains('app-lock-active')
+    && !document.body.classList.contains('app-gated')
+    && !(typeof prefersReducedMotion === 'function' && prefersReducedMotion())) {
     activeSection.classList.remove('tab-enter', 'tab-enter-from-right', 'tab-enter-from-left');
     void activeSection.offsetWidth;
     activeSection.classList.add(enterClass);
@@ -419,7 +438,10 @@ function renderActiveTab() {
   else if (uiPrefs.activeTab === 'CALENDARIO') renderCalendarTab();
   else renderPayslipsTab();
 
-  if (lastRenderedWasSkeleton && activeEl && !(typeof prefersReducedMotion === 'function' && prefersReducedMotion())) {
+  if (lastRenderedWasSkeleton && activeEl
+    && !document.body.classList.contains('app-lock-active')
+    && !document.body.classList.contains('app-gated')
+    && !(typeof prefersReducedMotion === 'function' && prefersReducedMotion())) {
     lastRenderedWasSkeleton = false;
     activeEl.classList.remove('tab-enter', 'tab-enter-from-right', 'tab-enter-from-left');
     void activeEl.offsetWidth;
