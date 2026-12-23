@@ -12229,7 +12229,16 @@ body.app-lock-active > *:not(#app-lock-screen) {
   background: #101827;
   color: #f8fafc;
   visibility: visible;
+  opacity: 1;
   pointer-events: auto;
+  transition: opacity 180ms ease;
+}
+#app-lock-screen.app-lock-screen.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #app-lock-screen.app-lock-screen { transition-duration: 1ms; }
 }
 #app-lock-screen.hidden { display: none !important; }
 .app-lock-card {
