@@ -593,6 +593,20 @@ function openRenameSalaryProfileModal(profile) {
   setTimeout(() => document.getElementById('m-sal-ren-name')?.focus(), 30);
 }
 
+function buildSalaryEarningsMiniChartHtml(earningsBreakdown) {
+  const totals = new Map();
+  (Array.isArray(earningsBreakdown) ? earningsBreakdown : []).forEach(row => {
+    const name = String(row?.item?.name || row?.name || 'Devengo').trim() || 'Devengo';
+    totals.set(name, (totals.get(name) || 0) + Math.max(0, Number(row?.subtotal) || 0));
+  });
+  const entries = [...totals.entries()].filter(([, value]) => value > 0.005).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  if (!entries.length) return '';
+  const max = Math.max(...entries.map(([, value]) => value), 1);
+  return '<section class="salary-earnings-mini" aria-label="Devengos por concepto"><div class="salary-earnings-mini-head"><strong>Devengos por concepto</strong><span>Este mes</span></div>' +
+    entries.map(([name, value]) => '<div class="salary-earnings-mini-row" title="' + esc(name) + ' · ' + formatEuro(value) + '"><span>' + esc(name) + '</span><i><b style="width:' + (value / max * 100).toFixed(1) + '%"></b></i><strong class="tabular">' + formatEuro(value) + '</strong></div>').join('') +
+    '</section>';
+}
+
 function buildSalaryPayslipMiniChartHtml() {
   if (!Array.isArray(payslips) || payslips.length === 0) return '';
   const entries = payslips.slice(0, 6).reverse();
@@ -681,6 +695,7 @@ function renderSalaryTab() {
         </div>
       </div>
     </div>
+    ${buildSalaryEarningsMiniChartHtml(m.earningsBreakdown)}
     ${buildSalaryPayslipMiniChartHtml()}
     <div class="salary-grid">
       <div class="stack">
