@@ -13857,3 +13857,5 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
   .theme-preview-actions > div { width:100%; }
   .theme-preview-actions > div .btn { flex:1; }
 }
+
+.cell-inline:has(.budget-cat-edit-btn) .budget-cat-swipe-wrap { flex:1 1 auto; min-width:0; width:auto; }
