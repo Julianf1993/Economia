@@ -1237,7 +1237,7 @@ function bindBudgetEvents() {
     };
   });
 
-  document.querySelectorAll('[data-cat-toggle]').forEach(el => {
+  document.querySelectorAll('[data-cat-toggle]:not(.budget-cat-trigger)').forEach(el => {
     el.onclick = () => openBudgetCategoryModal(Number(el.dataset.catToggle));
   });
 
@@ -1249,7 +1249,18 @@ function bindBudgetEvents() {
     };
   });
 
-  document.querySelectorAll('[data-cat-open]').forEach(el => { el.onclick = () => openBudgetCategoryModal(Number(el.dataset.catOpen)); });
+  document.querySelectorAll('[data-cat-open]:not(.budget-cat-trigger)').forEach(el => {
+    el.onclick = () => openBudgetCategoryModal(Number(el.dataset.catOpen));
+  });
+  document.querySelectorAll('#tab-presupuesto .budget-cat-trigger').forEach(trigger => {
+    trigger.addEventListener('click', event => {
+      const rawIndex = trigger.dataset.catOpen !== undefined ? trigger.dataset.catOpen : trigger.dataset.catToggle;
+      const cIdx = Number(rawIndex);
+      if (!Number.isInteger(cIdx) || !financeState.categories[cIdx]) return;
+      event.preventDefault();
+      openBudgetCategoryModal(cIdx);
+    });
+  });
   const confirmDeleteBudgetCategory = cIdx => {
     if (financeState.categories.length <= 1) {
       showToast('Debe quedar al menos un concepto en el presupuesto');
@@ -1289,7 +1300,8 @@ function bindBudgetEvents() {
         rowEl,
         listContainerEl: budgetTbody,
         siblingSelector: 'tr[data-cat-row]',
-        ignoreClosest: 'input, textarea, select, a, .overflow-menu-wrap, .row-action-btns',
+        ignoreClosest: 'input, textarea, select, a, .budget-cat-trigger, .overflow-menu-wrap, .row-action-btns',
+        clickGuardIgnoreClosest: '.budget-cat-trigger',
         enableSwipe: false,
         enableLongPress: financeState.categories.length > 1,
         holdMs: 280,
@@ -1309,23 +1321,6 @@ function bindBudgetEvents() {
         }
       });
     });
-  }
-
-  // Root capture runs before bindCardGestureSuite's row-level click guard.
-  // This prevents a long-press suppression from swallowing an ordinary category tap.
-  if (!container.dataset.categoryEditorRootBound) {
-    container.dataset.categoryEditorRootBound = 'true';
-    container.addEventListener('click', event => {
-      const trigger = event.target?.closest?.('.budget-cat-trigger');
-      if (!trigger || !container.contains(trigger)) return;
-      const rawIndex = trigger.dataset.catOpen !== undefined ? trigger.dataset.catOpen : trigger.dataset.catToggle;
-      const cIdx = Number(rawIndex);
-      if (!Number.isInteger(cIdx) || !financeState.categories[cIdx]) return;
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation();
-      openBudgetCategoryModal(cIdx);
-    }, true);
   }
 
   document.querySelectorAll('[data-cell-c]').forEach(inp => {
