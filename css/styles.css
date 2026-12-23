@@ -13585,10 +13585,26 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 
 /* v78 · detalles visuales localizados */
 #tab-resumen .home-wrap .home-card.flat-section,
-#tab-resumen .home-wrap .home-kpi-card,
-#tab-resumen .home-wrap .home-hero-card {
+#tab-resumen .home-wrap .home-kpi-card {
   border-top:2px solid color-mix(in srgb,var(--primary) 48%,var(--border)) !important;
 }
+#tab-resumen .home-wrap .home-hero-card {
+  position:relative;
+  border-top:0 !important;
+}
+#tab-resumen .home-wrap .home-hero-card::before {
+  content:"";
+  position:absolute;
+  z-index:2;
+  top:0;
+  left:0;
+  right:0;
+  height:3px;
+  border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+  background:var(--primary);
+  pointer-events:none;
+}
+#tab-resumen .home-wrap .home-hero-card.is-alert::before { background:var(--rose); }
 #tab-resumen .home-hero-value.is-tight {
   color:#d97706;
 }
@@ -13652,3 +13668,18 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 @media (max-width:380px) {
   #tab-presupuesto .budget-sub-row-inner { padding-left:1.35rem; }
 }
+
+/* v79 · detalles visuales de resumen, ahorro, nóminas y presupuesto */
+#tab-resumen .home-greeting-date { display:block; margin-top:.08rem; color:var(--text-muted); font-size:.68rem; font-weight:600; }
+.savings-12m-hint { display:inline-flex; align-items:center; padding:.18rem .45rem; border:1px solid color-mix(in srgb,var(--primary) 18%,var(--border)); border-radius:999px; color:var(--text-muted); background:color-mix(in srgb,var(--primary) 5%,var(--bg-card)); font-size:.65rem; font-weight:650; }
+.payslip-bars-card { margin:.75rem 0; padding:.8rem .85rem .65rem; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--bg-card); }
+.payslip-bars-title { margin-bottom:.55rem; color:var(--text-muted); font-size:.72rem; font-weight:750; }
+.payslip-bars { display:flex; align-items:stretch; gap:.3rem; min-height:128px; overflow-x:auto; padding:.1rem 0 .15rem; }
+.payslip-bar-item { display:flex; flex:1 0 48px; min-width:48px; flex-direction:column; align-items:center; justify-content:flex-end; gap:.28rem; }
+.payslip-bar-value { max-width:100%; overflow:hidden; color:var(--text-muted); font-size:.57rem; white-space:nowrap; text-overflow:ellipsis; }
+.payslip-bar { display:block; width:min(24px,65%); min-height:4px; border-radius:5px 5px 2px 2px; background:color-mix(in srgb,var(--text-muted) 24%,var(--border)); }
+.payslip-bar.is-highest { background:var(--primary); }
+.payslip-bar-label { max-width:100%; overflow:hidden; color:var(--text-muted); font-size:.58rem; white-space:nowrap; text-overflow:ellipsis; }
+.budget-month-variation { display:inline-flex; align-items:center; gap:.16rem; margin:.12rem 0 0 .1rem; color:var(--text-muted); font-size:.65rem; font-weight:700; white-space:nowrap; }
+.budget-month-variation.is-up { color:var(--rose); }
+.budget-month-variation.is-down { color:var(--secondary); }
