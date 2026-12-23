@@ -25,7 +25,7 @@ function renderPayslipsTab() {
           const height = payslipMaxAmount > 0 ? Math.max(4, amount / payslipMaxAmount * 100) : 4;
           return `<div class="payslip-bar-item ${idx === highestNetPayslipIndex ? 'is-highest' : ''}" title="${esc(p.periodLabel)} · ${formatEuro(amount)}">
             <span class="payslip-bar-value tabular">${formatEuro(amount)}</span>
-            ${idx === highestNetPayslipIndex ? '<span class="payslip-best-label">MEJOR</span>' : ''}
+            ${idx === highestNetPayslipIndex ? '<span class="payslip-best-label" aria-label="Mejor nómina">★ MEJOR</span>' : ''}
             <span class="payslip-bar ${idx === highestNetPayslipIndex ? 'is-highest' : ''}" style="height:${height.toFixed(1)}%"></span>
             <span class="payslip-bar-label">${esc(p.periodLabel)}</span>
           </div>`;
