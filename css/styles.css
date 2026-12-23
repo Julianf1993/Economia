@@ -13935,3 +13935,20 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .budget-top-category-crown { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; color:#c49a36; font-size:.78rem; line-height:1; opacity:.88; }
 .salary-net-daily { margin:.12rem 0 .25rem; color:var(--secondary); font-size:.7rem; font-weight:750; }
 .savings-date-target-hint { display:inline-flex; align-items:center; padding:.18rem .48rem; border:1px solid color-mix(in srgb,var(--secondary) 28%,var(--border)); border-radius:999px; color:var(--secondary); background:color-mix(in srgb,var(--secondary) 6%,var(--bg-card)); font-size:.65rem; font-weight:750; }
+
+
+/* v93 · cierre diario, cuota semanal, fines de semana y mejor nómina */
+.home-greeting-status { max-width:100%; overflow-wrap:anywhere; }
+.debt-this-week-badge { display:inline-flex; align-items:center; margin-left:.28rem; padding:.12rem .38rem; border-radius:999px; background:color-mix(in srgb,var(--primary) 10%,var(--bg-card)); color:var(--primary); font-size:.58rem; font-weight:850; white-space:nowrap; }
+.cal-weekend-mark { display:inline-flex; align-items:center; justify-content:center; width:12px; height:12px; margin-left:3px; border-radius:50%; color:var(--text-muted); background:color-mix(in srgb,var(--text-muted) 9%,transparent); font-size:.78rem; line-height:1; opacity:.72; }
+.payslip-best-label { display:inline-flex; align-items:center; gap:.12rem; }
+.bcat-modal-card { box-sizing:border-box; width:min(580px,calc(100vw - 24px)); max-width:calc(100vw - 24px); min-width:0; overflow-x:hidden; }
+.bcat-modal-card > *, .bcat-modal-card .field-group, .bcat-modal-card .subtle-meta-text { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.bcat-modal-card .bcat-modal-scroll { min-width:0; max-width:100%; overflow-x:hidden; }
+.bcat-modal-card .bcat-appearance-fields { grid-template-columns:minmax(0,1fr) minmax(0,.7fr); min-width:0; max-width:100%; }
+.bcat-modal-card .bcat-totals-strip { flex-wrap:wrap; overflow-x:hidden; min-width:0; }
+.bcat-modal-card .bcat-total-chip { flex:1 1 82px; min-width:0; }
+.bcat-modal-card input, .bcat-modal-card select, .bcat-modal-card textarea { box-sizing:border-box; min-width:0; max-width:100%; }
+@media (max-width:380px) {
+  .bcat-modal-card .bcat-appearance-fields { grid-template-columns:minmax(0,1fr); }
+}
