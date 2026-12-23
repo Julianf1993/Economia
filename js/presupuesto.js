@@ -181,7 +181,7 @@ function renderBudgetTab() {
             })()}
           </tbody>
           <tfoot>
-            <tr>
+            <tr class="budget-month-total-row">
               <td class="sticky-col-cell">TOTAL MES</td>
               ${visibleMonthIndices.map(mIdx => {
                 const tot = bm.monthTotals[mIdx] ?? 0;
