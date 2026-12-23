@@ -681,11 +681,12 @@ function renderSavingsTab() {
 
   const goalItemsHtml = sortedGoals.length === 0
     ? `
-      <div style="text-align:center;padding:1.65rem 1rem;display:flex;flex-direction:column;align-items:center;gap:0.65rem">
-        <div style="font-size:0.95rem;font-weight:700;color:var(--text-main)">No hay metas en esta vista</div>
-        <p style="font-size:0.82rem;color:var(--text-muted);margin:0">Cambia el filtro superior o añade una nueva meta de ahorro.</p>
-        <button class="btn btn-tonal" id="btn-reset-sav-filter" type="button">Ver todas (${savingsGoals.length})</button>
-      </div>
+      <div class="empty-state-box savings-filter-empty" style="padding:1.65rem 1rem">
+         <div class="empty-state-illust" aria-hidden="true">${typeof buildEmptyStateIllustrationSvg === 'function' ? buildEmptyStateIllustrationSvg('ahorro') : ''}</div>
+         <div class="empty-state-title">No hay metas en esta vista</div>
+         <p class="empty-state-sub">Cambia el filtro superior o añade una nueva meta de ahorro.</p>
+         <button class="btn btn-tonal" id="btn-reset-sav-filter" type="button">Ver todas (${savingsGoals.length})</button>
+       </div>
     `
     : sortedGoals.map(raw => {
         const g = normalizeSavingsGoal(raw);
