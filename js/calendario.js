@@ -875,6 +875,19 @@ function renderCalendarTab() {
     calendarUiState.filterTagId = null;
   }
   const monthUsedTags = tags.filter(tag => monthUsedTagIds.has(tag.id) && (stats.monthCounts.get(tag.id) || 0) > 0);
+  const monthHeatmapHtml = (() => {
+    const blanks = Array.from({ length: startOffset }, () => '<i class="is-empty" aria-hidden="true"></i>').join('');
+    const days = Array.from({ length: daysInMonth }, (_, index) => {
+      const dayNum = index + 1;
+      const iso = formatIsoDateLocal(year, month, dayNum);
+      const dayObj = calendarState.days[iso] || null;
+      const dayTags = Array.isArray(dayObj?.tagIds) ? dayObj.tagIds.map(id => tagsMap.get(id)).filter(Boolean) : [];
+      const level = computeCalendarDayHeatmapLevel(dayObj, dayTags, (startOffset + index) % 7);
+      return '<i data-level="' + level + '" title="' + dayNum + ' · ' + (level ? 'actividad' : 'sin actividad') + '" aria-hidden="true"></i>';
+    }).join('');
+    const trailing = Array.from({ length: (7 - ((startOffset + daysInMonth) % 7)) % 7 }, () => '<i class="is-empty" aria-hidden="true"></i>').join('');
+    return '<div class="cal-month-heatmap" role="img" aria-label="Mapa de calor del mes">' + blanks + days + trailing + '</div>';
+  })();
 
   const cellsHtml = [];
   const previousMonthDays = new Date(year, month, 0).getDate();
@@ -1109,6 +1122,7 @@ function renderCalendarTab() {
             <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
           </button>
         </div>
+        ${monthHeatmapHtml}
         <div class="cal-month-summary-pills" aria-label="Resumen del mes">
           <span class="cal-month-summary-pill is-worked">Trabajados <strong class="tabular">${workedDaysThisMonth}</strong>${monthHours.hours > 0 ? `<small>${monthHours.hours.toLocaleString('es-ES', { maximumFractionDigits: 2 })} h</small>` : ''}</span>
           <span class="cal-month-summary-pill is-night">Nocturnidades <strong class="tabular">${nocturnalDaysThisMonth}</strong></span>
