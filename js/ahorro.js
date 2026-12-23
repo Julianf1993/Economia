@@ -758,7 +758,7 @@ function renderSavingsTab() {
                 </div>
 
                 <div class="savings-meta-footer tabular">
-                  <span>${g.monthlyContribution > 0 ? `Plan: +${formatEuro(g.monthlyContribution)}/mes` : 'Aporte libre'}</span>
+                  <span>${g.monthlyContribution > 0 ? `<span class="savings-monthly-plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"></rect><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17"></path></svg>Plan: +${formatEuro(g.monthlyContribution)}/mes</span>` : 'Aporte libre'}</span>
                   <span>${st.isCompleted ? 'Completada' : esc(st.etaLabel)}</span>
                 </div>
                 ${!st.isCompleted && st.hasTarget && g.monthlyContribution > 0 && st.etaDateLabel ? `<span class="savings-eta-pill">Logro estimado · ${esc(st.etaDateLabel)}</span>` : ''}
