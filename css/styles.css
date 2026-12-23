@@ -13234,3 +13234,27 @@ body .sim-offer-card .sim-adv-toggle {
   background: var(--day-type-bar) !important;
   opacity: 1 !important;
 }
+
+ 
+/* v59 · miniaturas de temas, cercanía de vencimientos, reparto y panel de día */
+.seasonal-theme-card { flex-direction:column; align-items:stretch; gap:0.45rem; }
+.seasonal-theme-card .theme-mode-preview { width:100%; box-sizing:border-box; }
+.home-due-days-pill { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; border:1px solid transparent; border-radius:999px; padding:0.2rem 0.48rem; font-size:0.66rem; line-height:1.15; font-weight:800; font-variant-numeric:tabular-nums; }
+.home-due-days-pill.is-urgent { color:var(--rose); background:color-mix(in srgb,var(--rose) 12%,var(--bg-card)); border-color:color-mix(in srgb,var(--rose) 24%,var(--border)); }
+.home-due-days-pill.is-soon { color:#B45309; background:color-mix(in srgb,#F59E0B 13%,var(--bg-card)); border-color:color-mix(in srgb,#F59E0B 25%,var(--border)); }
+.home-due-days-pill.is-week { color:#92720A; background:color-mix(in srgb,#EAB308 12%,var(--bg-card)); border-color:color-mix(in srgb,#EAB308 24%,var(--border)); }
+.home-due-days-pill.is-later { color:var(--secondary); background:color-mix(in srgb,var(--secondary) 11%,var(--bg-card)); border-color:color-mix(in srgb,var(--secondary) 22%,var(--border)); }
+.budget-header-proportion { display:flex; width:100%; height:6px; overflow:hidden; gap:2px; margin:0.35rem 0 0.65rem; border-radius:999px; background:var(--bg-subtle); }
+.budget-header-proportion-segment { display:block; min-width:1px; height:100%; border-radius:999px; }
+.cal-inspected-day-panel { display:flex; flex-direction:column; gap:0.55rem; margin-top:0.7rem; padding:0.7rem; border:1px solid color-mix(in srgb,var(--primary) 24%,var(--border)); border-radius:var(--radius-md); background:color-mix(in srgb,var(--primary) 5%,var(--bg-card)); }
+.cal-inspected-day-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; }
+.cal-inspected-day-head > div { display:flex; flex-direction:column; gap:0.12rem; min-width:0; }
+.cal-inspected-day-head strong { font-size:0.82rem; text-transform:capitalize; color:var(--text-main); }
+.cal-inspected-day-head > div > span { font-size:0.68rem; color:var(--text-muted); }
+.cal-inspected-edit { border:1px solid var(--primary-border); border-radius:999px; padding:0.3rem 0.65rem; background:var(--primary-tint); color:var(--primary); font-size:0.72rem; font-weight:800; }
+.cal-inspected-tag-row { display:flex; flex-wrap:wrap; align-items:center; gap:0.35rem; }
+.cal-inspected-tag { display:inline-flex; align-items:center; gap:0.3rem; max-width:100%; border:1px solid color-mix(in srgb,var(--tag-color) 42%,var(--border)); border-radius:999px; padding:0.25rem 0.55rem; background:color-mix(in srgb,var(--tag-color) 14%,var(--bg-card)); color:var(--text-main); font-size:0.7rem; font-weight:750; }
+.cal-inspected-tag > span { overflow-wrap:anywhere; }
+.cal-inspected-empty,.cal-inspected-note { color:var(--text-muted); font-size:0.72rem; }
+.cal-day-cell.is-inspected { outline:2px solid var(--primary); outline-offset:1px; }
+@media (prefers-reduced-motion: reduce) { .cal-inspected-day-panel,.cal-inspected-tag,.home-due-days-pill { transition:none !important; } }
