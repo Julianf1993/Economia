@@ -1012,6 +1012,9 @@ function bindBudgetEvents() {
     };
   });
 
+  const activeBudgetMonthChip = container.querySelector('.budget-month-chip.active');
+  if (activeBudgetMonthChip) activeBudgetMonthChip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+
   container.querySelectorAll('[data-budget-month-select]').forEach(btn => {
     btn.onclick = () => {
       const nextIdx = Number(btn.dataset.budgetMonthSelect);
