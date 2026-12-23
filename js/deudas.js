@@ -112,7 +112,7 @@ function buildDebtNextInstallmentPillHtml(payDay, amount = 0) {
   let due = new Date(now.getFullYear(), now.getMonth(), safeDay);
   if (due < today) due = new Date(now.getFullYear(), now.getMonth() + 1, safeDay);
   const label = due.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '');
-  const amountLabel = Number(amount) > 0 ? ` · ${formatEuro(amount)}` : '';
+  const amountLabel = ` · ${formatEuro(Math.max(0, Number(amount) || 0))}`;
   return `<span class="debt-next-installment-pill" title="Próxima cuota: ${label}">Próxima cuota · ${esc(label)}${amountLabel}</span>`;
 }
 
