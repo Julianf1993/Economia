@@ -82,9 +82,14 @@ function openCustomizationSheet() {
         <!-- THEME MODE -->
         <div class="field-group">
           <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Tema</div>
-          <div class="pill-row">
+          <div class="theme-mode-grid" role="radiogroup" aria-label="Tema de la aplicación">
             ${[['SYSTEM', 'Sistema'], ['LIGHT', 'Claro'], ['DARK', 'Oscuro'], ['OLED_BLACK', 'Negro OLED']].map(([k, lbl]) => `
-              <button type="button" class="choice-pill ${customization.themeMode === k ? 'selected' : ''}" data-theme-mode="${k}">${lbl}</button>
+              <button type="button" class="theme-mode-card ${customization.themeMode === k ? 'selected' : ''}" data-theme-mode="${k}" role="radio" aria-checked="${customization.themeMode === k ? 'true' : 'false'}">
+                <span class="theme-mode-preview theme-mode-preview-${k.toLowerCase()}" aria-hidden="true">
+                  <span class="theme-preview-top"></span><span class="theme-preview-card"></span><span class="theme-preview-accent"></span>
+                </span>
+                <span class="theme-mode-label">${lbl}</span>
+              </button>
             `).join('')}
           </div>
         </div>
