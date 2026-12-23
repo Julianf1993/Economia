@@ -1554,7 +1554,6 @@ function renderDebtsTab() {
                       : (s.frequency === 'monthly'
                           ? `<span class="debt-meta-inline">Auto día ${s.payDay}${sApplied ? ' · aplicado' : ''}</span>`
                           : `<span class="debt-meta-inline">Manual</span>`)}
-                    ${s.frequency === 'monthly' && s.remainingAmount > 0.005 ? buildDebtNextInstallmentPillHtml(s.payDay) : ''}
                   <span class="subdebt-bal tabular">${formatEuro(s.remainingAmount)}</span>
                   </div>
                   <div class="overflow-menu-wrap">
