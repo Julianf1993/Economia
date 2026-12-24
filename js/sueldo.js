@@ -650,7 +650,8 @@ function buildSalaryMonthComparisonHtml() {
   const direction = Math.abs(delta) < 0.005 ? 'flat' : delta > 0 ? 'up' : 'down';
   const arrow = direction === 'up' ? '↑' : direction === 'down' ? '↓' : '→';
   const label = direction === 'flat' ? 'Sin cambios' : `${arrow} ${formatPercent(Math.abs(pct))}%`;
-  return `<span class="salary-month-comparison is-${direction}" title="${esc(latest.periodLabel)} frente a ${esc(previous.periodLabel)}">${label} <small>vs. mes anterior</small></span>`;
+  const amountLabel = direction === 'flat' ? formatEuro(0) : `${delta > 0 ? '+' : '−'}${formatEuro(Math.abs(delta))}`;
+  return `<span class="salary-month-comparison is-${direction}" title="${esc(latest.periodLabel)} frente a ${esc(previous.periodLabel)}">${label} <strong class="salary-month-difference">${amountLabel}</strong> <small>vs. mes anterior</small></span>`;
 }
 
 function renderSalaryTab() {
