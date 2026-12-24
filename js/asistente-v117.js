@@ -1,4 +1,5 @@
-/* Asistente interno v145 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
+/* Asistente interno v146 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
+   v146: chat a pantalla completa, degradado según avatar, hora y separador de día, avatar animado al pensar, burbujas con acento, confirmación en tarjeta, indicador con avatar y avatar estilo imagen 3D.
    v145: dictado por voz, historial local persistente y «deshacé lo último».
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
    No inventa importes: si falta un dato, lo pide con ejemplos. */
@@ -1713,6 +1714,25 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     return id;
   }
   let avatarInstance = 0;
+  /* v146: sombreado para dar volumen estilo imagen 3D (luz, sombra y
+     brillo derivados de cada color elegido en el editor). */
+  function shadeColor(hex, amount) {
+    const m = /^#([0-9a-f]{6})$/i.exec(String(hex || ''));
+    if (!m) return hex;
+    const n = parseInt(m[1], 16);
+    const clamp = v => Math.max(0, Math.min(255, Math.round(v)));
+    const mix = amount >= 0 ? 255 : 0, t = Math.abs(amount);
+    const ch = shift => clamp(((n >> shift) & 255) + (mix - ((n >> shift) & 255)) * t);
+    return `#${[16, 8, 0].map(s => ch(s).toString(16).padStart(2, '0')).join('')}`;
+  }
+  function applyAssistantChatGradient(overlayEl) {
+    if (!overlayEl) return;
+    const cfg = getAssistantAvatarConfig();
+    const bg = AVATAR_BACKGROUNDS[cfg.background] || AVATAR_BACKGROUNDS.violeta;
+    overlayEl.style.setProperty('--ai-bg-1', bg[0]);
+    overlayEl.style.setProperty('--ai-bg-2', bg[1]);
+    overlayEl.style.setProperty('--ai-bg-3', bg[2]);
+  }
   function assistantAvatarSvg(suffix, avatarId = null, configOverride = null) {
     const cfg = sanitizeAvatarConfig(configOverride || (avatarId ? AVATAR_PRESETS[avatarId] : getAssistantAvatarConfig()));
     const uid = `${cfg.base}-${String(suffix || 'x').replace(/[^a-z0-9-]/gi, '')}-${++avatarInstance}`;
@@ -1722,33 +1742,33 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     let back = '', head = '', face = '', hairFront = '', extras = '';
 
     if (cfg.hairStyle === 'largo' && isHuman) {
-      back += `<path d="M16 60c1-15 3-27 8-35 3-5 8-8 14-7 8 1 12 8 13 17 .6 7 0 16-2 25H16z" fill="${hair}"/>`;
+      back += `<path d="M16 60c1-15 3-27 8-35 3-5 8-8 14-7 8 1 12 8 13 17 .6 7 0 16-2 25H16z" fill="url(#avhair-${uid})"/>`;
     }
-    if (cfg.base === 'gato') back += `<path d="M17 25l-3-13 13 7zM47 25l3-13-13 7z" fill="${skin}"/><path d="M18.5 22l-1.6-6.5 6.8 3.8zM45.5 22l1.6-6.5-6.8 3.8z" fill="#fbcfe8"/>`;
+    if (cfg.base === 'gato') back += `<path d="M17 25l-3-13 13 7zM47 25l3-13-13 7z" fill="url(#avskin-${uid})"/><path d="M18.5 22l-1.6-6.5 6.8 3.8zM45.5 22l1.6-6.5-6.8 3.8z" fill="#fbcfe8"/>`;
     if (cfg.base === 'robot') back += `<path d="M32 7v9" stroke="#bae6fd" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="6.5" r="3.4" fill="#fde68a"/><rect x="11" y="27" width="6" height="12" rx="3" fill="#93c5fd"/><rect x="47" y="27" width="6" height="12" rx="3" fill="#93c5fd"/>`;
     if (cfg.base === 'astronauta') back += `<circle cx="32" cy="30" r="21" fill="#f8fafc"/><circle cx="32" cy="30" r="21" fill="none" stroke="#cbd5e1" stroke-width="1.6"/>`;
     if (cfg.base === 'orbe') back += `<ellipse cx="32" cy="34" rx="26" ry="9" fill="none" stroke="#67e8f9" stroke-width="2.4" transform="rotate(-14 32 34)" opacity=".85"/>`;
 
     if (cfg.base === 'robot') {
-      head = `<rect x="17" y="15" width="30" height="35" rx="11" fill="${skin}"/><rect x="21" y="21" width="22" height="20" rx="8" fill="#0f172a"/>`;
+      head = `<rect x="17" y="15" width="30" height="35" rx="11" fill="url(#avskin-${uid})"/><rect x="21" y="21" width="22" height="20" rx="8" fill="#0f172a"/>`;
     } else if (cfg.base === 'orbe') {
-      head = `<defs><radialGradient id="avskin-${uid}" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#ffffff" stop-opacity=".75"/><stop offset=".35" stop-color="${skin}"/><stop offset="1" stop-color="${cloth}"/></radialGradient></defs><circle cx="32" cy="32" r="18" fill="url(#avskin-${uid})"/><ellipse cx="25" cy="24" rx="6" ry="3.6" fill="#fff" opacity=".5" transform="rotate(-24 25 24)"/>`;
+      head = `<circle cx="32" cy="32" r="18" fill="url(#avskin-${uid})"/><ellipse cx="25" cy="24" rx="6" ry="3.6" fill="#fff" opacity=".5" transform="rotate(-24 25 24)"/>`;
     } else if (cfg.base === 'gato') {
-      head = `<ellipse cx="32" cy="36" rx="19" ry="17" fill="${skin}"/><path d="M25 21v6M32 19.5V26M39 21v6" stroke="${hair}" stroke-width="2.4" stroke-linecap="round"/>`;
+      head = `<ellipse cx="32" cy="36" rx="19" ry="17" fill="url(#avskin-${uid})"/><path d="M25 21v6M32 19.5V26M39 21v6" stroke="${hair}" stroke-width="2.4" stroke-linecap="round"/>`;
     } else if (cfg.base === 'buho') {
-      head = `<ellipse cx="32" cy="35" rx="19" ry="21" fill="${skin}"/><circle cx="24.5" cy="30" r="8" fill="#f8fafc"/><circle cx="39.5" cy="30" r="8" fill="#f8fafc"/>`;
+      head = `<ellipse cx="32" cy="35" rx="19" ry="21" fill="url(#avskin-${uid})"/><circle cx="24.5" cy="30" r="8" fill="#f8fafc"/><circle cx="39.5" cy="30" r="8" fill="#f8fafc"/>`;
     } else {
-      head = `<ellipse cx="32" cy="31" rx="11.5" ry="13.5" fill="${skin}"/>`;
+      head = `<ellipse cx="32" cy="31" rx="11.5" ry="13.5" fill="url(#avskin-${uid})"/>`;
     }
 
     if (cfg.hairStyle === 'largo') {
       hairFront = isHuman
-        ? `<path d="M20.5 29c0-9.5 5-15.5 12.5-15.5 6.5 0 10.5 5 10.5 12.5-4-4.5-8.5-6.5-12.5-5.5-4.2 1-7.5 4-10.5 8.5z" fill="${hair}"/><path d="M20 30c-1 8 0 16 2 22h4c-2-7-3-14-2.5-21zM44 30c1 8 0 16-2 22h-4c2-7 3-14 2.5-21z" fill="${hair}"/>`
-        : `<path d="M18 27c2-8 7-12 14-12s12 4 14 12c-4-4-9-6-14-6s-10 2-14 6z" fill="${hair}"/>`;
+        ? `<path d="M20.5 29c0-9.5 5-15.5 12.5-15.5 6.5 0 10.5 5 10.5 12.5-4-4.5-8.5-6.5-12.5-5.5-4.2 1-7.5 4-10.5 8.5z" fill="url(#avhair-${uid})"/><path d="M20 30c-1 8 0 16 2 22h4c-2-7-3-14-2.5-21zM44 30c1 8 0 16-2 22h-4c2-7 3-14 2.5-21z" fill="url(#avhair-${uid})"/>`
+        : `<path d="M18 27c2-8 7-12 14-12s12 4 14 12c-4-4-9-6-14-6s-10 2-14 6z" fill="url(#avhair-${uid})"/>`;
     } else if (cfg.hairStyle === 'corto') {
-      hairFront = `<path d="M19 28c1-9 6-14 13-14s12 5 13 14c-3.5-4-8-6-13-6s-9.5 2-13 6z" fill="${hair}"/>`;
+      hairFront = `<path d="M19 28c1-9 6-14 13-14s12 5 13 14c-3.5-4-8-6-13-6s-9.5 2-13 6z" fill="url(#avhair-${uid})"/>`;
     } else if (cfg.hairStyle === 'recogido') {
-      hairFront = `<circle cx="32" cy="12" r="6" fill="${hair}"/><path d="M20 28c1-8.5 5.5-13.5 12-13.5S43 19.5 44 28c-3.5-4-7.5-6-12-6s-8.5 2-12 6z" fill="${hair}"/>`;
+      hairFront = `<circle cx="32" cy="12" r="6" fill="url(#avhair-${uid})"/><path d="M20 28c1-8.5 5.5-13.5 12-13.5S43 19.5 44 28c-3.5-4-7.5-6-12-6s-8.5 2-12 6z" fill="url(#avhair-${uid})"/>`;
     }
 
     const eyeY = cfg.base === 'buho' ? 30 : cfg.base === 'gato' ? 35 : cfg.base === 'orbe' ? 31 : 31;
@@ -1760,14 +1780,24 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       face += `<circle cx="${eyeLX}" cy="${eyeY}" r="${eyeR}" fill="${eye}"/><path d="M${eyeRX-2.6} ${eyeY}h5.2" stroke="${eye}" stroke-width="1.9" stroke-linecap="round"/>`;
     } else if (cfg.eyeStyle === 'dormidos') {
       face += `<path d="M${eyeLX-2.6} ${eyeY}c1.6 1.6 3.6 1.6 5.2 0M${eyeRX-2.6} ${eyeY}c1.6 1.6 3.6 1.6 5.2 0" fill="none" stroke="${eye}" stroke-width="1.9" stroke-linecap="round"/>`;
+    } else if (isHuman) {
+      /* v146: ojos grandes y brillantes estilo imagen 3D */
+      const glossyEye = cx => `<ellipse cx="${cx}" cy="${eyeY}" rx="2.5" ry="3" fill="#fff"/><circle cx="${cx}" cy="${eyeY+.2}" r="1.85" fill="${eye}"/><circle cx="${cx}" cy="${eyeY+.2}" r=".95" fill="#111827"/><circle cx="${cx-.65}" cy="${eyeY-.75}" r=".62" fill="#fff"/><circle cx="${cx+.75}" cy="${eyeY+1}" r=".34" fill="#fff" opacity=".9"/><path d="M${cx-2.7} ${eyeY-1.7}c1.6-1.8 3.8-1.8 5.4 0" fill="none" stroke="#3f2d20" stroke-width="1.25" stroke-linecap="round"/>`;
+      face += glossyEye(eyeLX) + glossyEye(eyeRX);
+      face += `<path d="M24.2 ${eyeY-5.2}c1.8-1 3.8-1 5.6-.2M34.2 ${eyeY-5.4}c1.8-.8 3.8-.8 5.6.2" fill="none" stroke="${shadeColor(hair,-.25)}" stroke-width="1.35" stroke-linecap="round" opacity=".8"/>`;
     } else {
       face += `<circle cx="${eyeLX}" cy="${eyeY}" r="${eyeR}" fill="${eye}"/><circle cx="${eyeRX}" cy="${eyeY}" r="${eyeR}" fill="${eye}"/>`;
-      if (cfg.base === 'buho') face += `<circle cx="${eyeLX+1.3}" cy="${eyeY-1.3}" r="1.1" fill="#fff"/><circle cx="${eyeRX+1.3}" cy="${eyeY-1.3}" r="1.1" fill="#fff"/>`;
+      face += `<circle cx="${eyeLX+.55}" cy="${eyeY-.55}" r="${Math.max(.45,eyeR*.34)}" fill="#fff"/><circle cx="${eyeRX+.55}" cy="${eyeY-.55}" r="${Math.max(.45,eyeR*.34)}" fill="#fff"/>`;
+    }
+    if (isHuman || cfg.base === 'orbe' || cfg.base === 'gato') {
+      face += `<ellipse cx="23.8" cy="37.6" rx="3" ry="1.7" fill="#fb7185" opacity=".38"/><ellipse cx="40.2" cy="37.6" rx="3" ry="1.7" fill="#fb7185" opacity=".38"/>`;
     }
     if (cfg.base === 'gato') {
       face += `<path d="M29.5 41h5l-2.5 3z" fill="#db2777"/><path d="M32 44c-1.5 2.4-4.5 2.8-6.5 1M32 44c1.5 2.4 4.5 2.8 6.5 1" fill="none" stroke="#92400e" stroke-width="1.7" stroke-linecap="round"/><g stroke="#fef3c7" stroke-width="1.5" stroke-linecap="round"><path d="M8 39l10 2M9 46l9-1M56 39l-10 2M55 46l-9-1"/></g>`;
     } else if (cfg.base === 'buho') {
       face += `<path d="M28.5 37h7L32 42z" fill="#f59e0b"/>`;
+    } else if (isHuman) {
+      face += `<path d="M32 33.5c-.7 1.6-.7 2.7.2 3.7" fill="none" stroke="rgba(146,84,48,.5)" stroke-width="1.25" stroke-linecap="round"/><path d="M27.8 40.6c1.5-1 2.9-.4 4.2.5 1.3-.9 2.7-1.5 4.2-.5-1 2.2-2.5 3.2-4.2 3.2s-3.2-1-4.2-3.2z" fill="#e11d63"/><path d="M29.2 41.4c1.7.8 3.9.8 5.6 0" fill="none" stroke="#fff" stroke-width=".8" opacity=".55" stroke-linecap="round"/>`;
     } else {
       face += `<path d="M32 32v4" stroke="rgba(120,72,40,.55)" stroke-width="1.4" stroke-linecap="round"/><path d="M28 40.5c2.4 1.8 5.6 1.8 8 0" fill="none" stroke="${cfg.base==='robot' ? eye : '#9a3412'}" stroke-width="1.8" stroke-linecap="round"/>`;
     }
@@ -1781,7 +1811,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       extras += `<g fill="#111827"><path d="M${eyeLX-6} ${eyeY-4}h12l-1.2 7c-.4 2.4-2.2 3.8-4.8 3.8s-4.4-1.4-4.8-3.8z"/><path d="M${eyeRX-6} ${eyeY-4}h12l-1.2 7c-.4 2.4-2.2 3.8-4.8 3.8s-4.4-1.4-4.8-3.8z"/><path d="M${eyeLX+6} ${eyeY-2}h${eyeRX-eyeLX-12}" stroke="#111827" stroke-width="2"/></g>`;
     }
 
-    let clothing = `<path d="M17 64c1.5-10 7-15 15-15s13.5 5 15 15z" fill="${cloth}"/>`;
+    let clothing = `<path d="M17 64c1.5-10 7-15 15-15s13.5 5 15 15z" fill="url(#avcloth-${uid})"/>`;
     if (cfg.clothingType === 'remera') clothing += `<path d="M27 49.5c1.5 2.6 8.5 2.6 10 0l-2 4.5h-6z" fill="rgba(255,255,255,.28)"/>`;
     if (cfg.clothingType === 'buzo') clothing += `<path d="M24 50c2-3 14-3 16 0l-3 5H27z" fill="rgba(0,0,0,.2)"/><rect x="26" y="58" width="12" height="5" rx="2" fill="rgba(255,255,255,.22)"/>`;
     if (cfg.clothingType === 'camisa') clothing += `<path d="M27 49l5 5 5-5-2 7h-6z" fill="rgba(255,255,255,.75)"/><path d="M32 56v8" stroke="rgba(0,0,0,.28)" stroke-width="1.5"/><circle cx="32" cy="59" r="1" fill="rgba(0,0,0,.4)"/><circle cx="32" cy="62.5" r="1" fill="rgba(0,0,0,.4)"/>`;
@@ -1789,17 +1819,42 @@ Orden: ${JSON.stringify(String(text || ''))}`;
 
     if (cfg.accessory === 'destello') extras += `<path d="M50 9l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#fff"/>`;
     if (cfg.accessory === 'auriculares') extras += `<path d="M18 34c0-11 6-18 14-18s14 7 14 18" fill="none" stroke="#111827" stroke-width="3.4" stroke-linecap="round"/><rect x="14" y="31" width="7" height="13" rx="3.5" fill="#111827"/><rect x="43" y="31" width="7" height="13" rx="3.5" fill="#111827"/>`;
-    if (cfg.accessory === 'gorra') extras += `<path d="M19 24c2-7 7-10 13-10s11 3 13 10z" fill="${cloth}"/><path d="M15 25h34c1.8 0 2.5 2.4.8 3.4H16.2C14.5 27.4 15.2 25 15 25z" fill="rgba(0,0,0,.28)"/>`;
+    if (cfg.accessory === 'gorra') extras += `<path d="M19 24c2-7 7-10 13-10s11 3 13 10z" fill="url(#avcloth-${uid})"/><path d="M15 25h34c1.8 0 2.5 2.4.8 3.4H16.2C14.5 27.4 15.2 25 15 25z" fill="rgba(0,0,0,.28)"/>`;
     if (cfg.accessory === 'mono') extras += `<g fill="#ec4899"><path d="M43 15L34 9v12zM43 15l9-6v12z"/><circle cx="43" cy="15" r="3" fill="#db2777"/></g>`;
     if (cfg.accessory === 'estrella') extras += `<path d="M48 42l1.4 3.4 3.6.4-2.7 2.4.8 3.6L48 50l-3.1 1.8.8-3.6-2.7-2.4 3.6-.4z" fill="#facc15" stroke="#fff" stroke-width="1"/>`;
 
+    /* v146: volumen 3D — luz cenital, mechones con brillo, sombra de
+       contacto y viñeta, derivados de los colores del editor. */
+    const hairShine = cfg.hairStyle === 'calvo' ? '' :
+      `<g fill="none" stroke="${shadeColor(hair,.55)}" stroke-width="1.5" stroke-linecap="round" opacity=".75"><path d="M24 17c3.5-2.6 8-3.4 12-2"/><path d="M22.5 23c1.8-3 4.4-5 7.5-6"/></g>` +
+      (cfg.hairStyle === 'largo' && isHuman
+        ? `<g fill="none" stroke="${shadeColor(hair,.45)}" stroke-width="1.4" stroke-linecap="round" opacity=".65"><path d="M21.5 34c-.6 6 0 12 1.6 17"/><path d="M42.5 34c.6 6 0 12-1.6 17"/></g>` : '');
+    const neckShade = isHuman
+      ? `<path d="M27 43.5h10l-.8 6.5c-2.6 1.6-5.8 1.6-8.4 0z" fill="${shadeColor(skin,-.22)}"/>` : '';
+    const clothShine = `<path d="M21 55c3.5-3.4 7.5-5 11-5" fill="none" stroke="${shadeColor(cloth,.5)}" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>`;
     return `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-      <defs><linearGradient id="av-${uid}" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="${bg[0]}"/><stop offset=".55" stop-color="${bg[1]}"/><stop offset="1" stop-color="${bg[2]}"/>
-      </linearGradient></defs>
+      <defs>
+        <linearGradient id="av-${uid}" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="${bg[0]}"/><stop offset=".55" stop-color="${bg[1]}"/><stop offset="1" stop-color="${bg[2]}"/>
+        </linearGradient>
+        <radialGradient id="avglow-${uid}" cx=".32" cy=".2" r=".95">
+          <stop offset="0" stop-color="#ffffff" stop-opacity=".5"/><stop offset=".45" stop-color="#ffffff" stop-opacity=".08"/><stop offset="1" stop-color="#000000" stop-opacity=".28"/>
+        </radialGradient>
+        <radialGradient id="avskin-${uid}" cx=".36" cy=".28" r=".95">
+          <stop offset="0" stop-color="${shadeColor(skin,.55)}"/><stop offset=".45" stop-color="${skin}"/><stop offset="1" stop-color="${shadeColor(skin,-.3)}"/>
+        </radialGradient>
+        <linearGradient id="avhair-${uid}" x1="0" y1="0" x2=".7" y2="1">
+          <stop offset="0" stop-color="${shadeColor(hair,.5)}"/><stop offset=".45" stop-color="${hair}"/><stop offset="1" stop-color="${shadeColor(hair,-.38)}"/>
+        </linearGradient>
+        <linearGradient id="avcloth-${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="${shadeColor(cloth,.42)}"/><stop offset=".5" stop-color="${cloth}"/><stop offset="1" stop-color="${shadeColor(cloth,-.35)}"/>
+        </linearGradient>
+      </defs>
       <rect width="64" height="64" rx="32" fill="url(#av-${uid})"/>
-      <g fill="#fff" opacity=".75"><circle cx="11" cy="14" r="1.1"/><circle cx="54" cy="18" r=".9"/><circle cx="12" cy="50" r=".8"/></g>
-      ${back}${clothing}${head}${face}${hairFront}${extras}
+      <g fill="#fff" opacity=".8"><circle cx="11" cy="14" r="1.1"/><circle cx="54" cy="18" r=".9"/><circle cx="12" cy="50" r=".8"/><path d="M52 8l.7 1.8L54.5 10.5l-1.8.7L52 13l-.7-1.8-1.8-.7 1.8-.7z"/></g>
+      <ellipse cx="32" cy="62.5" rx="17" ry="3.4" fill="#000" opacity=".28"/>
+      ${back}${neckShade}${clothing}${clothShine}${head}${face}${hairFront}${hairShine}${extras}
+      <rect width="64" height="64" rx="32" fill="url(#avglow-${uid})" pointer-events="none"/>
     </svg>`;
   }
   function avatarEditorHtml() {
@@ -1847,6 +1902,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
   }
   function refreshAssistantAvatars() {
     const current = getAssistantAvatar();
+    applyAssistantChatGradient(document.getElementById('v117-assistant-overlay'));
     const floating = document.getElementById('btn-assistant-floating');
     if (floating) floating.innerHTML = `${assistantAvatarSvg('floating')}<span class="assistant-floating-spark" aria-hidden="true">✦</span>`;
     document.querySelectorAll('.home-assistant-avatar').forEach(el => { el.innerHTML = assistantAvatarSvg('home'); });
@@ -1890,7 +1946,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <span class="ai-chat-status-dot" aria-hidden="true"></span>
           </span>
           <div class="ai-chat-title">
-            <strong>Asistente IA <small>v145</small></strong>
+            <strong>Asistente IA <small>v146</small></strong>
             <p id="v142-chat-status" aria-live="polite"></p>
           </div>
           <button type="button" class="ai-chat-avatar-btn" id="v142-avatar-toggle"
@@ -1939,6 +1995,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
         </div>
       </div>`;
     document.body.appendChild(overlay);
+    applyAssistantChatGradient(overlay);
     /* v145: historial persistente local (solo mensajes de texto y la
        última entidad; nunca claves ni archivos) + memoria corta. */
     let chatState = loadChatHistory();
@@ -1976,12 +2033,36 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       overlay.classList.toggle('is-listening', !!listening);
     };
     setChatStatus(false);
+    /* v146: hora en cada mensaje y separador de día (Hoy/Ayer/fecha) */
+    let lastDayKey = null;
+    const dayKeyOf = ts => { const d = new Date(ts); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+    const dayLabelOf = ts => {
+      const key = dayKeyOf(ts), now = Date.now();
+      if (key === dayKeyOf(now)) return 'Hoy';
+      if (key === dayKeyOf(now - 86400000)) return 'Ayer';
+      return new Intl.DateTimeFormat('es-AR', { weekday:'long', day:'numeric', month:'long', year:'numeric' }).format(new Date(ts));
+    };
+    const timeLabelOf = ts => new Intl.DateTimeFormat('es-AR', { hour:'2-digit', minute:'2-digit', hour12:false }).format(new Date(ts));
+    const addDaySeparator = ts => {
+      if (!ts || !Number.isFinite(ts)) return;
+      const key = dayKeyOf(ts);
+      if (key === lastDayKey) return;
+      lastDayKey = key;
+      const sep = document.createElement('div');
+      sep.className = 'ai-chat-day-sep';
+      sep.setAttribute('role', 'separator');
+      sep.innerHTML = `<span></span>`;
+      sep.firstChild.textContent = dayLabelOf(ts);
+      log.appendChild(sep);
+    };
     const addMsg = (text, mine = false, opts = {}) => {
+      const ts = Number.isFinite(opts.ts) && opts.ts > 0 ? opts.ts : Date.now();
       if (opts.persist !== false) {
-        chatState = appendChatMessage(chatState, mine ? 'user' : 'assistant', opts.persistText ?? text);
+        chatState = appendChatMessage(chatState, mine ? 'user' : 'assistant', opts.persistText ?? text, ts);
         chatState = { ...chatState, last: sessionLast };
         saveChatHistory(chatState);
       }
+      if (opts.separator !== false) addDaySeparator(ts);
       const row = document.createElement('div');
       row.className = `ai-chat-row ${mine ? 'is-mine' : 'is-assistant'}`;
       if (!mine) {
@@ -1991,23 +2072,35 @@ Orden: ${JSON.stringify(String(text || ''))}`;
         av.innerHTML = assistantAvatarSvg('msg');
         row.appendChild(av);
       }
-      const bubble = document.createElement('p');
+      const bubble = document.createElement('div');
       bubble.className = 'ai-chat-bubble';
-      bubble.textContent = text;
+      const body = document.createElement('span');
+      body.className = 'ai-chat-text';
+      body.textContent = text;
+      bubble.appendChild(body);
+      if (opts.time !== false) {
+        const time = document.createElement('time');
+        time.className = 'ai-chat-time';
+        time.dateTime = new Date(ts).toISOString();
+        time.textContent = timeLabelOf(ts);
+        bubble.appendChild(time);
+      }
       row.appendChild(bubble);
       log.appendChild(row);
       log.scrollTop = log.scrollHeight;
       return row;
     };
+    /* v146: indicador de escritura con el avatar saltando */
     const addThinking = () => {
-      const row = addMsg('Pensando', false, { persist: false });
+      const row = addMsg('Pensando', false, { persist: false, time: false });
       row.classList.add('is-thinking-msg');
       row.setAttribute('aria-live', 'polite');
+      row.querySelector('.ai-chat-msg-avatar')?.classList.add('is-typing-avatar');
       const dots = document.createElement('span');
       dots.className = 'ai-thinking-dots';
       dots.setAttribute('aria-hidden', 'true');
       dots.innerHTML = '<span></span><span></span><span></span>';
-      row.querySelector('.ai-chat-bubble').appendChild(dots);
+      row.querySelector('.ai-chat-text').appendChild(dots);
       return row;
     };
     const addActions = (buttons) => {
@@ -2025,10 +2118,47 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       log.appendChild(row);
       log.scrollTop = log.scrollHeight;
     };
+    /* v146: confirmación como tarjeta, con el cambio en grande */
+    const addConfirmation = (text, { danger = false, onYes, onNo, persist = true } = {}) => {
+      const clean = String(text || '').replace(/^Entendí:\s*/i, '').replace(/\s*¿Lo hago\?\s*$/i, '').trim();
+      if (persist) {
+        chatState = appendChatMessage(chatState, 'assistant', text);
+        chatState = { ...chatState, last: sessionLast };
+        saveChatHistory(chatState);
+      }
+      addDaySeparator(Date.now());
+      const card = document.createElement('section');
+      card.className = `ai-confirm-card${danger ? ' is-danger' : ''}`;
+      card.setAttribute('aria-label', 'Confirmar cambio');
+      card.innerHTML = `
+        <div class="ai-confirm-head">
+          <span class="ai-confirm-avatar" data-assistant-avatar-slot="confirm">${assistantAvatarSvg('confirm')}</span>
+          <span>Confirmá el cambio</span>
+          <time class="ai-chat-time" datetime="${new Date().toISOString()}">${timeLabelOf(Date.now())}</time>
+        </div>
+        <p class="ai-confirm-change"></p>
+        <div class="ai-confirm-actions">
+          <button type="button" class="ai-chat-action ${danger ? 'is-danger' : 'is-primary'}" data-confirm="yes">✓ Sí, hacelo</button>
+          <button type="button" class="ai-chat-action" data-confirm="no">✕ No</button>
+        </div>`;
+      card.querySelector('.ai-confirm-change').textContent = clean;
+      const finish = yes => {
+        card.classList.add('is-resolved');
+        card.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        const picked = card.querySelector(`[data-confirm="${yes ? 'yes' : 'no'}"]`);
+        if (picked) picked.classList.add('is-picked');
+        if (yes) onYes && onYes(); else onNo && onNo();
+      };
+      card.querySelector('[data-confirm="yes"]').onclick = () => finish(true);
+      card.querySelector('[data-confirm="no"]').onclick = () => finish(false);
+      log.appendChild(card);
+      log.scrollTop = log.scrollHeight;
+      return card;
+    };
     /* v145: restaurar historial al abrir (sin re-guardarlo) */
     const showWelcome = () => addMsg('Decime qué querés hacer. Si querés subir una nómina, adjuntala con el clip.', false, { persist: false });
     if (chatState.messages.length)
-      chatState.messages.forEach(m => addMsg(m.text, m.role === 'user', { persist: false }));
+      chatState.messages.forEach(m => addMsg(m.text, m.role === 'user', { persist: false, ts: m.ts || undefined }));
     else showWelcome();
     log.scrollTop = log.scrollHeight;
     /* v145: deshacer la última acción del asistente (botón o frase) */
@@ -2069,28 +2199,23 @@ Orden: ${JSON.stringify(String(text || ''))}`;
         addMsg('El historial ya está vacío.', false, { persist: false });
         return;
       }
-      addMsg('¿Borro todo el historial de este chat? Tus datos financieros no se tocan.');
-      addActions([
-        { label: 'Sí', danger: true, onClick: () => {
+      addConfirmation('Borrar todo el historial de este chat. Tus datos financieros no se tocan.', { danger: true, onYes: () => {
           chatState = { messages: [], last: null };
           sessionLast = null;
           saveChatHistory(chatState);
           log.innerHTML = '';
+          lastDayKey = null;
           showWelcome();
           input.focus();
-        } },
-        { label: 'No', onClick: () => addMsg('Historial conservado.') }
-      ]);
+        }, onNo: () => addMsg('Historial conservado.') });
     };
     let sendRef = null;
     const processResult = (result, done, undos, label) => {
       if (!result) { done(); return; }
       if (result.confirm) {
-        addMsg(result.confirm);
-        addActions([
-          { label: 'Sí', danger: true, onClick: () => processResult(result.run(), done, undos, label) },
-          { label: 'No', onClick: () => { addMsg('Cancelado, no toqué nada.'); done(); } }
-        ]);
+        addConfirmation(result.confirm, { danger: true,
+          onYes: () => processResult(result.run(), done, undos, label),
+          onNo: () => { addMsg('Cancelado, no toqué nada.'); done(); } });
         return;
       }
       if (result.message) addMsg(result.message);
@@ -2117,11 +2242,10 @@ Orden: ${JSON.stringify(String(text || ''))}`;
         processResult(result, done, undos, label);
       };
       if (needsConfirmation(cmd)) {
-        addMsg(`Entendí: ${describeCommand(cmd)}. ¿Lo hago?`);
-        addActions([
-          { label: 'Sí', onClick: run },
-          { label: 'No', onClick: () => { addMsg('Cancelado, no toqué nada.'); done(); } }
-        ]);
+        addConfirmation(`Entendí: ${describeCommand(cmd)}. ¿Lo hago?`, {
+          danger: /delete/.test(cmd.type || ''),
+          onYes: run,
+          onNo: () => { addMsg('Cancelado, no toqué nada.'); done(); } });
         return;
       }
       run();
@@ -2293,18 +2417,14 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       const items = candidate.breakdown?.items?.length || 0;
       const duplicate = (typeof payslips !== 'undefined' ? payslips : [])
         .some(item => norm(item.periodLabel) === norm(r.periodLabel));
-      addMsg([
+      addConfirmation([
         `Leí la nómina de ${r.periodLabel} (${r.fileName}).`,
         `• Bruto: ${eur(r.grossSalary)} · Neto: ${eur(r.netSalary)}`,
         `• IRPF: ${String(r.irpfRateApplied).replace('.', ',')} % (${eur(r.irpfWithheldAmount)}) · Seg. Social: ${eur(r.socialSecurityAmount)}`,
         items ? `• ${items} conceptos detectados.` : null,
         duplicate ? `⚠️ Ya tenés una nómina de ${r.periodLabel}; si la cargás, quedará duplicada.` : null,
         '¿La cargo en Nóminas? El archivo no se guarda, solo los datos extraídos.'
-      ].filter(Boolean).join('\n'));
-      addActions([
-        { label: 'Sí', onClick: () => resolve(true) },
-        { label: 'No', onClick: () => resolve(false) }
-      ]);
+      ].filter(Boolean).join('\n'), { persist: false, onYes: () => resolve(true), onNo: () => resolve(false) });
     });
     const handleAttachedFiles = async files => {
       if (sending || !files.length) return;
