@@ -26,15 +26,15 @@ function renderPayslipsTab() {
   const payslipQuarterTotals = new Map();
   const payslipMonthNames = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','setiembre','octubre','noviembre','diciembre'];
   payslips.forEach(item => {
-    const label = String(item?.periodLabel || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
-    const yearMatch = label.match(/\\b(19|20)\\d{2}\\b/);
+    const label = String(item?.periodLabel || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const yearMatch = label.match(/\b(19|20)\d{2}\b/);
     let year = yearMatch ? Number(yearMatch[0]) : 0;
     let monthIndex = payslipMonthNames.findIndex(name => label.includes(name));
     if (monthIndex === 9) monthIndex = 8;
     if (monthIndex > 9) monthIndex--;
     if (monthIndex < 0) {
-      const numericMonth = label.match(/\\b(0?[1-9]|1[0-2])[\\/-](19|20)\\d{2}\\b/);
-      if (numericMonth) { monthIndex = Number(numericMonth[1]) - 1; year = Number((numericMonth[0].match(/(19|20)\\d{2}/) || [])[0]) || year; }
+      const numericMonth = label.match(/\b(0?[1-9]|1[0-2])[\/-](19|20)\d{2}\b/);
+      if (numericMonth) { monthIndex = Number(numericMonth[1]) - 1; year = Number((numericMonth[0].match(/(19|20)\d{2}/) || [])[0]) || year; }
     }
     if (!year && Number(item?.createdAtMillis) > 0) year = new Date(Number(item.createdAtMillis)).getFullYear();
     if (monthIndex < 0 && Number(item?.createdAtMillis) > 0) monthIndex = new Date(Number(item.createdAtMillis)).getMonth();
