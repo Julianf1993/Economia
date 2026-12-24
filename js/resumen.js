@@ -731,6 +731,42 @@ function bindCurrencyConverter() {
   fetchFxRates(false);
 }
 
+// v115 · Patrimonio neto (ahorro acumulado − deudas activas) + días de sueldo
+// cubiertos por el ahorro. Solo lectura sobre totales ya calculados: no cambia
+// ningún cálculo existente y el desglose vive a un toque (<details> nativo).
+function buildNetWorthHtml(data) {
+  const saved = round2(Math.max(0, Number(data?.savingsOverview?.totalSaved) || 0));
+  const debt = round2(Math.max(0, Number(data?.debtSummary?.totalRemaining) || 0));
+  if (saved <= 0.005 && debt <= 0.005) return '';
+  const netWorth = round2(saved - debt);
+  const activeDebts = Math.max(0, Math.round(Number(data?.debtSummary?.activeCount) || 0));
+  const netIncome = round2(Math.max(0, Number(data?.netIncome) || 0));
+  const coveredDays = (saved > 0.005 && netIncome > 0.005) ? (saved / (netIncome / 30)) : null;
+  const daysText = coveredDays === null ? ''
+    : coveredDays < 1 ? 'menos de 1 día'
+    : `${coveredDays >= 10 ? Math.round(coveredDays) : coveredDays.toFixed(1).replace('.', ',')} días`;
+  const monthsText = (coveredDays !== null && coveredDays >= 30)
+    ? ` (≈ ${(coveredDays / 30).toFixed(1).replace('.', ',')} meses)` : '';
+  return `
+      <details class="home-card flat-section home-reveal networth-card" style="--stagger:1" aria-label="Patrimonio neto">
+        <summary class="networth-summary">
+          <span class="networth-summary-main">
+            <span class="networth-title">Patrimonio neto</span>
+            ${daysText ? `<small class="networth-days">Tu ahorro cubre ≈ ${daysText} de sueldo neto</small>` : ''}
+          </span>
+          <strong class="networth-value tabular ${netWorth < -0.005 ? 'is-negative' : 'is-positive'}">${formatSignedEuro(netWorth)}</strong>
+          <span class="networth-chevron" aria-hidden="true">⌄</span>
+        </summary>
+        <div class="networth-detail">
+          <div class="networth-row"><span>Ahorro acumulado</span><strong class="tabular networth-amt">+${formatEuro(saved)}</strong></div>
+          <div class="networth-row"><span>Deudas activas${activeDebts ? ` (${activeDebts})` : ''}</span><strong class="tabular networth-amt">−${formatEuro(debt)}</strong></div>
+          <div class="networth-row is-total"><span>Patrimonio neto</span><strong class="tabular networth-amt">${formatSignedEuro(netWorth)}</strong></div>
+          ${daysText ? `<p class="networth-note">Días de sueldo cubiertos: tu ahorro equivale a ≈ ${daysText}${monthsText} de sueldo neto (neto mensual ÷ 30).</p>` : ''}
+          <p class="networth-note">Solo suma el ahorro cargado en la app y resta las deudas activas; no incluye cuentas, bienes ni saldos que no estén cargados.</p>
+        </div>
+      </details>`;
+}
+
 function renderResumenTab() {
   const container = document.getElementById('tab-resumen');
   if (!container) return;
@@ -857,6 +893,8 @@ function renderResumenTab() {
         </div>
 
       </div>
+
+      ${buildNetWorthHtml(data)}
 
       <!-- TWO FLAT KPI ROWS (LEFT TITLE / RIGHT VALUE) -->
       <button type="button" class="home-debt-shortcut flat-section home-reveal" style="--stagger:2" data-home-jump="DEUDAS">
