@@ -1,4 +1,4 @@
-/* Asistente interno v126 (fechas relativas y rangos en Calendario; base v124: memoria de conversación, conversión y corrección de tipeo): órdenes en español sobre los datos reales de la app, parser local mejorado e IA opcional con clave propia.
+/* Asistente interno v137 (fechas relativas y rangos en Calendario; base v124: memoria de conversación, conversión y corrección de tipeo): órdenes en español sobre los datos reales de la app, parser local mejorado e IA opcional con clave propia.
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
    No inventa importes: si falta un dato, lo pide con ejemplos. */
 (() => {
@@ -33,6 +33,7 @@
     const out = [];
     let i = 0;
     while (i < toks.length) {
+      if ((toks[i] === 'un' || toks[i] === 'una') && !['mil','millon','millones','euros','euro'].includes(toks[i+1])) { out.push(toks[i]); i++; continue; }
       if (!(toks[i] in NUM_WORDS) && toks[i] !== 'mil' && toks[i] !== 'millon' && toks[i] !== 'millones') { out.push(toks[i]); i++; continue; }
       let total = 0, current = 0, used = 0;
       while (i < toks.length) {
@@ -55,7 +56,7 @@
   /* ---------- Enrutado por intención (v122) ----------
      Presupuesto es el último recurso, no el cajón por defecto: primero
      mandan las pistas de sección y los nombres ya existentes. */
-  const BUDGET_WORDS = new Set(('comida supermercado mercado alquiler renta hipoteca servicios luz agua gas internet wifi telefono movil transporte nafta combustible gasolina gimnasio gym salud farmacia medico ropa ocio suscripciones seguro seguros impuestos expensas colegio escuela mascota restaurante delivery cafe peluqueria limpieza hogar supermercado verduleria carniceria panaderia transporte colectivo subte taxi uber combustible peaje estacionamiento').split(' '));
+  const BUDGET_WORDS = new Set(('netflix spotify disney hbo max youtube icloud google amazon prime comida supermercado mercado alquiler renta hipoteca servicios luz agua gas internet wifi telefono movil transporte nafta combustible gasolina gimnasio gym salud farmacia medico ropa ocio suscripciones seguro seguros impuestos expensas colegio escuela mascota restaurante delivery cafe peluqueria limpieza hogar supermercado verduleria carniceria panaderia transporte colectivo subte taxi uber combustible peaje estacionamiento').split(' '));
   const AMBIGUOUS_WORDS = new Set(('viaje vacaciones auto coche carro moto bicicleta bici casa departamento piso computadora ordenador portatil celular fondo emergencia jubilacion boda casamiento estudio universidad curso mudanza regalo fiesta cumpleanos').split(' '));
   const nameTokens = name => norm(name).split(' ').filter(Boolean);
   const hasWord = (name, set) => nameTokens(name).some(t => set.has(t));
@@ -367,6 +368,372 @@
     return fix.status === 'corrected' ? { ...remapped, correctedFrom: cmd.name } : remapped;
   }
 
+
+  /* ---------- v137: parser natural, aclaración y confirmación ----------
+     Orden libre: se detectan por separado intención, sección, nombre,
+     importe y fecha. Nunca se asume Presupuesto: si falta la sección o
+     el dato, se devuelve una aclaración con botones y no se toca nada. */
+  const MUTATING_TYPES = new Set(['budget_add','budget_set','budget_delta','budget_delete','budget_subitem_add',
+    'goal_create','goal_add','goal_set','goal_delete','debt_add','debt_set','debt_delta','debt_pay','debt_delete','calendar_mark']);
+  const needsConfirmation = cmd => !!cmd && MUTATING_TYPES.has(cmd.type);
+  const moneyLabel = v => `${Number(v || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+  const dateLabel = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  function describeCommand(cmd) {
+    if (!cmd) return '';
+    const n = cmd.name ? `«${cmd.name}»` : '';
+    switch (cmd.type) {
+      case 'budget_add': return `Crear o dejar en Presupuesto ${n} con ${moneyLabel(cmd.amount)} por mes`;
+      case 'budget_set': return `Dejar en Presupuesto ${n} en ${moneyLabel(cmd.amount)} por mes`;
+      case 'budget_delta': return `${cmd.delta >= 0 ? 'Subir' : 'Bajar'} en Presupuesto ${n} en ${moneyLabel(Math.abs(cmd.delta))}`;
+      case 'budget_delete': return `Eliminar de Presupuesto ${n}`;
+      case 'budget_subitem_add': return `Agregar en Presupuesto el subítem ${n} de ${moneyLabel(cmd.amount)} dentro de «${cmd.category}»`;
+      case 'goal_create': return `Crear en Ahorro la meta ${n} de ${moneyLabel(cmd.amount)}`;
+      case 'goal_add': return `${cmd.amount >= 0 ? 'Sumar' : 'Restar'} ${moneyLabel(Math.abs(cmd.amount))} ${cmd.amount >= 0 ? 'a' : 'de'} la meta ${n}`;
+      case 'goal_set': return `Dejar el objetivo de la meta ${n} en ${moneyLabel(cmd.amount)}`;
+      case 'goal_delete': return `Eliminar de Ahorro la meta ${n}`;
+      case 'debt_add': return `Crear en Deudas ${n} por ${moneyLabel(cmd.amount)}${cmd.cuota ? ` con cuota de ${moneyLabel(cmd.cuota)}` : ''}`;
+      case 'debt_set': return `Dejar la deuda ${n} en ${moneyLabel(cmd.amount)} pendientes`;
+      case 'debt_delta': return `${cmd.delta >= 0 ? 'Subir' : 'Bajar'} la deuda ${n} en ${moneyLabel(Math.abs(cmd.delta))}`;
+      case 'debt_pay': return `Pagar ${moneyLabel(cmd.amount)} de la deuda ${n}`;
+      case 'debt_delete': return `Eliminar de Deudas ${n}`;
+      case 'calendar_mark': {
+        const isos = cmd.isos?.length ? cmd.isos : [cmd.iso];
+        return isos.length > 1
+          ? `Marcar en Calendario ${isos.length} días como «${cmd.tag}», del ${dateLabel(isos[0])} al ${dateLabel(isos[isos.length - 1])}`
+          : `Marcar en Calendario el ${dateLabel(isos[0])} como «${cmd.tag}»`;
+      }
+      default: return 'Hacer ese cambio';
+    }
+  }
+
+  const KEYWORD_FIXES = { agregra:'agrega', agregalee:'agregale', anadi:'anade', crea2:'crea', borar:'borra',
+    eliminaa:'elimina', presuesto:'presupuesto', presupueto:'presupuesto', presupeusto:'presupuesto',
+    ahorrro:'ahorro', aorro:'ahorro', deudaa:'deuda', calendariio:'calendario', caledario:'calendario',
+    maniana:'manana', mananaa:'manana', vacasiones:'vacaciones', vacacione:'vacaciones', festibo:'festivo',
+    cobor:'cobro', sueldoo:'sueldo', nominaa:'nomina', tarjta:'tarjeta', targeta:'tarjeta',
+    cuantoo:'cuanto', cuandio:'cuando', comdia:'comida', alkiler:'alquiler', gimnacio:'gimnasio' };
+  const KEYWORDS = ('agrega agregar agregale anade anadir crea crear mete meter pone poner elimina eliminar borra borrar quita quitar saca sacar cambia cambiar modifica sube subi subir baja bajar suma sumar sumale aporta marca marcar calendario presupuesto ahorro deuda deudas meta objetivo hucha categoria concepto gasto sueldo nomina nominas cobro vacaciones festivo vencimiento trabajado nocturnidad cuanto cuando donde ayuda resumen libre patrimonio tarjeta prestamo cuota subitem').split(' ');
+  function canonicalizeText(raw, ctx = {}) {
+    let text = norm(raw).replace(/[¿?¡!]/g, ' ').replace(/;/g, ' ; ').replace(/(\D),(\D)/g, '$1 , $2').replace(/\s+/g, ' ').trim();
+    text = text.replace(/\b(por favor|porfa|che|gracias|me podes|me puedes|podes|puedes|podrias|quiero que|necesito que|haceme el favor de|hazme el favor de)\b/g, ' ');
+    /* Importes con k: 2k, 2,5k, €2k, 2 k */
+    text = text.replace(/(€\s*)?(\d+(?:[.,]\d+)?)\s*k\b/g, (_, _e, n) => String(Math.round(parseFloat(n.replace(',', '.')) * 1000)));
+    text = text.replace(/(\d+(?:[.,]\d+)?)\s+(mil|millones|millon)\b/g, (_, n, u) => String(Math.round(parseFloat(n.replace(',', '.')) * (u === 'mil' ? 1000 : 1000000))));
+    text = text.replace(/€\s*(\d[\d.]*(?:,\d+)?)/g, '$1 euros');
+    const protectedNames = new Set();
+    ['categories','goals','debts','tags'].forEach(k => ctxItems(ctx, k).forEach(x => nameTokens(x.name).forEach(t => protectedNames.add(t))));
+    text = text.split(' ').map(tok => {
+      if (KEYWORD_FIXES[tok]) return KEYWORD_FIXES[tok];
+      if (tok.length < 5 || protectedNames.has(tok) || KEYWORDS.includes(tok) || /^\d/.test(tok)) return tok;
+      const near = KEYWORDS.filter(k => Math.abs(k.length - tok.length) <= 1 && editDistance(tok, k) === 1);
+      return near.length === 1 ? near[0] : tok;
+    }).join(' ');
+    return wordsToNumbers(text.replace(/\s+/g, ' ').trim());
+  }
+
+  function findAmounts(text) {
+    const out = [];
+    const re = /(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?)\s*(euros?|eur|€)?/g;
+    let m;
+    while ((m = re.exec(text))) {
+      /* No confundir días sueltos de una fecha con importes: el llamador
+         de Calendario trabaja antes; acá un número pelado sí es importe. */
+      out.push({ value: parseAmountToken(m[1]), raw: m[0], index: m.index, end: m.index + m[0].length, explicit: !!m[2] });
+    }
+    return out.filter(a => a.value !== null);
+  }
+  function findExistingEntity(text, ctx) {
+    const padded = ` ${text} `;
+    const found = [];
+    CTX_SECTION_KEYS.forEach(([key, section]) => ctxItems(ctx, key).forEach(item => {
+      const n = norm(item.name);
+      if (n && padded.includes(` ${n} `)) found.push({ name: item.name, section, len: n.length });
+    }));
+    found.sort((a, b) => b.len - a.len);
+    return found;
+  }
+  const FILLER = new Set(('el la los las un una unos unas de del al a en para por con sin mi mis tu tus su este esta ese esa eso esto quiero necesito me te se lo le les que quede queda dejar dejalo dejala ponelo ponela nuevo nueva otra otro mas menos mensual mensuales mes euros euro eur').split(' '));
+  function residualName(text, removePhrases = []) {
+    let t = ` ${text} `;
+    removePhrases.forEach(p => { t = t.replace(new RegExp(`\\b${p}\\b`, 'g'), ' '); });
+    t = t.replace(/\b\d{1,3}(?:\.\d{3})+(?:,\d+)?\b|\b\d+(?:,\d+)?\b/g, ' ');
+    const words = t.split(/\s+/).map(w => w.replace(/^[,.;:]+|[,.;:]+$/g, '')).filter(w => w && !FILLER.has(w));
+    return cleanName(words.join(' '));
+  }
+  function clarify(message, understood, options) {
+    return { type: 'clarify', message, understood: understood || null,
+      options: (options || []).map(o => ({ label: o.label, section: o.section || null, cmd: o.cmd })) };
+  }
+  function operationOptions(intent, name, amount, cuota = 0) {
+    const make = section => {
+      if (intent === 'delete') return { type: section === 'ahorro' ? 'goal_delete' : section === 'deudas' ? 'debt_delete' : 'budget_delete', name };
+      if (intent === 'set') return { type: section === 'ahorro' ? 'goal_set' : section === 'deudas' ? 'debt_set' : 'budget_set', name, amount };
+      if (intent === 'delta_up' || intent === 'delta_down') {
+        const delta = (intent === 'delta_up' ? 1 : -1) * amount;
+        return section === 'ahorro' ? { type: 'goal_add', name, amount: delta }
+          : section === 'deudas' ? { type: 'debt_delta', name, delta } : { type: 'budget_delta', name, delta };
+      }
+      if (intent === 'pay') return { type: 'debt_pay', name, amount };
+      if (intent === 'sum') return section === 'ahorro' ? { type: 'goal_add', name, amount } : section === 'deudas' ? { type: 'debt_pay', name, amount } : { type: 'budget_delta', name, delta: amount };
+      return section === 'ahorro' ? { type: 'goal_create', name, amount }
+        : section === 'deudas' ? { type: 'debt_add', name, amount, cuota } : { type: 'budget_add', name, amount };
+    };
+    return ['presupuesto','ahorro','deudas'].map(section => ({ section, label: SECTION_LABEL[section], cmd: make(section) }));
+  }
+  function missingAmountClarify(intent, section, name) {
+    const understood = `Entendí: ${intent === 'delete' ? 'eliminar' : intent === 'set' ? 'dejar en un importe' : 'agregar/modificar'} «${name}»${section ? ` en ${SECTION_LABEL[section]}` : ''}; falta el importe.`;
+    if (!section) return clarify(`${understood} Primero decime la sección y después el importe, o escribilo completo.`, understood,
+      operationOptions(intent, name, null).map(o => ({ ...o, cmd: missingAmountClarify(intent, o.section, name) })));
+    return clarify(`${understood} ¿Cuánto? Tocá un importe o escribilo.`, understood,
+      [50, 100, 300, 500, 1000].map(v => ({ label: moneyLabel(v), cmd: operationOptions(intent, name, v).find(o => o.section === section).cmd })));
+  }
+
+  const NAV_SECTIONS = [
+    ['RESUMEN', 'Inicio', /\b(inicio|resumen|home|pantalla principal)\b/],
+    ['SUELDO', 'Sueldo', /\b(sueldo|salario)\b/],
+    ['PRESUPUESTO', 'Presupuesto', /\b(presupuesto)\b/],
+    ['AHORROS', 'Ahorro', /\b(ahorro|ahorros|metas|huchas)\b/],
+    ['DEUDAS', 'Deudas', /\b(deudas)\b/],
+    ['NOMINAS', 'Nóminas', /\b(nomina|nominas|recibos)\b/],
+    ['SIMULADOR', 'Simulador', /\b(simulador)\b/],
+    ['CALENDARIO', 'Calendario', /\b(calendario)\b/]
+  ];
+  const HELP_EXAMPLES = {
+    presupuesto: ['Agregá Comida 300 en Presupuesto', 'Alquiler dejalo en 700', 'Subí Gimnasio 10', 'Eliminá Netflix de Presupuesto'],
+    ahorro: ['Creá meta Viaje 2000', 'Sumá 100 a la meta Viaje', '¿Cuánto falta para la meta Viaje?', 'Eliminá la meta Viaje'],
+    deudas: ['Agregá deuda Tarjeta 500 cuota 50', 'Pagá 100 de Tarjeta', '¿Qué me conviene pagar primero?', '¿Cuánto debo?'],
+    calendario: ['Marcá mañana vacaciones', 'Vacaciones del 30 al 2', 'El viernes pone festivo', '¿Cuándo son las vacaciones?'],
+    consultas: ['¿Cuánto tengo libre?', 'Resumen del mes', '¿Qué categoría es mayor?', '¿Cuándo cobro?']
+  };
+
+  function parseNaturalCommand(text, now, ctx) {
+    if (!text) return null;
+    /* Ayuda por sección */
+    let m = text.match(/^(ayuda|ejemplos?|que podes hacer|que puedes hacer)(?: de| en| para)?\s*(presupuesto|ahorro|deudas|calendario|consultas)?$/);
+    if (m) return { type: 'help', section: m[2] || null };
+    /* Navegación */
+    if (/^(llevame|lleva|abri|abre|abrir|mostrame|mostra|mostrar|anda|ve|ir|quiero ver|ver)\b/.test(text) || /\b(llevame|abri|mostrame)\b/.test(text)) {
+      const nav = NAV_SECTIONS.find(([, , re]) => re.test(text));
+      if (nav) return { type: 'goto', tab: nav[0], label: nav[1] };
+    }
+    /* Consultas concretas por nombre */
+    m = text.match(/(?:cuanto|cuanta)\s+(?:gasto|pago|tengo presupuestado|presupuesto)\s+(?:en|de|para)\s+(.+)$/);
+    if (m) return { type: 'query', query: 'categoria', name: cleanName(m[1]) };
+    m = text.match(/(?:cuanto|cuanta)\s+(?:llevo|tengo|ahorre|guarde)\s+(?:en|de)\s+(?:la\s+)?(?:meta\s+)?(.+)$/);
+    if (m && !/total|ahorrado/.test(m[1])) return { type: 'query', query: 'meta', name: cleanName(m[1]) };
+    m = text.match(/(?:cuanto|cuanta)\s+debo\s+(?:de|en|por)\s+(?:la\s+)?(?:deuda\s+)?(.+)$/);
+    if (m) return { type: 'query', query: 'deuda', name: cleanName(m[1]) };
+    if (/(cual|cuanto) es (mi )?(sueldo|neto|salario)|cuanto cobro(?! el| manana| hoy)/.test(text) && !/cuando/.test(text))
+      return { type: 'query', query: 'sueldo' };
+
+    if (/^(cuanto|cuanta|cuando|cual|que|como)\b/.test(text) && !/\b(quede|dejalo|dejala|cambia|agrega|crea|elimina|borra|subi|baja|suma|paga|marca)\b/.test(text)) return null; /* consultas conocidas: parser anterior */
+    /* Calendario en cualquier orden */
+    const WHEN_SRC = '(?:hoy|manana|pasado manana|en \\d{1,3} (?:dias?|semanas?)|(?:el )?(?:proximo |proxima |siguiente |este |esta )?(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo)|(?:el )?\\d{1,2}(?:\\/\\d{1,2}(?:\\/\\d{4})?| de [a-z]+(?: de \\d{4})?)?)';
+    const RANGE_SRC = `(?:(?:del|desde|de) ${WHEN_SRC} (?:al|hasta(?: el)?|a) (?:el )?${WHEN_SRC}|${WHEN_SRC} (?:al|hasta(?: el)?) (?:el )?${WHEN_SRC})`;
+    const tagWords = ['vacaciones','festivo','feriado','cobro','vencimiento','trabajado','nocturnidad','libre','descanso'];
+    const knownTags = ctxItems(ctx, 'tags').map(t => t.name);
+    const tagInText = knownTags.find(t => ` ${text} `.includes(` ${norm(t)} `))
+      || tagWords.find(t => new RegExp(`\\b${t}\\b`).test(text));
+    const rangeMatch = text.match(new RegExp(RANGE_SRC));
+    const whenMatch = rangeMatch || text.match(new RegExp(WHEN_SRC));
+    const calendarIntent = /\b(marca|marcar|marcalo|marcala|anota|anotar|calendario|etiqueta)\b/.test(text)
+      || (tagInText && whenMatch) || /\b(quiero|pone|poner|pon|mete|meter|agrega|agregar)\b[^.]*\b(vacaciones|festivo|feriado)\b/.test(text);
+    if (calendarIntent && !/\b(cuando|cuanto falta)\b/.test(text)) {
+      let tag = tagInText ? cleanName(tagInText) : null;
+      const como = text.match(/\bcomo\s+(.+)$/);
+      if (!tag && como) tag = cleanName(como[1].replace(new RegExp(`^${WHEN_SRC}\\s*`), ''));
+      if (tag && whenMatch) {
+        const range = parseWhenRange(whenMatch[0].trim(), now);
+        if (range?.invalid) return { type: 'invalid', message: range.invalid };
+        if (range?.isos?.length) return { type: 'calendar_mark', iso: range.isos[0], isos: range.isos, tag };
+        const when = parseWhen(whenMatch[0].trim(), now);
+        if (when?.invalid) return { type: 'invalid', message: when.invalid };
+        if (when?.iso) return { type: 'calendar_mark', iso: when.iso, isos: [when.iso], tag };
+      }
+      if (tag && !whenMatch) {
+        const understood = `Entendí la etiqueta «${tag}»; falta el día.`;
+        return clarify(`${understood} ¿Qué día lo marco?`, understood, [
+          ['Hoy', 'hoy'], ['Mañana', 'manana'], ['Próximo lunes', 'el proximo lunes']
+        ].map(([label, whenText]) => { const w = parseWhen(whenText, now);
+          return { label, cmd: { type: 'calendar_mark', iso: w.iso, isos: [w.iso], tag } }; }));
+      }
+      if (whenMatch && !tag) {
+        const understood = 'Entendí el día; falta la etiqueta.';
+        return clarify(`${understood} ¿Qué etiqueta pongo?`, understood,
+          ['Vacaciones','Festivo','Cobro','Trabajado'].map(t => {
+            const range = parseWhenRange(whenMatch[0].trim(), now);
+            const when = range?.isos ? null : parseWhen(whenMatch[0].trim(), now);
+            const isos = range?.isos || (when?.iso ? [when.iso] : []);
+            return { label: t, cmd: { type: 'calendar_mark', iso: isos[0], isos, tag: t } };
+          }));
+      }
+      return clarify('Eso parece de Calendario, pero me falta el día o la etiqueta. No marqué nada.',
+        'Entendí: Calendario; falta día/etiqueta.',
+        HELP_EXAMPLES.calendario.map(e => ({ label: e, cmd: { type: 'example', text: e } })));
+    }
+
+    if (/\bsubitem\b/.test(text)) return null; /* patrón exacto del parser anterior */
+    /* Intención */
+    const has = re => re.test(text);
+    let intent = null;
+    if (has(/\b(elimina|eliminar|borra|borrar|borrame|quita|quitar|quitale|saca|sacar|sacame|suprime|chau)\b/)) intent = 'delete';
+    else if (has(/\b(paga|pagar|pagale|abona|abonar)\b/)) intent = 'pay';
+    else if (has(/\b(sube|subi|subir|subile|subilo|subila|aumenta|aumentar)\b/)) intent = 'delta_up';
+    else if (has(/\b(baja|bajar|bajale|bajalo|bajala|reduce|reducir|desconta|descontar)\b/)) intent = 'delta_down';
+    else if (has(/\b(suma|sumar|sumale|aporta|aportar|aportale|guarda|guardar|ahorra|ahorrar)\b/)) intent = 'sum';
+    else if (has(/\b(cambia|cambiar|cambiale|modifica|modificar|actualiza|actualizar|dejalo|dejala|deja|quede|pasalo|pasala)\b/)
+      || /\b(pone|poner|pon|ponele|ponelo|ponela)\b[^.]*\b(en|a)\s+\d/.test(text)) intent = 'set';
+    else if (has(/\b(agrega|agregar|agregale|agregame|anade|anadir|crea|crear|creame|mete|meter|metele|pone|poner|pon|ponele|nuevo|nueva|quiero|necesito|carga|cargar|cargale|anota|anotar|anotale|registra|registrar)\b/)) intent = 'add';
+
+    const amounts = findAmounts(text);
+    const cuotaMatch = text.match(/\bcuota\s+(?:de\s+)?(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?)/);
+    const cuota = cuotaMatch ? parseAmountToken(cuotaMatch[1]) : 0;
+    const mainAmounts = cuotaMatch ? amounts.filter(a => a.index !== text.indexOf(cuotaMatch[1], cuotaMatch.index)) : amounts;
+    const amount = mainAmounts.length ? mainAmounts[mainAmounts.length - 1].value : null;
+
+    const explicitSection = /\b(presupuesto|categoria|concepto|gasto|gastos)\b/.test(text) ? 'presupuesto'
+      : /\b(meta|objetivo|hucha|ahorro|ahorros|ahorra|ahorrar)\b/.test(text) ? 'ahorro'
+      : /\b(deuda|deudas|prestamo|cuota)\b/.test(text) ? 'deudas' : null;
+    const entities = findExistingEntity(text, ctx);
+    const entity = entities.length === 1 ? entities[0] : null;
+
+    const verbPhrases = ['agrega','agregar','agregale','agregame','anade','anadir','crea','crear','creame','mete','meter','metele','pone','poner','pon','ponele','ponelo','ponela','elimina','eliminar','borra','borrar','borrame','quita','quitar','quitale','saca','sacar','sacame','suprime','chau','paga','pagar','pagale','abona','abonar','sube','subi','subir','subile','subilo','subila','aumenta','aumentar','baja','bajar','bajale','bajalo','bajala','reduce','reducir','suma','sumar','sumale','aporta','aportar','aportale','guarda','guardar','ahorra','ahorrar','cambia','cambiar','cambiale','modifica','modificar','actualiza','actualizar','dejalo','dejala','deja','quede','pasalo','pasala','presupuesto','categoria','concepto','meta','objetivo','hucha','ahorro','ahorros','deuda','deudas','prestamo','cuota','subitem','dentro','quiero','necesito','gasto','gastos','carga','cargar','cargale','anota','anotar','anotale','registra','registrar'];
+    let name = entity ? entity.name : residualName(text, verbPhrases);
+    if (entity && explicitSection && intent === 'add') {
+      const residual = residualName(text, verbPhrases);
+      if (residual && norm(residual) !== norm(entity.name) && norm(residual).startsWith(norm(entity.name))) name = residual;
+    }
+    /* «300 para comida», «comida 300»: el nombre ya sale del residuo. */
+    if (!entity && /\bsubitem\b/.test(text)) return null; /* lo resuelve el parser anterior */
+
+    if (!intent) {
+      if (entity && amount !== null) {
+        const understood = `Entendí «${entity.name}» (${SECTION_LABEL[entity.section]}) y ${moneyLabel(amount)}; falta qué hacer.`;
+        return clarify(`${understood} ¿Qué querés hacer? No toqué nada.`, understood, [
+          { label: `Dejarlo en ${moneyLabel(amount)}`, cmd: operationOptions('set', entity.name, amount).find(o => o.section === entity.section).cmd },
+          { label: `Sumarle ${moneyLabel(amount)}`, cmd: operationOptions('delta_up', entity.name, amount).find(o => o.section === entity.section).cmd },
+          { label: 'Eliminarlo', cmd: operationOptions('delete', entity.name, amount).find(o => o.section === entity.section).cmd }
+        ]);
+      }
+      if (name && amount !== null) {
+        const understood = `Entendí «${name}» y ${moneyLabel(amount)}; falta la sección.`;
+        return clarify(`${understood} ¿Dónde lo creo? No lo mandé a Presupuesto por defecto.`, understood,
+          operationOptions('add', name, amount, cuota));
+      }
+      if (name && explicitSection) {
+        const understood = `Entendí «${name}» en ${SECTION_LABEL[explicitSection]}; falta qué hacer y el importe.`;
+        return clarify(`${understood} Probá un ejemplo o escribilo completo.`, understood,
+          HELP_EXAMPLES[explicitSection].map(e => ({ label: e, cmd: { type: 'example', text: e } })));
+      }
+      if (entity) {
+        const understood = `Entendí «${entity.name}» (${SECTION_LABEL[entity.section]}); falta qué hacer.`;
+        return clarify(`${understood} ¿Qué querés hacer?`, understood, [
+          { label: 'Sumarle 100 €', cmd: operationOptions('delta_up', entity.name, 100).find(o => o.section === entity.section).cmd },
+          { label: 'Bajarle 100 €', cmd: operationOptions('delta_down', entity.name, 100).find(o => o.section === entity.section).cmd },
+          { label: 'Eliminarlo', cmd: operationOptions('delete', entity.name, null).find(o => o.section === entity.section).cmd }
+        ]);
+      }
+      return null;
+    }
+
+    if (intent === 'pay') {
+      if (amount === null) return clarify('Entendí que querés pagar una deuda; falta el importe.', 'Entendí: pagar deuda; falta importe.',
+        [50,100,300].map(v => ({ label: moneyLabel(v), cmd: { type: 'clarify', message: `¿De qué deuda pago ${moneyLabel(v)}?`,
+          options: ctxItems(ctx,'debts').slice(0,6).map(d => ({ label: d.name, cmd: { type: 'debt_pay', name: d.name, amount: v } })) } })));
+      if (!name || (/^(deuda|tarjeta)$/i.test(name) && entity?.section !== 'deudas')) {
+        const debtsList = ctxItems(ctx, 'debts');
+        if (debtsList.length === 1) return { type: 'debt_pay', name: debtsList[0].name, amount };
+        const understood = `Entendí pagar ${moneyLabel(amount)}; falta qué deuda.`;
+        return clarify(`${understood} ¿Cuál?`, understood,
+          debtsList.slice(0, 6).map(d => ({ label: d.name, cmd: { type: 'debt_pay', name: d.name, amount } })));
+      }
+      return { type: 'debt_pay', name, amount };
+    }
+
+    if (!name) {
+      const understood = `Entendí la acción${amount !== null ? ` y ${moneyLabel(amount)}` : ''}; falta el nombre.`;
+      return clarify(`${understood} Decime el nombre, por ejemplo «Comida», «Viaje» o «Tarjeta». No toqué nada.`, understood,
+        ['Comida','Viaje','Tarjeta'].map(n => ({ label: n, cmd: amount !== null
+          ? clarify(`¿Dónde va «${n}» con ${moneyLabel(amount)}?`, `Entendí «${n}» y ${moneyLabel(amount)}; falta la sección.`, operationOptions(intent, n, amount, cuota))
+          : missingAmountClarify(intent, explicitSection, n) })));
+    }
+    if (intent !== 'delete' && amount === null) {
+      const section = explicitSection || entity?.section || (hasWord(name, BUDGET_WORDS) ? 'presupuesto' : null);
+      return missingAmountClarify(intent, section, name);
+    }
+
+    /* Sección: explícita > existente > semántica clara > preguntar. */
+    let section = explicitSection || entity?.section || null;
+    if (!section && entities.length > 1) {
+      const understood = `«${name}» existe en más de una sección.`;
+      return clarify(`${understood} ¿Cuál? No toqué nada.`, understood,
+        [...new Set(entities.map(e => e.section))].map(s => ({ section: s, label: SECTION_LABEL[s],
+          cmd: operationOptions(intent, name, amount, cuota).find(o => o.section === s).cmd })));
+    }
+    if (!section) {
+      if (hasWord(name, BUDGET_WORDS)) section = 'presupuesto';
+      else if (/\b(tarjeta|prestamo)\b/.test(norm(name))) section = 'deudas';
+    }
+    if (!section) {
+      const understood = `Entendí «${name}»${amount !== null ? ` y ${moneyLabel(amount)}` : ''}; falta la sección.`;
+      return clarify(`${understood} ¿Dónde va? No lo mandé a Presupuesto por defecto.`, understood,
+        operationOptions(intent, name, amount, cuota));
+    }
+
+    if (intent === 'delete') return operationOptions('delete', name, amount).find(o => o.section === section).cmd;
+    if (intent === 'set') return operationOptions('set', name, amount).find(o => o.section === section).cmd;
+    if (intent === 'delta_up' || intent === 'delta_down')
+      return operationOptions(intent, name, amount).find(o => o.section === section).cmd;
+    if (intent === 'sum') {
+      if (section === 'ahorro') return entity?.section === 'ahorro' || ctxMatch(ctx, 'goals', name)
+        ? { type: 'goal_add', name, amount }
+        : clarify(`Entendí sumar ${moneyLabel(amount)} a la meta «${name}», pero esa meta no existe todavía. ¿La creo con ese objetivo?`,
+            `Entendí meta «${name}» y ${moneyLabel(amount)}; no existe.`,
+            [{ label: 'Crear meta', cmd: { type: 'goal_create', name, amount } }, { label: 'Cancelar', cmd: { type: 'cancel' } }]);
+      if (section === 'deudas') return { type: 'debt_pay', name, amount };
+      return { type: 'budget_delta', name, delta: amount };
+    }
+    /* add */
+    const explicitCreate = cuota > 0 || /\b(crea|crear|creame|nuevo|nueva)\b/.test(text);
+    if (!explicitCreate && section === 'ahorro' && entity?.section === 'ahorro' && norm(name) === norm(entity.name)) return { type: 'goal_add', name, amount };
+    if (!explicitCreate && section === 'deudas' && entity?.section === 'deudas' && norm(name) === norm(entity.name)) return { type: 'debt_delta', name, delta: amount };
+    return operationOptions('add', name, amount, cuota).find(o => o.section === section).cmd;
+  }
+
+  function sanitizeFallback(cmd, text, ctx) {
+    if (!cmd) return cmd;
+    const explicitBudget = /\b(presupuesto|categoria|concepto)\b/.test(text);
+    if (['budget_add','budget_set','budget_delta','budget_delete'].includes(cmd.type)
+        && !explicitBudget && !hasWord(cmd.name || '', BUDGET_WORDS) && !ctxMatch(ctx, 'categories', cmd.name)) {
+      const intent = cmd.type === 'budget_delete' ? 'delete' : cmd.type === 'budget_set' ? 'set'
+        : cmd.type === 'budget_delta' ? (cmd.delta >= 0 ? 'delta_up' : 'delta_down') : 'add';
+      const amount = cmd.amount ?? (cmd.delta !== undefined ? Math.abs(cmd.delta) : null);
+      const understood = `Entendí «${cmd.name}»${amount !== null ? ` y ${moneyLabel(amount)}` : ''}; falta la sección.`;
+      return clarify(`${understood} ¿Dónde va? No lo mandé a Presupuesto por defecto.`, understood,
+        operationOptions(intent, cmd.name, amount));
+    }
+    if (cmd.type === 'goal_add' && !/\b(meta|objetivo|hucha|ahorro)\b/.test(text) && !ctxMatch(ctx, 'goals', cmd.name)) {
+      const understood = `Entendí «${cmd.name}» y ${moneyLabel(cmd.amount)}; falta la sección.`;
+      return clarify(`${understood} ¿Dónde va?`, understood, operationOptions('add', cmd.name, cmd.amount));
+    }
+    return cmd;
+  }
+  function unknownClarify(raw, text, ctx) {
+    const amounts = findAmounts(text);
+    const entities = findExistingEntity(text, ctx);
+    const understoodBits = [];
+    if (entities.length) understoodBits.push(`«${entities[0].name}» (${SECTION_LABEL[entities[0].section]})`);
+    if (amounts.length) understoodBits.push(moneyLabel(amounts[amounts.length - 1].value));
+    const understood = understoodBits.length ? `Entendí: ${understoodBits.join(' y ')}; no entendí qué hacer.` : 'No entendí la orden.';
+    return clarify(`${understood} No toqué nada. Elegí una sección y te muestro ejemplos, o escribila como «agregá Comida 300».`, understood, [
+      { label: 'Presupuesto', cmd: { type: 'help', section: 'presupuesto' } },
+      { label: 'Ahorro', cmd: { type: 'help', section: 'ahorro' } },
+      { label: 'Deudas', cmd: { type: 'help', section: 'deudas' } },
+      { label: 'Calendario', cmd: { type: 'help', section: 'calendario' } },
+      { label: 'Consultas', cmd: { type: 'help', section: 'consultas' } }
+    ]);
+  }
+
   function parseAssistantCommandInner(raw, now = new Date(), ctx = {}) {
     const text = wordsToNumbers(norm(raw).replace(/[¿?¡!]/g, '').replace(/\.$/, ''));
     if (!text) return { type: 'unknown' };
@@ -544,17 +911,20 @@
 
 
   function parseAssistantCommand(raw, now = new Date(), ctx = {}) {
-    const text = wordsToNumbers(norm(raw).replace(/[¿?¡!]/g, '').replace(/\.$/, ''));
-    if (text) {
-      const followUp = parseFollowUp(text, ctx);
-      if (followUp) return followUp;
-    }
-    return applyTypoCorrection(parseAssistantCommandInner(raw, now, ctx), ctx);
+    const text = canonicalizeText(raw, ctx);
+    if (!text) return unknownClarify(raw, text, ctx);
+    const followUp = parseFollowUp(text, ctx);
+    if (followUp) return followUp;
+    const natural = parseNaturalCommand(text, now, ctx);
+    if (natural) return applyTypoCorrection(natural, ctx);
+    const fallback = sanitizeFallback(parseAssistantCommandInner(text, now, ctx), text, ctx);
+    if (!fallback || fallback.type === 'unknown') return unknownClarify(raw, text, ctx);
+    return applyTypoCorrection(fallback, ctx);
   }
 
   /* Varias órdenes: separadas por ; , «y», «luego», «después» si lo que sigue
      empieza con un verbo o consulta conocida. */
-  const CMD_START = /^(agrega|agregar|agregale|anade|anadir|crea|crear|creame|mete|meter|metele|pone|poner|pon|elimina|eliminar|borra|borrar|quita|quitar|saca|cambia|cambiar|modifica|sube|subi|subir|baja|bajar|pasa|suma|sumar|sumale|aporta|marca|marcar|cuanto|cuanta|cuando|que|cual|resumen|ayuda|subilo|subila|subile|bajalo|bajala|bajale|borralo|borrala|eliminalo|eliminala|quitalo|quitala|ponelo|ponela|dejalo|dejala|cambialo|cambiala|pasalo|pasala|convertilo|convertila|restale|en (dolares|pesos))\b/;
+  const CMD_START = /^(llevame|abri|mostrame|guarda|ahorra|paga|pagale|abona|vacaciones|festivo|agrega|agregar|agregale|anade|anadir|crea|crear|creame|mete|meter|metele|pone|poner|pon|elimina|eliminar|borra|borrar|quita|quitar|saca|cambia|cambiar|modifica|sube|subi|subir|baja|bajar|pasa|suma|sumar|sumale|aporta|marca|marcar|cuanto|cuanta|cuando|que|cual|resumen|ayuda|subilo|subila|subile|bajalo|bajala|bajale|borralo|borrala|eliminalo|eliminala|quitalo|quitala|ponelo|ponela|dejalo|dejala|cambialo|cambiala|pasalo|pasala|convertilo|convertila|restale|en (dolares|pesos))\b/;
   function splitCommands(raw) {
     const parts = String(raw || '').split(/\s*;\s*/).flatMap(chunk =>
       chunk.split(/\s*,\s+|\s+y\s+|\s+luego\s+|\s+despues\s+/i).reduce((acc, seg) => {
@@ -609,7 +979,7 @@
   const findByName = (list, name) => resolveByName(list, name).item;
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { parseAssistantCommand, parseAssistantCommands, splitCommands, parseWhen, parseWhenRange, MAX_RANGE_DAYS, wordsToNumbers, parseAmountToken, resolveByName, exactByName, findByName, existingSections, editDistance, typoThreshold, typoCandidates, correctTypoName, convertAmount, parseFollowUp, lastFromCmd, normalizeSection };
+    module.exports = { parseAssistantCommand, parseAssistantCommands, splitCommands, parseWhen, parseWhenRange, MAX_RANGE_DAYS, wordsToNumbers, parseAmountToken, resolveByName, exactByName, findByName, existingSections, editDistance, typoThreshold, typoCandidates, correctTypoName, convertAmount, parseFollowUp, lastFromCmd, normalizeSection, canonicalizeText, describeCommand, needsConfirmation, HELP_EXAMPLES };
     return;
   }
 
@@ -636,7 +1006,18 @@
 
   function execute(cmd) {
     switch (cmd.type) {
-      case 'help': return { message: 'Puedo agregar, modificar y eliminar conceptos, metas y deudas, marcar días y responder consultas. Probá con los ejemplos de abajo.' };
+      case 'help': {
+        const sec = cmd.section && HELP_EXAMPLES[cmd.section] ? cmd.section : null;
+        if (sec) return { message: `Ejemplos de ${sec === 'consultas' ? 'consultas' : SECTION_LABEL[sec] || 'Calendario'}: tocá uno o escribilo con tus datos. Antes de modificar algo te muestro qué entendí y te pido confirmación.`,
+          choices: HELP_EXAMPLES[sec].map(e => ({ label: e, cmd: { type: 'example', text: e } })) };
+        return { message: 'Puedo trabajar en Presupuesto, Ahorro, Deudas y Calendario, responder consultas y llevarte a una sección. Si no entiendo, te muestro qué entendí y te pido aclaración con botones; nunca ejecuto a ciegas. Elegí una sección:',
+          choices: [['Presupuesto','presupuesto'],['Ahorro','ahorro'],['Deudas','deudas'],['Calendario','calendario'],['Consultas','consultas']]
+            .map(([label, section]) => ({ label, cmd: { type: 'help', section } })) };
+      }
+      case 'clarify':
+        return { message: cmd.message, choices: (cmd.options || []).map(o => ({ label: o.label, cmd: o.cmd })) };
+      case 'cancel': return { message: 'Cancelado, no toqué nada.' };
+      case 'example': return { message: 'Probá escribiendo: «' + cmd.text + '».' };
       case 'invalid': return { message: cmd.message };
       case 'needs_context': return { message: cmd.message };
       case 'convert': {
@@ -847,7 +1228,7 @@
         return { message: cmd.message, choices: cmd.tab ? [{ label: `Ir a ${cmd.section === 'sueldo' ? 'Sueldo' : 'Calendario'}`, cmd: { type: 'goto', tab: cmd.tab } }] : [] };
       case 'goto':
         if (typeof switchTab === 'function') switchTab(cmd.tab);
-        return { message: 'Te llevé a esa sección; cerrá el asistente para verla.' };
+        return { message: `Te llevé a ${cmd.label || 'esa sección'}; cerrá el asistente para verla.` };
       case 'goal_set': {
         if (readOnly('savings')) return { message: 'Ahorros está en modo solo ver: no puedo modificarlo.' };
         const found = resolveByName(savingsGoals, cmd.name);
@@ -941,6 +1322,33 @@
       ?? (savingsGoals || []).reduce((s, g) => s + (Number(g.currentAmount) || 0), 0);
     const debtTotal = data?.debtSummary?.totalRemaining
       ?? (debts || []).reduce((s, d) => s + (Number(d.remainingAmount) || 0), 0);
+    if (query === 'sueldo') {
+      if (!data) return { message: 'No pude leer tu sueldo ahora.' };
+      return { message: `Tu ingreso neto de ${data.monthLabel} es ${eur(data.netIncome)}.`, last: { section: null, name: null, amount: data.netIncome } };
+    }
+    if (query === 'categoria') {
+      const found = resolveByName(financeState?.categories, cmd.name);
+      if (found.ambiguous) return { message: ambiguousMsg('categorías', cmd.name, found.candidates) };
+      const cat = found.item;
+      if (!cat) return { message: notFoundMsg('la categoría', cmd.name, found.candidates) };
+      const idx = typeof getBudgetFocusMonthIndex === 'function' ? getBudgetFocusMonthIndex() : 0;
+      const amount = Number(cat.values?.[idx] ?? cat.values?.[0] ?? 0) || 0;
+      return { message: `En Presupuesto, «${cat.name}» tiene ${eur(amount)} por mes.`, last: { section: 'presupuesto', name: cat.name, amount } };
+    }
+    if (query === 'meta') {
+      const found = resolveByName(savingsGoals, cmd.name);
+      if (found.ambiguous) return { message: ambiguousMsg('metas', cmd.name, found.candidates) };
+      const g = found.item;
+      if (!g) return { message: notFoundMsg('la meta', cmd.name, found.candidates) };
+      return { message: `En la meta «${g.name}» llevás ${eur(g.currentAmount)} de ${eur(g.targetAmount)}.`, last: { section: 'ahorro', name: g.name, amount: Number(g.currentAmount) || 0 } };
+    }
+    if (query === 'deuda') {
+      const found = resolveByName(debts, cmd.name);
+      if (found.ambiguous) return { message: ambiguousMsg('deudas', cmd.name, found.candidates) };
+      const d = found.item;
+      if (!d) return { message: notFoundMsg('la deuda', cmd.name, found.candidates) };
+      return { message: `De «${d.name}» te quedan ${eur(d.remainingAmount)} pendientes.`, last: { section: 'deudas', name: d.name, amount: Number(d.remainingAmount) || 0 } };
+    }
     if (query === 'libre') {
       if (!data) return { message: 'No pude calcular tu libre ahora.' };
       return { message: `En ${data.monthLabel} tenés ${eur(data.free)} libres (ingreso ${eur(data.netIncome)} − presupuesto ${eur(data.budgeted)}).`, last: { section: null, name: null, amount: data.free } };
@@ -1040,7 +1448,7 @@
       tag: a.tag ? cleanName(String(a.tag)) : undefined,
       iso: /^\d{4}-\d{2}-\d{2}$/.test(a.iso || '') ? a.iso : undefined,
       isos: Array.isArray(a.isos) ? a.isos.filter(iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '')).slice(0, MAX_RANGE_DAYS) : undefined,
-      query: ['libre','patrimonio','cobro','deudas','ahorro','mayor','resumen','vacaciones','falta_meta','pagar_primero'].includes(a.query) ? a.query : undefined,
+      query: ['libre','patrimonio','cobro','deudas','ahorro','mayor','resumen','vacaciones','falta_meta','pagar_primero','categoria','meta','deuda','sueldo'].includes(a.query) ? a.query : undefined,
       amount: Number.isFinite(Number(a.amount)) ? Math.abs(Number(a.amount)) : undefined,
       cuota: Number.isFinite(Number(a.cuota)) ? Math.abs(Number(a.cuota)) : 0,
       delta: Number.isFinite(Number(a.delta)) ? Number(a.delta) : undefined
@@ -1110,18 +1518,24 @@
     overlay.innerHTML = `
       <div style="background:var(--bg-card);color:var(--text-main);border:1px solid var(--border);border-radius:var(--radius-lg,16px);width:min(540px,100%);max-height:82vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-md)">
         <div style="display:flex;justify-content:space-between;align-items:center;padding:.8rem .9rem;border-bottom:1px solid var(--border)">
-          <strong>✨ Asistente</strong> <small style="color:var(--text-muted);font-weight:400">v126</small>
+          <strong>✨ Asistente</strong> <small style="color:var(--text-muted);font-weight:400">v137</small>
           <button type="button" class="btn btn-ghost" id="v117-close">Cerrar</button>
         </div>
         <div id="v117-log" style="overflow-y:auto;padding:.8rem .9rem;display:grid;gap:.55rem;font-size:.92rem">
-          <p style="margin:0;color:var(--text-muted)">Decime qué agregar, modificar o eliminar y lo hago; podés pedir varias cosas separadas por «y». Después podés seguir con «subilo 50», «borralo» o «¿y en dólares?». Antes de borrar te pido confirmación.</p>
+          <p style="margin:0;color:var(--text-muted)">Decime qué querés en tus palabras. Antes de modificar algo te muestro qué entendí y te pido confirmación con Sí/No; si no entiendo, te pido aclaración con botones y no toco nada. Las consultas responden directo.</p>
         </div>
         <div style="padding:.4rem .9rem;display:flex;flex-wrap:wrap;gap:.35rem">
-          ${[...buildSuggestions(), ...EXAMPLES].filter((v,i,a)=>a.indexOf(v)===i).slice(0,8).map(e => `<button type="button" class="btn btn-ghost" data-v117-example="${escHtml(e)}" style="font-size:.78rem;padding:.3rem .55rem">${escHtml(e)}</button>`).join('')}
+          ${buildSuggestions().map(e => `<button type="button" class="btn btn-ghost" data-v117-example="${escHtml(e)}" style="font-size:.78rem;padding:.3rem .55rem">${escHtml(e)}</button>`).join('')}
         </div>
+        <details style="padding:.2rem .9rem .5rem;font-size:.82rem;color:var(--text-muted)">
+          <summary style="cursor:pointer">Ejemplos por sección</summary>
+          ${[['Presupuesto','presupuesto'],['Ahorro','ahorro'],['Deudas','deudas'],['Calendario','calendario'],['Consultas','consultas']].map(([label,key]) => `
+            <p style="margin:.5rem 0 .25rem"><strong>${label}</strong></p>
+            <div style="display:flex;flex-wrap:wrap;gap:.35rem">${HELP_EXAMPLES[key].map(e => `<button type="button" class="btn btn-ghost" data-v117-example="${escHtml(e)}" style="font-size:.78rem;padding:.3rem .55rem">${escHtml(e)}</button>`).join('')}</div>`).join('')}
+        </details>
         <details style="padding:.2rem .9rem .5rem;font-size:.8rem;color:var(--text-muted)">
           <summary style="cursor:pointer">🤖 IA real (opcional, con tu clave)</summary>
-          <p style="margin:.45rem 0">Sin clave, el asistente entiende órdenes en español sin enviar nada a ningún servidor. Si pegás tu clave de OpenAI (compatible), queda guardada <strong>solo en este dispositivo</strong> y se usa únicamente cuando el asistente local no entiende tu orden: en ese caso se envía tu mensaje y los nombres de tus categorías, metas, deudas y etiquetas (sin importes) al proveedor que configures, que puede cobrarte por uso. Las acciones que proponga pasan por las mismas confirmaciones de borrado.</p>
+          <p style="margin:.45rem 0">Sin clave, el asistente entiende órdenes en español sin enviar nada a ningún servidor. Si pegás tu clave de OpenAI (compatible), queda guardada <strong>solo en este dispositivo</strong> y se usa únicamente cuando el asistente local no entiende tu orden: en ese caso se envía tu mensaje y los nombres de tus categorías, metas, deudas y etiquetas (sin importes) al proveedor que configures, que puede cobrarte por uso. Las acciones que proponga pasan por la misma confirmación Sí/No antes de modificar.</p>
           <div style="display:grid;gap:.4rem">
             <input id="v120-ai-key" class="input" type="password" autocomplete="off" placeholder="Clave de API (sk-…)" aria-label="Clave de API" />
             <input id="v120-ai-model" class="input" type="text" autocomplete="off" placeholder="Modelo (gpt-4o-mini)" aria-label="Modelo de IA" />
@@ -1168,7 +1582,7 @@
     };
     const addActions = (buttons) => {
       const row = document.createElement('div');
-      row.style.cssText = 'display:flex;gap:.45rem;justify-self:start';
+      row.style.cssText = 'display:flex;gap:.45rem;justify-self:start;flex-wrap:wrap';
       buttons.forEach(({ label, danger, onClick }) => {
         const b = document.createElement('button');
         b.type = 'button';
@@ -1181,73 +1595,58 @@
       log.appendChild(row);
       log.scrollTop = log.scrollHeight;
     };
-    const showResult = result => {
-      if (!result) return;
+    let sendRef = null;
+    const processResult = (result, done, undos) => {
+      if (!result) { done(); return; }
       if (result.confirm) {
         addMsg(result.confirm);
         addActions([
-          { label: 'Sí, eliminar', danger: true, onClick: () => showResult(result.run()) },
-          { label: 'Cancelar', onClick: () => addMsg('Cancelado, no toqué nada.') }
+          { label: 'Sí', danger: true, onClick: () => processResult(result.run(), done, undos) },
+          { label: 'No', onClick: () => { addMsg('Cancelado, no toqué nada.'); done(); } }
         ]);
         return;
       }
-      addMsg(result.message);
+      if (result.message) addMsg(result.message);
+      if (result.undo) undos.push(result.undo);
       if (result.choices && result.choices.length) {
-        addActions(result.choices.map(c => ({ label: c.label, onClick: () => {
-          let r; try { r = execTracked(c.cmd); } catch (_) { addMsg('Algo falló; no toqué nada.'); return; }
-          showResult(r);
-        } })));
+        addActions(result.choices.map(c => ({ label: c.label,
+          onClick: () => processCmd(c.cmd, done, undos) })));
+        return;
       }
-      if (result.undo) {
-        lastUndo = result.undo;
-        addActions([{ label: '↺ Deshacer', onClick: () => { try { lastUndo(); } catch (_) {} lastUndo = null; addMsg('Deshecho.'); } }]);
+      done();
+    };
+    const processCmd = (cmd, done, undos) => {
+      if (cmd?.type === 'example') { input.value = cmd.text; if (sendRef) sendRef(); done(); return; }
+      const run = () => {
+        let result;
+        try { result = execTracked(cmd); }
+        catch (_) { addMsg('Algo falló; no toqué nada.'); done(); return; }
+        /* Ya hubo confirmación Sí/No: el confirm interno de borrado se ejecuta. */
+        if (result?.confirm && needsConfirmation(cmd)) {
+          try { result = result.run(); } catch (_) { addMsg('Algo falló; no toqué nada.'); done(); return; }
+        }
+        processResult(result, done, undos);
+      };
+      if (needsConfirmation(cmd)) {
+        addMsg(`Entendí: ${describeCommand(cmd)}. ¿Lo hago?`);
+        addActions([
+          { label: 'Sí', onClick: run },
+          { label: 'No', onClick: () => { addMsg('Cancelado, no toqué nada.'); done(); } }
+        ]);
+        return;
       }
+      run();
     };
     const runCommands = cmds => {
-      const messages = [];
       const undos = [];
       const step = i => {
         if (i >= cmds.length) {
-          if (messages.length) addMsg(messages.join('\n'));
           if (undos.length) addActions([{ label: undos.length > 1 ? '↺ Deshacer todo' : '↺ Deshacer', onClick: () => {
             undos.reverse().forEach(u => { try { u(); } catch (_) {} }); addMsg('Deshecho.');
           } }]);
           return;
         }
-        let result;
-        try { result = execTracked(cmds[i]); }
-        catch (_) { messages.push('Algo falló en una de las órdenes; sigo con el resto.'); step(i + 1); return; }
-        if (result?.choices && result.choices.length) {
-          if (messages.length) { addMsg(messages.join('\n')); messages.length = 0; }
-          addMsg(result.message);
-          addActions(result.choices.map(c => ({ label: c.label, onClick: () => {
-            let r; try { r = execTracked(c.cmd); } catch (_) { messages.push('Algo falló; no toqué nada.'); step(i + 1); return; }
-            if (r?.confirm) {
-              addMsg(r.confirm);
-              addActions([
-                { label: 'Sí, eliminar', danger: true, onClick: () => { const rr = r.run(); if (rr?.message) messages.push(rr.message); if (rr?.undo) undos.push(rr.undo); step(i + 1); } },
-                { label: 'Cancelar', onClick: () => { messages.push('Cancelado, no toqué eso.'); step(i + 1); } }
-              ]);
-              return;
-            }
-            if (r?.message) messages.push(r.message);
-            if (r?.undo) undos.push(r.undo);
-            step(i + 1);
-          } })));
-          return;
-        }
-        if (result?.confirm) {
-          if (messages.length) { addMsg(messages.join('\n')); messages.length = 0; }
-          addMsg(result.confirm);
-          addActions([
-            { label: 'Sí, eliminar', danger: true, onClick: () => { const r = result.run(); if (r?.message) messages.push(r.message); if (r?.undo) undos.push(r.undo); step(i + 1); } },
-            { label: 'Cancelar', onClick: () => { messages.push('Cancelado, no toqué eso.'); step(i + 1); } }
-          ]);
-          return;
-        }
-        if (result?.message) messages.push(result.message);
-        if (result?.undo) undos.push(result.undo);
-        step(i + 1);
+        processCmd(cmds[i], () => step(i + 1), undos);
       };
       step(0);
     };
@@ -1258,10 +1657,10 @@
       input.value = '';
       let fx = null;
       try { fx = JSON.parse(localStorage.getItem('economia-currency-converter-v1') || 'null'); } catch (_) {}
-      const ctx = { categories: financeState?.categories || [], goals: savingsGoals || [], debts: debts || [],
+      const ctx = { categories: financeState?.categories || [], goals: savingsGoals || [], debts: debts || [], tags: calendarState?.tags || [],
         last: sessionLast, fx };
       const cmds = parseAssistantCommands(text, new Date(), ctx);
-      if (cmds.length && cmds.every(c => c.type !== 'unknown')) { runCommands(cmds); input.focus(); return; }
+      if (cmds.length && !cmds.every(c => c.type === 'clarify' && c.understood === 'No entendí la orden.')) { runCommands(cmds); input.focus(); return; }
       if (loadAiConfig().apiKey) {
         addMsg('No lo entendí en local; se lo pregunto a tu IA…');
         try {
@@ -1292,6 +1691,7 @@
       try { localStorage.removeItem(AI_KEY); } catch (_) {}
       aiStatus.textContent = 'Clave borrada.';
     };
+    sendRef = send;
     overlay.querySelector('#v117-send').onclick = send;
     input.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
     overlay.querySelectorAll('[data-v117-example]').forEach(b => {
