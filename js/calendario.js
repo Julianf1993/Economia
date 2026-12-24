@@ -1074,6 +1074,11 @@ function renderCalendarTab() {
   const activeHoursData = stats.hoursRange.active ? stats.hoursFiltered : stats.hoursAll;
   const { workedIds: monthWorkedTagIds } = getWorkedAndHolidayTagIds(tags);
   const monthDaysEntries = Object.entries(calendarState.days || {}).filter(([iso]) => iso.startsWith(stats.monthPrefix));
+  const freeTagIds = new Set(tags.filter(tag => {
+    const name = String(tag?.name || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+    return tag?.id === 'tag_off' || tag?.id === 'tag_vacation' || tag?.id === 'tag_holiday' || /libre|descans|vacac|festiv/.test(name);
+  }).map(tag => tag.id));
+  const freeDaysThisMonth = monthDaysEntries.filter(([, day]) => Array.isArray(day?.tagIds) && day.tagIds.some(id => freeTagIds.has(id))).length;
   const monthHours = computeHoursBucket(monthDaysEntries, monthWorkedTagIds, getWorkedAndHolidayTagIds(tags).holidayIds, { active: false, start: '', end: '' });
   const workedDaysThisMonth = monthHours.workedDays;
   const nocturnalTagIds = new Set(tags.filter(tag => /nocturn|noche/i.test(String(tag.name || ''))).map(tag => tag.id));
@@ -1102,6 +1107,7 @@ function renderCalendarTab() {
           </div>
           <div class="cal-header-actions">
             <span class="subtle-meta-text tabular">${stats.totalMarkedMonth} este mes</span>
+            <span class="cal-free-days-pill" title="Días marcados como libre, descanso, vacaciones o festivo">${freeDaysThisMonth} libres</span>
             ${!isCurrentMonthYear ? '<button class="btn btn-tonal cal-today-visible" type="button" id="btn-cal-today">Hoy</button>' : ''}
             <div class="overflow-menu-wrap">
               <button type="button" class="overflow-menu-btn" data-overflow-toggle="cal-actions" aria-label="Opciones del calendario" aria-haspopup="true" aria-expanded="false">
