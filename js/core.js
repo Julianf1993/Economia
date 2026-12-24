@@ -1404,12 +1404,35 @@ function normalizeFinanceState(raw) {
       ? [{ id: 'partner_0', name: String(s.etiquetaNovia || 'Nómina adicional').slice(0, 60), amount: clamp(s.sueldoNovia, 0, 1e6) }]
       : [];
     const bMonths = Array.isArray(raw.budget?.months) && raw.budget.months.length ? raw.budget.months.slice(0, 24).map((m, i) => String(m || `Mes ${i + 1}`).slice(0, 40)) : base.months;
-    const bCats = Array.isArray(raw.budget?.categories) && raw.budget.categories.length ? raw.budget.categories.slice(0, 50).map((c, idx) => ({
-      id: c.id || `cat_${idx}`,
-      name: String(c.name || `Concepto ${idx + 1}`).slice(0, 60),
-      values: bMonths.map((_, mIdx) => clamp(c.values?.[mIdx] ?? 0, 0, 1e6)),
-      subItems: []
-    })) : base.categories.map(c => ({ ...c, subItems: [] }));
+    const bCats = Array.isArray(raw.budget?.categories) && raw.budget.categories.length ? raw.budget.categories.slice(0, 50).map((c, idx) => {
+      const categoryValues = bMonths.map((_, mIdx) => clamp(round2(parseNum(c.values?.[mIdx] ?? 0)), 0, 1e6));
+      const sourceSubs = Array.isArray(c.subItems) ? c.subItems
+        : (c.subItems && typeof c.subItems === 'object'
+          ? Object.entries(c.subItems).map(([key, value]) => Array.isArray(value) ? { id: key, name: key, values: value } : (value && typeof value === 'object' ? { id: key, ...value } : { id: key, name: key, amount: value }))
+          : (Array.isArray(c.subcategories) ? c.subcategories : (Array.isArray(c.items) ? c.items : [])));
+      const subItems = sourceSubs.slice(0, 40).map((sub, subIdx) => {
+        const sourceValues = sub?.values ?? sub?.monthlyValues ?? sub?.monthValues ?? sub?.amounts ?? null;
+        const values = bMonths.map((monthName, mIdx) => {
+          let rawValue = 0;
+          if (Array.isArray(sourceValues)) rawValue = sourceValues[mIdx] ?? 0;
+          else if (sourceValues && typeof sourceValues === 'object') rawValue = sourceValues[mIdx] ?? sourceValues[String(mIdx)] ?? sourceValues[monthName] ?? 0;
+          else if (sourceValues != null) rawValue = sourceValues;
+          else rawValue = sub?.amount ?? sub?.value ?? sub?.monthlyAmount ?? 0;
+          return clamp(round2(parseNum(rawValue)), 0, 1e6);
+        });
+        return {
+          id: String(sub?.id || `legacy_sub_${idx}_${subIdx}`),
+          name: String(sub?.name ?? sub?.label ?? sub?.title ?? `Subítem ${subIdx + 1}`).slice(0, 60),
+          values
+        };
+      });
+      return {
+        id: c.id || `cat_${idx}`,
+        name: String(c.name || `Concepto ${idx + 1}`).slice(0, 60),
+        values: categoryValues,
+        subItems
+      };
+    }) : base.categories.map(c => ({ ...c, subItems: [] }));
     return {
       incomeMode: raw.incomeMode === 'solo' ? 'solo' : 'conjunto',
       baremoGeneral,
