@@ -843,7 +843,7 @@ function renderSalaryTab() {
                         <div class="item-row-name">${esc(dedName)}</div>
                         ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn(dedName, dedDetail) : ''}
                       </div>
-                      <div class="salary-deduction-mini-track" role="img" aria-label="${formatPercent(m.totalDescuentos > 0 ? amount / m.totalDescuentos * 100 : 0)}% del total de deducciones"><span style="width:${m.totalDescuentos > 0 ? Math.min(100, amount / m.totalDescuentos * 100).toFixed(2) : 0}%"></span></div>
+                      <div class="salary-deduction-mini-track" role="img" aria-label="${formatPercent(m.totalDescuentos > 0 ? amount / m.totalDescuentos * 100 : 0)}% del total de deducciones"><span class="${amount <= 0.005 || m.totalDescuentos <= 0.005 ? 'is-zero' : ''}" style="width:${m.totalDescuentos > 0 ? Math.min(100, amount / m.totalDescuentos * 100).toFixed(2) : 0}%"></span></div>
                     </div>
                     <div class="item-row-right">
                       <span class="item-row-amount rose tabular">− ${formatEuro(amount)}</span>
