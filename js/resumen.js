@@ -368,47 +368,6 @@ function buildHomeNetHistoryHtml(history) {
     <div class="home-net-history-bars">${values.map((item,index)=>`<div class="home-net-history-item" title="${esc(item.label)} · ${esc(formatEuro(item.amount))}">
       <span class="home-net-history-value tabular">${esc(formatEuro(item.amount))}</span><span class="home-net-history-track"><i style="height:${Math.max(4,nums[index]/max*100).toFixed(1)}%"></i></span><span class="home-net-history-label">${esc(item.label)}</span></div>`).join('')}</div></section>`;
 }
-function buildHomeProgressRingSvg(usedPct, free, hasIncome) {
-  const size = 116;
-  const stroke = 10;
-  const r = (size - stroke) / 2;
-  const cx = size / 2;
-  const cy = size / 2;
-  const circ = 2 * Math.PI * r;
-  const safePct = hasIncome ? clamp(Number(usedPct) || 0, 0, 100) : 0;
-  const dash = (safePct / 100) * circ;
-  const gap = Math.max(0, circ - dash);
-  const isOver = hasIncome && free < -0.005;
-  const ringTone = !hasIncome ? 'is-empty' : (isOver ? 'is-danger' : 'is-positive');
-  const ringStroke = !hasIncome ? 'var(--border-strong)' : (isOver ? 'url(#homeRingGradDanger)' : 'url(#homeRingGradOk)');
-  const pctText = hasIncome ? `${formatPercent(usedPct)}%` : '—';
-
-  return `
-    <div class="home-ring-wrap ${ringTone}" aria-label="${hasIncome ? `${esc(pctText)} del ingreso asignado` : 'Sin ingreso cargado'}">
-      <svg class="home-ring-svg" viewBox="0 0 ${size} ${size}" role="img" aria-hidden="true">
-        <defs>
-          <linearGradient id="homeRingGradOk" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="var(--secondary)" stop-opacity="0.78" />
-            <stop offset="100%" stop-color="var(--secondary)" />
-          </linearGradient>
-          <linearGradient id="homeRingGradDanger" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="var(--rose)" stop-opacity="0.78" />
-            <stop offset="100%" stop-color="var(--rose)" />
-          </linearGradient>
-        </defs>
-        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--bg-subtle)" stroke-width="${stroke}" />
-        <circle class="home-ring-progress" cx="${cx}" cy="${cy}" r="${r}" fill="none"
-          stroke="${ringStroke}" stroke-width="${stroke}" stroke-linecap="round"
-          stroke-dasharray="${dash.toFixed(2)} ${gap.toFixed(2)}"
-          transform="rotate(-90 ${cx} ${cy})"
-          style="--ring-circ:${circ.toFixed(2)};--ring-dash:${dash.toFixed(2)}" />
-      </svg>
-      <div class="home-ring-center">
-        <span class="home-ring-pct tabular">${esc(pctText)}</span>
-              </div>
-    </div>
-  `;
-}
 
 function buildHomeDonutChartSvg(slices, total) {
   const size = 180;
@@ -463,7 +422,6 @@ function buildHomeDonutChartSvg(slices, total) {
         <text id="home-donut-center-value" x="${cx}" y="${cy + 3}" text-anchor="middle" class="home-donut-total tabular">${slices.length} ${slices.length===1?'categoría':'categorías'}</text>
         <text id="home-donut-center-pct" x="${cx}" y="${cy + 20}" text-anchor="middle" class="home-donut-center-pct">Selecciona un tramo</text>
       </svg>
-      <div class="home-chart-tip" id="home-donut-tip" role="status" aria-live="polite"></div>
     </div>
   `;
 }
@@ -845,7 +803,6 @@ function renderResumenTab() {
               </div>
             ` : `<div class="home-hero-meta">${esc(heroDetailText)}</div>`}
           </div>
-          ${buildHomeProgressRingSvg(data.usedPct, data.free, hasIncome)}
         </div>
         ${data.nextPayday ? `<p class="home-hero-payday">Próximo cobro · ${esc(data.nextPayday.dateLabel)} · ${data.nextPayday.diffDays <= 0 ? 'hoy' : data.nextPayday.diffDays === 1 ? 'mañana' : `en ${data.nextPayday.diffDays} días`}</p>` : ''}
       </div>
@@ -949,7 +906,6 @@ function renderResumenTab() {
                 <span class="home-nearest-savings-open">Abrir Ahorro →</span>
               </span>
               <span class="home-nearest-savings-ring" style="--progress-pct:${clamp(data.nearestSavingsGoal.stats.pct, 0, 100)}%" aria-label="Progreso ${formatPercent(data.nearestSavingsGoal.stats.pct)}%"><strong>${Math.round(clamp(data.nearestSavingsGoal.stats.pct, 0, 100))}%</strong></span>
-              <span class="home-nearest-savings-track"><i style="width:${clamp(data.nearestSavingsGoal.stats.pct, 0, 100)}%"></i></span>
             </button>
           ` : ''}
           <div class="accordion-body ${savExpanded ? '' : 'is-collapsed'}" id="home-savings-collapse">
@@ -1130,8 +1086,7 @@ function renderResumenTab() {
     };
   }
 
-  // Interactive donut chart tooltips
-  const donutTip = document.getElementById('home-donut-tip');
+  // Interactive donut chart: selection shows in the center and legend only
   const donutCenterKicker = container.querySelector('#home-donut-center-kicker');
   const donutCenterValue = container.querySelector('#home-donut-center-value');
   const donutCenterPct = container.querySelector('#home-donut-center-pct');
@@ -1142,7 +1097,6 @@ function renderResumenTab() {
     if (idx < 0 || idx === activeDonutIdx) {
       activeDonutIdx = -1;
       segs.forEach(s => s.classList.remove('is-active', 'is-muted'));
-      if (donutTip) donutTip.classList.remove('is-visible');
       if (donutCenterKicker) donutCenterKicker.textContent = 'PRESUPUESTO';
       if (donutCenterValue) donutCenterValue.textContent = donutDefaultTotal;
       if (donutCenterPct) donutCenterPct.textContent = 'Selecciona un tramo';
@@ -1163,10 +1117,6 @@ function renderResumenTab() {
     if (donutCenterKicker) donutCenterKicker.textContent = seg.dataset.tipTitle;
     if (donutCenterValue) donutCenterValue.textContent = seg.dataset.tipVal;
     if (donutCenterPct) donutCenterPct.textContent = seg.dataset.tipPct;
-    if (donutTip) {
-      donutTip.innerHTML = `<strong>${esc(seg.dataset.tipTitle)}</strong><span class="tabular">${esc(seg.dataset.tipVal)}</span><span class="home-chart-tip-pct tabular">${esc(seg.dataset.tipPct)}</span>`;
-      donutTip.classList.add('is-visible');
-    }
     document.querySelectorAll('[data-donut-select]').forEach(btn => {
       btn.classList.toggle('is-active', Number(btn.dataset.donutSelect) === idx);
       btn.setAttribute('aria-pressed', Number(btn.dataset.donutSelect) === idx ? 'true' : 'false');

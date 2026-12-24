@@ -380,7 +380,7 @@ function buildSalaryCalendarSyncHtml() {
           </div>
         </div>
         <div class="cal-sync-head-right">
-          <span class="cal-sync-pill-summary tabular" id="cal-sync-pill-summary">Noc. ${counts.nocturnidadDays} · Fest. ${counts.festivosDays}</span>
+          ${isOpen ? '' : `<span class="cal-sync-pill-summary tabular" id="cal-sync-pill-summary">Noc. ${counts.nocturnidadDays} · Fest. ${counts.festivosDays}</span>`}
           <svg class="cal-sync-chevron" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
           </svg>
@@ -456,7 +456,7 @@ function buildSalaryProfilesBarHtml() {
             return `
               <button type="button" class="salary-profile-chip ${isActive ? 'active' : ''}" data-sal-profile-switch="${esc(p.id)}" role="tab" aria-selected="${isActive ? 'true' : 'false'}">
                 <span class="salary-profile-dot ${p.isPrimary ? 'is-primary' : ''}" aria-hidden="true"></span>
-                <span class="salary-profile-chip-copy"><span>${esc(p.name)}</span><small class="salary-profile-net tabular">${formatEuro(computeSalaryMetrics({ incomeMode: financeState?.incomeMode || 'conjunto', baremoGeneral: p.baremoGeneral, earnings: p.earnings, deductions: p.deductions, partnerSalaries: p.partnerSalaries, months: financeState?.months || [], categories: financeState?.categories || [] }).totalNetoConjunto)}</small></span>
+                <span class="salary-profile-chip-copy"><span>${esc(p.name)}</span>${isActive ? '' : `<small class="salary-profile-net tabular">${formatEuro(computeSalaryMetrics({ incomeMode: financeState?.incomeMode || 'conjunto', baremoGeneral: p.baremoGeneral, earnings: p.earnings, deductions: p.deductions, partnerSalaries: p.partnerSalaries, months: financeState?.months || [], categories: financeState?.categories || [] }).totalNetoConjunto)}</small>`}</span>
               </button>
             `;
           }).join('')}
@@ -601,9 +601,9 @@ function buildSalaryEarningsMiniChartHtml(earningsBreakdown) {
   const entries = [...totals.entries()].filter(([, value]) => value > 0.005).sort((a, b) => b[1] - a[1]).slice(0, 6);
   if (!entries.length) return '';
   const max = Math.max(...entries.map(([, value]) => value), 1);
-  return '<section class="salary-earnings-mini" aria-label="Devengos por concepto"><div class="salary-earnings-mini-head"><strong>Devengos por concepto</strong><span>Este mes</span></div>' +
+  return '<details class="salary-earnings-mini"><summary class="salary-earnings-mini-head"><strong>Devengos por concepto</strong><span>Este mes</span></summary><div class="salary-earnings-mini-body">' +
     entries.map(([name, value], index) => '<div class="salary-earnings-mini-row ' + (index === 0 ? 'is-highest' : '') + '" title="' + esc(name) + ' · ' + formatEuro(value) + '"><span>' + esc(name) + (index === 0 ? '<small class="salary-earnings-highest">Mayor</small>' : '') + '</span><i><b style="width:' + (value / max * 100).toFixed(1) + '%"></b></i><strong class="tabular">' + formatEuro(value) + '</strong></div>').join('') +
-    '</section>';
+    '</div></details>';
 }
 
 function buildSalaryPayslipMiniChartHtml() {
@@ -685,14 +685,6 @@ function renderSalaryTab() {
   const container = document.getElementById('tab-sueldo');
   const editState = getEditingSalaryState();
   const m = computeSalaryMetrics(editState);
-  const incentiveRows = (m.earningsBreakdown || []).filter(row =>
-    /prima|incentiv|bonus/i.test(String(row.item?.name ?? row.name ?? row.item?.label ?? ''))
-  );
-  const incentiveTotal = incentiveRows.reduce((sum, row) => sum + (Number(row.subtotal) || 0), 0);
-  const incentiveRowsHtml = incentiveRows.map(row => {
-    const label = String(row.item?.name ?? row.name ?? row.item?.label ?? 'Prima');
-    return `<div class="salary-incentive-highlight"><span>${esc(label)}</span><strong class="tabular">+${formatEuro(Number(row.subtotal) || 0)}</strong></div>`;
-  }).join('');
   const salaryNow = new Date();
   const salaryMonthBounds = getMonthPresetBounds(salaryNow.getFullYear(), salaryNow.getMonth());
   const salaryHourRange = normalizeDateRange(salaryMonthBounds.start, salaryMonthBounds.end);
@@ -716,17 +708,16 @@ function renderSalaryTab() {
       <span class="salary-net-annual-estimate">Neto anual estimado · ${formatEuro(round2(m.totalNetoConjunto * 12))} (proyección × 12)</span>
       ${buildSalaryProfileComparisonHtml()}
       ${buildSalaryMonthComparisonHtml()}
-      ${incentiveRowsHtml}
       ${estimatedNetPerDay !== null ? `<div class="salary-net-daily">≈ ${formatEuro(estimatedNetPerDay)}/día trabajado · ${salaryWorkedDays} días en calendario</div>` : ''}
       ${estimatedNetPerHour !== null ? `<div class="salary-net-hourly">≈ ${formatEuro(estimatedNetPerHour)}/h estimados · ${formatHoursSpanish(salaryCalendarHours)} en calendario</div>` : ''}
       <div class="salary-proportion" aria-label="Proporción de devengos y deducciones">
-        <div class="salary-proportion-track" role="img" aria-label="Devengos ${formatEuro(m.totalBruto)}; deducciones ${formatEuro(m.totalDescuentos)}">
+        <div class="salary-proportion-track" role="img" aria-label="Barra de proporción de devengos y deducciones">
           <span class="salary-proportion-earnings" style="width:${(Math.max(0, Number(m.totalBruto) || 0) + Math.max(0, Number(m.totalDescuentos) || 0)) > 0 ? (Math.max(0, Number(m.totalBruto) || 0) / (Math.max(0, Number(m.totalBruto) || 0) + Math.max(0, Number(m.totalDescuentos) || 0)) * 100).toFixed(2) : 0}%"></span>
           <span class="salary-proportion-deductions" style="width:${(Math.max(0, Number(m.totalBruto) || 0) + Math.max(0, Number(m.totalDescuentos) || 0)) > 0 ? (Math.max(0, Number(m.totalDescuentos) || 0) / (Math.max(0, Number(m.totalBruto) || 0) + Math.max(0, Number(m.totalDescuentos) || 0)) * 100).toFixed(2) : 0}%"></span>
         </div>
         <div class="salary-proportion-legend">
-          <span><i class="is-earnings"></i> Devengos · ${formatEuro(m.totalBruto)}</span>
-          <span><i class="is-deductions"></i> Deducciones · ${formatEuro(m.totalDescuentos)}</span>
+          <span><i class="is-earnings"></i> Devengos</span>
+          <span><i class="is-deductions"></i> Deducciones</span>
         </div>
       </div>
     </div>

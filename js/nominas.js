@@ -8,11 +8,15 @@ function renderPayslipsTab() {
   const payslipDisplayAmount = item => Number(item?.netSalary) || Number(item?.grossSalary) || 0;
   const highestNetPayslipIndex = payslips.reduce((bestIdx, item, idx, list) =>
     payslipDisplayAmount(item) > payslipDisplayAmount(list[bestIdx]) ? idx : bestIdx, 0);
-  const payslipMaxAmount = Math.max(0, ...payslips.map(payslipDisplayAmount));
   const recentPayslipAmounts = payslips.slice(0, 3).map(payslipDisplayAmount).filter(value => value > 0.005);
   const recentPayslipAverage = recentPayslipAmounts.length
     ? recentPayslipAmounts.reduce((sum, value) => sum + value, 0) / recentPayslipAmounts.length
     : 0;
+  const payslipNetAverage = avgSummary ? (avgSummary.analyzedCount > 0 ? avgSummary.avgNetAnalyzed : avgSummary.allAvgNet) : null;
+  const recentPayslipAverageHtml = recentPayslipAmounts.length > 1
+    && (payslipNetAverage === null || Math.abs(recentPayslipAverage - payslipNetAverage) > 0.005)
+    ? `<span class="payslip-average-badge"><span>Promedio últimas ${recentPayslipAmounts.length}</span><strong class="tabular">${formatEuro(recentPayslipAverage)}</strong></span>`
+    : '';
   const payslipTotalsByYear = new Map();
   payslips.forEach(item => {
     const labelYear = String(item?.periodLabel || '').match(/\b(19|20)\d{2}\b/);
@@ -89,25 +93,6 @@ function renderPayslipsTab() {
         }).join('')}
       </div>
     </section>` : '';
-  const payslipBarsHtml = payslips.length ? `
-    <div class="payslip-bars-card flat-section" aria-label="Comparación visual de importes netos por nómina">
-      <div class="payslip-bars-heading">
-        <div class="payslip-bars-title">Importe por nómina</div>
-        <div class="payslip-average-badge"><span>Promedio · últimas ${recentPayslipAmounts.length} nóminas</span><strong class="tabular">${formatEuro(recentPayslipAverage)}</strong></div>
-      </div>
-      <div class="payslip-bars">
-        ${payslips.map((p, idx) => {
-          const amount = payslipDisplayAmount(p);
-          const height = payslipMaxAmount > 0 ? Math.max(4, amount / payslipMaxAmount * 100) : 4;
-          return `<div class="payslip-bar-item ${idx === highestNetPayslipIndex ? 'is-highest' : ''}" title="${esc(p.periodLabel)} · ${formatEuro(amount)}">
-            <span class="payslip-bar-value tabular">${formatEuro(amount)}</span>
-            ${idx === highestNetPayslipIndex ? '<span class="payslip-best-label" aria-label="Mejor nómina">★ MEJOR</span>' : ''}
-            <span class="payslip-bar ${idx === highestNetPayslipIndex ? 'is-highest' : ''}" style="height:${height.toFixed(1)}%"></span>
-            <span class="payslip-bar-label">${esc(p.periodLabel)}</span>
-          </div>`;
-        }).join('')}
-      </div>
-    </div>` : '';
   const isAnalyzing = payslipAnalysisState.status === 'analyzing';
   const isAuditing = aiAuditState.status === 'loading';
 
@@ -179,7 +164,6 @@ function renderPayslipsTab() {
       ${payslipYearTotalHtml}
       ${payslipMonthlyChartHtml}
       ${bestPayslipQuarterHtml}
-      ${payslipBarsHtml}
 
       <!-- REGISTERED PAYSLIPS LIST (COLLAPSIBLE) -->
       <div class="card flat-section allow-popover-overflow">
@@ -188,6 +172,7 @@ function renderPayslipsTab() {
             <div class="card-header-title">Nóminas guardadas</div>
           </div>
           <div style="display:flex;align-items:center;gap:8px">
+            ${recentPayslipAverageHtml}
             <span class="subtle-meta-text tabular">${payslips.length}</span>
             <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)">
               <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
@@ -713,8 +698,8 @@ function buildPayslipAveragesHtml(avg) {
     bodyHtml = `
       <div style="display:flex;flex-direction:column;gap:6px">
         <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--text-muted);gap:8px;flex-wrap:wrap">
-          <span>Fijo <strong class="tabular" style="color:var(--primary)">${avg.fixedPct}%</strong> · <span class="tabular">${formatEuro(avg.avgFixedTotal)}/mes</span></span>
-          <span>Variable <strong class="tabular" style="color:var(--text-main)">${avg.varPct}%</strong> · <span class="tabular">${formatEuro(avg.avgVariableTotal)}/mes</span></span>
+          <span>Fijo <strong class="tabular" style="color:var(--primary)">${avg.fixedPct}%</strong></span>
+          <span>Variable <strong class="tabular" style="color:var(--text-main)">${avg.varPct}%</strong></span>
         </div>
         <div style="height:8px;border-radius:999px;overflow:hidden;display:flex;background:var(--bg-subtle);border:1px solid var(--border)">
           <div style="width:${avg.fixedPct}%;background:var(--primary);transition:width 0.25s"></div>
@@ -968,9 +953,6 @@ function buildAiExtractionHtml(ext) {
       ` : ''}
       <div class="ai-extract-grid">
         <div class="ai-stat-tile"><div class="stat-label">Base cotización</div><div class="stat-value tabular">${formatEuro(ext.baseCotizacion)}</div></div>
-        <div class="ai-stat-tile"><div class="stat-label">Retención IRPF (${formatPercent(ext.irpfRateApplied)}%)</div><div class="stat-value tabular" style="color:var(--rose)">${formatEuro(ext.irpfWithheldAmount)}</div></div>
-        <div class="ai-stat-tile"><div class="stat-label">Seguridad Social</div><div class="stat-value tabular">${formatEuro(ext.socialSecurityAmount)}</div></div>
-        <div class="ai-stat-tile"><div class="stat-label">Líquido a percibir</div><div class="stat-value tabular" style="color:var(--secondary)">${formatEuro(ext.netSalary)}</div></div>
       </div>
     </div>
   `;
@@ -1080,7 +1062,7 @@ function buildIrpfRecommendationHtml(rec) {
   `;
 
   return `
-    <div class="ledger-card flat-section mobile-collapsible ${isMobileLedgerOpen('irpf') ? 'is-open' : ''}">
+    <div class="ledger-card flat-section mobile-collapsible hide-toggle-val-when-open ${isMobileLedgerOpen('irpf') ? 'is-open' : ''}">
       ${renderMobileLedgerToggle('irpf', 'IRPF recomendado', `${formatPercent(rec.recommendedIrpfRate)}%`, 'Ver estimación de la Renta')}
       <div class="ledger-collapsible-body">
         <div class="ledger-header">
@@ -1133,7 +1115,7 @@ function buildIrpfRecommendationHtml(rec) {
           <span class="ledger-line-val tabular" style="color:var(--ledger-text)">${formatPercent(rec.currentAverageIrpfRate)}%</span>
         </div>
         <div class="ledger-line">
-          <span class="ledger-line-label">Resultado Renta si sigues con ${formatPercent(rec.currentAverageIrpfRate)}%</span>
+          <span class="ledger-line-label">Resultado Renta con la retención actual</span>
           <span class="ledger-line-val tabular" style="color:${balColor}">${esc(balText)}</span>
         </div>
 

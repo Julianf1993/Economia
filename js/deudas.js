@@ -645,10 +645,6 @@ function buildDebtLedgerHtml() {
   const sum = computeAllDebtsSummary();
   const curMonth = getCurrentMonthKey();
   const curMonthLabel = formatMonthKeyEs(curMonth);
-  const heroSub = debts.length === 0
-    ? 'Añade tu primera deuda para empezar'
-    : `${sum.activeCount} ${sum.activeCount === 1 ? 'activa' : 'activas'} · ${formatPercent(sum.globalPct)}% pagado`;
-
   const etaText = sum.maxMonthlySteps > 0
     ? `${sum.maxMonthlySteps} ${sum.maxMonthlySteps === 1 ? 'mes' : 'meses'} (máx. auto)`
     : '—';
@@ -657,7 +653,7 @@ function buildDebtLedgerHtml() {
 
   return `
     <div class="ledger-card primary-surface mobile-collapsible ${isMobileLedgerOpen('debts') ? 'is-open' : ''}" id="debt-ledger-card">
-      ${renderMobileLedgerToggle('debts', 'Resumen de Deudas', formatEuro(sum.totalRemaining), heroSub)}
+      ${renderMobileLedgerToggle('debts', 'Resumen de Deudas', formatEuro(sum.totalRemaining), '')}
       <div class="ledger-collapsible-body">
         <div class="ledger-header">
           <div style="display:flex;align-items:center;gap:0.35rem;min-width:0">
@@ -673,25 +669,16 @@ function buildDebtLedgerHtml() {
         <div class="ledger-hero ${sum.totalRemaining === 0 && debts.length > 0 ? '' : 'sim-hero-neutral'}">
           <div>
             <div class="ledger-hero-kicker">DEUDA PENDIENTE TOTAL</div>
-            <div class="ledger-hero-sub">${esc(heroSub)}${debts.length > 0 && sum.activeCount === 0 ? ' <span class="debt-free-trophy" role="status">🏆 ¡Libre de deudas!</span>' : ''}</div>
+            ${debts.length > 0 && sum.activeCount === 0 ? '<div class="ledger-hero-sub"><span class="debt-free-trophy" role="status">🏆 ¡Libre de deudas!</span></div>' : ''}
           </div>
           <div class="ledger-hero-amount tabular" style="color:${sum.totalRemaining === 0 && debts.length > 0 ? 'var(--secondary-vibrant)' : 'var(--ledger-text)'}">${formatEuro(sum.totalRemaining)}</div>
           <div class="debt-ledger-global-progress">
             <div class="debt-ledger-global-ring" style="--debt-global-pct:${sum.globalPct}%" role="img" aria-label="${formatPercent(sum.globalPct)} por ciento de deuda pagada"><span><strong>${formatPercent(sum.globalPct)}%</strong><small>pagado</small></span></div>
             <div class="debt-ledger-global-copy"><strong>Progreso global</strong><span class="tabular">${formatEuro(sum.totalPaid)} de ${formatEuro(sum.totalOriginal)}</span><small>${sum.activeCount} ${sum.activeCount === 1 ? 'deuda activa' : 'deudas activas'}</small></div>
           </div>
-          <div class="debt-ledger-hero-paid"><span>Total pagado histórico</span><strong class="tabular">${formatEuro(sum.totalPaid)}</strong></div>
         </div>
 
         <div class="debt-ledger-list tabular">
-          <div class="debt-ledger-row">
-            <span>Total inicial registrado</span>
-            <strong>${formatEuro(sum.totalOriginal)}</strong>
-          </div>
-          <div class="debt-ledger-row">
-            <span>Total ya reducido</span>
-            <strong style="color:var(--secondary-vibrant)">${formatEuro(sum.totalPaid)}</strong>
-          </div>
           <div class="debt-ledger-row">
             <span>Cuotas automáticas / mes</span>
             <strong>${formatEuro(sum.autoMonthlyTotal)}</strong>
@@ -747,11 +734,10 @@ function refreshDebtLiveTotals() {
     if (nextInstallmentEl) nextInstallmentEl.outerHTML = buildDebtCardNextInstallmentHtml(d) || '<span></span>';
     const ringEl = card.querySelector('.debt-mini-ring');
     if (ringEl) ringEl.style.setProperty('--debt-pct', `${st.pct}%`);
-    if (ringEl) ringEl.querySelector('span').textContent = `${Math.round(st.pct)}%`;
     const headPctEl = card.querySelector('.debt-head-paid-pct');
     if (headPctEl) headPctEl.textContent = `${formatPercent(st.pct)}% pagado`;
     const metaPctEl = card.querySelector('.debt-meta-pct');
-    if (metaPctEl) metaPctEl.textContent = `${formatPercent(st.pct)}% pagado (${formatEuro(st.paid)} de ${formatEuro(d.originalAmount)})`;
+    if (metaPctEl) metaPctEl.textContent = `${formatEuro(st.paid)} de ${formatEuro(d.originalAmount)}`;
 
     if (st.hasSubs) {
       const rolledRem = card.querySelector('[data-rolled="remaining"]');
@@ -771,7 +757,8 @@ function refreshDebtLiveTotals() {
         const sFill = subEl.querySelector('.subdebt-progress-fill');
         if (sFill) sFill.style.width = `${sst.pct}%`;
         const sMeta = subEl.querySelector('.subdebt-meta-text');
-        if (sMeta) sMeta.textContent = `${formatPercent(sst.pct)}% pagado · ${sst.payoffLabel}`;
+        if (sMeta) sMeta.textContent = sst.isPaid ? `${formatPercent(sst.pct)}% pagado` : `${formatPercent(sst.pct)}% pagado · ${sst.payoffLabel}`;
+        if (sst.isPaid) subEl.querySelector('.subdebt-actions')?.remove();
         const sBtnDisc = subEl.querySelector('[data-sub-discount]');
         if (sBtnDisc) {
           const subStep = round2(Math.min(s.remainingAmount, s.reductionAmount));
@@ -1501,18 +1488,11 @@ function buildDebtTimelineData(debtList = debts, refDate = new Date()) {
 function buildDebtTimelineHtml(debtList = debts) {
   const nodes = buildDebtTimelineData(debtList);
   if (!nodes.length) return '';
-  const debtProgress=computeAllDebtsSummary(), freeNode=nodes.find(node=>node.kind==='free');
-  const freeLabel=freeNode?.dateShort||(debtProgress.maxMonthlySteps>0?`~${debtProgress.maxMonthlySteps} meses`:'Sin fecha estimable');
   return `
     <div class="debt-timeline-card flat-section">
       <div class="debt-timeline-head">
         <span class="debt-timeline-title">Línea de tiempo de vencimientos</span>
         ${renderHelpQBtn('Línea de tiempo', 'Desliza horizontalmente y toca cualquier punto para ver su próxima cuota y tu fecha estimada libre de deudas.')}
-      </div>
-      <div class="debt-free-progress" aria-label="Progreso global de deuda pagada">
-        <div class="debt-free-progress-meta"><span>Camino para quedar libre</span><strong class="tabular">${formatPercent(debtProgress.globalPct)}%</strong></div>
-        <div class="debt-free-progress-track"><i style="width:${clamp(debtProgress.globalPct,0,100)}%"></i></div>
-        <div class="debt-free-progress-foot">${debtProgress.totalRemaining>0.005?`Fecha estimada · ${esc(freeLabel)}`:'¡Ya estás libre de deudas!'}</div>
       </div>
       <div class="debt-timeline-scroll" role="list" aria-label="Próximos vencimientos de deudas">
         <div class="debt-timeline-track">
@@ -1529,7 +1509,6 @@ function buildDebtTimelineHtml(debtList = debts) {
               data-tl-steps="${n.stepsLeft}">
               <span class="debt-tl-date tabular">${esc(n.dateShort)}</span>
               <span class="debt-tl-dot" aria-hidden="true"></span>
-              <span class="debt-tl-amt tabular">${n.kind === 'free' ? '0 €' : (n.kind === 'today' ? '' : esc(formatEuro(n.amount)))}</span>
               <span class="debt-tl-name">${esc(n.name)}</span>
             </button>
           `).join('')}
@@ -1650,7 +1629,7 @@ function renderDebtsTab() {
                 <div class="subdebt-progress-fill" style="width:${sst.pct}%"></div>
               </div>
               <div class="subdebt-meta-text tabular" style="font-size:0.72rem;color:var(--text-muted)">
-                ${formatPercent(sst.pct)}% pagado · ${s.reductionAmount > 0 ? `reduce ${formatEuro(s.reductionAmount)}/vez · ` : ''}${esc(sst.payoffLabel)}
+                ${formatPercent(sst.pct)}% pagado${sst.isPaid ? '' : ` · ${s.reductionAmount > 0 ? `reduce ${formatEuro(s.reductionAmount)}/vez · ` : ''}${esc(sst.payoffLabel)}`}
               </div>
               ${s.notes ? `<div class="subdebt-note-text">${esc(s.notes)}</div>` : ''}
 
@@ -1700,7 +1679,7 @@ function renderDebtsTab() {
           </div>
           <div class="debt-head-summary-right">
             <div class="debt-balance-big tabular" data-debt-toggle-area="${esc(d.id)}">${formatEuro(d.remainingAmount)}</div>
-            <span class="debt-mini-ring" style="--debt-pct:${st.pct}%" role="img" aria-label="${formatPercent(st.pct)}% pagado"><span>${Math.round(st.pct)}%</span></span>
+            <span class="debt-mini-ring" style="--debt-pct:${st.pct}%" role="img" aria-label="${formatPercent(st.pct)}% pagado"></span>
             <span class="debt-head-paid-pct tabular">${formatPercent(st.pct)}% pagado</span>
             <div class="debt-head-right">
               <div class="overflow-menu-wrap">
@@ -1743,13 +1722,12 @@ function renderDebtsTab() {
             </div>
             <div class="debt-card-eta-row tabular">
               <span class="debt-eta-text">${esc(st.payoffLabel)}</span>
-              <span class="debt-meta-pct">${formatPercent(st.pct)}% pagado (${formatEuro(st.paid)} de ${formatEuro(d.originalAmount)})</span>
+              <span class="debt-meta-pct">${formatEuro(st.paid)} de ${formatEuro(d.originalAmount)}</span>
             </div>
             ${!hasSubs ? `
               <div class="debt-card-eta-row tabular" style="margin-top:-0.35rem">
                 <span class="debt-meta-inline">${d.frequency === 'monthly' ? `Auto día ${d.payDay}${appliedThisMonth ? ' · aplicado' : ''}` : 'Manual'}</span>
 
-                ${d.frequency === 'monthly' && st.finishMonthKey ? `<span>Últ. cuota: ${esc(formatMonthKeyEs(st.finishMonthKey))}</span>` : ''}
               </div>
             ` : ''}
             ${hasSubs ? `

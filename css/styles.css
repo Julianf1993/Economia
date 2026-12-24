@@ -14252,3 +14252,17 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
     padding-inline: 0.6rem !important;
   }
 }
+
+/* Sin info duplicada: valor del toggle oculto cuando el detalle está abierto */
+.ledger-card.mobile-collapsible.is-open.hide-toggle-val-when-open .ledger-mobile-toggle-val { display:none; }
+#toggle-payslip-averages.open .header-inline-total { display:none; }
+/* Mini-gráfico «Devengos por concepto» como desplegable cerrado */
+details.salary-earnings-mini > summary.salary-earnings-mini-head { cursor:pointer; list-style:none; margin-bottom:0; }
+details.salary-earnings-mini > summary::-webkit-details-marker { display:none; }
+details.salary-earnings-mini > summary > span { margin-left:auto; }
+details.salary-earnings-mini > summary::after { content:'\25BE'; color:var(--text-muted); font-size:.7rem; transition:transform .2s; }
+details.salary-earnings-mini[open] > summary { margin-bottom:.55rem; }
+details.salary-earnings-mini[open] > summary::after { transform:rotate(180deg); }
+
+/* Deudas: la barra mini duplica la barra del cuerpo cuando la tarjeta está expandida */
+.debt-card.is-expanded .debt-card-progress-mini { display: none; }

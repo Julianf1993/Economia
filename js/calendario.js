@@ -976,20 +976,6 @@ function renderCalendarTab() {
     );
     return [tag.id, computeHoursBucket(taggedDays, monthLegendWorkedIds, monthLegendHolidayIds, { active: false, start: '', end: '' }).hours];
   }));
-  const monthHeatmapHtml = (() => {
-    const blanks = Array.from({ length: startOffset }, () => '<i class="is-empty" aria-hidden="true"></i>').join('');
-    const days = Array.from({ length: daysInMonth }, (_, index) => {
-      const dayNum = index + 1;
-      const iso = formatIsoDateLocal(year, month, dayNum);
-      const dayObj = calendarState.days[iso] || null;
-      const dayTags = Array.isArray(dayObj?.tagIds) ? dayObj.tagIds.map(id => tagsMap.get(id)).filter(Boolean) : [];
-      const level = computeCalendarDayHeatmapLevel(dayObj, dayTags, (startOffset + index) % 7);
-      return '<i data-level="' + level + '" title="' + dayNum + ' · ' + (level ? 'actividad' : 'sin actividad') + '" aria-hidden="true"></i>';
-    }).join('');
-    const trailing = Array.from({ length: (7 - ((startOffset + daysInMonth) % 7)) % 7 }, () => '<i class="is-empty" aria-hidden="true"></i>').join('');
-    return '<div class="cal-month-heatmap" role="img" aria-label="Mapa de calor del mes">' + blanks + days + trailing + '</div>';
-  })();
-
   const cellsHtml = [];
   const { workedIds: nextWorkedTagIds } = getWorkedAndHolidayTagIds(tags);
   const nextWorkedIso = Object.entries(calendarState.days || {}).filter(([iso, day]) => iso >= todayIso && Array.isArray(day?.tagIds) && day.tagIds.some(id => nextWorkedTagIds.has(id))).sort((a, b) => a[0].localeCompare(b[0]))[0]?.[0] || null;
@@ -1201,9 +1187,6 @@ function renderCalendarTab() {
   const freeDaysThisMonth = monthDaysEntries.filter(([, day]) => Array.isArray(day?.tagIds) && day.tagIds.some(id => freeTagIds.has(id))).length;
   const monthHours = computeHoursBucket(monthDaysEntries, monthWorkedTagIds, getWorkedAndHolidayTagIds(tags).holidayIds, { active: false, start: '', end: '' });
   const workedDaysThisMonth = monthHours.countableDays;
-  const nocturnalTagIds = new Set(tags.filter(tag => /nocturn|noche/i.test(String(tag.name || ''))).map(tag => tag.id));
-  const nocturnalDaysThisMonth = monthDaysEntries.reduce((count, [, day]) => count + (Array.isArray(day?.tagIds) && day.tagIds.some(id => nocturnalTagIds.has(id)) ? 1 : 0), 0);
-  const holidayDaysThisMonth = monthHours.holidayDays;
   const streakToday = new Date();
   streakToday.setHours(0, 0, 0, 0);
   const streakTodayIso = formatIsoDateLocal(streakToday.getFullYear(), streakToday.getMonth(), streakToday.getDate());
@@ -1263,18 +1246,15 @@ function renderCalendarTab() {
             <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
           </button>
           <button class="cal-month-title-btn" type="button" id="btn-cal-month-picker" title="Elegir mes y año">
-            ${esc(monthName)} ${year} <span class="cal-worked-days-count">· ${workedDaysThisMonth} trabajados${monthHours.hours > 0 ? ` · ${monthHours.hours.toLocaleString('es-ES', { maximumFractionDigits: 2 })} h` : ''}</span>
+            ${esc(monthName)} ${year}
           </button>
           <button class="icon-btn cal-month-arrow" type="button" id="btn-cal-next-month" aria-label="Mes siguiente">
             <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
           </button>
         </div>
-        ${monthHeatmapHtml}
         <div class="cal-month-summary-pills" aria-label="Resumen del mes">
           <span class="cal-month-summary-pill is-worked">Trabajados <strong class="tabular">${workedDaysThisMonth}</strong>${monthHours.hours > 0 ? `<small>${monthHours.hours.toLocaleString('es-ES', { maximumFractionDigits: 2 })} h</small>` : ''}</span>
           <span class="cal-month-summary-pill cal-work-streak" title="Días consecutivos con etiqueta de trabajo">Racha <strong class="tabular">${workedStreak}</strong> días</span>
-          <span class="cal-month-summary-pill is-night">Nocturnidades <strong class="tabular">${nocturnalDaysThisMonth}</strong></span>
-          <span class="cal-month-summary-pill is-holiday">Festivos <strong class="tabular">${holidayDaysThisMonth}</strong></span>
         </div>
 
         <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-top:0.6rem">
@@ -1403,7 +1383,7 @@ function renderCalendarTab() {
             <span class="cal-collapse-title">Conteo de horas</span>
           </div>
           <div class="cal-collapse-right">
-            <span class="subtle-meta-text tabular">${esc(formatHoursSpanish(activeHoursData.hours))}</span>
+            ${hoursOpen ? '' : `<span class="subtle-meta-text tabular">${esc(formatHoursSpanish(activeHoursData.hours))}</span>`}
             ${calChevronSvg}
           </div>
         </button>
@@ -1501,15 +1481,14 @@ function renderCalendarTab() {
                 ${tags.map(t => {
                   const allCount = stats.totalCounts.get(t.id) || 0;
                   const rangeCount = stats.rangeCounts.get(t.id) || 0;
-                  const mCount = stats.monthCounts.get(t.id) || 0;
                   const yCount = stats.yearCounts.get(t.id) || 0;
                   const primaryCount = stats.tagRange.active ? rangeCount : allCount;
                   const primaryLabel = stats.tagRange.active
                     ? `${rangeCount === 1 ? 'día' : 'días'} en tramo`
                     : `${allCount === 1 ? 'día' : 'días'} total`;
                   const subText = stats.tagRange.active
-                    ? `${allCount} en total · ${mCount} este mes`
-                    : `${mCount} este mes · ${yCount} en ${year}`;
+                    ? `${allCount} en total`
+                    : `${yCount} en ${year}`;
                   const isActive = calendarUiState.filterTagId === t.id;
                   return `
                     <button type="button"

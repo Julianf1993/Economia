@@ -131,25 +131,6 @@ function openCustomizationSheet() {
           </div>
         </div>
 
-        <!-- ACCENT COLOR PICKER (8 SINGLE-ACCENT PRESETS) -->
-        <div class="field-group">
-          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Color de acento</div>
-          <div class="accent-preset-grid" role="radiogroup" aria-label="Color de acento">
-            ${(typeof ACCENT_PRESETS !== 'undefined' ? ACCENT_PRESETS : []).map(a => {
-              const swatchHex = t.isDark ? a.darkHex : a.lightHex;
-              const isSelected = !parseHexColor(customization.customButtonColorHex) && customization.palette === a.key;
-              return `
-                <button type="button" class="accent-preset-btn ${isSelected ? 'selected' : ''}" data-accent-preset="${a.key}" role="radio" aria-checked="${isSelected ? 'true' : 'false'}">
-                  <span class="accent-preset-dot" style="background:${swatchHex};color:${isColorLight(swatchHex) ? '#0F172A' : '#FFFFFF'}">
-                    ${isSelected ? '<svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>' : ''}
-                  </span>
-                  <span class="accent-preset-label">${esc(a.label)}</span>
-                </button>
-              `;
-            }).join('')}
-          </div>
-        </div>
-
         <!-- PALETTES COMPACT STRIP -->
         <div class="field-group">
           <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Otras paletas</div>
@@ -350,13 +331,6 @@ function openCustomizationSheet() {
           </div>
         </div>
 
-        <!-- SHARE APP -->
-        <div class="field-group">
-          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Compartir aplicación</div>
-          <div style="font-size:0.78rem;color:var(--text-muted)">Comparte el enlace público para que otra persona la abra e instale desde su navegador, sin incluir tus datos ni tu código de hogar.</div>
-          <button class="btn btn-tonal btn-block" id="sheet-share-app" type="button" style="min-height:48px">Compartir app</button>
-        </div>
-
         <!-- GEMINI API KEY -->
         <div class="field-group">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
@@ -371,8 +345,7 @@ function openCustomizationSheet() {
             <button class="btn" id="btn-sheet-toggle-key-vis" type="button" title="Mostrar u ocultar clave" style="padding:0.45rem 0.7rem">${showGeminiKeyPlain ? 'Ocultar' : 'Ver'}</button>
             <button class="btn btn-primary" id="btn-save-gemini-key" type="button">Guardar</button>
           </div>
-          <div style="font-size:0.74rem;color:var(--text-muted);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
-            <span>Solo se guarda en tu navegador.</span>
+          <div style="font-size:0.74rem;color:var(--text-muted);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
             <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:700;text-decoration:none">Obtener clave gratis ↗</a>
           </div>
         </div>
@@ -509,20 +482,12 @@ function openCustomizationSheet() {
         console.log('[FontScaleDiag] Applied font scale in sheet:', { fontScale: customization.fontScale, rootSize: getComputedStyle(document.documentElement).fontSize });
       });
 
-      document.querySelectorAll('[data-accent-preset]').forEach(b => b.onclick = () => {
-        customization.seasonalTheme = 'NONE';
-        customization.fullTheme = 'NONE';
-        customization.palette = b.dataset.accentPreset;
-        customization.customButtonColorHex = null;
-        customization.customAccentColorHex = null;
-        saveCustomization(); applyCustomizationStyles(); drawSheet();
-      });
-
       document.querySelectorAll('[data-palette]').forEach(b => b.onclick = () => {
         customization.seasonalTheme = 'NONE';
         customization.fullTheme = 'NONE';
         customization.palette = b.dataset.palette;
         customization.customButtonColorHex = null;
+        customization.customAccentColorHex = null;
         saveCustomization(); applyCustomizationStyles(); drawSheet();
       });
 
@@ -702,12 +667,6 @@ function openCustomizationSheet() {
       };
 
       document.getElementById('sheet-export-json').onclick = exportBackupJson;
-      const sheetShareBtn = document.getElementById('sheet-share-app');
-      if (sheetShareBtn) {
-        sheetShareBtn.onclick = () => {
-          if (typeof shareApp === 'function') shareApp();
-        };
-      }
       document.getElementById('sheet-import-json').onclick = () => document.getElementById('json-import-input').click();
     }
 

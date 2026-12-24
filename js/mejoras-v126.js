@@ -93,7 +93,7 @@
         try { if (typeof computeHomeSummaryData === 'function') data = computeHomeSummaryData(); } catch (_) {}
         const cap = debtCapacity(typeof debts !== 'undefined' ? debts : [], data?.netIncome);
         if (cap) ensureCard('tab-deudas', 'v126-debt-capacity', '🧭 Capacidad de cuota', cap.level,
-          `Tus cuotas suman <strong>${eur(cap.payments)}/mes</strong>, el <strong>${String(cap.pct).replace('.', ',')} %</strong> de tu ingreso neto (${eur(cap.income)}).<br>` +
+          `Tus cuotas son el <strong>${String(cap.pct).replace('.', ',')} %</strong> de tu ingreso neto (${eur(cap.income)}).<br>` +
           (cap.headroom >= 0
             ? `Hasta una referencia orientativa del 35 % (${eur(cap.reference)}) te quedan <strong>${eur(cap.headroom)}/mes</strong> de margen.`
             : `Superás la referencia orientativa del 35 % (${eur(cap.reference)}) por <strong>${eur(-cap.headroom)}/mes</strong>.`) +

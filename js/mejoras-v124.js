@@ -113,7 +113,7 @@
       </button>
       ${inflationOpen ? `
       <div style="margin-top:.55rem;font-size:.88rem;display:grid;gap:.3rem">
-        <span>Presupuesto planeado: <strong class="tabular">${eur(data.currentTotal)}</strong> en ${escHtml(monthName)} contra <strong class="tabular">${eur(data.baseTotal)}</strong> en ${escHtml(baseName)} (${signedEur(data.delta)}, ${pctLabel}).</span>
+        <span>Presupuesto planeado: <strong class="tabular">${eur(data.currentTotal)}</strong> en ${escHtml(monthName)} contra <strong class="tabular">${eur(data.baseTotal)}</strong> en ${escHtml(baseName)} (${signedEur(data.delta)}).</span>
         ${movers ? `<div>${movers}</div>` : ''}
         <span style="color:var(--text-muted);font-size:.82rem">Compara tu presupuesto planeado, no gastos reales: refleja cuánto ajustaste tus importes en un año.</span>
       </div>` : ''}`;

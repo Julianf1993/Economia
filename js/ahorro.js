@@ -69,7 +69,7 @@ function computeSavingsGoalStats(goal) {
     const etaDate = new Date(now.getFullYear(), now.getMonth() + monthsToGoal, 1);
     const etaYm = `${etaDate.getFullYear()}-${String(etaDate.getMonth() + 1).padStart(2, '0')}`;
     etaDateLabel = formatYearMonthLabel(etaYm);
-    etaLabel = monthsToGoal === 1 ? `1 mes (${etaDateLabel})` : `~${monthsToGoal} meses (${etaDateLabel})`;
+    etaLabel = monthsToGoal === 1 ? '1 mes' : `~${monthsToGoal} meses`;
   } else if (g.targetDate) {
     etaDateLabel = formatYearMonthLabel(g.targetDate);
     const now = new Date();
@@ -645,8 +645,7 @@ function renderSavingsTab() {
               <div class="savings-goal-summary-left">
                 <div class="savings-card-icon" aria-hidden="true">${renderCategoryIconSvg(catMeta.label, 20)}</div>
                 <div class="savings-goal-summary-text">
-                  <div class="savings-card-name" title="${esc(g.name)}">${esc(g.name)}${isTrophyGoal ? ' <span class="savings-goal-trophy" aria-label="Meta completada">🏅</span>' : ''}${isTopMonthlyContribution ? ' <span class="savings-top-monthly-badge" title="Mayor aporte mensual planificado">★ Mayor aporte</span>' : ''}</div>
-                  ${isClosestGoal && !st.isCompleted && (st.etaDateLabel || g.targetDate) ? `<span class="savings-closest-eta">Fecha estimada · ${esc(st.etaDateLabel || formatYearMonthLabel(g.targetDate))}</span>` : ''}
+                  <div class="savings-card-name" title="${esc(g.name)}">${esc(g.name)}${isTopMonthlyContribution ? ' <span class="savings-top-monthly-badge" title="Mayor aporte mensual planificado">★ Mayor aporte</span>' : ''}</div>
                 </div>
               </div>
               <div class="savings-goal-summary-right">
@@ -665,9 +664,7 @@ function renderSavingsTab() {
                 <div class="savings-goal-detail-top">
                   <div class="savings-card-badges">
                     <span class="subtle-meta-text">${esc(catMeta.label)}</span>
-                    ${isTrophyGoal
-                      ? `<span class="savings-achievement-badge" aria-label="Objetivo cumplido">✦ Objetivo cumplido</span>`
-                      : `<span class="subtle-meta-text">· Prioridad ${prioLabels[g.priority] || 'Media'}</span>`}
+                    <span class="subtle-meta-text">· Prioridad ${prioLabels[g.priority] || 'Media'}</span>
                   </div>
                   <div class="overflow-menu-wrap">
                     <button class="overflow-menu-btn" type="button" data-overflow-toggle aria-expanded="false" aria-label="Opciones de ${esc(g.name)}" title="Más opciones">${DOTS_ICON_SVG}</button>
@@ -695,15 +692,13 @@ function renderSavingsTab() {
                 </div>
 
                 <div class="savings-meta-footer tabular">
-                  <span>${st.hasTarget ? `Objetivo ${formatEuro(g.targetAmount)} (${formatPercent(st.pct)}%)` : 'Meta abierta'}</span>
-                  <span>${st.hasTarget && !st.isCompleted ? `Faltan ${formatEuro(st.remaining)}` : esc(st.etaLabel)}</span>
+                  <span>${st.hasTarget ? `Objetivo ${formatEuro(g.targetAmount)}` : 'Meta abierta'}</span>
                 </div>
 
                 ${buildSavingsMonthlyHistoryHtml(g)}
                 <div class="savings-meta-footer savings-plan-row tabular">
                   <span>${g.monthlyContribution > 0 ? `<span class="savings-monthly-plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"></rect><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17"></path></svg>Plan: +${formatEuro(g.monthlyContribution)}/mes</span>` : 'Aporte libre'}</span>
-                  <span>${st.isCompleted ? 'Completada' : esc(st.etaLabel)}</span>
-                  ${!st.isCompleted && st.hasTarget && st.etaDateLabel ? `<span class="savings-eta-pill">Fecha estimada · ${esc(st.etaDateLabel)}</span>` : ''}
+                  ${st.hasTarget && !st.isCompleted && (g.monthlyContribution > 0 || g.targetDate) ? `<span>${esc(st.etaLabel)}</span>` : ''}
                 </div>
 
                 ${g.notes ? `<div class="savings-card-notes">${esc(g.notes)}</div>` : ''}
@@ -781,6 +776,15 @@ function renderSavingsTab() {
     ? 'Organiza tus huchas por objetivo.'
     : `${ov.activeCount} en curso · ${ov.completedCount} completada${ov.completedCount === 1 ? '' : 's'}${ov.emergencySaved > 0 ? ` · Fondo de emergencia: ${formatEuro(ov.emergencySaved)}` : ''}`;
 
+  const objetivoGlobalKpiHtml = ov.withTargetSum > 0 ? `
+        <div class="savings-kpi-card flat-section">
+          <div class="savings-kpi-row">
+            <span class="savings-kpi-label">Objetivo global ${renderHelpQBtn('Objetivo global', `${formatPercent(ov.globalPct)}% completado · Faltan ${formatEuro(ov.totalRemaining)}`)}</span>
+            <span class="savings-kpi-val tabular">${formatEuro(ov.withTargetSum)}</span>
+          </div>
+          <div class="savings-mini-bar"><div class="savings-mini-fill" style="width:${ov.globalPct}%"></div></div>
+        </div>` : '';
+
   container.innerHTML = `
     <div class="savings-shell">
       <section class="savings-header-card primary-surface">
@@ -797,7 +801,7 @@ function renderSavingsTab() {
         </div>
       </section>
 
-      <section class="savings-kpi-grid" aria-label="Resumen de ahorros">
+      <section class="savings-kpi-grid" aria-label="Resumen de ahorros"${ov.withTargetSum > 0 ? '' : ' style="grid-template-columns:1fr"'}>
         <div class="savings-kpi-card flat-section">
           <div class="savings-kpi-row">
             <span class="savings-kpi-label">Total ahorrado</span>
@@ -813,13 +817,7 @@ function renderSavingsTab() {
           </div>
         </div>
 
-        <div class="savings-kpi-card flat-section">
-          <div class="savings-kpi-row">
-            <span class="savings-kpi-label">Objetivo global ${ov.withTargetSum > 0 ? renderHelpQBtn('Objetivo global', `${formatPercent(ov.globalPct)}% completado · Faltan ${formatEuro(ov.totalRemaining)}`) : ''}</span>
-            <span class="savings-kpi-val tabular">${ov.withTargetSum > 0 ? formatEuro(ov.withTargetSum) : formatEuro(ov.totalSaved)}</span>
-          </div>
-          ${ov.withTargetSum > 0 ? `<div class="savings-mini-bar"><div class="savings-mini-fill" style="width:${ov.globalPct}%"></div></div>` : ''}
-        </div>
+        ${objetivoGlobalKpiHtml}
       </section>
 
       ${goalsSectionHtml}

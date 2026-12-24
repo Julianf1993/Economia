@@ -199,8 +199,7 @@ function buildSimulatorBreakdownHtml(side) {
                     </div>
                   </div>
                 `)))}
-                <div class="sim-bd-ed-foot">
-                  <span class="sim-bd-editor-sub tabular" data-sim-ed-sub="${side}:${esc(it.id)}">${formatEuro(monthlyVal)}/mes · ${formatEuro(ann)}/año</span>
+                <div class="sim-bd-ed-foot" style="justify-content:flex-end">
                   <button class="btn btn-tonal" type="button" data-sim-item-done="${side}:${esc(it.id)}" style="min-height:34px;padding:0.25rem 0.72rem;font-size:0.76rem">Listo</button>
                 </div>
               </div>
@@ -229,13 +228,6 @@ function buildSimulatorBreakdownHtml(side) {
       <div class="sim-bd-body">
         <div class="sim-bd-inner">
           <div class="sim-bd-content">
-            <div class="sim-baremo-bar">
-              <div class="sim-baremo-bar-label">
-                <span class="sim-baremo-bar-title">Baremo general (${isCur ? 'actual' : 'oferta'})</span>
-                <span class="sim-baremo-bar-hint tabular" data-sim-ctx-hint="${side}">Anticipo: ${formatEuro(ctx.anticipo)}/m · Compl.: ${formatEuro(ctx.complementos)}/m</span>
-              </div>
-              <input class="input tabular sim-baremo-bar-input" type="number" step="any" min="0" value="${sideBaremo > 0 ? sideBaremo : ''}" placeholder="0" data-sim-baremo-general="${side}" aria-label="Baremo general ${isCur ? 'actual' : 'de la oferta'}" />
-            </div>
             ${itemsHtml}
             <div class="sim-bd-footer">
               <div class="sim-bd-quick-chips">
@@ -305,7 +297,7 @@ function buildSimulatorLedgerHtml(cur, off) {
   `;
 
   return `
-    <div class="ledger-card primary-surface mobile-collapsible ${isMobileLedgerOpen('sim') ? 'is-open' : ''}">
+    <div class="ledger-card primary-surface mobile-collapsible hide-toggle-val-when-open ${isMobileLedgerOpen('sim') ? 'is-open' : ''}">
       ${renderMobileLedgerToggle('sim', 'Comparativa Neta Real', `${diffSign}${formatEuro(Math.abs(diffMonthly12))}`, 'Diferencia mensual · ver tabla')}
       <div class="ledger-collapsible-body">
         <div class="ledger-header">
@@ -330,12 +322,12 @@ function buildSimulatorLedgerHtml(cur, off) {
         <div class="sim-compare-bars" aria-label="Comparación visual entre situación actual y nueva oferta">
           <div class="sim-compare-bars-title">Comparativa visual</div>
           <div class="sim-compare-bar-group">
-            <div class="sim-compare-bar-label"><span>Bruto anual</span><strong class="tabular">${formatEuro(cur.totalGross)} · ${formatEuro(off.totalGross)}</strong></div>
+            <div class="sim-compare-bar-label"><span>Bruto anual</span></div>
             <div class="sim-compare-bar-row"><span>Actual</span><div class="sim-compare-bar-track"><span class="sim-compare-bar-fill is-current" style="width:${grossCurrentBar}%"></span></div></div>
             <div class="sim-compare-bar-row"><span>Oferta</span><div class="sim-compare-bar-track"><span class="sim-compare-bar-fill is-offer" style="width:${grossOfferBar}%"></span></div></div>
           </div>
           <div class="sim-compare-bar-group">
-            <div class="sim-compare-bar-label"><span>Neto mensual (12 meses)</span><strong class="tabular">${formatEuro(cur.monthlyNetProrated12)} · ${formatEuro(off.monthlyNetProrated12)}</strong></div>
+            <div class="sim-compare-bar-label"><span>Neto mensual (12 meses)</span></div>
             <div class="sim-compare-bar-row"><span>Actual</span><div class="sim-compare-bar-track"><span class="sim-compare-bar-fill is-current" style="width:${netCurrentBar}%"></span></div></div>
             <div class="sim-compare-bar-row"><span>Oferta</span><div class="sim-compare-bar-track"><span class="sim-compare-bar-fill is-offer" style="width:${netOfferBar}%"></span></div></div>
           </div>
@@ -363,13 +355,6 @@ function buildSimulatorLedgerHtml(cur, off) {
               <td>${offSplit ? `${formatEuro(offSplit.fixed)} / ${formatEuro(offSplit.variable)}` : 'Importe único'}</td>
             </tr>
             ` : ''}
-            ${(simulatorState.currentBaremoGeneral > 0 || simulatorState.offerBaremoGeneral > 0) ? `
-            <tr style="font-size:0.72rem;opacity:0.86">
-              <td>↳ Baremo general</td>
-              <td>${simulatorState.currentBaremoGeneral > 0 ? esc(formatBaremo(simulatorState.currentBaremoGeneral)) : '—'}</td>
-              <td>${simulatorState.offerBaremoGeneral > 0 ? esc(formatBaremo(simulatorState.offerBaremoGeneral)) : '—'}${simulatorState.currentBaremoGeneral > 0 && simulatorState.offerBaremoGeneral > 0 && simulatorState.offerBaremoGeneral !== simulatorState.currentBaremoGeneral ? ` (${simulatorState.offerBaremoGeneral > simulatorState.currentBaremoGeneral ? '+' : ''}${formatPercent(round2(((simulatorState.offerBaremoGeneral - simulatorState.currentBaremoGeneral) / simulatorState.currentBaremoGeneral) * 100))}%)` : ''}</td>
-            </tr>
-            ` : ''}
             <tr>
               <td>Seguridad Social</td>
               <td style="color:var(--rose-vibrant)">− ${formatEuro(cur.annualSs)}</td>
@@ -390,11 +375,12 @@ function buildSimulatorLedgerHtml(cur, off) {
               <td>${formatEuro(cur.annualNet)}</td>
               <td style="color:var(--secondary-vibrant)">${formatEuro(off.annualNet)}</td>
             </tr>
+            ${(cur.periods === 14 || off.periods === 14) ? `
             <tr>
               <td>Neto por paga (${cur.periods} vs ${off.periods})</td>
               <td>${formatEuro(cur.monthlyNetByPay)}</td>
               <td>${formatEuro(off.monthlyNetByPay)}</td>
-            </tr>
+            </tr>` : ''}
             <tr class="sim-highlight">
               <td>Neto mensual (12 meses)</td>
               <td>${formatEuro(cur.monthlyNetProrated12)}</td>
@@ -492,14 +478,14 @@ function renderSimulatorTab() {
           <div class="card-body">
             <div class="field-group">
               <div class="sim-gross-head">
-                <label class="field-label" for="sim-cur-gross">Bruto anual actual (€)</label>
+                <label class="field-label"${curHasBd ? '' : ' for="sim-cur-gross"'}>Bruto anual actual (€)</label>
                 ${curHasBd ? `
                   <button class="sim-breakdown-pill-btn is-muted" type="button" data-sim-disable-bd="cur" title="Volver a introducir un único bruto manual">Importe único</button>
                 ` : `
                   <button class="sim-breakdown-pill-btn" type="button" data-sim-enable-bd="cur">${simulatorState.currentItems.length > 0 ? `Usar desglose (${simulatorState.currentItems.length})` : 'Desglosar en ítems'}</button>
                 `}
               </div>
-              <input class="input tabular ${curHasBd ? 'is-computed' : ''}" id="sim-cur-gross" type="number" step="100" min="0" value="${simulatorState.currentGrossAnnual}" ${curHasBd ? 'readonly' : ''} />
+              ${curHasBd ? '' : `<input class="input tabular" id="sim-cur-gross" type="number" step="100" min="0" value="${simulatorState.currentGrossAnnual}" />`}
             </div>
 
             ${buildSimulatorBreakdownHtml('cur')}
@@ -613,14 +599,14 @@ function renderSimulatorTab() {
 
             <div class="field-group">
               <div class="sim-gross-head">
-                <label class="field-label" for="sim-off-gross">Bruto anual oferta (€)</label>
+                <label class="field-label"${offHasBd ? '' : ' for="sim-off-gross"'}>Bruto anual oferta (€)</label>
                 ${offHasBd ? `
                   <button class="sim-breakdown-pill-btn is-muted" type="button" data-sim-disable-bd="off" title="Volver a introducir un único bruto manual">Importe único</button>
                 ` : `
                   <button class="sim-breakdown-pill-btn" type="button" data-sim-enable-bd="off">${simulatorState.offerItems.length > 0 ? `Usar desglose (${simulatorState.offerItems.length})` : 'Desglosar en ítems'}</button>
                 `}
               </div>
-              <input class="input tabular ${offHasBd ? 'is-computed' : ''}" id="sim-off-gross" type="number" step="100" min="0" value="${simulatorState.offerGrossAnnual}" ${offHasBd ? 'readonly' : ''} />
+              ${offHasBd ? '' : `<input class="input tabular" id="sim-off-gross" type="number" step="100" min="0" value="${simulatorState.offerGrossAnnual}" />`}
             </div>
 
             ${buildSimulatorBreakdownHtml('off')}
@@ -765,8 +751,6 @@ function bindSimulatorEvents(cur, off) {
     if (barFixed) barFixed.style.width = `${fixedPct}%`;
     const barVar = document.querySelector(`[data-sim-bd-bar-var="${side}"]`);
     if (barVar) barVar.style.width = `${varPct}%`;
-    const ctxHint = document.querySelector(`[data-sim-ctx-hint="${side}"]`);
-    if (ctxHint) ctxHint.textContent = `Anticipo: ${formatEuro(ctx.anticipo)}/m · Compl.: ${formatEuro(ctx.complementos)}/m`;
 
     // Refresh every item row live so derived formulas (baremo_ratio, extra_prorrateada) update instantly
     items.forEach(it => {
@@ -793,8 +777,6 @@ function bindSimulatorEvents(cur, off) {
                   : (effRole === 'complemento' ? `<span class="sim-role-pill is-comp">Compl.</span>` : '')));
         itNameEl.innerHTML = `${esc(it.name || 'Concepto')}${roleBadge}`;
       }
-      const edSubEl = document.querySelector(`[data-sim-ed-sub="${key}"]`);
-      if (edSubEl) edSubEl.textContent = `${formatEuro(itemMonthly)}/mes · ${formatEuro(itemAnnual)}/año`;
       const fHint = document.querySelector(`[data-sim-item-formula-hint="${key}"]`);
       if (fHint) {
         if (it.mode === 'baremo_ratio') {
@@ -973,29 +955,6 @@ function bindSimulatorEvents(cur, off) {
         e.preventDefault();
         handleRowToggle(e);
       }
-    };
-  });
-
-  document.querySelectorAll('[data-sim-baremo-general]').forEach(inp => {
-    inp.oninput = e => {
-      const side = inp.dataset.simBaremoGeneral === 'off' ? 'off' : 'cur';
-      const val = clamp(round4(parseNum(e.target.value)), 0, 1e6);
-      if (side === 'cur') {
-        simulatorState.currentBaremoGeneral = val;
-        const q = document.getElementById('sim-baremo-cur-quick');
-        if (q && document.activeElement !== q) q.value = val > 0 ? String(val) : '';
-      } else {
-        simulatorState.offerBaremoGeneral = val;
-        const q = document.getElementById('sim-baremo-off-quick');
-        if (q && document.activeElement !== q) q.value = val > 0 ? String(val) : '';
-      }
-      const pctQuick = document.getElementById('sim-baremo-raise-pct');
-      if (pctQuick && document.activeElement !== pctQuick) {
-        pctQuick.value = (simulatorState.currentBaremoGeneral > 0 && simulatorState.offerBaremoGeneral > 0)
-          ? String(round2(((simulatorState.offerBaremoGeneral - simulatorState.currentBaremoGeneral) / simulatorState.currentBaremoGeneral) * 100))
-          : '';
-      }
-      syncSideBreakdownLive(side);
     };
   });
 
@@ -1463,8 +1422,6 @@ function bindSimulatorEvents(cur, off) {
     baremoCurQuickEl.oninput = e => {
       const val = clamp(round4(parseNum(e.target.value)), 0, 1e6);
       simulatorState.currentBaremoGeneral = val;
-      const inner = document.querySelector('[data-sim-baremo-general="cur"]');
-      if (inner && document.activeElement !== inner) inner.value = val > 0 ? String(val) : '';
       if (baremoPctQuickEl && document.activeElement !== baremoPctQuickEl) {
         baremoPctQuickEl.value = (val > 0 && simulatorState.offerBaremoGeneral > 0)
           ? String(round2(((simulatorState.offerBaremoGeneral - val) / val) * 100))
@@ -1478,8 +1435,6 @@ function bindSimulatorEvents(cur, off) {
     baremoOffQuickEl.oninput = e => {
       const val = clamp(round4(parseNum(e.target.value)), 0, 1e6);
       simulatorState.offerBaremoGeneral = val;
-      const inner = document.querySelector('[data-sim-baremo-general="off"]');
-      if (inner && document.activeElement !== inner) inner.value = val > 0 ? String(val) : '';
       if (baremoPctQuickEl && document.activeElement !== baremoPctQuickEl) {
         baremoPctQuickEl.value = (simulatorState.currentBaremoGeneral > 0 && val > 0)
           ? String(round2(((val - simulatorState.currentBaremoGeneral) / simulatorState.currentBaremoGeneral) * 100))
@@ -1499,8 +1454,6 @@ function bindSimulatorEvents(cur, off) {
       const targetB = round4(Math.max(0, curB * (1 + pct / 100)));
       simulatorState.offerBaremoGeneral = targetB;
       if (baremoOffQuickEl && document.activeElement !== baremoOffQuickEl) baremoOffQuickEl.value = String(targetB);
-      const inner = document.querySelector('[data-sim-baremo-general="off"]');
-      if (inner && document.activeElement !== inner) inner.value = String(targetB);
       saveSimulatorState();
     };
   }

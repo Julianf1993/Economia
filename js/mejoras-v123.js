@@ -152,8 +152,7 @@
     stack.appendChild(card); /* siempre al final de la columna, tras la lista */
     card.dataset.sig = sig;
     card.style.cssText = cardStyle;
-    const totalPayment = items.reduce((s, d) => s + d.payment, 0);
-    card.innerHTML = toggleBtn('v123-debt-sim-toggle', '⚡ ¿Y si pago un extra?', `${eur(totalPayment)}/mes en cuotas`, debtSimOpen) + (debtSimOpen ? `
+    card.innerHTML = toggleBtn('v123-debt-sim-toggle', '⚡ ¿Y si pago un extra?', '', debtSimOpen) + (debtSimOpen ? `
       <div style="margin-top:.65rem;display:grid;gap:.6rem;font-size:.88rem">
         <label style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">Extra por mes
           <input id="v123-debt-extra" class="input tabular" type="number" min="0" step="5" value="${debtExtra}" style="width:110px" inputmode="decimal" /> €
