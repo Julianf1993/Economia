@@ -638,8 +638,9 @@ function buildSalaryPayslipMiniChartHtml() {
 
 function buildSalaryMonthComparisonHtml() {
   if (!Array.isArray(payslips) || payslips.length < 2) return '';
-  const latest = payslips[0];
-  const previous = payslips[1];
+  const ordered = payslips.slice().sort((a, b) => (Number(b?.createdAtMillis) || 0) - (Number(a?.createdAtMillis) || 0));
+  const latest = ordered[0];
+  const previous = ordered[1];
   if (!latest || !previous || !latest.periodLabel || !previous.periodLabel) return '';
   const latestNet = Number(latest.netSalary) || 0;
   const previousNet = Number(previous.netSalary) || 0;
