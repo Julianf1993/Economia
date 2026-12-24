@@ -103,10 +103,10 @@ function formatDueRelativeEs(diffDays) {
   return `En ${diffDays} días`;
 }
 
-function renderHomeDueDaysPill(diffDays) {
+function renderHomeDueDaysPill(diffDays, isDue = false) {
   const days = Number(diffDays) || 0;
   const tone = days <= 1 ? 'urgent' : days <= 3 ? 'soon' : days <= 7 ? 'week' : 'later';
-  const label = days <= 0 ? 'Hoy' : days === 1 ? '1 día' : `${days} días`;
+  const label = days <= 0 ? (isDue ? 'Vence hoy' : 'Hoy') : days === 1 ? (isDue ? 'Vence mañana' : 'Mañana') : (isDue ? `Vence en ${days} días` : `En ${days} días`);
   return `<span class="home-due-days-pill is-${tone}">${label}</span>`;
 }
 
@@ -940,7 +940,7 @@ function renderResumenTab() {
                           <span class="home-due-sub ${item.diffDays <= 3 ? 'is-soon' : ''}">${esc(item.subtitle)}</span>
                         </div>
                         <div class="home-due-right">
-                          ${renderHomeDueDaysPill(item.diffDays)}
+                          ${renderHomeDueDaysPill(item.diffDays, item.isDebt)}
                           ${item.amount !== null ? `<span class="home-due-amt tabular">${formatEuro(item.amount)}</span>` : `<span class="home-due-tag">Calendario</span>`}
                           ${HOME_ICONS.chevron}
                         </div>
