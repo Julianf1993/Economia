@@ -1,4 +1,4 @@
-/* Asistente interno v156 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
+/* Asistente interno v157 (historial visual de cambios con deshacer por cambio vigente; base v156 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
    v146: chat a pantalla completa, degradado según avatar, hora y separador de día, avatar animado al pensar, burbujas con acento, confirmación en tarjeta, indicador con avatar y avatar estilo imagen 3D.
    v145: dictado por voz, historial local persistente y «deshacé lo último».
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
@@ -1020,6 +1020,54 @@
     return state;
   }
 
+  /* ---------- v157: historial visual de cambios de la IA (puro) ----------
+     Solo guarda qué cambió y cuándo (id, fecha/hora, descripción y
+     estado), en este dispositivo. Nunca claves ni archivos: la carga
+     de una nómina se registra solo por su período. El botón Deshacer
+     de cada cambio vive mientras la acción siga vigente en la sesión
+     (las funciones de deshacer no se pueden persistir); los cambios
+     de sesiones anteriores quedan visibles pero sin deshacer. */
+  const CHANGE_HISTORY_KEY = 'economia-assistant-changes-v157';
+  const CHANGE_HISTORY_MAX = 100;
+  function sanitizeChangeHistory(raw) {
+    let data = raw;
+    if (typeof raw === 'string') { try { data = JSON.parse(raw); } catch (_) { data = null; } }
+    const list = Array.isArray(data) ? data : (Array.isArray(data?.changes) ? data.changes : []);
+    const seen = new Set();
+    const changes = [];
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const id = String(item.id || '').trim().slice(0, 64);
+      const label = String(item.label || '').trim().slice(0, 300);
+      const ts = Number(item.ts);
+      if (!id || !label || !Number.isFinite(ts) || ts <= 0 || seen.has(id)) continue;
+      seen.add(id);
+      const undoneTs = Number(item.undoneTs);
+      changes.push({
+        id, label, ts,
+        status: item.status === 'undone' ? 'undone' : 'active',
+        undoneTs: item.status === 'undone' && Number.isFinite(undoneTs) && undoneTs > 0 ? undoneTs : null
+      });
+    }
+    return { changes: changes.slice(-CHANGE_HISTORY_MAX) };
+  }
+  function appendChangeEntry(history, entry) {
+    const state = sanitizeChangeHistory(history);
+    const id = String(entry?.id || '').trim().slice(0, 64);
+    const label = String(entry?.label || '').trim().slice(0, 300);
+    const ts = Number(entry?.ts) > 0 ? Number(entry.ts) : Date.now();
+    if (!id || !label || state.changes.some(c => c.id === id)) return state;
+    state.changes = [...state.changes, { id, label, ts, status: 'active', undoneTs: null }]
+      .slice(-CHANGE_HISTORY_MAX);
+    return state;
+  }
+  function markChangeUndone(history, id, ts = Date.now()) {
+    const state = sanitizeChangeHistory(history);
+    state.changes = state.changes.map(c => c.id === id && c.status !== 'undone'
+      ? { ...c, status: 'undone', undoneTs: ts } : c);
+    return state;
+  }
+
   /* ---------- Gemini (interpretación; ejecución siempre local) ----------
      Solo se le manda el mensaje y nombres existentes, nunca importes,
      saldos ni totales de los datos. Devuelve acciones de lista blanca
@@ -1132,7 +1180,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { parseAssistantCommand, parseAssistantCommands, splitCommands, parseWhen, parseWhenRange, MAX_RANGE_DAYS, wordsToNumbers, parseAmountToken, resolveByName, exactByName, findByName, existingSections, editDistance, typoThreshold, typoCandidates, correctTypoName, convertAmount, parseFollowUp, lastFromCmd, normalizeSection, canonicalizeText, describeCommand, needsConfirmation, HELP_EXAMPLES, ALLOWED_AI_TYPES, validateAiActions, isComplexAssistantText, shouldUseGemini, shouldUseGeminiFirst, buildGeminiPrompt, parseGeminiResponse, isUndoLastCommand, CHAT_HISTORY_KEY, CHAT_HISTORY_MAX, sanitizeChatHistory, appendChatMessage };
+    module.exports = { parseAssistantCommand, parseAssistantCommands, splitCommands, parseWhen, parseWhenRange, MAX_RANGE_DAYS, wordsToNumbers, parseAmountToken, resolveByName, exactByName, findByName, existingSections, editDistance, typoThreshold, typoCandidates, correctTypoName, convertAmount, parseFollowUp, lastFromCmd, normalizeSection, canonicalizeText, describeCommand, needsConfirmation, HELP_EXAMPLES, ALLOWED_AI_TYPES, validateAiActions, isComplexAssistantText, shouldUseGemini, shouldUseGeminiFirst, buildGeminiPrompt, parseGeminiResponse, isUndoLastCommand, CHAT_HISTORY_KEY, CHAT_HISTORY_MAX, sanitizeChatHistory, appendChatMessage, CHANGE_HISTORY_KEY, CHANGE_HISTORY_MAX, sanitizeChangeHistory, appendChangeEntry, markChangeUndone };
     return;
   }
 
@@ -1937,6 +1985,16 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     try { localStorage.setItem(CHAT_HISTORY_KEY, JSON.stringify(sanitizeChatHistory(state))); }
     catch (_) {}
   }
+  /* v157: historial de cambios persistido en local (sin claves ni
+     archivos); el deshacer en sí sigue siendo de la sesión. */
+  function loadChangeHistory() {
+    try { return sanitizeChangeHistory(localStorage.getItem(CHANGE_HISTORY_KEY)); }
+    catch (_) { return { changes: [] }; }
+  }
+  function saveChangeHistory(state) {
+    try { localStorage.setItem(CHANGE_HISTORY_KEY, JSON.stringify(sanitizeChangeHistory(state))); }
+    catch (_) {}
+  }
 
   function openAssistant(initialOrder = '') {
     document.getElementById('v117-assistant-overlay')?.remove();
@@ -1955,13 +2013,17 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <span class="ai-chat-status-dot" aria-hidden="true"></span>
           </span>
           <div class="ai-chat-title">
-            <strong>Asistente IA <small>v156</small></strong>
+            <strong>Asistente IA <small>v157</small></strong>
             <p id="v142-chat-status" aria-live="polite"></p>
           </div>
           <button type="button" class="ai-chat-avatar-btn" id="v142-avatar-toggle"
             aria-expanded="false" aria-controls="v142-avatar-picker" title="Cambiar avatar">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="10" r="1.6" fill="currentColor"/><circle cx="12" cy="7.5" r="1.6" fill="currentColor"/><circle cx="15.5" cy="10" r="1.6" fill="currentColor"/><path d="M12 21c4 0 7-2.2 7-5 0-1.7-1.6-2.5-3.2-2.5H14c-1.2 0-2 .8-2 1.8 0 .8-.5 1.4-1.3 1.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             <span>Avatar</span>
+          </button>
+          <button type="button" class="ai-chat-clear ai-chat-history-btn" id="v157-history-toggle"
+            aria-expanded="false" aria-controls="v157-change-history" aria-label="Ver historial de cambios de la IA" title="Historial de cambios">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5A8.5 8.5 0 1 1 3.6 13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M3.4 4.6v4h4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 8v4.4l3 1.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <button type="button" class="ai-chat-clear" id="v145-clear-history" aria-label="Borrar historial del chat" title="Borrar historial">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V7m4 4v6m4-6v6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -1986,6 +2048,15 @@ Orden: ${JSON.stringify(String(text || ''))}`;
               </button>`).join('')}
           </div>
           ${avatarEditorHtml()}
+        </section>
+        <section class="ai-change-history" id="v157-change-history" hidden aria-label="Historial de cambios de la IA">
+          <div class="ai-change-history-head">
+            <strong>Historial de cambios</strong>
+            <span>Solo en este dispositivo</span>
+          </div>
+          <div class="ai-change-history-list" id="v157-change-list"></div>
+          <p class="ai-change-history-note">Podés deshacer los cambios de esta sesión mientras sigan vigentes. Los de sesiones anteriores quedan como registro.</p>
+          <button type="button" class="ai-change-history-clear" id="v157-change-clear">Borrar lista</button>
         </section>
         <div id="v117-log" class="ai-chat-log" aria-live="polite"></div>
         <div class="ai-chat-composer">
@@ -2170,12 +2241,74 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       chatState.messages.forEach(m => addMsg(m.text, m.role === 'user', { persist: false, ts: m.ts || undefined }));
     else showWelcome();
     log.scrollTop = log.scrollHeight;
+    /* v157: historial visual de cambios. Cada acción con deshacer se
+       anota en local con fecha/hora y descripción; el botón Deshacer
+       de la lista solo aparece si ese cambio sigue vigente en esta
+       sesión. Al deshacer por cualquier vía (lista, botón del chat o
+       «deshacé lo último») la entrada queda marcada como deshecha. */
+    const changeDateLabel = ts =>
+      `${new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(ts))} · ${timeLabelOf(ts)}`;
+    const renderChangeHistory = () => {
+      const listEl = overlay.querySelector('#v157-change-list');
+      if (!listEl) return;
+      const { changes } = loadChangeHistory();
+      listEl.innerHTML = '';
+      if (!changes.length) {
+        const empty = document.createElement('p');
+        empty.className = 'ai-change-history-empty';
+        empty.textContent = 'Todavía no hice ningún cambio. Cuando me pidas uno, va a aparecer acá.';
+        listEl.appendChild(empty);
+        return;
+      }
+      [...changes].reverse().forEach(change => {
+        const live = change.status !== 'undone'
+          ? assistantUndoStack.find(e => e.changeId === change.id && !e.used) : null;
+        const row = document.createElement('article');
+        row.className = `ai-change-row${change.status === 'undone' ? ' is-undone' : ''}${live ? ' is-live' : ''}`;
+        const main = document.createElement('div');
+        main.className = 'ai-change-main';
+        const label = document.createElement('p');
+        label.className = 'ai-change-label';
+        label.textContent = change.label.charAt(0).toUpperCase() + change.label.slice(1);
+        const meta = document.createElement('p');
+        meta.className = 'ai-change-meta';
+        const when = document.createElement('time');
+        when.dateTime = new Date(change.ts).toISOString();
+        when.textContent = changeDateLabel(change.ts);
+        meta.appendChild(when);
+        const chip = document.createElement('span');
+        chip.className = 'ai-change-chip';
+        chip.textContent = change.status === 'undone'
+          ? `Deshecho${change.undoneTs ? ` · ${changeDateLabel(change.undoneTs)}` : ''}`
+          : (live ? 'Vigente' : 'Sin deshacer');
+        meta.appendChild(chip);
+        main.append(label, meta);
+        row.appendChild(main);
+        if (live) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'ai-change-undo';
+          btn.textContent = '↺ Deshacer';
+          btn.setAttribute('aria-label', `Deshacer: ${change.label}`);
+          btn.onclick = () => {
+            if (runUndoEntry(live)) addMsg(`Deshecho: ${live.label}.`);
+            renderChangeHistory();
+          };
+          row.appendChild(btn);
+        }
+        listEl.appendChild(row);
+      });
+    };
     /* v145: deshacer la última acción del asistente (botón o frase) */
     const registerUndoEntry = (items, label) => {
       if (!items || !items.length) return null;
-      const entry = { items: items.slice(), label: label || 'la última acción', used: false, ts: Date.now() };
+      const entry = { items: items.slice(), label: label || 'la última acción', used: false, ts: Date.now(),
+        changeId: `chg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}` };
       assistantUndoStack.push(entry);
       if (assistantUndoStack.length > 20) assistantUndoStack.splice(0, assistantUndoStack.length - 20);
+      saveChangeHistory(appendChangeEntry(loadChangeHistory(),
+        { id: entry.changeId, label: entry.label, ts: entry.ts }));
+      renderChangeHistory();
       return entry;
     };
     const runUndoEntry = entry => {
@@ -2186,6 +2319,10 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       [...entry.items].reverse().forEach(item => {
         try { (typeof item === 'function' ? item : item.fn)(); } catch (_) {}
       });
+      if (entry.changeId) {
+        saveChangeHistory(markChangeUndone(loadChangeHistory(), entry.changeId));
+        renderChangeHistory();
+      }
       return true;
     };
     const performUndoLast = () => {
@@ -2338,11 +2475,52 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     };
     const avatarToggle = overlay.querySelector('#v142-avatar-toggle');
     const avatarPicker = overlay.querySelector('#v142-avatar-picker');
+    const historyToggle = overlay.querySelector('#v157-history-toggle');
+    const historyPanel = overlay.querySelector('#v157-change-history');
+    const setHistoryOpen = open => {
+      historyPanel.hidden = !open;
+      historyToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        avatarPicker.hidden = true;
+        avatarToggle.setAttribute('aria-expanded', 'false');
+        renderChangeHistory();
+      }
+    };
+    historyToggle.onclick = () => setHistoryOpen(historyPanel.hidden);
+    const changeClearBtn = overlay.querySelector('#v157-change-clear');
+    let changeClearArmed = false;
+    changeClearBtn.onclick = () => {
+      if (!loadChangeHistory().changes.length) return;
+      if (!changeClearArmed) {
+        changeClearArmed = true;
+        changeClearBtn.textContent = '¿Seguro? Tocá de nuevo para borrar la lista';
+        changeClearBtn.classList.add('is-armed');
+        setTimeout(() => {
+          changeClearArmed = false;
+          changeClearBtn.textContent = 'Borrar lista';
+          changeClearBtn.classList.remove('is-armed');
+        }, 4000);
+        return;
+      }
+      changeClearArmed = false;
+      changeClearBtn.textContent = 'Borrar lista';
+      changeClearBtn.classList.remove('is-armed');
+      saveChangeHistory({ changes: [] });
+      /* Los deshacer de la sesión siguen vivos desde el chat/frase,
+         pero ya no quedan anotados en la lista. */
+      assistantUndoStack.forEach(e => { e.changeId = null; });
+      renderChangeHistory();
+      addMsg('Lista de cambios borrada. Tus datos no se tocaron.', false, { persist: false });
+    };
     avatarToggle.onclick = () => {
       const open = avatarPicker.hidden;
       avatarPicker.hidden = !open;
       avatarToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (open) avatarPicker.querySelector('.ai-avatar-option.is-selected')?.focus();
+      if (open) {
+        historyPanel.hidden = true;
+        historyToggle.setAttribute('aria-expanded', 'false');
+        avatarPicker.querySelector('.ai-avatar-option.is-selected')?.focus();
+      }
     };
     let avatarDraft = getAssistantAvatarConfig();
     const renderAvatarEditor = () => {
@@ -2659,7 +2837,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
        búsqueda con IA (abrir el chat y dibujar el avatar elegido). */
     window.EconomiaAssistant = {
       open: openAssistant,
-      avatarSvg: suffix => assistantAvatarSvg(suffix || 'v156')
+      avatarSvg: suffix => assistantAvatarSvg(suffix || 'v157')
     };
     new MutationObserver(decorate).observe(document.body, { subtree: true, childList: true });
     decorate();
