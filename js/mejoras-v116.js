@@ -14,9 +14,9 @@
       Math.max(0, (financeState?.months?.length || 1) - 1));
     (financeState?.categories || []).forEach(cat => {
       items.push({ tab: 'PRESUPUESTO', kind: 'Presupuesto', name: cat.name,
-        detail: eur(cat.values?.[focusIdx] ?? 0), budgetQuery: cat.name });
+        detail: eur(cat.values?.[focusIdx] ?? 0) });
       (cat.subItems || []).forEach(sub => items.push({ tab: 'PRESUPUESTO', kind: 'Subítem',
-        name: sub.name, detail: `${cat.name} · ${eur(sub.values?.[focusIdx] ?? 0)}`, budgetQuery: sub.name }));
+        name: sub.name, detail: `${cat.name} · ${eur(sub.values?.[focusIdx] ?? 0)}` }));
     });
     (financeState?.earnings || []).forEach(e => items.push({ tab: 'SUELDO', kind: 'Devengo', name: e.name, detail: '' }));
     (financeState?.deductions || []).forEach(d => items.push({ tab: 'SUELDO', kind: 'Deducción', name: d.name, detail: '' }));
@@ -75,10 +75,6 @@
           const hit = hits[Number(btn.dataset.v116Hit)];
           close();
           if (typeof switchTab === 'function') switchTab(hit.tab);
-          if (hit.budgetQuery) setTimeout(() => {
-            const search = document.getElementById('budget-category-search');
-            if (search) { search.value = hit.budgetQuery; search.dispatchEvent(new Event('input', { bubbles: true })); }
-          }, 80);
         };
       });
     };

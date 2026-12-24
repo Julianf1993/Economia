@@ -58,10 +58,6 @@ function renderBudgetTab() {
             <div class="card-header-title budget-card-title">Presupuesto</div>
             ${sm.partnerBreakdown.length > 0 ? `<span class="subtle-meta-text budget-income-mode">${financeState.incomeMode === 'solo' ? 'Solo' : 'Conjunto'}</span>` : ''}
           </div>
-          <label class="budget-category-search" for="budget-category-search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-            <input id="budget-category-search" type="search" placeholder="Buscar categoría" autocomplete="off" aria-label="Buscar categoría" />
-          </label>
         </div>
         <div class="budget-menu-wrap">
           <button class="overflow-menu-btn" id="btn-budget-more" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Opciones de meses y presupuesto" title="Opciones">
@@ -180,7 +176,7 @@ function renderBudgetTab() {
                 const isReadOnlyFinance = typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance');
                 const canDeleteCat = !isReadOnlyFinance && financeState.categories.length > 1;
                 return `
-              <tr data-cat-row="${cIdx}" data-cat-id="${esc(cat.id)}" data-cat-search="${esc([cat.name, ...subs.map(sub => sub.name)].join(' ').toLowerCase())}" style="--row-share:${pctNum}%;--budget-cat-color:${budgetCategoryColors.get(cat.id) || 'var(--text-muted)'}" class="${cat.id === topBudgetGrowthId ? 'is-growth-category' : ''} ${isMajorShare ? 'is-major-share' : ''}">
+              <tr data-cat-row="${cIdx}" data-cat-id="${esc(cat.id)}" style="--row-share:${pctNum}%;--budget-cat-color:${budgetCategoryColors.get(cat.id) || 'var(--text-muted)'}" class="${cat.id === topBudgetGrowthId ? 'is-growth-category' : ''} ${isMajorShare ? 'is-major-share' : ''}">
                 <td class="sticky-col-cell">
                   <div class="cell-inline">
                     <div class="budget-cat-swipe-wrap" data-cat-swipe="${cIdx}">
@@ -1216,22 +1212,6 @@ function bindBudgetEvents() {
       const cIdx = Number(editButton.dataset.budgetCatEdit);
       if (Number.isInteger(cIdx) && financeState.categories[cIdx]) openBudgetCategoryModal(cIdx);
     });
-  }
-  const categorySearch = document.getElementById('budget-category-search');
-  if (categorySearch) {
-    categorySearch.oninput = () => {
-      const query = categorySearch.value.trim().toLocaleLowerCase('es');
-      const rows = Array.from(container.querySelectorAll('tr[data-cat-row]'));
-      rows.forEach(row => {
-        const visible = !query || String(row.dataset.catSearch || '').includes(query);
-        row.hidden = !visible;
-        let next = row.nextElementSibling;
-        while (next && !next.matches('tr[data-cat-row]')) {
-          if (next.classList.contains('budget-sub-row')) next.hidden = !visible;
-          next = next.nextElementSibling;
-        }
-      });
-    };
   }
   const moreBtn = document.getElementById('btn-budget-more');
   const moreMenu = document.getElementById('budget-options-menu');

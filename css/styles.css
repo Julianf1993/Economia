@@ -13559,16 +13559,6 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .salary-month-comparison small { font-size:.64rem; font-weight:650; color:var(--text-muted); }
 .salary-month-comparison.is-up { color:var(--secondary); background:color-mix(in srgb,var(--secondary) 9%,var(--bg-card)); }
 .salary-month-comparison.is-down { color:var(--rose); background:color-mix(in srgb,var(--rose) 8%,var(--bg-card)); }
-.budget-category-search {
-  display:inline-flex; align-items:center; gap:.38rem; min-width:0; width:min(220px,48vw);
-  padding:.38rem .55rem; border:1px solid var(--border); border-radius:999px;
-  background:var(--bg-card); color:var(--text-muted);
-}
-.budget-category-search svg { width:16px; height:16px; flex:0 0 16px; }
-.budget-category-search input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:var(--text-main); font:inherit; font-size:.76rem; }
-.budget-category-search:focus-within { border-color:var(--primary); box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 12%,transparent); }
-#tab-presupuesto .card-header:has(.budget-category-search) { flex-wrap:wrap; }
-#tab-presupuesto .card-header:has(.budget-category-search) > div:first-child { flex:1 1 100%; }
 .cal-month-summary-pills { display:flex; flex-wrap:wrap; gap:.38rem; margin:.45rem 0 .65rem; }
 .cal-month-summary-pill { display:inline-flex; align-items:center; gap:.35rem; padding:.27rem .58rem; border-radius:999px; border:1px solid var(--border); background:var(--bg-subtle); color:var(--text-muted); font-size:.68rem; font-weight:700; }
 .cal-month-summary-pill strong { color:var(--text-main); font-size:.73rem; font-weight:850; font-variant-numeric:tabular-nums; }
@@ -13576,8 +13566,6 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .cal-month-summary-pill.is-night { border-color:color-mix(in srgb,var(--secondary) 25%,var(--border)); }
 .cal-month-summary-pill.is-holiday { border-color:color-mix(in srgb,var(--rose) 25%,var(--border)); }
 @media (max-width:420px) {
-  .budget-category-search { width:100%; }
-  #tab-presupuesto .card-header:has(.budget-category-search) { align-items:flex-start; }
   .home-next-due-countdown { font-size:.6rem; }
 }
 
@@ -14362,8 +14350,8 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .networth-note { margin:0.3rem 0 0; color:var(--text-muted); font-size:0.72rem; line-height:1.45; }
 body.privacy-mode .networth-value, body.privacy-mode .networth-amt { filter:blur(6.5px); user-select:none; }
 
-/* v128 · cabecera de Presupuesto móvil: título en una línea, buscador
-   debajo a ancho completo, ⋮ alineado y acciones sin cortes.
+/* v130 · cabecera de Presupuesto móvil sin buscador local: título en
+   una línea, Conjunto discreto, ⋮ alineado y acciones sin cortes.
    Solo presentación: sin cambios de cálculos ni totales. El encabezado
    sigue fijo y opaco (regla sticky anterior intacta). */
 #tab-presupuesto .budget-card-header {
@@ -14379,7 +14367,6 @@ body.privacy-mode .networth-value, body.privacy-mode .networth-amt { filter:blur
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 0.55rem;
 }
 #tab-presupuesto .budget-title-row {
   display: flex;
@@ -14398,12 +14385,6 @@ body.privacy-mode .networth-value, body.privacy-mode .networth-amt { filter:blur
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-#tab-presupuesto .budget-category-search {
-  position: static;
-  width: 100%;
-  max-width: 420px;
-  box-sizing: border-box;
 }
 #tab-presupuesto .budget-card-header .budget-menu-wrap {
   flex: 0 0 auto;
@@ -14439,7 +14420,6 @@ body.privacy-mode .networth-value, body.privacy-mode .networth-amt { filter:blur
   font-weight: 700;
 }
 @media (max-width: 420px) {
-  #tab-presupuesto .budget-category-search { max-width: none; }
   #tab-presupuesto .budget-toolbar-actions {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr);
   }
