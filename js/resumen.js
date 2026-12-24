@@ -866,6 +866,7 @@ function renderResumenTab() {
                 <small>${String(data.nearestSavingsGoal.stats.etaLabel || '').toLocaleLowerCase('es').includes(formatEuro(data.nearestSavingsGoal.stats.remaining).toLocaleLowerCase('es')) ? data.nearestSavingsGoal.stats.etaLabel : (data.nearestSavingsGoal.stats.etaLabel + ' · faltan ' + formatEuro(data.nearestSavingsGoal.stats.remaining))}</small>
                 <span class="home-nearest-savings-open">Abrir Ahorro →</span>
               </span>
+              <span class="home-nearest-savings-ring" style="--progress-pct:${clamp(data.nearestSavingsGoal.stats.pct, 0, 100)}%" aria-label="Progreso ${formatPercent(data.nearestSavingsGoal.stats.pct)}%"><strong>${Math.round(clamp(data.nearestSavingsGoal.stats.pct, 0, 100))}%</strong></span>
               <span class="home-nearest-savings-track"><i style="width:${clamp(data.nearestSavingsGoal.stats.pct, 0, 100)}%"></i></span>
             </button>
           ` : ''}
@@ -1029,11 +1030,24 @@ function renderResumenTab() {
   bindHomeCollapse('toggle-home-upcoming', 'home-upcoming-collapse', 'homeUpcomingExpanded');
 
   container.querySelectorAll('[data-home-jump]').forEach(btn => {
-    btn.onclick = () => {
+    btn.onclick = event => {
+      event.preventDefault();
+      event.stopPropagation();
       const target = btn.dataset.homeJump;
       if (target) switchTab(target);
     };
   });
+  const lastPayslipShortcut = container.querySelector('.home-last-payslip-link[data-home-jump="NOMINAS"]');
+  if (lastPayslipShortcut) {
+    lastPayslipShortcut.style.pointerEvents = 'auto';
+    lastPayslipShortcut.style.position = 'relative';
+    lastPayslipShortcut.style.zIndex = '2';
+    lastPayslipShortcut.onclick = event => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      switchTab('NOMINAS');
+    };
+  }
 
   // Interactive donut chart tooltips
   const donutTip = document.getElementById('home-donut-tip');
