@@ -1,5 +1,6 @@
-/* v156: atajos de pantalla de inicio (IA), gestos (deslizar entre
-   pestañas y bajar para actualizar con el avatar en todas las
+/* v156: atajos de pantalla de inicio (IA), bajar para actualizar
+   con el avatar en todas las (deslizar entre pestañas pasó al
+   carrusel con efecto de v164) y
    secciones) y búsqueda con IA sobre la búsqueda global existente.
    Capa aditiva: no modifica cálculos, datos ni sincronización. */
 (() => {
@@ -464,7 +465,7 @@
     });
   }
   function start() {
-    try { initTabSwipe(); } catch (_) {}
+    /* initTabSwipe quedó reemplazado por el carrusel v164. */
     try { initPullToRefresh(); } catch (_) {}
     try { handleLaunchAction(); } catch (_) {}
     new MutationObserver(decorate).observe(document.body, { subtree: true, childList: true });
