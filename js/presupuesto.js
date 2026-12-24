@@ -160,13 +160,14 @@ function renderBudgetTab() {
                 const focusCatVal = Number(cat.values[focusIdx] ?? 0);
                 const pctNum = (focusMonthTotal > 0 && focusCatVal > 0) ? Math.min(100, Math.round((focusCatVal / focusMonthTotal) * 100)) : 0;
                 const pctText = pctNum > 0 ? `${pctNum}%` : '';
+                const isMajorShare = focusMonthTotal > 0.005 && (focusCatVal / focusMonthTotal) > 0.5;
                 const chevronHtml = hasSubs
                   ? `<svg class="budget-cat-chevron${isCatExpanded ? ' open' : ''}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.29 6.71a.996.996 0 0 0 0 1.41L13.17 12l-3.88 3.88a.996.996 0 1 0 1.41 1.41l4.59-4.59a.996.996 0 0 0 0-1.41L10.7 6.7c-.38-.38-1.02-.38-1.41.01z"/></svg>`
                   : '';
                 const isReadOnlyFinance = typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance');
                 const canDeleteCat = !isReadOnlyFinance && financeState.categories.length > 1;
                 return `
-              <tr data-cat-row="${cIdx}" data-cat-id="${esc(cat.id)}" data-cat-search="${esc([cat.name, ...subs.map(sub => sub.name)].join(' ').toLowerCase())}" style="--row-share:${pctNum}%;--budget-cat-color:${budgetCategoryColors.get(cat.id) || 'var(--text-muted)'}" class="${cat.id === topBudgetGrowthId ? 'is-growth-category' : ''}">
+              <tr data-cat-row="${cIdx}" data-cat-id="${esc(cat.id)}" data-cat-search="${esc([cat.name, ...subs.map(sub => sub.name)].join(' ').toLowerCase())}" style="--row-share:${pctNum}%;--budget-cat-color:${budgetCategoryColors.get(cat.id) || 'var(--text-muted)'}" class="${cat.id === topBudgetGrowthId ? 'is-growth-category' : ''} ${isMajorShare ? 'is-major-share' : ''}">
                 <td class="sticky-col-cell">
                   <div class="cell-inline">
                     <div class="budget-cat-swipe-wrap" data-cat-swipe="${cIdx}">
@@ -184,6 +185,7 @@ function renderBudgetTab() {
                           ${cat.id === topBudgetCategoryId ? '<span class="budget-top-category-crown" title="Categoría con mayor importe del mes" aria-label="Mayor categoría del mes">♛</span>' : ''}
                           <span class="budget-cat-trigger-name">${esc(cat.name)}</span>
                           ${cat.id === topBudgetGrowthId ? '<span class="budget-growth-badge" title="Mayor aumento respecto al mes anterior">↑ ' + formatEuro(topBudgetGrowthAmount) + '</span>' : ''}
+                          <span class="budget-major-share-badge" title="Esta categoría supera la mitad del presupuesto del mes">Más del 50%</span>
                         </span>
                         <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-shrink:0">
                           <span class="budget-cat-pct hidden" id="budget-cat-pct-${cIdx}">${pctText}</span>
@@ -374,6 +376,8 @@ function refreshBudgetLiveTotals() {
   });
   financeState.categories.forEach((cat, cIdx) => {
     const v = Number(cat.values[focusIdx] ?? 0);
+    const row = document.querySelector(`#tab-presupuesto .budget-table tbody tr[data-cat-id="${CSS.escape(String(cat.id))}"]`);
+    if (row) row.classList.toggle('is-major-share', focusTotal > 0.005 && v / focusTotal > 0.5);
     const pctNum = (focusTotal > 0 && v > 0) ? Math.min(100, Math.round((v / focusTotal) * 100)) : 0;
     const pctEl = document.getElementById(`budget-cat-pct-${cIdx}`);
     if (pctEl) pctEl.textContent = pctNum > 0 ? `${pctNum}%` : '';
