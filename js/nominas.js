@@ -24,14 +24,13 @@ function renderPayslipsTab() {
   const preferredPayslipYear = payslipTotalsByYear.has(new Date().getFullYear()) ? new Date().getFullYear() : Math.max(0, ...payslipTotalsByYear.keys());
   const payslipYearTotal = preferredPayslipYear ? round2(payslipTotalsByYear.get(preferredPayslipYear) || 0) : 0;
   const payslipQuarterTotals = new Map();
-  const payslipMonthNames = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','setiembre','octubre','noviembre','diciembre'];
+  const payslipMonthNames = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
   payslips.forEach(item => {
     const label = String(item?.periodLabel || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const yearMatch = label.match(/\b(19|20)\d{2}\b/);
     let year = yearMatch ? Number(yearMatch[0]) : 0;
-    let monthIndex = payslipMonthNames.findIndex(name => label.includes(name));
-    if (monthIndex === 9) monthIndex = 8;
-    if (monthIndex > 9) monthIndex--;
+    const monthMatch = label.match(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b/);
+    let monthIndex = monthMatch ? (monthMatch[1] === 'setiembre' ? 8 : payslipMonthNames.indexOf(monthMatch[1])) : -1;
     if (monthIndex < 0) {
       const numericMonth = label.match(/\b(0?[1-9]|1[0-2])[\/-](19|20)\d{2}\b/);
       if (numericMonth) { monthIndex = Number(numericMonth[1]) - 1; year = Number((numericMonth[0].match(/(19|20)\d{2}/) || [])[0]) || year; }
@@ -61,9 +60,8 @@ function renderPayslipsTab() {
     const label = String(item?.periodLabel || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const yearMatch = label.match(/\b(19|20)\d{2}\b/);
     let year = yearMatch ? Number(yearMatch[0]) : 0;
-    let monthIndex = payslipMonthNames.findIndex(name => label.includes(name));
-    if (monthIndex === 9) monthIndex = 8;
-    if (monthIndex > 9) monthIndex--;
+    const monthMatch = label.match(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b/);
+    let monthIndex = monthMatch ? (monthMatch[1] === 'setiembre' ? 8 : payslipMonthNames.indexOf(monthMatch[1])) : -1;
     if (monthIndex < 0) {
       const numericMonth = label.match(/\b(0?[1-9]|1[0-2])[\/-](19|20)\d{2}\b/);
       if (numericMonth) { monthIndex = Number(numericMonth[1]) - 1; year = Number((numericMonth[0].match(/(19|20)\d{2}/) || [])[0]) || year; }
