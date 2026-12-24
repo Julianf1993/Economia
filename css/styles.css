@@ -13990,3 +13990,20 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .payslip-year-total strong { color:var(--primary); font-size:1.28rem; font-weight:950; letter-spacing:-.025em; }
 .payslip-year-total > i { display:grid; place-items:center; width:38px; height:38px; flex:0 0 38px; border-radius:12px; background:color-mix(in srgb,var(--primary) 12%,transparent); color:var(--primary); font-size:1.15rem; font-style:normal; font-weight:900; }
 @media (max-width:380px) { .payslip-year-total { padding:.68rem .75rem; } .payslip-year-total strong { font-size:1.15rem; } }
+
+
+/* v98 · tarjeta de vencimientos, proporciones y horas por etiqueta */
+.home-upcoming-card .home-due-list { gap:.28rem; }
+.home-upcoming-card .home-due-row { margin:.12rem 0; padding:.72rem .72rem; border:1px solid color-mix(in srgb,var(--border) 76%,transparent); border-radius:12px; background:color-mix(in srgb,var(--bg-subtle) 72%,var(--bg-card)); }
+.home-upcoming-card .home-due-row:last-child { border-bottom:1px solid color-mix(in srgb,var(--border) 76%,transparent); }
+.home-upcoming-card .home-due-row:hover { padding-inline:.72rem; border-color:color-mix(in srgb,var(--primary) 28%,var(--border)); background:color-mix(in srgb,var(--primary) 5%,var(--bg-card)); }
+.home-upcoming-card .home-due-title { font-weight:800; }
+.home-upcoming-card .home-due-right { gap:.42rem; }
+.bcat-subitem-share { display:flex; align-items:center; gap:.45rem; padding:.02rem .15rem .3rem 1.8rem; }
+.bcat-subitem-share-track { display:block; flex:1 1 auto; height:4px; overflow:hidden; border-radius:99px; background:color-mix(in srgb,var(--primary) 10%,var(--border)); }
+.bcat-subitem-share-track > span { display:block; height:100%; min-width:0; border-radius:inherit; background:var(--primary); transition:width .16s ease; }
+.bcat-subitem-share > small { flex:0 0 2.5rem; color:var(--text-muted); font-size:.58rem; font-weight:800; text-align:right; font-variant-numeric:tabular-nums; }
+.savings-top-monthly-badge { display:inline-flex; align-items:center; margin-left:.25rem; padding:.12rem .38rem; border:1px solid color-mix(in srgb,var(--secondary) 34%,var(--border)); border-radius:999px; background:color-mix(in srgb,var(--secondary) 10%,var(--bg-card)); color:var(--secondary); font-size:.58rem; font-weight:900; vertical-align:middle; white-space:nowrap; }
+.cal-type-legend-hours { display:inline-flex; align-items:center; flex:0 0 auto; padding:.08rem .26rem; border-radius:999px; background:color-mix(in srgb,var(--tag-color) 12%,var(--bg-card)); color:var(--text-muted); font-size:.58rem; font-weight:850; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.salary-deduction-mini-track > span.is-zero { display:none !important; width:0 !important; min-width:0 !important; }
+@media (max-width:380px) { .home-upcoming-card .home-due-row { padding:.62rem .55rem; gap:.42rem; } .bcat-subitem-share { padding-left:1.55rem; } .cal-type-legend-chip { gap:.25rem; padding-inline:.42rem; } }
