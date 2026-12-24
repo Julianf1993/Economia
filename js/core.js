@@ -1431,7 +1431,7 @@ function normalizeFinanceState(raw) {
         const rawSubItems = Array.isArray(c.subItems)
           ? c.subItems
           : (c.subItems && typeof c.subItems === 'object'
-            ? Object.entries(c.subItems).map(([key, value]) => value && typeof value === 'object' ? { id: key, ...value } : { id: key, name: key, amount: value })
+            ? Object.entries(c.subItems).map(([key, value]) => Array.isArray(value) ? { id: key, name: key, values: value } : (value && typeof value === 'object' ? { id: key, ...value } : { id: key, name: key, amount: value }))
             : []);
         const subItems = rawSubItems.slice(0, 40).map((s, sIdx) => {
           const sourceValues = s?.values ?? s?.monthlyValues ?? s?.monthValues ?? s?.amounts ?? null;
