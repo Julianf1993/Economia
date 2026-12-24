@@ -1602,10 +1602,10 @@ Orden: ${JSON.stringify(String(text || ''))}`;
   }
 
 
-  /* ---------- Avatar personalizable (v142) ----------
-     Seis opciones dibujadas en SVG propio, sin imágenes externas.
-     La elección se guarda solo en este dispositivo y se aplica al
-     botón flotante, al renglón de Inicio y a todo el chat. */
+  /* ---------- Avatar editable (v143) ----------
+     Seis bases rápidas y editor completo en SVG propio, sin imágenes
+     externas. Se guarda solo en este dispositivo y se aplica al botón
+     flotante, al renglón de Inicio y a todo el chat. */
   const ASSISTANT_AVATARS = [
     { id: 'popi', name: 'Popi' },
     { id: 'robot', name: 'Robot' },
@@ -1615,98 +1615,223 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     { id: 'astronauta', name: 'Astronauta' }
   ];
   const AVATAR_STORAGE_KEY = 'economia-assistant-avatar-v142';
-  function getAssistantAvatar() {
-    try {
-      const saved = localStorage.getItem(AVATAR_STORAGE_KEY);
-      if (ASSISTANT_AVATARS.some(a => a.id === saved)) return saved;
-    } catch (_) {}
-    return 'popi';
+  const AVATAR_CUSTOM_STORAGE_KEY = 'economia-assistant-avatar-custom-v143';
+  const AVATAR_BACKGROUNDS = {
+    violeta: ['#312e81', '#7c3aed', '#ec4899'],
+    oceano: ['#0f766e', '#0284c7', '#2563eb'],
+    atardecer: ['#7c2d12', '#ea580c', '#facc15'],
+    bosque: ['#052e16', '#15803d', '#14b8a6'],
+    noche: ['#020617', '#1e293b', '#475569'],
+    rosa: ['#831843', '#db2777', '#f9a8d4'],
+    dorado: ['#451a03', '#b45309', '#f59e0b'],
+    grafito: ['#111827', '#374151', '#6b7280']
+  };
+  const AVATAR_PRESETS = {
+    popi: { base:'popi', hairStyle:'largo', hairColor:'#d97706', skin:'#f6c9a0', eyeStyle:'redondos', eyeColor:'#1f2937', freckles:true, noseRing:true, glasses:'sin', clothingType:'remera', clothingColor:'#111827', background:'violeta', accessory:'destello' },
+    robot: { base:'robot', hairStyle:'calvo', hairColor:'#38bdf8', skin:'#f8fafc', eyeStyle:'redondos', eyeColor:'#22d3ee', freckles:false, noseRing:false, glasses:'sin', clothingType:'buzo', clothingColor:'#2563eb', background:'oceano', accessory:'ninguno' },
+    orbe: { base:'orbe', hairStyle:'calvo', hairColor:'#f472b6', skin:'#c084fc', eyeStyle:'felices', eyeColor:'#ffffff', freckles:false, noseRing:false, glasses:'sin', clothingType:'remera', clothingColor:'#7c3aed', background:'noche', accessory:'destello' },
+    gato: { base:'gato', hairStyle:'corto', hairColor:'#d97706', skin:'#fbbf24', eyeStyle:'redondos', eyeColor:'#1f2937', freckles:false, noseRing:false, glasses:'sin', clothingType:'buzo', clothingColor:'#0f766e', background:'bosque', accessory:'ninguno' },
+    buho: { base:'buho', hairStyle:'recogido', hairColor:'#f59e0b', skin:'#0d9488', eyeStyle:'redondos', eyeColor:'#1f2937', freckles:false, noseRing:false, glasses:'sin', clothingType:'camisa', clothingColor:'#ccfbf1', background:'oceano', accessory:'ninguno' },
+    astronauta: { base:'astronauta', hairStyle:'largo', hairColor:'#92400e', skin:'#f6c9a0', eyeStyle:'redondos', eyeColor:'#1f2937', freckles:true, noseRing:false, glasses:'sin', clothingType:'campera', clothingColor:'#e2e8f0', background:'noche', accessory:'estrella' }
+  };
+  const AVATAR_CHOICES = {
+    base: [['popi','Popi'],['robot','Robot'],['orbe','Orbe'],['gato','Gato'],['buho','Búho'],['astronauta','Astronauta']],
+    hairStyle: [['largo','Largo'],['corto','Corto'],['recogido','Recogido'],['calvo','Calvo']],
+    eyeStyle: [['redondos','Redondos'],['felices','Felices'],['guino','Guiño'],['dormidos','Dormidos']],
+    glasses: [['sin','Sin gafas'],['redondas','Redondas'],['cuadradas','Cuadradas'],['sol','De sol']],
+    clothingType: [['remera','Remera'],['buzo','Buzo'],['camisa','Camisa'],['campera','Campera']],
+    background: [['violeta','Violeta'],['oceano','Océano'],['atardecer','Atardecer'],['bosque','Bosque'],['noche','Noche'],['rosa','Rosa'],['dorado','Dorado'],['grafito','Grafito']],
+    accessory: [['ninguno','Ninguno'],['destello','Destello'],['auriculares','Auriculares'],['gorra','Gorra'],['mono','Moño'],['estrella','Estrella']]
+  };
+  const AVATAR_COLORS = {
+    hairColor: ['#111827','#3f2d20','#92400e','#d97706','#f59e0b','#dc2626','#ec4899','#8b5cf6','#2563eb','#14b8a6','#e5e7eb'],
+    skin: ['#ffe0bd','#f6c9a0','#e8b08a','#c68642','#8d5524','#5c3836','#f8fafc','#fbbf24','#0d9488','#c084fc'],
+    eyeColor: ['#1f2937','#92400e','#15803d','#2563eb','#0891b2','#7c3aed','#db2777','#ffffff'],
+    clothingColor: ['#111827','#f8fafc','#dc2626','#ea580c','#f59e0b','#16a34a','#0f766e','#2563eb','#7c3aed','#db2777','#ccfbf1']
+  };
+  const AVATAR_FIELD_LABELS = {
+    base:'Personaje', hairStyle:'Pelo', hairColor:'Color de pelo', skin:'Piel',
+    eyeStyle:'Ojos', eyeColor:'Color de ojos', freckles:'Pecas', noseRing:'Aro en la nariz',
+    glasses:'Gafas', clothingType:'Ropa', clothingColor:'Color de ropa',
+    background:'Fondo', accessory:'Accesorio'
+  };
+  function sanitizeAvatarConfig(raw) {
+    const base = raw && AVATAR_PRESETS[raw.base] ? raw.base : 'popi';
+    const cfg = { ...AVATAR_PRESETS[base] };
+    if (!raw || typeof raw !== 'object') return cfg;
+    for (const [field, choices] of Object.entries(AVATAR_CHOICES)) {
+      if (choices.some(([value]) => value === raw[field])) cfg[field] = raw[field];
+    }
+    for (const field of Object.keys(AVATAR_COLORS)) {
+      if (/^#[0-9a-f]{6}$/i.test(String(raw[field] || ''))) cfg[field] = raw[field];
+    }
+    cfg.freckles = !!raw.freckles;
+    cfg.noseRing = !!raw.noseRing;
+    return cfg;
   }
+  function getAssistantAvatarConfig() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(AVATAR_CUSTOM_STORAGE_KEY) || 'null');
+      if (saved) return sanitizeAvatarConfig(saved);
+      const legacy = localStorage.getItem(AVATAR_STORAGE_KEY);
+      if (AVATAR_PRESETS[legacy]) return { ...AVATAR_PRESETS[legacy] };
+    } catch (_) {}
+    return { ...AVATAR_PRESETS.popi };
+  }
+  function saveAssistantAvatarConfig(config) {
+    const cfg = sanitizeAvatarConfig(config);
+    try {
+      localStorage.setItem(AVATAR_CUSTOM_STORAGE_KEY, JSON.stringify(cfg));
+      localStorage.setItem(AVATAR_STORAGE_KEY, cfg.base);
+    } catch (_) {}
+    return cfg;
+  }
+  function getAssistantAvatar() { return getAssistantAvatarConfig().base; }
   function setAssistantAvatar(id) {
-    if (!ASSISTANT_AVATARS.some(a => a.id === id)) return getAssistantAvatar();
-    try { localStorage.setItem(AVATAR_STORAGE_KEY, id); } catch (_) {}
+    if (!AVATAR_PRESETS[id]) return getAssistantAvatar();
+    saveAssistantAvatarConfig(AVATAR_PRESETS[id]);
     return id;
   }
   let avatarInstance = 0;
-  function assistantAvatarSvg(suffix, avatarId = getAssistantAvatar()) {
-    const uid = `${avatarId}-${String(suffix || 'x').replace(/[^a-z0-9-]/gi, '')}-${++avatarInstance}`;
-    const open = `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">`;
-    if (avatarId === 'robot') return `${open}
-      <defs><linearGradient id="av-${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f766e"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs>
-      <rect width="64" height="64" rx="32" fill="url(#av-${uid})"/>
-      <path d="M32 8v8" stroke="#bae6fd" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="7" r="3.4" fill="#fde68a"/>
-      <rect x="12" y="27" width="6" height="12" rx="3" fill="#93c5fd"/><rect x="46" y="27" width="6" height="12" rx="3" fill="#93c5fd"/>
-      <rect x="17" y="16" width="30" height="34" rx="11" fill="#f8fafc"/>
-      <rect x="21" y="22" width="22" height="19" rx="8" fill="#0f172a"/>
-      <circle cx="27" cy="30" r="2.6" fill="#22d3ee"/><circle cx="37" cy="30" r="2.6" fill="#22d3ee"/>
-      <path d="M27 36.5c3 2.4 7 2.4 10 0" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round"/>
-      <path d="M25 54h14" stroke="#93c5fd" stroke-width="3" stroke-linecap="round"/></svg>`;
-    if (avatarId === 'orbe') return `${open}
-      <defs><radialGradient id="av-${uid}" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fef9c3"/><stop offset=".35" stop-color="#f472b6"/><stop offset=".72" stop-color="#8b5cf6"/><stop offset="1" stop-color="#1e1b4b"/></radialGradient></defs>
-      <rect width="64" height="64" rx="32" fill="#111827"/>
-      <g fill="#fff"><circle cx="13" cy="15" r="1.3"/><circle cx="51" cy="12" r="1"/><circle cx="55" cy="45" r="1.2"/><circle cx="10" cy="48" r=".9"/></g>
-      <ellipse cx="32" cy="34" rx="25" ry="9" fill="none" stroke="#67e8f9" stroke-width="2.4" transform="rotate(-14 32 34)" opacity=".9"/>
-      <circle cx="32" cy="32" r="17" fill="url(#av-${uid})"/>
-      <ellipse cx="25" cy="24" rx="6" ry="3.6" fill="#fff" opacity=".55" transform="rotate(-24 25 24)"/>
-      <path d="M49 20l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4-2.4-.8 2.4-.8z" fill="#fff"/></svg>`;
-    if (avatarId === 'gato') return `${open}
-      <defs><linearGradient id="av-${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14532d"/><stop offset="1" stop-color="#0f766e"/></linearGradient></defs>
-      <rect width="64" height="64" rx="32" fill="url(#av-${uid})"/>
-      <path d="M17 25l-3-13 13 7zM47 25l3-13-13 7z" fill="#f59e0b"/>
-      <path d="M18.5 22l-1.6-6.5 6.8 3.8zM45.5 22l1.6-6.5-6.8 3.8z" fill="#fbcfe8"/>
-      <ellipse cx="32" cy="36" rx="19" ry="17" fill="#fbbf24"/>
-      <path d="M25 21v6M32 19.5V26M39 21v6" stroke="#d97706" stroke-width="2.4" stroke-linecap="round"/>
-      <circle cx="25" cy="35" r="2.5" fill="#1f2937"/><circle cx="39" cy="35" r="2.5" fill="#1f2937"/>
-      <path d="M29.5 41h5l-2.5 3z" fill="#db2777"/>
-      <path d="M32 44c-1.5 2.4-4.5 2.8-6.5 1M32 44c1.5 2.4 4.5 2.8 6.5 1" fill="none" stroke="#92400e" stroke-width="1.7" stroke-linecap="round"/>
-      <g stroke="#fef3c7" stroke-width="1.5" stroke-linecap="round"><path d="M8 39l10 2M9 46l9-1M56 39l-10 2M55 46l-9-1"/></g></svg>`;
-    if (avatarId === 'buho') return `${open}
-      <defs><linearGradient id="av-${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#312e81"/><stop offset="1" stop-color="#0e7490"/></linearGradient></defs>
-      <rect width="64" height="64" rx="32" fill="url(#av-${uid})"/>
-      <path d="M18 18l7 5M46 18l-7 5" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
-      <ellipse cx="32" cy="36" rx="19" ry="21" fill="#0d9488"/>
-      <ellipse cx="32" cy="45" rx="11" ry="10" fill="#ccfbf1"/>
-      <circle cx="24.5" cy="30" r="8" fill="#f8fafc"/><circle cx="39.5" cy="30" r="8" fill="#f8fafc"/>
-      <circle cx="24.5" cy="30" r="3.6" fill="#1f2937"/><circle cx="39.5" cy="30" r="3.6" fill="#1f2937"/>
-      <circle cx="25.8" cy="28.7" r="1.1" fill="#fff"/><circle cx="40.8" cy="28.7" r="1.1" fill="#fff"/>
-      <path d="M28.5 37h7L32 42z" fill="#f59e0b"/>
-      <path d="M25 48c2 1.8 4.5 1.8 7 0 2.5 1.8 5 1.8 7 0" fill="none" stroke="#0f766e" stroke-width="1.8" stroke-linecap="round"/></svg>`;
-    if (avatarId === 'astronauta') return `${open}
-      <defs><linearGradient id="av-${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#020617"/><stop offset="1" stop-color="#334155"/></linearGradient>
-      <linearGradient id="avv-${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#164e63"/><stop offset=".55" stop-color="#312e81"/><stop offset="1" stop-color="#701a3d"/></linearGradient></defs>
-      <rect width="64" height="64" rx="32" fill="url(#av-${uid})"/>
-      <g fill="#fff"><circle cx="11" cy="13" r="1.2"/><circle cx="54" cy="17" r="1"/><circle cx="49" cy="52" r="1.1"/></g>
-      <path d="M18 58c2-8 7-12 14-12s12 4 14 12z" fill="#e2e8f0"/>
-      <rect x="27" y="50" width="10" height="6" rx="2" fill="#38bdf8"/>
-      <circle cx="32" cy="30" r="19" fill="#f8fafc"/>
-      <ellipse cx="32" cy="31" rx="14.5" ry="13" fill="url(#avv-${uid})"/>
-      <path d="M22 25c3-4 8-6 13-5" fill="none" stroke="#bae6fd" stroke-width="2.6" stroke-linecap="round" opacity=".9"/>
-      <circle cx="38" cy="35" r="1.4" fill="#fff"/><circle cx="27" cy="38" r="1" fill="#fde68a"/>
-      <circle cx="47" cy="42" r="3" fill="#f472b6" stroke="#f8fafc" stroke-width="1.6"/></svg>`;
-    return `${open}
+  function assistantAvatarSvg(suffix, avatarId = null, configOverride = null) {
+    const cfg = sanitizeAvatarConfig(configOverride || (avatarId ? AVATAR_PRESETS[avatarId] : getAssistantAvatarConfig()));
+    const uid = `${cfg.base}-${String(suffix || 'x').replace(/[^a-z0-9-]/gi, '')}-${++avatarInstance}`;
+    const bg = AVATAR_BACKGROUNDS[cfg.background] || AVATAR_BACKGROUNDS.violeta;
+    const hair = cfg.hairColor, skin = cfg.skin, eye = cfg.eyeColor, cloth = cfg.clothingColor;
+    const isHuman = cfg.base === 'popi' || cfg.base === 'astronauta';
+    let back = '', head = '', face = '', hairFront = '', extras = '';
+
+    if (cfg.hairStyle === 'largo' && isHuman) {
+      back += `<path d="M16 60c1-15 3-27 8-35 3-5 8-8 14-7 8 1 12 8 13 17 .6 7 0 16-2 25H16z" fill="${hair}"/>`;
+    }
+    if (cfg.base === 'gato') back += `<path d="M17 25l-3-13 13 7zM47 25l3-13-13 7z" fill="${skin}"/><path d="M18.5 22l-1.6-6.5 6.8 3.8zM45.5 22l1.6-6.5-6.8 3.8z" fill="#fbcfe8"/>`;
+    if (cfg.base === 'robot') back += `<path d="M32 7v9" stroke="#bae6fd" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="6.5" r="3.4" fill="#fde68a"/><rect x="11" y="27" width="6" height="12" rx="3" fill="#93c5fd"/><rect x="47" y="27" width="6" height="12" rx="3" fill="#93c5fd"/>`;
+    if (cfg.base === 'astronauta') back += `<circle cx="32" cy="30" r="21" fill="#f8fafc"/><circle cx="32" cy="30" r="21" fill="none" stroke="#cbd5e1" stroke-width="1.6"/>`;
+    if (cfg.base === 'orbe') back += `<ellipse cx="32" cy="34" rx="26" ry="9" fill="none" stroke="#67e8f9" stroke-width="2.4" transform="rotate(-14 32 34)" opacity=".85"/>`;
+
+    if (cfg.base === 'robot') {
+      head = `<rect x="17" y="15" width="30" height="35" rx="11" fill="${skin}"/><rect x="21" y="21" width="22" height="20" rx="8" fill="#0f172a"/>`;
+    } else if (cfg.base === 'orbe') {
+      head = `<defs><radialGradient id="avskin-${uid}" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#ffffff" stop-opacity=".75"/><stop offset=".35" stop-color="${skin}"/><stop offset="1" stop-color="${cloth}"/></radialGradient></defs><circle cx="32" cy="32" r="18" fill="url(#avskin-${uid})"/><ellipse cx="25" cy="24" rx="6" ry="3.6" fill="#fff" opacity=".5" transform="rotate(-24 25 24)"/>`;
+    } else if (cfg.base === 'gato') {
+      head = `<ellipse cx="32" cy="36" rx="19" ry="17" fill="${skin}"/><path d="M25 21v6M32 19.5V26M39 21v6" stroke="${hair}" stroke-width="2.4" stroke-linecap="round"/>`;
+    } else if (cfg.base === 'buho') {
+      head = `<ellipse cx="32" cy="35" rx="19" ry="21" fill="${skin}"/><circle cx="24.5" cy="30" r="8" fill="#f8fafc"/><circle cx="39.5" cy="30" r="8" fill="#f8fafc"/>`;
+    } else {
+      head = `<ellipse cx="32" cy="31" rx="11.5" ry="13.5" fill="${skin}"/>`;
+    }
+
+    if (cfg.hairStyle === 'largo') {
+      hairFront = isHuman
+        ? `<path d="M20.5 29c0-9.5 5-15.5 12.5-15.5 6.5 0 10.5 5 10.5 12.5-4-4.5-8.5-6.5-12.5-5.5-4.2 1-7.5 4-10.5 8.5z" fill="${hair}"/><path d="M20 30c-1 8 0 16 2 22h4c-2-7-3-14-2.5-21zM44 30c1 8 0 16-2 22h-4c2-7 3-14 2.5-21z" fill="${hair}"/>`
+        : `<path d="M18 27c2-8 7-12 14-12s12 4 14 12c-4-4-9-6-14-6s-10 2-14 6z" fill="${hair}"/>`;
+    } else if (cfg.hairStyle === 'corto') {
+      hairFront = `<path d="M19 28c1-9 6-14 13-14s12 5 13 14c-3.5-4-8-6-13-6s-9.5 2-13 6z" fill="${hair}"/>`;
+    } else if (cfg.hairStyle === 'recogido') {
+      hairFront = `<circle cx="32" cy="12" r="6" fill="${hair}"/><path d="M20 28c1-8.5 5.5-13.5 12-13.5S43 19.5 44 28c-3.5-4-7.5-6-12-6s-8.5 2-12 6z" fill="${hair}"/>`;
+    }
+
+    const eyeY = cfg.base === 'buho' ? 30 : cfg.base === 'gato' ? 35 : cfg.base === 'orbe' ? 31 : 31;
+    const eyeLX = cfg.base === 'buho' ? 24.5 : 27.5, eyeRX = cfg.base === 'buho' ? 39.5 : 36.5;
+    const eyeR = cfg.base === 'buho' ? 3.6 : 1.55;
+    if (cfg.eyeStyle === 'felices') {
+      face += `<path d="M${eyeLX-2.6} ${eyeY+1}c1.6-2.4 3.6-2.4 5.2 0M${eyeRX-2.6} ${eyeY+1}c1.6-2.4 3.6-2.4 5.2 0" fill="none" stroke="${eye}" stroke-width="1.9" stroke-linecap="round"/>`;
+    } else if (cfg.eyeStyle === 'guino') {
+      face += `<circle cx="${eyeLX}" cy="${eyeY}" r="${eyeR}" fill="${eye}"/><path d="M${eyeRX-2.6} ${eyeY}h5.2" stroke="${eye}" stroke-width="1.9" stroke-linecap="round"/>`;
+    } else if (cfg.eyeStyle === 'dormidos') {
+      face += `<path d="M${eyeLX-2.6} ${eyeY}c1.6 1.6 3.6 1.6 5.2 0M${eyeRX-2.6} ${eyeY}c1.6 1.6 3.6 1.6 5.2 0" fill="none" stroke="${eye}" stroke-width="1.9" stroke-linecap="round"/>`;
+    } else {
+      face += `<circle cx="${eyeLX}" cy="${eyeY}" r="${eyeR}" fill="${eye}"/><circle cx="${eyeRX}" cy="${eyeY}" r="${eyeR}" fill="${eye}"/>`;
+      if (cfg.base === 'buho') face += `<circle cx="${eyeLX+1.3}" cy="${eyeY-1.3}" r="1.1" fill="#fff"/><circle cx="${eyeRX+1.3}" cy="${eyeY-1.3}" r="1.1" fill="#fff"/>`;
+    }
+    if (cfg.base === 'gato') {
+      face += `<path d="M29.5 41h5l-2.5 3z" fill="#db2777"/><path d="M32 44c-1.5 2.4-4.5 2.8-6.5 1M32 44c1.5 2.4 4.5 2.8 6.5 1" fill="none" stroke="#92400e" stroke-width="1.7" stroke-linecap="round"/><g stroke="#fef3c7" stroke-width="1.5" stroke-linecap="round"><path d="M8 39l10 2M9 46l9-1M56 39l-10 2M55 46l-9-1"/></g>`;
+    } else if (cfg.base === 'buho') {
+      face += `<path d="M28.5 37h7L32 42z" fill="#f59e0b"/>`;
+    } else {
+      face += `<path d="M32 32v4" stroke="rgba(120,72,40,.55)" stroke-width="1.4" stroke-linecap="round"/><path d="M28 40.5c2.4 1.8 5.6 1.8 8 0" fill="none" stroke="${cfg.base==='robot' ? eye : '#9a3412'}" stroke-width="1.8" stroke-linecap="round"/>`;
+    }
+    if (cfg.freckles) face += `<g fill="#c2703d"><circle cx="24.8" cy="35" r=".8"/><circle cx="27" cy="36.3" r=".65"/><circle cx="39.2" cy="35" r=".8"/><circle cx="37" cy="36.3" r=".65"/></g>`;
+    if (cfg.noseRing) face += `<circle cx="29.6" cy="37.2" r="2" fill="none" stroke="#e5e7eb" stroke-width="1.25"/>`;
+    if (cfg.glasses === 'redondas') {
+      extras += `<g fill="none" stroke="#111827" stroke-width="1.7"><circle cx="${eyeLX}" cy="${eyeY}" r="5.2"/><circle cx="${eyeRX}" cy="${eyeY}" r="5.2"/><path d="M${eyeLX+5.2} ${eyeY-1}h${eyeRX-eyeLX-10.4}M${eyeLX-5.2} ${eyeY-1}l-4-2M${eyeRX+5.2} ${eyeY-1}l4-2"/></g>`;
+    } else if (cfg.glasses === 'cuadradas') {
+      extras += `<g fill="none" stroke="#111827" stroke-width="1.7"><rect x="${eyeLX-5.4}" y="${eyeY-4.4}" width="10.8" height="8.8" rx="2"/><rect x="${eyeRX-5.4}" y="${eyeY-4.4}" width="10.8" height="8.8" rx="2"/><path d="M${eyeLX+5.4} ${eyeY-1}h${eyeRX-eyeLX-10.8}"/></g>`;
+    } else if (cfg.glasses === 'sol') {
+      extras += `<g fill="#111827"><path d="M${eyeLX-6} ${eyeY-4}h12l-1.2 7c-.4 2.4-2.2 3.8-4.8 3.8s-4.4-1.4-4.8-3.8z"/><path d="M${eyeRX-6} ${eyeY-4}h12l-1.2 7c-.4 2.4-2.2 3.8-4.8 3.8s-4.4-1.4-4.8-3.8z"/><path d="M${eyeLX+6} ${eyeY-2}h${eyeRX-eyeLX-12}" stroke="#111827" stroke-width="2"/></g>`;
+    }
+
+    let clothing = `<path d="M17 64c1.5-10 7-15 15-15s13.5 5 15 15z" fill="${cloth}"/>`;
+    if (cfg.clothingType === 'remera') clothing += `<path d="M27 49.5c1.5 2.6 8.5 2.6 10 0l-2 4.5h-6z" fill="rgba(255,255,255,.28)"/>`;
+    if (cfg.clothingType === 'buzo') clothing += `<path d="M24 50c2-3 14-3 16 0l-3 5H27z" fill="rgba(0,0,0,.2)"/><rect x="26" y="58" width="12" height="5" rx="2" fill="rgba(255,255,255,.22)"/>`;
+    if (cfg.clothingType === 'camisa') clothing += `<path d="M27 49l5 5 5-5-2 7h-6z" fill="rgba(255,255,255,.75)"/><path d="M32 56v8" stroke="rgba(0,0,0,.28)" stroke-width="1.5"/><circle cx="32" cy="59" r="1" fill="rgba(0,0,0,.4)"/><circle cx="32" cy="62.5" r="1" fill="rgba(0,0,0,.4)"/>`;
+    if (cfg.clothingType === 'campera') clothing += `<path d="M25 49h14l-3 6h-8z" fill="rgba(0,0,0,.2)"/><path d="M32 55v9" stroke="rgba(255,255,255,.75)" stroke-width="2"/><circle cx="38" cy="59" r="2.4" fill="#f472b6"/>`;
+
+    if (cfg.accessory === 'destello') extras += `<path d="M50 9l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="#fff"/>`;
+    if (cfg.accessory === 'auriculares') extras += `<path d="M18 34c0-11 6-18 14-18s14 7 14 18" fill="none" stroke="#111827" stroke-width="3.4" stroke-linecap="round"/><rect x="14" y="31" width="7" height="13" rx="3.5" fill="#111827"/><rect x="43" y="31" width="7" height="13" rx="3.5" fill="#111827"/>`;
+    if (cfg.accessory === 'gorra') extras += `<path d="M19 24c2-7 7-10 13-10s11 3 13 10z" fill="${cloth}"/><path d="M15 25h34c1.8 0 2.5 2.4.8 3.4H16.2C14.5 27.4 15.2 25 15 25z" fill="rgba(0,0,0,.28)"/>`;
+    if (cfg.accessory === 'mono') extras += `<g fill="#ec4899"><path d="M43 15L34 9v12zM43 15l9-6v12z"/><circle cx="43" cy="15" r="3" fill="#db2777"/></g>`;
+    if (cfg.accessory === 'estrella') extras += `<path d="M48 42l1.4 3.4 3.6.4-2.7 2.4.8 3.6L48 50l-3.1 1.8.8-3.6-2.7-2.4 3.6-.4z" fill="#facc15" stroke="#fff" stroke-width="1"/>`;
+
+    return `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
       <defs><linearGradient id="av-${uid}" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#312e81"/><stop offset=".55" stop-color="#7c3aed"/><stop offset="1" stop-color="#ec4899"/>
+        <stop offset="0" stop-color="${bg[0]}"/><stop offset=".55" stop-color="${bg[1]}"/><stop offset="1" stop-color="${bg[2]}"/>
       </linearGradient></defs>
       <rect width="64" height="64" rx="32" fill="url(#av-${uid})"/>
-      <path d="M17 57c1-13 3-24 7-31 3-5 8-8 14-7 8 1 12 8 13 17 .6 6 0 13-2 21H17z" fill="#b45309"/>
-      <path d="M20 58c2-8 6-12 12-12s10 4 12 12z" fill="#111827"/>
-      <ellipse cx="32" cy="31" rx="11" ry="13" fill="#f6c9a0"/>
-      <path d="M21 29c0-9 5-15 12-15 6 0 10 5 10 12-4-4-8-6-12-5-4 1-7 4-10 8z" fill="#d97706"/>
-      <circle cx="27.5" cy="31" r="1.35" fill="#1f2937"/><circle cx="36.5" cy="31" r="1.35" fill="#1f2937"/>
-      <path d="M32 32v4" stroke="#d99a68" stroke-width="1.4" stroke-linecap="round"/>
-      <circle cx="29.7" cy="37" r="2" fill="none" stroke="#e5e7eb" stroke-width="1.25"/>
-      <path d="M28 40.5c2.4 1.8 5.6 1.8 8 0" fill="none" stroke="#9a3412" stroke-width="1.7" stroke-linecap="round"/>
-      <g fill="#c2703d"><circle cx="25" cy="35" r=".75"/><circle cx="27" cy="36.2" r=".65"/><circle cx="39" cy="35" r=".75"/><circle cx="37" cy="36.2" r=".65"/></g>
-      <path d="M49 10l.9 2.6L52.5 13.5l-2.6.9L49 17l-.9-2.6-2.6-.9 2.6-.9z" fill="#fff"/>
+      <g fill="#fff" opacity=".75"><circle cx="11" cy="14" r="1.1"/><circle cx="54" cy="18" r=".9"/><circle cx="12" cy="50" r=".8"/></g>
+      ${back}${clothing}${head}${face}${hairFront}${extras}
     </svg>`;
+  }
+  function avatarEditorHtml() {
+    const choiceGroup = field => `
+      <div class="ai-avatar-field">
+        <span>${AVATAR_FIELD_LABELS[field]}</span>
+        <div class="ai-avatar-chips" role="group" aria-label="${AVATAR_FIELD_LABELS[field]}">
+          ${AVATAR_CHOICES[field].map(([value,label]) => field === 'background'
+            ? `<button type="button" class="ai-avatar-chip is-bg" data-avatar-field="${field}" data-avatar-value="${value}" aria-pressed="false"><i style="background:linear-gradient(135deg,${AVATAR_BACKGROUNDS[value].join(',')})"></i>${label}</button>`
+            : `<button type="button" class="ai-avatar-chip" data-avatar-field="${field}" data-avatar-value="${value}" aria-pressed="false">${label}</button>`).join('')}
+        </div>
+      </div>`;
+    const colorGroup = field => `
+      <div class="ai-avatar-field">
+        <span>${AVATAR_FIELD_LABELS[field]}</span>
+        <div class="ai-avatar-swatches" role="group" aria-label="${AVATAR_FIELD_LABELS[field]}">
+          ${AVATAR_COLORS[field].map(color => `<button type="button" class="ai-avatar-swatch" data-avatar-color-field="${field}" data-avatar-value="${color}" style="--swatch:${color}" aria-label="${AVATAR_FIELD_LABELS[field]} ${color}" aria-pressed="false"></button>`).join('')}
+        </div>
+      </div>`;
+    const toggle = field => `
+      <button type="button" class="ai-avatar-toggle" data-avatar-toggle="${field}" aria-pressed="false">
+        <span>${AVATAR_FIELD_LABELS[field]}</span><i aria-hidden="true"></i>
+      </button>`;
+    return `
+      <div class="ai-avatar-editor" aria-label="Editor de avatar">
+        <div class="ai-avatar-editor-top">
+          <div class="ai-avatar-preview" id="v143-avatar-preview" aria-label="Vista previa del avatar"></div>
+          <div>
+            <strong>Editar avatar</strong>
+            <p>Probá los cambios en vivo y guardá cuando te guste.</p>
+            <div class="ai-avatar-editor-actions">
+              <button type="button" class="ai-avatar-save" id="v143-avatar-save">Guardar avatar</button>
+              <button type="button" class="ai-avatar-reset" id="v143-avatar-reset">Restablecer</button>
+            </div>
+          </div>
+        </div>
+        ${choiceGroup('base')}
+        ${choiceGroup('hairStyle')}${colorGroup('hairColor')}${colorGroup('skin')}
+        ${choiceGroup('eyeStyle')}${colorGroup('eyeColor')}
+        <div class="ai-avatar-toggles">${toggle('freckles')}${toggle('noseRing')}</div>
+        ${choiceGroup('glasses')}
+        ${choiceGroup('clothingType')}${colorGroup('clothingColor')}
+        ${choiceGroup('background')}${choiceGroup('accessory')}
+      </div>`;
   }
   function refreshAssistantAvatars() {
     const current = getAssistantAvatar();
     const floating = document.getElementById('btn-assistant-floating');
-    if (floating) floating.innerHTML = `${assistantAvatarSvg('floating', current)}<span class="assistant-floating-spark" aria-hidden="true">✦</span>`;
-    document.querySelectorAll('.home-assistant-avatar').forEach(el => { el.innerHTML = assistantAvatarSvg('home', current); });
+    if (floating) floating.innerHTML = `${assistantAvatarSvg('floating')}<span class="assistant-floating-spark" aria-hidden="true">✦</span>`;
+    document.querySelectorAll('.home-assistant-avatar').forEach(el => { el.innerHTML = assistantAvatarSvg('home'); });
     document.querySelectorAll('[data-assistant-avatar-slot]').forEach(el => {
-      el.innerHTML = assistantAvatarSvg(el.dataset.assistantAvatarSlot || 'chat', current);
+      el.innerHTML = assistantAvatarSvg(el.dataset.assistantAvatarSlot || 'chat');
     });
     document.querySelectorAll('[data-assistant-avatar-option]').forEach(el => {
       const selected = el.dataset.assistantAvatarOption === current;
@@ -1738,7 +1863,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <span class="ai-chat-status-dot" aria-hidden="true"></span>
           </span>
           <div class="ai-chat-title">
-            <strong>Asistente IA <small>v142</small></strong>
+            <strong>Asistente IA <small>v143</small></strong>
             <p id="v142-chat-status" aria-live="polite"></p>
           </div>
           <button type="button" class="ai-chat-avatar-btn" id="v142-avatar-toggle"
@@ -1752,7 +1877,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
         </div>
         <section class="ai-avatar-picker" id="v142-avatar-picker" hidden aria-label="Elegir avatar del asistente">
           <div class="ai-avatar-picker-head">
-            <strong>Elegí tu avatar</strong>
+            <strong>Elegí o editá tu avatar</strong>
             <span>Se guarda en este dispositivo</span>
           </div>
           <div class="ai-avatar-grid" role="radiogroup" aria-label="Avatar del asistente">
@@ -1765,6 +1890,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
                 <span class="ai-avatar-check" aria-hidden="true">✓</span>
               </button>`).join('')}
           </div>
+          ${avatarEditorHtml()}
         </section>
         <div id="v117-log" class="ai-chat-log">
           <div class="ai-chat-row is-assistant">
@@ -1982,16 +2108,71 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       avatarToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       if (open) avatarPicker.querySelector('.ai-avatar-option.is-selected')?.focus();
     };
+    let avatarDraft = getAssistantAvatarConfig();
+    const renderAvatarEditor = () => {
+      const preview = overlay.querySelector('#v143-avatar-preview');
+      if (preview) preview.innerHTML = assistantAvatarSvg('editor-preview', null, avatarDraft);
+      overlay.querySelectorAll('[data-avatar-field]').forEach(btn => {
+        const selected = avatarDraft[btn.dataset.avatarField] === btn.dataset.avatarValue;
+        btn.classList.toggle('is-selected', selected);
+        btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      });
+      overlay.querySelectorAll('[data-avatar-color-field]').forEach(btn => {
+        const selected = String(avatarDraft[btn.dataset.avatarColorField]).toLowerCase() === btn.dataset.avatarValue.toLowerCase();
+        btn.classList.toggle('is-selected', selected);
+        btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      });
+      overlay.querySelectorAll('[data-avatar-toggle]').forEach(btn => {
+        const selected = !!avatarDraft[btn.dataset.avatarToggle];
+        btn.classList.toggle('is-selected', selected);
+        btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      });
+    };
+    renderAvatarEditor();
     overlay.querySelectorAll('[data-assistant-avatar-option]').forEach(option => {
       option.onclick = () => {
         const id = option.dataset.assistantAvatarOption;
-        if (id === getAssistantAvatar()) return;
-        setAssistantAvatar(id);
+        avatarDraft = { ...AVATAR_PRESETS[id] };
+        saveAssistantAvatarConfig(avatarDraft);
         refreshAssistantAvatars();
+        renderAvatarEditor();
         const chosen = ASSISTANT_AVATARS.find(a => a.id === id);
-        addMsg(`Avatar cambiado a ${chosen ? chosen.name : id}.`);
+        addMsg(`Avatar cambiado a ${chosen ? chosen.name : id}. Podés editarlo abajo.`);
       };
     });
+    avatarPicker.addEventListener('click', event => {
+      const choice = event.target.closest('[data-avatar-field]');
+      if (choice) {
+        const field = choice.dataset.avatarField;
+        avatarDraft = field === 'base'
+          ? { ...AVATAR_PRESETS[choice.dataset.avatarValue] }
+          : { ...avatarDraft, [field]: choice.dataset.avatarValue };
+        renderAvatarEditor();
+        return;
+      }
+      const color = event.target.closest('[data-avatar-color-field]');
+      if (color) {
+        avatarDraft = { ...avatarDraft, [color.dataset.avatarColorField]: color.dataset.avatarValue };
+        renderAvatarEditor();
+        return;
+      }
+      const toggleBtn = event.target.closest('[data-avatar-toggle]');
+      if (toggleBtn) {
+        const field = toggleBtn.dataset.avatarToggle;
+        avatarDraft = { ...avatarDraft, [field]: !avatarDraft[field] };
+        renderAvatarEditor();
+      }
+    });
+    overlay.querySelector('#v143-avatar-save').onclick = () => {
+      avatarDraft = saveAssistantAvatarConfig(avatarDraft);
+      refreshAssistantAvatars();
+      renderAvatarEditor();
+      addMsg('Avatar guardado. Ya se ve en Inicio, en el botón flotante y en el chat.');
+    };
+    overlay.querySelector('#v143-avatar-reset').onclick = () => {
+      avatarDraft = { ...AVATAR_PRESETS[avatarDraft.base] };
+      renderAvatarEditor();
+    };
     sendRef = send;
     overlay.querySelector('#v117-send').onclick = send;
     input.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
