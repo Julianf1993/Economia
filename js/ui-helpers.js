@@ -770,9 +770,16 @@ function bindCardGestureSuite(opts) {
         mode = 'idle';
         return;
       }
-      if (enableSwipe && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
         clearTimeout(holdTimer);
         holdTimer = null;
+        if (!enableSwipe) {
+          /* Sin swipe propio (Ahorros/Presupuesto): el gesto horizontal
+             es de otro (carrusel v163); no dejar la pulsación larga
+             armada para que salte en mitad del deslizar. */
+          mode = 'idle';
+          return;
+        }
         mode = 'swiping';
         surfaceEl.classList.add('is-swiping');
         surfaceEl.style.transition = 'none';
@@ -796,6 +803,14 @@ function bindCardGestureSuite(opts) {
     }
 
     if (mode === 'holding') {
+      if (Math.abs(dx) > 18 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+        /* Deslizar horizontal tras mantener: cancela la vista previa
+           y deja el gesto al carrusel v163. */
+        if (typeof onHoldPreviewEnd === 'function') onHoldPreviewEnd();
+        resetVisualState(false);
+        mode = 'idle';
+        return;
+      }
       if (enableReorder && Math.abs(dy) > 12) {
         mode = 'dragging';
         if (typeof onHoldPreviewEnd === 'function') onHoldPreviewEnd();
