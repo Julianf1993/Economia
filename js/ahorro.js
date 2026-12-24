@@ -766,7 +766,7 @@ function renderSavingsTab() {
         const isExpanded = Boolean(expandedMap[g.id]);
 
         return `
-          <article class="savings-goal-item flat-row ${isExpanded ? 'is-expanded' : 'is-collapsed'} ${st.isCompleted ? 'is-completed' : ''} ${isClosestGoal ? 'is-closest-goal' : ''}" data-sav-id="${esc(g.id)}">
+          <article class="savings-goal-item flat-row ${isExpanded ? 'is-expanded' : 'is-collapsed'} ${isTrophyGoal ? 'is-completed' : ''} ${isClosestGoal ? 'is-closest-goal' : ''}" data-sav-id="${esc(g.id)}">
             <button class="savings-goal-summary" type="button" data-sav-toggle="${esc(g.id)}" aria-expanded="${isExpanded ? 'true' : 'false'}">
               <div class="savings-goal-summary-left">
                 <div class="savings-card-icon" aria-hidden="true">${renderCategoryIconSvg(catMeta.label, 20)}</div>
@@ -777,7 +777,7 @@ function renderSavingsTab() {
               </div>
               <div class="savings-goal-summary-right">
                 <div class="savings-goal-amounts-compact">
-                  <span class="savings-goal-remaining-label">${st.isCompleted ? '🎉 Meta completada' : summaryAmountLabel}</span>
+                  <span class="savings-goal-remaining-label">${isTrophyGoal ? '🎉 Meta completada' : summaryAmountLabel}</span>
                   <div class="savings-goal-cur-compact tabular">${formatEuro(summaryAmountValue)}</div>
                 </div>
                 <span class="savings-collapse-btn" aria-hidden="true">
@@ -791,7 +791,7 @@ function renderSavingsTab() {
                 <div class="savings-goal-detail-top">
                   <div class="savings-card-badges">
                     <span class="subtle-meta-text">${esc(catMeta.label)}</span>
-                    ${st.isCompleted
+                    ${isTrophyGoal
                       ? `<span class="savings-achievement-badge" aria-label="Objetivo cumplido">✦ Objetivo cumplido</span>`
                       : `<span class="subtle-meta-text">· Prioridad ${prioLabels[g.priority] || 'Media'}</span>`}
                   </div>
