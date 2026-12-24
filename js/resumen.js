@@ -364,7 +364,7 @@ function buildHomeNetHistoryHtml(history) {
   const values=Array.isArray(history)?history:[]; if(!values.length)return '';
   const nums=values.map(item=>Math.max(0,Number(item.amount)||0)),max=Math.max(...nums,1);
   return `<section class="home-net-history flat-section" aria-label="Evolución del neto en las últimas nóminas">
-    <div class="home-net-history-head"><strong>Neto · últimas nóminas</strong><span class="tabular">${formatEuro(nums[nums.length-1])}</span></div>
+    <div class="home-net-history-head"><strong>Neto · últimas nóminas</strong></div>
     <div class="home-net-history-bars">${values.map((item,index)=>`<div class="home-net-history-item" title="${esc(item.label)} · ${esc(formatEuro(item.amount))}">
       <span class="home-net-history-value tabular">${esc(formatEuro(item.amount))}</span><span class="home-net-history-track"><i style="height:${Math.max(4,nums[index]/max*100).toFixed(1)}%"></i></span><span class="home-net-history-label">${esc(item.label)}</span></div>`).join('')}</div></section>`;
 }
@@ -405,8 +405,7 @@ function buildHomeProgressRingSvg(usedPct, free, hasIncome) {
       </svg>
       <div class="home-ring-center">
         <span class="home-ring-pct tabular">${esc(pctText)}</span>
-        <span class="home-ring-free tabular">${esc(formatSignedEuro(free))}</span>
-      </div>
+              </div>
     </div>
   `;
 }
@@ -461,7 +460,7 @@ function buildHomeDonutChartSvg(slices, total) {
         <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--bg-subtle)" stroke-width="${stroke}" />
         ${segments}${hitTargets.join('')}
         <text id="home-donut-center-kicker" x="${cx}" y="${cy - 17}" text-anchor="middle" class="home-donut-kicker">PRESUPUESTO</text>
-        <text id="home-donut-center-value" x="${cx}" y="${cy + 3}" text-anchor="middle" class="home-donut-total tabular">${esc(formatEuro(total))}</text>
+        <text id="home-donut-center-value" x="${cx}" y="${cy + 3}" text-anchor="middle" class="home-donut-total tabular">${slices.length} ${slices.length===1?'categoría':'categorías'}</text>
         <text id="home-donut-center-pct" x="${cx}" y="${cy + 20}" text-anchor="middle" class="home-donut-center-pct">Selecciona un tramo</text>
       </svg>
       <div class="home-chart-tip" id="home-donut-tip" role="status" aria-live="polite"></div>
@@ -622,7 +621,10 @@ function buildHomeCalendarPreviewHtml() {
     const isToday = iso === todayIso;
     return `<button type="button" class="home-calendar-day ${marked ? 'is-marked' : ''} ${isToday ? 'is-today' : ''}" data-home-jump="CALENDARIO" ${isToday ? 'aria-current="date"' : ''} style="--home-day-color:${esc(color || 'var(--primary)')}" title="${esc(title)}${dayTags.length ? ' · ' + esc(dayTags.map(tag => tag.name).join(', ')) : ''}"><span>${esc(weekday)}</span><strong class="tabular">${date.getDate()}</strong><i aria-hidden="true"></i></button>`;
   }).join('');
-  return `<div class="home-calendar-preview"><div class="home-calendar-preview-head"><strong>Esta semana</strong><span class="home-calendar-worked-pill" title="Días con etiqueta de trabajo en el mes actual">${workedDaysThisMonth} trabajados este mes</span><button type="button" class="home-next-worked-pill" data-home-jump="CALENDARIO" title="Abrir calendario en el próximo día marcado como trabajado">Próximo día marcado · ${esc(nextWorkedLabel)}</button><button type="button" data-home-jump="CALENDARIO">Ver calendario →</button></div><div class="home-calendar-preview-days">${previewDays}</div></div>`;
+  const todayDay = days[todayIso] || {};
+  const todayTags = Array.isArray(todayDay.tagIds) ? todayDay.tagIds.map(id => tagsById.get(id)).filter(Boolean) : [];
+  const todayMark = todayTags.map(tag => tag.name).join(' · ') || String(todayDay.note || '').trim();
+  return `<div class="home-calendar-preview"><div class="home-calendar-preview-head"><strong>Esta semana</strong>${todayMark ? `<span class="home-calendar-today-mark">Hoy · ${esc(todayMark)}</span>` : ''}<span class="home-calendar-worked-pill" title="Días con etiqueta de trabajo en el mes actual">${workedDaysThisMonth} trabajados este mes</span><button type="button" class="home-next-worked-pill" data-home-jump="CALENDARIO" title="Abrir calendario en el próximo día marcado como trabajado">Próximo día marcado · ${esc(nextWorkedLabel)}</button><button type="button" data-home-jump="CALENDARIO">Ver calendario →</button></div><div class="home-calendar-preview-days">${previewDays}</div></div>`;
 }
 
 // v114 · Conversor EUR -> ARS/USD (tipo editable, guardado local; API pública sin clave)
@@ -760,7 +762,6 @@ function buildNetWorthHtml(data) {
         <div class="networth-detail">
           <div class="networth-row"><span>Ahorro acumulado</span><strong class="tabular networth-amt">+${formatEuro(saved)}</strong></div>
           <div class="networth-row"><span>Deudas activas${activeDebts ? ` (${activeDebts})` : ''}</span><strong class="tabular networth-amt">−${formatEuro(debt)}</strong></div>
-          <div class="networth-row is-total"><span>Patrimonio neto</span><strong class="tabular networth-amt">${formatSignedEuro(netWorth)}</strong></div>
           ${daysText ? `<p class="networth-note">Días de sueldo cubiertos: tu ahorro equivale a ≈ ${daysText}${monthsText} de sueldo neto (neto mensual ÷ 30).</p>` : ''}
           <p class="networth-note">Solo suma el ahorro cargado en la app y resta las deudas activas; no incluye cuentas, bienes ni saldos que no estén cargados.</p>
         </div>
@@ -829,7 +830,7 @@ function renderResumenTab() {
     <div class="home-wrap">
       <div class="home-head">
         <div class="home-greeting-row">
-          ${(() => { const u = (typeof cloudState !== 'undefined' && cloudState.user) || {}; const name = String(u.displayName || u.name || '').trim().split(/\\s+/)[0]; const photo = u.photoURL || u.photoUrl || u.avatar || ''; const todayLabel = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); const month = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(new Date()); const status = data.free > 0.005 ? 'Tienes margen este mes' : (data.free < -0.005 ? 'El presupuesto supera tus ingresos' : 'Mes equilibrado'); const statusIcon = data.free < -0.005 ? '🔴' : (data.free <= freeTightThreshold ? '🟡' : '🟢'); const hour = new Date().getHours(); const greeting = hour >= 5 && hour < 12 ? 'Buenos días' : (hour >= 12 && hour < 20 ? 'Buenas tardes' : 'Buenas noches'); return `<span class="home-avatar">${photo ? `<img src="${esc(photo)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc((name || 'T').charAt(0).toUpperCase())}</span>`}</span><span class="home-greeting-copy"><strong>${greeting}${name ? `, ${esc(name)}` : ''}</strong><span>${esc(month.charAt(0).toUpperCase() + month.slice(1))}</span><small class="home-greeting-date">${esc(todayLabel)}</small><small class="home-greeting-status"><span class="home-greeting-status-icon" aria-hidden="true">${statusIcon}</span>${esc(status)}</small></span>`; })()}
+          ${(() => { const u = (typeof cloudState !== 'undefined' && cloudState.user) || {}; const name = String(u.displayName || u.name || '').trim().split(/\\s+/)[0]; const photo = u.photoURL || u.photoUrl || u.avatar || ''; const todayLabel = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); const month = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(new Date()); const status = data.free > 0.005 ? 'Tienes margen este mes' : (data.free < -0.005 ? 'El presupuesto supera tus ingresos' : 'Mes equilibrado'); const statusIcon = data.free < -0.005 ? '🔴' : (data.free <= freeTightThreshold ? '🟡' : '🟢'); const hour = new Date().getHours(); const greeting = hour >= 5 && hour < 12 ? 'Buenos días' : (hour >= 12 && hour < 20 ? 'Buenas tardes' : 'Buenas noches'); return `<span class="home-avatar">${photo ? `<img src="${esc(photo)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc((name || 'T').charAt(0).toUpperCase())}</span>`}</span><span class="home-greeting-copy"><strong>${greeting}${name ? `, ${esc(name)}` : ''}</strong><small class="home-greeting-date">${esc(todayLabel)}</small><small class="home-greeting-status"><span class="home-greeting-status-icon" aria-hidden="true">${statusIcon}</span>${esc(status)}</small></span>`; })()}
         </div>
         <div class="home-head-title-row">
           <h1 class="home-title">Resumen del mes</h1>
@@ -866,12 +867,7 @@ function renderResumenTab() {
         <div class="home-hero-main-row">
           <div class="home-hero-left">
             <div class="home-hero-value tabular ${freeToneClass}" data-countup="${data.free}" data-countup-signed="1">${formatSignedEuro(data.free)}</div>
-            ${hasIncome ? `
-                        <div class="home-free-margin" aria-label="Margen libre: ${formatPercent(clamp(100 - data.usedPct, 0, 100))}% del ingreso neto">
-                          <div class="home-free-margin-meta"><span>Margen libre</span><strong class="tabular">${formatPercent(clamp(100 - data.usedPct, 0, 100))}%</strong></div>
-                          <div class="home-free-margin-track"><span class="${data.free < -0.005 ? 'is-over' : ''}" style="width:${clamp(100 - data.usedPct, 0, 100)}%"></span></div>
-                        </div>
-                        ` : ''}
+            
             ${hasIncome ? `
                         <div class="home-budget-progress" aria-label="Presupuesto usado en ${esc(data.monthLabel)}: ${formatPercent(data.usedPct)}% del ingreso neto">
                           <div class="home-budget-progress-meta"><span>Presupuesto usado · ${esc(data.monthLabel)}</span><strong class="tabular">${formatPercent(data.usedPct)}%</strong></div>
@@ -884,16 +880,14 @@ function renderResumenTab() {
                 ${HOME_ICONS.chevron}
               </button>
               <div class="home-hero-extra hidden" id="home-hero-extra">
-                <div class="home-hero-meta">${esc(heroDetailText)}</div>
                 <div class="home-spark-row">${buildSparklineSvg(freeSeries, freeSparkColor, 'spkFree', 'Tendencia de importe libre')}</div>
               </div>
             ` : `<div class="home-hero-meta">${esc(heroDetailText)}</div>`}
           </div>
           ${buildHomeProgressRingSvg(data.usedPct, data.free, hasIncome)}
         </div>
-
+        ${data.nextPayday ? `<p class="home-hero-payday">Próximo cobro · ${esc(data.nextPayday.dateLabel)} · ${data.nextPayday.diffDays <= 0 ? 'hoy' : data.nextPayday.diffDays === 1 ? 'mañana' : `en ${data.nextPayday.diffDays} días`}</p>` : ''}
       </div>
-
       ${buildNetWorthHtml(data)}
 
       <!-- TWO FLAT KPI ROWS (LEFT TITLE / RIGHT VALUE) -->
@@ -901,7 +895,7 @@ function renderResumenTab() {
         <span class="home-debt-shortcut-icon">${HOME_ICONS.due}</span>
         <span class="home-debt-shortcut-main">
           <span class="home-debt-shortcut-title">Deudas</span>
-          <span class="home-debt-shortcut-sub">${data.nextDebtInstallment ? `Próxima cuota · ${esc(data.nextDebtInstallment.title)} · ${esc(data.nextDebtInstallment.subtitle)}` : 'Sin próxima cuota registrada'}</span>
+          <span class="home-debt-shortcut-sub">${data.debtSummary.activeCount ? `${data.debtSummary.activeCount} activa${data.debtSummary.activeCount===1?'':'s'}` : 'Sin deudas activas'}</span>
         </span>
         <span class="home-debt-shortcut-right">
           <strong class="tabular">${formatEuro(data.debtSummary.totalRemaining)}</strong>
@@ -916,26 +910,7 @@ function renderResumenTab() {
           ${HOME_ICONS.chevron}
         </span>
       </button>
-      <div class="home-kpi-grid">
-        <button type="button" class="home-kpi-card flat-section home-reveal" style="--stagger:1" data-home-jump="SUELDO">
-          <span class="home-kpi-left">
-            <span class="home-kpi-icon ${hasIncome ? 'is-income' : ''}">${HOME_ICONS.income}</span>
-            <span class="home-kpi-label">Cobro este mes</span>
-            ${data.nextPayday ? `<span class="home-payday-countdown">Próximo cobro · ${esc(data.nextPayday.dateLabel)} · ${data.nextPayday.diffDays <= 0 ? 'hoy' : data.nextPayday.diffDays === 1 ? 'mañana' : `en ${data.nextPayday.diffDays} días`}</span>` : ''}
-          </span>
-          <span class="home-kpi-val tabular ${hasIncome ? 'is-income' : ''}" data-countup="${data.netIncome}">${formatEuro(data.netIncome)}</span>
-        </button>
-
-        <button type="button" class="home-kpi-card flat-section home-reveal" style="--stagger:2" data-home-jump="PRESUPUESTO">
-          <span class="home-kpi-left">
-            <span class="home-kpi-icon">${HOME_ICONS.budget}</span>
-            <span class="home-kpi-label">Presupuestado</span>
-          </span>
-          <span class="home-kpi-val tabular" data-countup="${data.budgeted}">${formatEuro(data.budgeted)}</span>
-        </button>
-      </div>
-
-      ${data.latestPayslip ? `
+      ${data.latestPayslip && !data.netHistory.length ? `
         <button type="button" class="home-last-payslip-link flat-section" data-home-jump="NOMINAS" aria-label="Abrir Nóminas, última nómina ${esc(data.latestPayslip.label)} por ${formatEuro(data.latestPayslip.amount)}">
           <span class="home-last-payslip-icon">${HOME_ICONS.income}</span>
           <span class="home-last-payslip-copy"><strong>Última nómina</strong><small>${esc(data.latestPayslip.label)}</small></span>
@@ -943,17 +918,6 @@ function renderResumenTab() {
           ${HOME_ICONS.chevron}
         </button>
       ` : ""}
-      <div class="home-income-budget-compare" aria-label="Comparación de ingresos y presupuesto">
-        <div class="home-income-budget-item is-income">
-          <div class="home-income-budget-label"><span><i></i>Ingresos</span><strong class="tabular">${formatEuro(data.netIncome)}</strong></div>
-          <div class="home-income-budget-track"><span style="width:${incomeComparePct.toFixed(2)}%"></span></div>
-        </div>
-        <div class="home-income-budget-item is-budget">
-          <div class="home-income-budget-label"><span><i></i>Presupuesto</span><strong class="tabular">${formatEuro(data.budgeted)}</strong></div>
-          <div class="home-income-budget-track"><span style="width:${budgetComparePct.toFixed(2)}%"></span></div>
-        </div>
-      </div>
-
       ${buildHomeNetHistoryHtml(data.netHistory)}
       <!-- FLAT CHARTS SECTION -->
       <div class="home-charts-grid">
@@ -989,11 +953,10 @@ function renderResumenTab() {
           </div>
           ${hasBars ? `
             <div class="home-bars-visible-legend" aria-label="Leyenda del gráfico">
-              <div class="home-bars-visible-legend-item"><span class="home-bars-visible-dot is-income"></span><span>Ingresos netos</span><strong class="tabular">${formatEuro(barFocusSeries?.income || 0)}</strong></div>
-              <div class="home-bars-visible-legend-item"><span class="home-bars-visible-dot is-budget"></span><span>Presupuesto</span><strong class="tabular">${formatEuro(barFocusSeries?.budget || 0)}</strong></div>
+              <div class="home-bars-visible-legend-item"><span class="home-bars-visible-dot is-income"></span><span>Ingresos netos</span></div>
+              <div class="home-bars-visible-legend-item"><span class="home-bars-visible-dot is-budget"></span><span>Presupuesto</span></div>
             </div>
             ${buildHomeSixMonthBarsSvg(data.barSeries)}
-            ${buildHomeBudgetMiniBarsHtml(data.barSeries)}
           ` : `
             <div class="home-empty">
               <p class="home-empty-title">Aún no hay datos comparativos</p>
@@ -1050,7 +1013,7 @@ function renderResumenTab() {
                     </div>
                   ` : ''}
                   <div class="home-goal-ring-strip" aria-label="Progreso de cada objetivo">
-                    ${data.goals.slice(0, 8).map(({ goal, stats }) => `
+                    ${data.goals.filter(item => !data.nearestSavingsGoal || item.goal.id !== data.nearestSavingsGoal.goal.id).slice(0, 8).map(({ goal, stats }) => `
                       <button type="button" class="home-goal-ring-item" data-home-jump="AHORROS" title="${esc(goal.name || 'Objetivo')}: ${formatPercent(clamp(stats.pct, 0, 100))}%">
                         <span class="home-goal-mini-ring ${stats.pct >= 100 ? 'is-completed' : ''}" style="--progress-pct:${clamp(stats.pct, 0, 100)}%"><span>${formatPercent(clamp(stats.pct, 0, 100))}%</span></span>
                         <span class="home-goal-ring-name">${esc(goal.name || 'Objetivo')}</span>
@@ -1074,8 +1037,6 @@ function renderResumenTab() {
               <span class="subtle-meta-text tabular">${data.upcoming.length}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
-              ${data.nextDueCountdown ? `<span class="home-next-due-countdown" title="${esc(data.nextDueCountdown.kind)} · ${esc(data.nextDueCountdown.title)}">${data.nextDueCountdown.kind} · ${data.nextDueCountdown.diffDays <= 0 ? 'hoy' : data.nextDueCountdown.diffDays === 1 ? 'mañana' : `en ${data.nextDueCountdown.diffDays} días`}</span>` : ''}
-              <span class="header-inline-total subtle-meta-text tabular">${data.upcoming.length === 0 ? 'Sin pendientes' : `${data.upcoming.length} próx.`}</span>
               <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
             </div>
           </div>
@@ -1096,7 +1057,7 @@ function renderResumenTab() {
                       <button type="button" class="home-due-row" data-home-jump="${esc(item.source)}">
                         <div class="home-due-info">
                           <span class="home-due-title">${esc(item.title)}</span>
-                          <span class="home-due-sub ${item.diffDays <= 3 ? 'is-soon' : ''}">${esc(item.subtitle)}</span>
+                          <span class=\"home-due-sub ${item.diffDays <= 3 ? 'is-soon' : ''}\">${esc(String(item.subtitle).replace(/ · (En \d+ días|Hoy|Mañana)$/, ''))}</span>
                         </div>
                         <div class="home-due-right">
                           ${renderHomeDueDaysPill(item.diffDays, item.isDebt)}
