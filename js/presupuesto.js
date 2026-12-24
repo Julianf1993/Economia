@@ -92,7 +92,7 @@ function renderBudgetTab() {
         ${numMonths > 1 ? `
           <div class="budget-month-strip" role="tablist" aria-label="Seleccionar mes del presupuesto">
             ${financeState.months.map((month, idx) => `
-              <button type="button" class="budget-month-chip ${idx === focusIdx ? 'active' : ''}" data-budget-month-select="${idx}" role="tab" aria-selected="${idx === focusIdx ? 'true' : 'false'}"><span class="budget-month-chip-name">${esc(month || `Mes ${idx + 1}`)}</span><small class="budget-month-chip-meta tabular">Total ${formatEuro(bm.monthTotals[idx] ?? 0)} · ${sm.activeSyncedIncome > 0.005 ? `Libre ${formatSignedEuro(sm.activeSyncedIncome - Number(bm.monthTotals[idx] ?? 0))}` : 'Sin sueldo'}</small></button>
+              <button type="button" class="budget-month-chip ${idx === focusIdx ? 'active' : ''}" data-budget-month-select="${idx}" role="tab" aria-selected="${idx === focusIdx ? 'true' : 'false'}"><span class="budget-month-chip-name">${esc(month || `Mes ${idx + 1}`)}</span><small class="budget-month-chip-meta tabular" data-budget-month-meta="${idx}">Total ${formatEuro(bm.monthTotals[idx] ?? 0)} · ${sm.activeSyncedIncome > 0.005 ? `Libre ${formatSignedEuro(sm.activeSyncedIncome - Number(bm.monthTotals[idx] ?? 0))}` : 'Sin sueldo'}</small></button>
             `).join('')}
           </div>
         ` : ''}
@@ -364,6 +364,8 @@ function refreshBudgetLiveTotals() {
   bm.monthTotals.forEach((tot, idx) => {
     const td = document.getElementById(`budget-col-tot-${idx}`);
     if (td) td.textContent = formatEuro(tot);
+    const monthMeta = document.querySelector(`#tab-presupuesto [data-budget-month-meta="${idx}"]`);
+    if (monthMeta) monthMeta.textContent = `Total ${formatEuro(tot)} · ${sm.activeSyncedIncome > 0.005 ? `Libre ${formatSignedEuro(sm.activeSyncedIncome - Number(tot || 0))}` : 'Sin sueldo'}`;
   });
   const focusIdx = Math.min(Math.max(0, Number(uiPrefs.budgetFocusMonthIdx) || 0), Math.max(0, financeState.months.length - 1));
   const focusTotal = Number(bm.monthTotals[focusIdx] ?? 0);
