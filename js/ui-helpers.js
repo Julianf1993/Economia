@@ -156,6 +156,7 @@ function applyCustomizationStyles() {
   console.log('[FontScaleDiag] applyCustomizationStyles:', { raw: customization.fontScale, attr: fontScaleAttr, computedRootSize: typeof getComputedStyle !== 'undefined' ? getComputedStyle(document.documentElement).fontSize : 'unknown' });
   document.documentElement.setAttribute('data-font-family', fontKey.toLowerCase());
   document.documentElement.setAttribute('data-seasonal-theme', seasonalKey.toLowerCase());
+  document.documentElement.setAttribute('data-full-theme', (customization.fullTheme || 'NONE').toLowerCase());
   if (fontMeta && fontMeta.stack) {
     root.setProperty('--app-font-family', fontMeta.stack);
   }

@@ -15236,3 +15236,61 @@ html.is-oled #tab-calendario .cal-weather-detail { background: #070707; border-c
   #tab-calendario .cal-weather { padding-inline: .2rem; font-size: .54rem; }
   #tab-calendario .cal-weather-min { display: none; }
 }
+
+/* v160 · Modo papel: tema completo optativo (Personalización → Temas completos).
+   Textura de fibras muy suave y tinta sobre papel; contraste alto en claro y oscuro.
+   No levanta el Negro OLED: ahí la textura va sobre negro. */
+html[data-full-theme="paper"] .bg-layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .55;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(107,86,54,.035) 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(90deg, rgba(107,86,54,.028) 0 1px, transparent 1px 7px),
+    radial-gradient(rgba(107,86,54,.07) .6px, transparent .7px);
+  background-size: auto, auto, 9px 9px;
+}
+html[data-full-theme="paper"].is-dark .bg-layer::after {
+  opacity: .4;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(247,236,216,.04) 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(90deg, rgba(247,236,216,.03) 0 1px, transparent 1px 7px),
+    radial-gradient(rgba(247,236,216,.06) .6px, transparent .7px);
+}
+html[data-full-theme="paper"] main.container .card,
+html[data-full-theme="paper"] main.container .home-card {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(107,86,54,.025) 0 1px, transparent 1px 6px),
+    linear-gradient(180deg, color-mix(in srgb, var(--bg-card) 96%, #ffffff), var(--bg-card));
+  border-color: color-mix(in srgb, var(--text-main) 22%, var(--border));
+  box-shadow: 0 1px 0 rgba(107,86,54,.10), 0 10px 24px rgba(80,60,35,.10);
+}
+html[data-full-theme="paper"].is-dark main.container .card,
+html[data-full-theme="paper"].is-dark main.container .home-card {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(247,236,216,.03) 0 1px, transparent 1px 6px),
+    linear-gradient(180deg, color-mix(in srgb, var(--bg-card) 94%, #ffffff), var(--bg-card));
+  box-shadow: 0 1px 0 rgba(0,0,0,.35), 0 10px 24px rgba(0,0,0,.28);
+}
+html[data-full-theme="paper"].is-oled main.container .card,
+html[data-full-theme="paper"].is-oled main.container .home-card {
+  background-image: repeating-linear-gradient(0deg, rgba(247,236,216,.025) 0 1px, transparent 1px 6px);
+  background-color: #050505;
+}
+/* Tinta: títulos con subrayado de trazo y texto sin brillos de cristal. */
+html[data-full-theme="paper"] h1,
+html[data-full-theme="paper"] h2,
+html[data-full-theme="paper"] .card-title {
+  letter-spacing: .01em;
+  text-shadow: 0 0 .4px color-mix(in srgb, var(--text-main) 45%, transparent);
+}
+html[data-full-theme="paper"] .card-header {
+  border-bottom: 1px solid color-mix(in srgb, var(--text-main) 16%, transparent);
+}
+html[data-full-theme="paper"] input,
+html[data-full-theme="paper"] select,
+html[data-full-theme="paper"] textarea {
+  background-color: color-mix(in srgb, var(--bg-card) 88%, var(--bg-page));
+}

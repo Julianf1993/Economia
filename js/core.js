@@ -134,7 +134,10 @@ const FULL_THEMES = {
     dark:{pageBg:'#211D18',cardBg:'#302920',textMain:'#F4EBDD',textMuted:'#C4B6A3',secondary:'#9BC5A4',chart:['#D6A66E','#B77945','#9BC5A4','#A69A88']} },
   FOREST: { key:'FOREST', label:'Bosque', desc:'Verde profundo y salvia', previewPrimary:'#25845A', previewSecondary:'#A3B18A',
     light:{pageBg:'#EDF4EF',cardBg:'#FFFFFF',textMain:'#193329',textMuted:'#536C60',secondary:'#27835A',chart:['#25845A','#A3B18A','#4D806D','#9CB6A8']},
-    dark:{pageBg:'#0D2119',cardBg:'#173328',textMain:'#E8F3EC',textMuted:'#A7C0B1',secondary:'#73C99B',chart:['#73C99B','#A3B18A','#4D9A78','#477260']} }
+    dark:{pageBg:'#0D2119',cardBg:'#173328',textMain:'#E8F3EC',textMuted:'#A7C0B1',secondary:'#73C99B',chart:['#73C99B','#A3B18A','#4D9A78','#477260']} },
+  PAPER: { key:'PAPER', label:'Papel', desc:'Textura suave y tinta', previewPrimary:'#315C8C', previewSecondary:'#6B5636',
+    light:{pageBg:'#F3EAD8',cardBg:'#FFF9EC',textMain:'#2B2118',textMuted:'#5F5142',secondary:'#315C8C',chart:['#315C8C','#8A6D3B','#5F7A61','#9A5B4F']},
+    dark:{pageBg:'#211B15',cardBg:'#2E261D',textMain:'#F7ECD8',textMuted:'#D8C6AA',secondary:'#9CC3E5',chart:['#9CC3E5','#D6B36A','#A9C7A2','#E0A08F']} }
 };
 
 const SEASONAL_THEMES = {
