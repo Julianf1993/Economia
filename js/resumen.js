@@ -740,6 +740,13 @@ function renderResumenTab() {
         <span class="home-debt-shortcut-right">
           <strong class="tabular">${formatEuro(data.debtSummary.totalRemaining)}</strong>
           <small>restante</small>
+          <span class="home-debt-paid-mini" aria-label="${formatEuro(data.debtSummary.totalPaid)} pagadas de ${formatEuro(data.debtSummary.totalOriginal)}">
+            <svg viewBox="0 0 24 24" role="img" aria-label="${formatPercent(data.debtSummary.globalPct || 0)}% pagado">
+              <circle class="home-debt-paid-track" cx="12" cy="12" r="9"></circle>
+              <circle class="home-debt-paid-fill" cx="12" cy="12" r="9" style="stroke-dasharray:56.55;stroke-dashoffset:${(56.55 * (1 - clamp(Number(data.debtSummary.globalPct) || 0, 0, 100) / 100)).toFixed(2)}"></circle>
+            </svg>
+            <small>${formatEuro(data.debtSummary.totalPaid)} pagadas · ${formatPercent(data.debtSummary.globalPct || 0)}%</small>
+          </span>
           ${HOME_ICONS.chevron}
         </span>
       </button>
