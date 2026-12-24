@@ -14089,3 +14089,15 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .payslip-monthly-chart-item { min-width:0; }
 .payslip-monthly-chart-item small { display:block; width:100%; text-align:center; white-space:nowrap; letter-spacing:-.025em; }
 @media(max-width:380px) { .cal-week-row { grid-template-columns:minmax(0,1fr) 58px; } .cal-week-hours-pill strong { font-size:.6rem; } .home-payday-countdown { font-size:.62rem; } }
+
+
+/* v103 · destacados visuales localizados */
+.budget-sub-badge { gap:.28rem; font-size:.62rem; white-space:nowrap; }
+.debt-card.is-collapsed .debt-card-next-installment { margin:.12rem 0 .18rem; }
+.debt-card.is-collapsed .debt-next-installment-countdown { padding:.28rem .48rem; border:1px solid color-mix(in srgb,var(--secondary) 30%,var(--border)); border-radius:9px; background:color-mix(in srgb,var(--secondary) 7%,var(--bg-card)); }
+.debt-card.is-collapsed .debt-countdown-label { font-size:.66rem; }
+.payslip-monthly-chart-item.is-best-month .payslip-monthly-chart-track { background:color-mix(in srgb,var(--secondary) 13%,var(--bg-subtle)); outline:1px solid color-mix(in srgb,var(--secondary) 42%,transparent); outline-offset:1px; }
+.payslip-monthly-chart-item.is-best-month .payslip-monthly-chart-track i { background:var(--secondary); }
+.payslip-monthly-best-badge { display:block; min-height:1em; color:var(--secondary-vibrant); font-size:.43rem; line-height:1; font-weight:950; white-space:nowrap; }
+.payslip-monthly-chart-item:not(.is-best-month) .payslip-monthly-best-badge { visibility:hidden; }
+@media(max-width:420px) { .payslip-monthly-best-badge { font-size:.36rem; letter-spacing:-.04em; } }
