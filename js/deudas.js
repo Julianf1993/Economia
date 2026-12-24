@@ -72,6 +72,11 @@ function normalizeDebt(raw) {
     payDay,
     lastAppliedMonth: lastApplied,
     notes: String(raw?.notes || '').slice(0, 500),
+    interestRate: (() => {
+      const rawRate = raw?.interestRate ?? raw?.interestPercent ?? raw?.apr ?? raw?.tasaInteres ?? raw?.tin ?? raw?.interest;
+      const parsed = Number(rawRate);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    })(),
     subDebts,
     createdAtMillis: Number(raw?.createdAtMillis) || Date.now(),
     updatedAtMillis: Number(raw?.updatedAtMillis) || Date.now()
@@ -1565,6 +1570,11 @@ function renderDebtsTab() {
     return 0;
   });
 
+  const interestCandidates = sortedDebts
+    .filter(debt => !computeDebtStats(debt).isPaid && Number(debt.interestRate) > 0)
+    .sort((a, b) => Number(b.interestRate) - Number(a.interestRate));
+  const topInterestDebtId = interestCandidates[0]?.id || null;
+
   const cardsHtml = sortedDebts.length === 0 ? `
     <div class="debt-empty-state empty-state-box">
       ${typeof buildEmptyStateIllustrationSvg === 'function' ? buildEmptyStateIllustrationSvg('deudas') : ''}
@@ -1674,6 +1684,7 @@ function renderDebtsTab() {
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
             </button>
             <span class="debt-name-text">${esc(d.name)}</span>
+            ${d.id === topInterestDebtId ? `<span class="debt-highest-interest-badge" title="Mayor tipo de interés registrado">${formatPercent(d.interestRate)}% interés</span>` : ""}
             ${st.isPaid ? '<span class="debt-badge debt-badge-paid debt-card-paid-badge">Saldada</span>' : ''}
           </div>
           <div class="debt-head-summary-right">
