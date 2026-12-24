@@ -50,13 +50,6 @@
         wrap.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){select(ev);}});
       });
       document.querySelectorAll('.card, .debt-card, .payslip-card, .home-card').forEach(el=>el.classList.add('visual-lift'));
-      document.querySelectorAll('#tab-ahorros [class*="progress"], #tab-ahorros [role="progressbar"]').forEach(track=>{
-        if(track.dataset.visualMarkers) return;
-        track.dataset.visualMarkers='1';
-        const marks=document.createElement('div'); marks.className='visual-progress-markers';
-        marks.innerHTML='<span>25%</span><span>50%</span><span>75%</span>';
-        track.insertAdjacentElement('afterend',marks);
-      });
     });
   }
   const start=()=> {
