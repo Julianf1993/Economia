@@ -596,7 +596,6 @@ function buildHomeCalendarPreviewHtml() {
   }
   const weekStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
-  const todayIso = formatIsoDateLocal(today.getFullYear(), today.getMonth(), today.getDate());
   const previewDays = Array.from({ length: 7 }, (_, offset) => {
     const date = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + offset);
     const iso = formatIsoDateLocal(date.getFullYear(), date.getMonth(), date.getDate());
