@@ -1018,7 +1018,7 @@ function renderCalendarTab() {
     weekRowsHtml.push(`
       <div class="cal-week-row">
         <div class="cal-week-days">${cellsHtml.slice(offset, offset + 7).join('')}</div>
-        <span class="cal-week-hours-pill" title="Horas registradas de esta semana">${formatHoursSpanish(weekHours)}</span>
+        <span class="cal-week-hours-pill" title="Total de horas registradas esta semana"><small>Horas</small><strong>${formatHoursSpanish(weekHours)}</strong></span>
       </div>
     `);
   }
