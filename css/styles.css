@@ -14282,3 +14282,11 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
   background:color-mix(in srgb,var(--secondary) 16%,transparent);
   color:var(--secondary);
 }
+
+/* v107 · importe de subítems en una sola línea */
+#tab-presupuesto .budget-sub-badge {
+  flex:0 0 auto;
+  max-width:none;
+  white-space:nowrap;
+  overflow-wrap:normal;
+}
