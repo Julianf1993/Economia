@@ -8140,31 +8140,6 @@ body.has-wallpaper .cal-marked-row {
   line-height: 1.35;
 }
 
-.home-draft-pill {
-  appearance: none;
-  min-height: 44px;
-  padding: 0.5rem 0.9rem;
-  border-radius: 999px;
-  border: 1px solid var(--primary-border);
-  background: var(--primary-tint);
-  color: var(--primary);
-  font-size: 0.82rem;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.12s ease, filter 0.15s ease;
-}
-
-.home-draft-pill:hover {
-  filter: brightness(0.97);
-}
-
-.home-draft-pill:active {
-  transform: scale(0.98);
-}
-
 /* Hero free balance card */
 .home-hero-card {
   appearance: none;
@@ -14318,6 +14293,10 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 
 /* v114 · conversor EUR/ARS/USD */
 .fx-card { padding:0.85rem 1rem; margin:0.7rem 0; }
+.fx-summary { display:flex; align-items:center; justify-content:space-between; gap:0.5rem; cursor:pointer; list-style:none; min-height:44px; }
+.fx-summary::-webkit-details-marker { display:none; }
+.fx-chevron { color:var(--text-muted); transition:transform 0.18s ease; }
+.fx-card[open] .fx-chevron { transform:rotate(180deg); }
 .fx-head { display:flex; align-items:center; justify-content:space-between; gap:0.5rem; }
 .fx-amount-label { display:block; margin-top:0.55rem; font-size:0.74rem; color:var(--text-muted); }
 .fx-amount-wrap { display:flex; align-items:center; gap:0.4rem; margin-top:0.25rem; }
@@ -14332,23 +14311,6 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .fx-manual-grid label { font-size:0.72rem; }
 .fx-manual-grid input { width:100%; box-sizing:border-box; margin-top:0.2rem; padding:0.4rem 0.5rem; border:1px solid var(--border); border-radius:10px; background:var(--bg-card); color:var(--text-main); }
 
-/* v115 · patrimonio neto + días de sueldo (Resumen) */
-.networth-card { order:1; padding:0.7rem 0.9rem; gap:0; }
-.networth-summary { display:flex; align-items:center; gap:0.6rem; cursor:pointer; list-style:none; min-height:44px; }
-.networth-summary::-webkit-details-marker { display:none; }
-.networth-summary-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:0.1rem; }
-.networth-title { font-weight:800; font-size:0.92rem; color:var(--text-main); }
-.networth-days { color:var(--text-muted); font-size:0.74rem; }
-.networth-value { font-size:1.08rem; white-space:nowrap; }
-.networth-value.is-positive { color:var(--secondary); }
-.networth-value.is-negative { color:var(--rose); }
-.networth-chevron { color:var(--text-muted); transition:transform 0.18s ease; }
-.networth-card[open] .networth-chevron { transform:rotate(180deg); }
-.networth-detail { border-top:1px solid var(--border); margin-top:0.55rem; padding-top:0.55rem; display:flex; flex-direction:column; gap:0.35rem; }
-.networth-row { display:flex; justify-content:space-between; gap:0.6rem; font-size:0.85rem; color:var(--text-muted); }
-.networth-row.is-total { color:var(--text-main); font-weight:800; border-top:1px dashed var(--border); padding-top:0.35rem; }
-.networth-note { margin:0.3rem 0 0; color:var(--text-muted); font-size:0.72rem; line-height:1.45; }
-body.privacy-mode .networth-value, body.privacy-mode .networth-amt { filter:blur(6.5px); user-select:none; }
 
 /* v130 · cabecera de Presupuesto móvil sin buscador local: título en
    una línea, Conjunto discreto, ⋮ alineado y acciones sin cortes.

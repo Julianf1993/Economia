@@ -655,8 +655,9 @@ function buildCurrencyConverterHtml() {
     ? `1 € = ${fx.arsRate.toLocaleString('es-ES', { maximumFractionDigits: 2 })} ARS · ${fx.usdRate.toLocaleString('es-ES', { maximumFractionDigits: 4 })} USD${dateLabel ? ` · ${dateLabel}` : ''}${fx.manual ? ' · manual' : ''}`
     : 'Sin tipo cargado: actualizalo o escribilo a mano.';
   return `
-      <section class="home-card flat-section home-reveal fx-card" style="--stagger:2" aria-label="Conversor de euros a pesos y dólares">
-        <div class="fx-head"><h2 class="home-card-title">💱 Euros a pesos y dólares</h2>
+      <details class="home-card flat-section home-reveal fx-card" style="--stagger:2" aria-label="Conversor de euros a pesos y dólares">
+        <summary class="fx-summary"><span class="home-card-title">💱 Euros a pesos y dólares</span><span class="fx-chevron" aria-hidden="true">⌄</span></summary>
+        <div class="fx-head"><span></span>
         <button type="button" class="btn btn-ghost fx-refresh" id="btn-fx-refresh" style="min-height:34px;padding:0.25rem 0.6rem;font-size:0.76rem">Actualizar tipo</button></div>
         <label class="fx-amount-label">Importe en euros
           <span class="fx-amount-wrap"><input type="number" inputmode="decimal" min="0" step="any" id="fx-amount" value="${fx.amount}" aria-label="Importe en euros"><span>€</span></span>
@@ -672,7 +673,7 @@ function buildCurrencyConverterHtml() {
             <label>1 € = USD<input type="number" inputmode="decimal" min="0" step="any" id="fx-rate-usd" value="${fx.usdRate || ''}" placeholder="Ej.: 1,08"></label>
           </div>
         </details>
-      </section>`;
+      </details>`;
 }
 function refreshFxResults() {
   const fx = loadFxState();
@@ -731,41 +732,6 @@ function bindCurrencyConverter() {
   const btn = document.getElementById('btn-fx-refresh');
   if (btn) btn.onclick = () => fetchFxRates(true);
   fetchFxRates(false);
-}
-
-// v115 · Patrimonio neto (ahorro acumulado − deudas activas) + días de sueldo
-// cubiertos por el ahorro. Solo lectura sobre totales ya calculados: no cambia
-// ningún cálculo existente y el desglose vive a un toque (<details> nativo).
-function buildNetWorthHtml(data) {
-  const saved = round2(Math.max(0, Number(data?.savingsOverview?.totalSaved) || 0));
-  const debt = round2(Math.max(0, Number(data?.debtSummary?.totalRemaining) || 0));
-  if (saved <= 0.005 && debt <= 0.005) return '';
-  const netWorth = round2(saved - debt);
-  const activeDebts = Math.max(0, Math.round(Number(data?.debtSummary?.activeCount) || 0));
-  const netIncome = round2(Math.max(0, Number(data?.netIncome) || 0));
-  const coveredDays = (saved > 0.005 && netIncome > 0.005) ? (saved / (netIncome / 30)) : null;
-  const daysText = coveredDays === null ? ''
-    : coveredDays < 1 ? 'menos de 1 día'
-    : `${coveredDays >= 10 ? Math.round(coveredDays) : coveredDays.toFixed(1).replace('.', ',')} días`;
-  const monthsText = (coveredDays !== null && coveredDays >= 30)
-    ? ` (≈ ${(coveredDays / 30).toFixed(1).replace('.', ',')} meses)` : '';
-  return `
-      <details class="home-card flat-section home-reveal networth-card" style="--stagger:1" aria-label="Patrimonio neto">
-        <summary class="networth-summary">
-          <span class="networth-summary-main">
-            <span class="networth-title">Patrimonio neto</span>
-            ${daysText ? `<small class="networth-days">Tu ahorro cubre ≈ ${daysText} de sueldo neto</small>` : ''}
-          </span>
-          <strong class="networth-value tabular ${netWorth < -0.005 ? 'is-negative' : 'is-positive'}">${formatSignedEuro(netWorth)}</strong>
-          <span class="networth-chevron" aria-hidden="true">⌄</span>
-        </summary>
-        <div class="networth-detail">
-          <div class="networth-row"><span>Ahorro acumulado</span><strong class="tabular networth-amt">+${formatEuro(saved)}</strong></div>
-          <div class="networth-row"><span>Deudas activas${activeDebts ? ` (${activeDebts})` : ''}</span><strong class="tabular networth-amt">−${formatEuro(debt)}</strong></div>
-          ${daysText ? `<p class="networth-note">Días de sueldo cubiertos: tu ahorro equivale a ≈ ${daysText}${monthsText} de sueldo neto (neto mensual ÷ 30).</p>` : ''}
-          <p class="networth-note">Solo suma el ahorro cargado en la app y resta las deudas activas; no incluye cuentas, bienes ni saldos que no estén cargados.</p>
-        </div>
-      </details>`;
 }
 
 function renderResumenTab() {
@@ -839,11 +805,6 @@ function renderResumenTab() {
           ${(typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance')) ? '<span class="subtle-meta-text">Solo ver</span>' : ''}
         </div>
         <div class="home-head-actions">
-          ${data.draftCount > 0 ? `
-            <button type="button" class="home-draft-pill" data-home-jump="SUELDO">
-              ${data.draftCount === 1 ? '1 borrador' : `${data.draftCount} borradores`}
-            </button>
-          ` : ''}
           <button type="button" class="btn btn-ghost" id="btn-home-customize">Personalizar</button>
           <button type="button" class="btn btn-tonal home-share-btn" id="btn-share-summary">
             <svg class="ico" style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
@@ -888,7 +849,6 @@ function renderResumenTab() {
         </div>
         ${data.nextPayday ? `<p class="home-hero-payday">Próximo cobro · ${esc(data.nextPayday.dateLabel)} · ${data.nextPayday.diffDays <= 0 ? 'hoy' : data.nextPayday.diffDays === 1 ? 'mañana' : `en ${data.nextPayday.diffDays} días`}</p>` : ''}
       </div>
-      ${buildNetWorthHtml(data)}
 
       <!-- TWO FLAT KPI ROWS (LEFT TITLE / RIGHT VALUE) -->
       <button type="button" class="home-debt-shortcut flat-section home-reveal" style="--stagger:2" data-home-jump="DEUDAS">
