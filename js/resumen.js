@@ -690,6 +690,7 @@ function renderResumenTab() {
           <span class="home-hero-kicker">Libre después del presupuesto</span>
           <div class="home-hero-top-actions">
             ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Importe libre', heroDetailText) : ''}
+            <button type="button" class="home-hero-link-btn home-salary-shortcut" data-home-jump="SUELDO">Sueldo · ${formatEuro(data.netIncome)} ${HOME_ICONS.chevron}</button>
             <button type="button" class="home-hero-link-btn" data-home-jump="PRESUPUESTO">Presupuesto · ${formatEuro(data.budgeted)} ${HOME_ICONS.chevron}</button>
           </div>
         </div>
