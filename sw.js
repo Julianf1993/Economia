@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-24-mejoras-v123';
+const SW_ASSET_VERSION = '2026-12-24-pulido-v127';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
@@ -27,6 +27,10 @@ const APP_SHELL = [
   './js/mejoras-v116.js',
   './js/asistente-v117.js',
   './js/mejoras-v123.js',
+  './js/mejoras-v124.js',
+  './js/mejoras-v125.js',
+  './js/mejoras-v126.js',
+  './js/mejoras-v127.js',
   './js/visual-enhancements.js',
   './manifest.webmanifest',
   './icon-192.png',

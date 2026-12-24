@@ -1,4 +1,4 @@
-/* Asistente interno v122: órdenes en español sobre los datos reales de la app, parser local mejorado e IA opcional con clave propia.
+/* Asistente interno v126 (fechas relativas y rangos en Calendario; base v124: memoria de conversación, conversión y corrección de tipeo): órdenes en español sobre los datos reales de la app, parser local mejorado e IA opcional con clave propia.
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
    No inventa importes: si falta un dato, lo pide con ejemplos. */
 (() => {
@@ -95,28 +95,279 @@
   function ambiguousExisting(name, sections, makeCmd) {
     return ambiguousCmd(name, sections.map(k => ({ section: k, cmd: makeCmd(k) })));
   }
+  const WEEKDAYS = { domingo: 0, lunes: 1, martes: 2, miercoles: 3, jueves: 4, viernes: 5, sabado: 6 };
+  const MAX_RANGE_DAYS = 62;
+  const isoOf = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const addDays = (date, n) => { const d = new Date(date.getFullYear(), date.getMonth(), date.getDate()); d.setDate(d.getDate() + n); return d; };
+
+  /* Fecha suelta relativa a `now`: hoy/mañana/pasado mañana, «en 3 días»,
+     «en 2 semanas», «el próximo lunes» (estrictamente futuro: si hoy es
+     lunes, es el de la semana que viene), «el lunes»/«este viernes»
+     (próxima aparición, hoy incluido), «el 30», «30/12», «el 30 de
+     diciembre», con año opcional («30 de diciembre de 2027»). Sin año,
+     una fecha ya pasada rueda al mes/año siguiente, como hasta ahora. */
   function parseWhen(when, now) {
     const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const text = String(when || '').trim();
     let date = null;
-    if (when === 'hoy') date = base;
-    else if (when === 'manana') { date = new Date(base); date.setDate(date.getDate() + 1); }
-    else if (when === 'pasado manana') { date = new Date(base); date.setDate(date.getDate() + 2); }
+    if (text === 'hoy') date = base;
+    else if (text === 'manana') date = addDays(base, 1);
+    else if (text === 'pasado manana') date = addDays(base, 2);
     else {
-      const dm = when.match(/^(?:el\s+)?(\d{1,2})(?:\s*(?:\/|de)\s*(\d{1,2}|[a-z]+))?$/);
-      if (!dm) return null;
-      const day = Number(dm[1]); let month = base.getMonth(); let year = base.getFullYear();
-      if (dm[2]) {
-        month = /^\d+$/.test(dm[2]) ? Number(dm[2]) - 1 : MONTHS[dm[2]];
-        if (month === undefined || month < 0 || month > 11) return null;
-        if (month < base.getMonth()) year += 1;
-      } else if (day < base.getDate()) { month += 1; if (month > 11) { month = 0; year += 1; } }
-      date = new Date(year, month, day);
-      if (date.getDate() !== day) return { invalid: `El ${day} no existe en ese mes.` };
+      let m = text.match(/^(?:en|dentro de)\s+(\d{1,3})\s+(dias?|semanas?)$/);
+      if (m) {
+        const n = Number(m[1]) * (m[2].startsWith('semana') ? 7 : 1);
+        if (n > 366) return { invalid: 'Eso es dentro de más de un año: decime una fecha más cercana.' };
+        date = addDays(base, n);
+      } else if ((m = text.match(/^(?:el\s+)?(proximo|proxima|siguiente|este|esta)?\s*(lunes|martes|miercoles|jueves|viernes|sabado|domingo)$/))) {
+        const strict = m[1] === 'proximo' || m[1] === 'proxima' || m[1] === 'siguiente';
+        let diff = (WEEKDAYS[m[2]] - base.getDay() + 7) % 7;
+        if (strict && diff === 0) diff = 7;
+        date = addDays(base, diff);
+      } else {
+        const dm = text.match(/^(?:el\s+)?(\d{1,2})(?:\s*(?:\/|de)\s*(\d{1,2}|[a-z]+))?(?:\s*(?:\/|de)\s*(\d{4}))?$/);
+        if (!dm) return null;
+        const day = Number(dm[1]); let month = base.getMonth(); let year = base.getFullYear();
+        if (dm[2]) {
+          month = /^\d+$/.test(dm[2]) ? Number(dm[2]) - 1 : MONTHS[dm[2]];
+          if (month === undefined || month < 0 || month > 11) return null;
+          if (dm[3]) year = Number(dm[3]);
+          else if (month < base.getMonth() || (month === base.getMonth() && day < base.getDate())) year += 1;
+        } else if (day < base.getDate()) { month += 1; if (month > 11) { month = 0; year += 1; } }
+        date = new Date(year, month, day);
+        if (date.getDate() !== day || date.getMonth() !== month)
+          return { invalid: `El ${day} no existe en ese mes.` };
+      }
     }
-    return { iso: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` };
+    return { iso: isoOf(date), date };
   }
 
-  function parseAssistantCommand(raw, now = new Date(), ctx = {}) {
+  /* Rango inclusivo: «del 30 al 2» (cruza mes y año), «desde mañana hasta
+     el viernes», «de mañana al viernes», «del próximo lunes al viernes»,
+     «30 al 2». El fin se resuelve desde el inicio (un «2» tras el 30 es
+     el 2 del mes siguiente; un día de semana es su próxima aparición),
+     salvo mes explícito, que cruza de año si queda antes del inicio.
+     Tope sano: 62 días, con mensaje claro si se pasa. */
+  function parseWhenRange(when, now) {
+    const text = String(when || '').trim();
+    const m = text.match(/^(?:del|desde|de)\s+(.+?)\s+(?:al|hasta(?:\s+el)?|a)\s+(.+)$/)
+      || text.match(/^(.+?)\s+(?:al|hasta(?:\s+el)?)\s+(.+)$/);
+    if (!m) return null;
+    const start = parseWhen(m[1].trim(), now);
+    if (!start) return null;
+    if (start.invalid) return start;
+    let end = parseWhen(m[2].trim(), start.date);
+    if (!end) return null;
+    if (end.invalid) return end;
+    if (end.iso < start.iso) {
+      /* Solo puede pasar con mes explícito («30 de diciembre al 2 de
+         enero» dicho en enero): el fin es del año siguiente. */
+      const shifted = new Date(end.date.getFullYear() + 1, end.date.getMonth(), end.date.getDate());
+      if (shifted.getDate() !== end.date.getDate()) return { invalid: 'Ese rango no cierra: revisá las fechas.' };
+      end = { iso: isoOf(shifted), date: shifted };
+    }
+    const count = Math.round((end.date - start.date) / 86400000) + 1;
+    if (count > MAX_RANGE_DAYS)
+      return { invalid: `Ese rango tiene ${count} días y el máximo por orden es ${MAX_RANGE_DAYS}. Partilo en dos o marcá un tramo más corto.` };
+    const isos = [];
+    for (let i = 0; i < count; i++) isos.push(isoOf(addDays(start.date, i)));
+    return { isos, startIso: start.iso, endIso: end.iso };
+  }
+
+  /* ---------- v124: memoria corta, conversión y tipeo (puro) ---------- */
+  const SECTION_ALIASES = { presupuesto:'presupuesto', budget:'presupuesto', categoria:'presupuesto',
+    ahorro:'ahorro', meta:'ahorro', goal:'ahorro', savings:'ahorro',
+    deudas:'deudas', deuda:'deudas', debt:'deudas' };
+  const normalizeSection = sec => SECTION_ALIASES[norm(sec)] || null;
+
+  /* Distancia de edición con transposición (Damerau / OSA): «Comdia»→«Comida» = 1. */
+  function editDistance(a, b) {
+    const x = norm(a), y = norm(b);
+    const m = x.length, n = y.length;
+    if (!m) return n; if (!n) return m;
+    const d = Array.from({ length: m + 1 }, (_, i) => [i, ...new Array(n).fill(0)]);
+    for (let j = 0; j <= n; j++) d[0][j] = j;
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+      const cost = x[i - 1] === y[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && x[i - 1] === y[j - 2] && x[i - 2] === y[j - 1])
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[m][n];
+  }
+  /* Acotada según largo: nombres cortos admiten menos error. */
+  const typoThreshold = len => len <= 3 ? 0 : len <= 5 ? 1 : len <= 9 ? 2 : 3;
+  const CTX_SECTION_KEYS = [['categories','presupuesto'], ['goals','ahorro'], ['debts','deudas']];
+  function typoCandidates(name, ctx, allowedSections) {
+    const q = norm(name); if (!q) return [];
+    const out = [];
+    CTX_SECTION_KEYS.forEach(([key, section]) => {
+      if (allowedSections && !allowedSections.includes(section)) return;
+      ctxItems(ctx, key).forEach(item => out.push({ name: item.name, section, distance: editDistance(q, item.name) }));
+    });
+    return out.sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name));
+  }
+  /* Corrección solo con candidata clara y única: exacta o prefijo único
+     mandan; si no, la más cercana dentro del umbral y estrictamente más
+     cerca que la segunda. Empate = ambiguo, no se actúa. */
+  function correctTypoName(name, ctx, allowedSections) {
+    const q = norm(name);
+    if (!q || !ctx) return { status: 'none', name, candidates: [] };
+    const all = [];
+    CTX_SECTION_KEYS.forEach(([key, section]) => {
+      if (allowedSections && !allowedSections.includes(section)) return;
+      ctxItems(ctx, key).forEach(item => all.push({ name: item.name, section }));
+    });
+    if (!all.length) return { status: 'none', name, candidates: [] };
+    const exact = all.filter(c => norm(c.name) === q);
+    if (exact.length === 1) return { status: 'exact', name: exact[0].name, section: exact[0].section, candidates: exact };
+    if (exact.length > 1) return { status: 'ambiguous', name, candidates: exact };
+    const prefix = q.length >= 3 ? all.filter(c => norm(c.name).startsWith(q)) : [];
+    if (prefix.length === 1) return { status: 'exact', name: prefix[0].name, section: prefix[0].section, candidates: prefix };
+    if (prefix.length > 1) return { status: 'ambiguous', name, candidates: prefix };
+    const maxDist = typoThreshold(q.length);
+    if (!maxDist) return { status: 'none', name, candidates: [] };
+    const ranked = typoCandidates(name, ctx, allowedSections).filter(c => c.distance <= maxDist);
+    if (!ranked.length) return { status: 'none', name, candidates: [] };
+    const best = ranked[0].distance;
+    const tied = ranked.filter(c => c.distance === best);
+    if (tied.length > 1) return { status: 'ambiguous', name, candidates: tied };
+    return { status: 'corrected', name: ranked[0].name, section: ranked[0].section, distance: best, candidates: ranked };
+  }
+  /* Conversión con el tipo del conversor (ctx.fx); sin tipo no se inventa. */
+  function convertAmount(amount, currency, fx) {
+    const rate = Number(currency === 'USD' ? fx?.usdRate : fx?.arsRate) || 0;
+    if (!(amount >= 0) || !(rate > 0)) return { rate: null, converted: null };
+    return { rate, converted: Math.round(amount * rate * 100) / 100 };
+  }
+  const CURRENCY_WORDS = { dolares:'USD', dolar:'USD', usd:'USD', pesos:'ARS', peso:'ARS', ars:'ARS' };
+  /* «subilo 50», «borralo», «ponelo en 700», «y en dólares?» sobre ctx.last
+     {section, name, amount} (última entidad/importe de la sesión). */
+  function parseFollowUp(text, ctx = {}) {
+    const last = ctx.last || null;
+    const lastSection = normalizeSection(last?.section);
+    const needsEntity = verb => ({ type: 'needs_context',
+      message: `¿${verb} qué? Todavía no tocamos ninguna categoría, meta ni deuda en esta conversación. Nombrala una vez, por ejemplo: «subí Comida 50», y después sí puedo seguir con «subilo 50».` });
+    const entityCmd = (op, value) => {
+      if (!last?.name || !lastSection) return needsEntity(op === 'delete' ? 'Borrar' : 'Modificar');
+      const name = last.name;
+      if (op === 'delete') return { type: lastSection === 'ahorro' ? 'goal_delete' : lastSection === 'deudas' ? 'debt_delete' : 'budget_delete', name, fromContext: true };
+      if (op === 'set') return { type: lastSection === 'ahorro' ? 'goal_set' : lastSection === 'deudas' ? 'debt_set' : 'budget_set', name, amount: value, fromContext: true };
+      if (lastSection === 'ahorro') return { type: 'goal_add', name, amount: value, fromContext: true };
+      if (lastSection === 'deudas') return { type: 'debt_delta', name, delta: value, fromContext: true };
+      return { type: 'budget_delta', name, delta: value, fromContext: true };
+    };
+    let m = text.match(new RegExp(`^(?:y\\s+)?(?:cuanto\\s+(?:es|seria|son)\\s+)?(?:en\\s+)?(dolares|dolar|usd|pesos|peso|ars)$`))
+      || text.match(/^(?:y\s+)?(?:pasalo|pasala|convertilo|convertila|pasame|convertime)(?:\s+eso)?\s+a\s+(dolares|dolar|usd|pesos|peso|ars)$/);
+    let explicitAmount = null;
+    if (!m) {
+      const em = text.match(new RegExp(`^(?:y\\s+)?(?:cuanto\\s+(?:es|son)\\s+)?${AMT}\\s*(?:euros?|eur)?\\s+en\\s+(dolares|dolar|usd|pesos|peso|ars)$`));
+      if (em) { explicitAmount = parseAmountToken(em[1]); m = em; }
+    }
+    if (m) {
+      const currency = CURRENCY_WORDS[m[m.length - 1]];
+      const amount = explicitAmount ?? (Number.isFinite(Number(last?.amount)) && last?.amount !== null && last?.amount !== undefined
+        ? Number(last.amount) : (Number.isFinite(Number(ctx.lastAmount)) ? Number(ctx.lastAmount) : null));
+      if (amount === null) return { type: 'needs_context',
+        message: '¿Qué importe convierto? Decime por ejemplo «300 en dólares» o tocá antes una categoría, meta o deuda.' };
+      const { rate, converted } = convertAmount(amount, currency, ctx.fx);
+      return { type: 'convert', currency, amount, rate, converted,
+        section: lastSection, name: last?.name || null, fromContext: explicitAmount === null };
+    }
+    m = text.match(new RegExp(`^(subilo|subila|subile|bajalo|bajala|bajale|sumale|agregale|restale|quitale)\\s+(?:en\\s+)?${AMT}$`));
+    if (m) {
+      const sign = /^(sub|sum|agreg)/.test(m[1]) ? 1 : -1;
+      return entityCmd('delta', sign * (parseAmountToken(m[2]) || 0));
+    }
+    m = text.match(new RegExp(`^(?:ponelo|ponela|dejalo|dejala|cambialo|cambiala|pasalo|pasala)\\s+(?:en|a)\\s+${AMT}$`));
+    if (m) return entityCmd('set', parseAmountToken(m[1]));
+    if (/^(borralo|borrala|eliminalo|eliminala|quitalo|quitala|sacalo|sacala)$/.test(text)
+        || /^(borra|elimina|quita|saca)\s+(eso|esto)$/.test(text)) return entityCmd('delete');
+    return null;
+  }
+  /* Última entidad/importe que deja una orden parseada (para encadenar
+     «agregá Comida 300 y subilo 50»). undefined = no cambia, null = se borró. */
+  function lastFromCmd(cmd, prev) {
+    if (!cmd) return undefined;
+    const samePrevAmount = (section, name) =>
+      (prev && normalizeSection(prev.section) === section && norm(prev.name) === norm(name) && Number.isFinite(Number(prev.amount)) && prev.amount !== null)
+        ? Number(prev.amount) : null;
+    switch (cmd.type) {
+      case 'budget_add': case 'budget_set': return { section: 'presupuesto', name: cmd.name, amount: cmd.amount };
+      case 'budget_delta': { const p = samePrevAmount('presupuesto', cmd.name);
+        return { section: 'presupuesto', name: cmd.name, amount: p !== null ? Math.max(0, p + cmd.delta) : Math.abs(cmd.delta) }; }
+      case 'goal_create': case 'goal_set': return { section: 'ahorro', name: cmd.name, amount: cmd.amount };
+      case 'goal_add': { const p = samePrevAmount('ahorro', cmd.name);
+        return { section: 'ahorro', name: cmd.name, amount: p !== null ? p + cmd.amount : Math.abs(cmd.amount) }; }
+      case 'debt_add': case 'debt_set': return { section: 'deudas', name: cmd.name, amount: cmd.amount };
+      case 'debt_delta': { const p = samePrevAmount('deudas', cmd.name);
+        return { section: 'deudas', name: cmd.name, amount: p !== null ? Math.max(0, p + cmd.delta) : Math.abs(cmd.delta) }; }
+      case 'debt_pay': { const p = samePrevAmount('deudas', cmd.name);
+        return { section: 'deudas', name: cmd.name, amount: p !== null ? Math.max(0, p - cmd.amount) : cmd.amount }; }
+      case 'budget_delete': case 'goal_delete': case 'debt_delete': return null;
+      case 'convert': return { section: cmd.section || prev?.section || null, name: cmd.name || prev?.name || null, amount: cmd.amount };
+      case 'query': return cmd.query === 'falta_meta' && cmd.name
+        ? { section: 'ahorro', name: cmd.name, amount: samePrevAmount('ahorro', cmd.name) } : undefined;
+      default: return undefined;
+    }
+  }
+  /* Reenruta una orden a la sección de la candidata corregida. */
+  function remapCmdForSection(cmd, section, name) {
+    const base = { ...cmd, name };
+    switch (cmd.type) {
+      case 'budget_add':
+        if (section === 'ahorro') return { type: 'goal_add', name, amount: cmd.amount };
+        if (section === 'deudas') return { type: 'debt_delta', name, delta: cmd.amount };
+        return base;
+      case 'budget_delta': case 'debt_delta':
+        if (section === 'ahorro') return { type: 'goal_add', name, amount: cmd.delta };
+        if (section === 'deudas') return { type: 'debt_delta', name, delta: cmd.delta };
+        return { type: 'budget_delta', name, delta: cmd.delta };
+      case 'goal_add':
+        if (section === 'presupuesto') return { type: 'budget_delta', name, delta: cmd.amount };
+        if (section === 'deudas') return cmd.amount < 0 ? { type: 'debt_delta', name, delta: cmd.amount } : { type: 'debt_pay', name, amount: cmd.amount };
+        return base;
+      case 'budget_set': case 'goal_set': case 'debt_set':
+        return { type: section === 'ahorro' ? 'goal_set' : section === 'deudas' ? 'debt_set' : 'budget_set', name, amount: cmd.amount };
+      case 'budget_delete': case 'goal_delete': case 'debt_delete':
+        return { type: section === 'ahorro' ? 'goal_delete' : section === 'deudas' ? 'debt_delete' : 'budget_delete', name };
+      default: return base;
+    }
+  }
+  const TYPO_CMD_TYPES = new Set(['budget_add','budget_set','budget_delta','budget_delete',
+    'goal_add','goal_set','goal_delete','debt_delta','debt_set','debt_delete']);
+  function applyTypoCorrection(cmd, ctx) {
+    if (!cmd || !ctx) return cmd;
+    if (cmd.type === 'budget_subitem_add' || cmd.type === 'debt_pay'
+        || (cmd.type === 'query' && cmd.query === 'falta_meta')) {
+      const field = cmd.type === 'budget_subitem_add' ? 'category' : 'name';
+      const allowed = cmd.type === 'budget_subitem_add' ? ['presupuesto']
+        : cmd.type === 'debt_pay' ? ['deudas'] : ['ahorro'];
+      const fix = correctTypoName(cmd[field], ctx, allowed);
+      if (fix.status === 'corrected' || fix.status === 'exact')
+        return { ...cmd, [field]: fix.name, ...(fix.status === 'corrected' ? { correctedFrom: cmd[field] } : {}) };
+      if (fix.status === 'ambiguous') return { type: 'ambiguous', name: cmd[field],
+        message: `«${cmd[field]}» se parece a ${fix.candidates.map(c => `«${c.name}»`).join(' y ')}. ¿Cuál quisiste decir? No toqué nada.`,
+        options: fix.candidates.map(c => ({ section: c.section, label: `«${c.name}» (${SECTION_LABEL[c.section]})`, cmd: { ...cmd, [field]: c.name } })) };
+      return cmd;
+    }
+    if (!TYPO_CMD_TYPES.has(cmd.type) || !cmd.name) return cmd;
+    const fix = correctTypoName(cmd.name, ctx);
+    if (fix.status === 'none') return cmd;
+    if (fix.status === 'ambiguous') {
+      const options = fix.candidates.map(c => ({ section: c.section,
+        label: `«${c.name}» (${SECTION_LABEL[c.section]})`, cmd: remapCmdForSection(cmd, c.section, c.name) }));
+      if (cmd.type === 'budget_add') options.push({ section: 'presupuesto',
+        label: `Crear «${cmd.name}» nueva en Presupuesto`, cmd });
+      return { type: 'ambiguous', name: cmd.name,
+        message: `«${cmd.name}» se parece a ${fix.candidates.map(c => `«${c.name}»`).join(' y ')}. ¿Cuál quisiste decir? No toqué nada.`,
+        options };
+    }
+    const remapped = remapCmdForSection(cmd, fix.section, fix.name);
+    return fix.status === 'corrected' ? { ...remapped, correctedFrom: cmd.name } : remapped;
+  }
+
+  function parseAssistantCommandInner(raw, now = new Date(), ctx = {}) {
     const text = wordsToNumbers(norm(raw).replace(/[¿?¡!]/g, '').replace(/\.$/, ''));
     if (!text) return { type: 'unknown' };
 
@@ -129,31 +380,42 @@
     let qm = text.match(/(?:cuanto|cuanta) falta para (?:la )?(?:meta |objetivo )?(.+)$/);
     if (qm && !/cobrar|nomina/.test(text)) return { type: 'query', query: 'falta_meta', name: cleanName(qm[1]) };
     if (/(categoria|concepto|gasto).*(mayor|mas grande|mas caro|mas alta)|que es lo que mas|en que (mas )?gasto/.test(text)) return { type: 'query', query: 'mayor' };
-    if (/resumen( del mes| mensual)?$|como voy|como estoy este mes/.test(text)) return { type: 'query', query: 'resumen' };
+    if (/(que|cu[aá]l) (me )?conviene pagar primero|que pago primero|que deuda (pago|conviene)|orden.*(pagar|deudas)|pagar primero/.test(text)) return { type: 'query', query: 'pagar_primero' };
+    if (/^(dame |hazme |haceme |quiero )?(un |1 )?resumen( completo| del mes| mensual| general)?$|como voy|como estoy este mes|como viene el mes/.test(text)) return { type: 'query', query: 'resumen' };
     if (/(cuando|cuanto falta).*(vacaciones)/.test(text)) return { type: 'query', query: 'vacaciones' };
     if (/^(ayuda|que podes hacer|que puedes hacer|ejemplos?)$/.test(text)) return { type: 'help' };
 
     let m;
-    // Calendario: «marcá mañana como Vacaciones», «marcá mañana vacaciones»,
-    // «marcá vacaciones mañana», «anotá festivo el 30»
-    m = text.match(/^(?:marca|marcar|pone|poner|pon|anota|anotar|mete|meter|agrega|agregar)\s+(.+?)\s+como\s+(.+)$/);
-    if (m) {
-      const when = parseWhen(m[1].trim(), now); const tag = cleanName(m[2]);
+    // Calendario: «marcá mañana como Vacaciones», «marcá del 30 al 2 como
+    // Vacaciones», «marcá desde mañana hasta el viernes como Vacaciones»,
+    // «marcá el próximo lunes como Festivo», «marcá en 3 días como Cobro»,
+    // «marcá mañana vacaciones», «marcá vacaciones del 30 al 2»
+    const WHEN_RE = '(?:hoy|manana|pasado manana|en \\d{1,3} (?:dias?|semanas?)|(?:el )?(?:proximo |proxima |siguiente |este |esta )?(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo)|(?:el )?\\d{1,2}(?:\\/\\d{1,2}(?:\\/\\d{4})?| de [a-z]+(?: de \\d{4})?)?)';
+    const RANGE_RE = `(?:(?:del|desde|de) ${WHEN_RE} (?:al|hasta(?: el)?|a) (?:el )?${WHEN_RE}|${WHEN_RE} (?:al|hasta(?: el)?) (?:el )?${WHEN_RE})`;
+    const markCmd = (whenText, tagText) => {
+      const tag = cleanName(tagText);
+      if (!tag) return { type: 'unknown' };
+      const range = parseWhenRange(whenText.trim(), now);
+      if (range?.invalid) return { type: 'invalid', message: range.invalid };
+      if (range?.isos?.length) return { type: 'calendar_mark', iso: range.isos[0], isos: range.isos, tag };
+      const when = parseWhen(whenText.trim(), now);
       if (when?.invalid) return { type: 'invalid', message: when.invalid };
-      if (when?.iso && tag) return { type: 'calendar_mark', iso: when.iso, tag };
-      return { type: 'unknown' };
-    }
+      if (when?.iso) return { type: 'calendar_mark', iso: when.iso, isos: [when.iso], tag };
+      return null;
+    };
+    m = text.match(/^(?:marca|marcar|pone|poner|pon|anota|anotar|mete|meter|agrega|agregar)\s+(.+?)\s+como\s+(.+)$/);
+    if (m) return markCmd(m[1], m[2]) || { type: 'unknown' };
     m = text.match(/^(?:marca|marcar|pone|poner|pon|anota|anotar|mete|meter|agrega|agregar)\s+(.+)$/);
     if (m && /(vacaciones|festivo|feriado|cobro|vencimiento|trabajado|nocturnidad|libre|descanso|calendario)/.test(m[1])) {
       const rest = m[1].trim();
-      // «mañana vacaciones» / «el 30 festivo»
-      let mm = rest.match(/^(hoy|manana|pasado manana|el \d{1,2}(?: de [a-z]+)?|\d{1,2}(?:\/\d{1,2})?)\s+(?:como\s+|de\s+)?(.+)$/);
-      if (mm) { const when = parseWhen(mm[1], now); if (when?.iso) return { type: 'calendar_mark', iso: when.iso, tag: cleanName(mm[2]) }; }
-      // «vacaciones mañana» / «festivo el 30»
-      mm = rest.match(/^(.+?)\s+(hoy|manana|pasado manana|el \d{1,2}(?: de [a-z]+)?)$/);
-      if (mm) { const when = parseWhen(mm[2], now); if (when?.iso) return { type: 'calendar_mark', iso: when.iso, tag: cleanName(mm[1]) }; }
+      // «del 30 al 2 vacaciones» / «mañana vacaciones» / «en 3 días festivo»
+      let mm = rest.match(new RegExp(`^(${RANGE_RE}|${WHEN_RE})\\s+(?:como\\s+|de\\s+)?(.+)$`));
+      if (mm) { const cmd = markCmd(mm[1], mm[2]); if (cmd) return cmd; }
+      // «vacaciones del 30 al 2» / «festivo el próximo lunes»
+      mm = rest.match(new RegExp(`^(.+?)\\s+(${RANGE_RE}|${WHEN_RE})$`));
+      if (mm) { const cmd = markCmd(mm[2], mm[1]); if (cmd) return cmd; }
       return { type: 'guide', section: 'calendario', tab: 'CALENDARIO',
-        message: 'Eso va en Calendario. Decime día y etiqueta, por ejemplo: «marcá mañana vacaciones» o «marcá el 30 como Festivo».' };
+        message: 'Eso va en Calendario. Decime día y etiqueta, por ejemplo: «marcá mañana vacaciones», «marcá el próximo lunes como Festivo» o un rango: «marcá del 30 al 2 como Vacaciones».' };
     }
 
     // Subítem: «agregá subítem Luz 80 en Servicios»
@@ -281,9 +543,18 @@
   }
 
 
+  function parseAssistantCommand(raw, now = new Date(), ctx = {}) {
+    const text = wordsToNumbers(norm(raw).replace(/[¿?¡!]/g, '').replace(/\.$/, ''));
+    if (text) {
+      const followUp = parseFollowUp(text, ctx);
+      if (followUp) return followUp;
+    }
+    return applyTypoCorrection(parseAssistantCommandInner(raw, now, ctx), ctx);
+  }
+
   /* Varias órdenes: separadas por ; , «y», «luego», «después» si lo que sigue
      empieza con un verbo o consulta conocida. */
-  const CMD_START = /^(agrega|agregar|agregale|anade|anadir|crea|crear|creame|mete|meter|metele|pone|poner|pon|elimina|eliminar|borra|borrar|quita|quitar|saca|cambia|cambiar|modifica|sube|subi|subir|baja|bajar|pasa|suma|sumar|sumale|aporta|marca|marcar|cuanto|cuanta|cuando|que|cual|resumen|ayuda)\b/;
+  const CMD_START = /^(agrega|agregar|agregale|anade|anadir|crea|crear|creame|mete|meter|metele|pone|poner|pon|elimina|eliminar|borra|borrar|quita|quitar|saca|cambia|cambiar|modifica|sube|subi|subir|baja|bajar|pasa|suma|sumar|sumale|aporta|marca|marcar|cuanto|cuanta|cuando|que|cual|resumen|ayuda|subilo|subila|subile|bajalo|bajala|bajale|borralo|borrala|eliminalo|eliminala|quitalo|quitala|ponelo|ponela|dejalo|dejala|cambialo|cambiala|pasalo|pasala|convertilo|convertila|restale|en (dolares|pesos))\b/;
   function splitCommands(raw) {
     const parts = String(raw || '').split(/\s*;\s*/).flatMap(chunk =>
       chunk.split(/\s*,\s+|\s+y\s+|\s+luego\s+|\s+despues\s+/i).reduce((acc, seg) => {
@@ -296,7 +567,13 @@
     return parts.filter(Boolean);
   }
   function parseAssistantCommands(raw, now = new Date(), ctx = {}) {
-    return splitCommands(raw).map(part => parseAssistantCommand(part, now, ctx));
+    let last = ctx.last || null;
+    return splitCommands(raw).map(part => {
+      const cmd = parseAssistantCommand(part, now, { ...ctx, last });
+      const nextLast = lastFromCmd(cmd, last);
+      if (nextLast !== undefined) last = nextLast;
+      return cmd;
+    });
   }
 
   /* Coincidencia por nombre: exacta normalizada primero. Parcial solo si el
@@ -312,6 +589,16 @@
     const prefix = q.length >= 3 ? items.filter(x => norm(x.name).startsWith(q)) : [];
     if (prefix.length === 1) return { item: prefix[0], candidates: prefix, ambiguous: false };
     if (prefix.length > 1) return { item: null, candidates: prefix, ambiguous: true };
+    const maxDist = typoThreshold(q.length);
+    if (maxDist) {
+      const ranked = items.map(x => ({ item: x, distance: editDistance(q, x.name) }))
+        .filter(r => r.distance <= maxDist).sort((a, b) => a.distance - b.distance);
+      if (ranked.length) {
+        const tied = ranked.filter(r => r.distance === ranked[0].distance);
+        if (tied.length === 1) return { item: tied[0].item, candidates: [tied[0].item], ambiguous: false, corrected: true };
+        return { item: null, candidates: tied.map(r => r.item), ambiguous: true };
+      }
+    }
     const similar = items.filter(x => { const n = norm(x.name); return n.includes(q) || q.includes(n); });
     return { item: null, candidates: similar, ambiguous: false };
   }
@@ -322,7 +609,7 @@
   const findByName = (list, name) => resolveByName(list, name).item;
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { parseAssistantCommand, parseAssistantCommands, splitCommands, wordsToNumbers, parseAmountToken, resolveByName, exactByName, findByName, existingSections };
+    module.exports = { parseAssistantCommand, parseAssistantCommands, splitCommands, parseWhen, parseWhenRange, MAX_RANGE_DAYS, wordsToNumbers, parseAmountToken, resolveByName, exactByName, findByName, existingSections, editDistance, typoThreshold, typoCandidates, correctTypoName, convertAmount, parseFollowUp, lastFromCmd, normalizeSection };
     return;
   }
 
@@ -351,6 +638,26 @@
     switch (cmd.type) {
       case 'help': return { message: 'Puedo agregar, modificar y eliminar conceptos, metas y deudas, marcar días y responder consultas. Probá con los ejemplos de abajo.' };
       case 'invalid': return { message: cmd.message };
+      case 'needs_context': return { message: cmd.message };
+      case 'convert': {
+        let rate = Number(cmd.rate) || 0; let rateDate = '';
+        if (!(rate > 0)) {
+          try {
+            const fx = JSON.parse(localStorage.getItem('economia-currency-converter-v1') || '{}');
+            rate = Number(cmd.currency === 'USD' ? fx.usdRate : fx.arsRate) || 0;
+            rateDate = String(fx.rateDate || '');
+          } catch (_) {}
+        }
+        const keepLast = { section: cmd.section || null, name: cmd.name || null, amount: cmd.amount };
+        if (!(rate > 0)) return { last: keepLast,
+          message: `No tengo un tipo de cambio cargado para ${cmd.currency === 'USD' ? 'dólares' : 'pesos'}: cargalo en el conversor de Inicio («Euros a pesos y dólares») y te convierto ${eur(cmd.amount)} sin inventar el tipo.` };
+        const converted = Math.round(cmd.amount * rate * 100) / 100;
+        const formatted = new Intl.NumberFormat('es-ES', { style: 'currency', currency: cmd.currency,
+          maximumFractionDigits: cmd.currency === 'ARS' ? 0 : 2 }).format(converted);
+        const rateLabel = rate.toLocaleString('es-ES', { maximumFractionDigits: cmd.currency === 'USD' ? 4 : 2 });
+        const dateLabel = rateDate ? ` · tipo del ${new Date(rateDate).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` : '';
+        return { last: keepLast, message: `${eur(cmd.amount)} son ${formatted} (1 € = ${rateLabel} ${cmd.currency}${dateLabel}).` };
+      }
       case 'query': return answerQuery(cmd.query, cmd);
       case 'budget_add': {
         if (readOnly('finance')) return { message: 'Presupuesto está en modo solo ver: no puedo modificarlo.' };
@@ -362,12 +669,12 @@
           }
           budgetSnapshot();
           existing.values = allMonths(cmd.amount);
-          return afterBudget(`«${existing.name}» ya existía: lo dejé en ${eur(cmd.amount)} por mes.`);
+          return { ...afterBudget(`«${existing.name}» ya existía: lo dejé en ${eur(cmd.amount)} por mes.`), last: { section: 'presupuesto', name: existing.name, amount: cmd.amount } };
         }
         if (financeState.categories.length >= 50) return { message: 'Llegaste al máximo de 50 conceptos.' };
         budgetSnapshot();
         financeState.categories.push({ id: uid('cat'), name: cmd.name, values: allMonths(cmd.amount), subItems: [] });
-        return afterBudget(`Listo: agregué «${cmd.name}» con ${eur(cmd.amount)} por mes en Presupuesto.`);
+        return { ...afterBudget(`Listo: agregué «${cmd.name}» con ${eur(cmd.amount)} por mes en Presupuesto.`), last: { section: 'presupuesto', name: cmd.name, amount: cmd.amount } };
       }
       case 'budget_set': {
         if (readOnly('finance')) return { message: 'Presupuesto está en modo solo ver: no puedo modificarlo.' };
@@ -380,7 +687,7 @@
         }
         budgetSnapshot();
         cat.values = allMonths(cmd.amount);
-        return afterBudget(`Listo: «${cat.name}» quedó en ${eur(cmd.amount)} por mes.`);
+        return { ...afterBudget(`Listo: «${cat.name}» quedó en ${eur(cmd.amount)} por mes.`), last: { section: 'presupuesto', name: cat.name, amount: cmd.amount } };
       }
       case 'budget_subitem_add': {
         if (readOnly('finance')) return { message: 'Presupuesto está en modo solo ver: no puedo modificarlo.' };
@@ -416,7 +723,7 @@
         const next = Math.max(0, Math.round((current + cmd.delta) * 100) / 100);
         budgetSnapshot();
         cat.values = allMonths(next);
-        return afterBudget(`Listo: «${cat.name}» pasó de ${eur(current)} a ${eur(next)} por mes.`);
+        return { ...afterBudget(`Listo: «${cat.name}» pasó de ${eur(current)} a ${eur(next)} por mes.`), last: { section: 'presupuesto', name: cat.name, amount: next } };
       }
       case 'budget_delete': {
         if (readOnly('finance')) return { message: 'Presupuesto está en modo solo ver: no puedo modificarlo.' };
@@ -424,10 +731,12 @@
         if (found.ambiguous) return { message: ambiguousMsg('categorías', cmd.name, found.candidates) };
         const cat = found.item;
         if (!cat) return { message: notFoundMsg('la categoría', cmd.name, found.candidates) };
-        return { confirm: `¿Eliminar «${cat.name}» de Presupuesto?`, run: () => {
+        return { confirm: `¿Eliminar «${cat.name}» de Presupuesto?`,
+          last: { section: 'presupuesto', name: cat.name, amount: Number(cat.values?.[typeof getBudgetFocusMonthIndex === 'function' ? getBudgetFocusMonthIndex() : 0]) || 0 },
+          run: () => {
           budgetSnapshot();
           financeState.categories = financeState.categories.filter(c => c.id !== cat.id);
-          return afterBudget(`Eliminé «${cat.name}» de Presupuesto.`);
+          return { ...afterBudget(`Eliminé «${cat.name}» de Presupuesto.`), last: null };
         } };
       }
       case 'goal_create': {
@@ -439,7 +748,7 @@
         saveSavingsGoals();
         if (typeof cloudState !== 'undefined' && cloudState.user) scheduleSavingsCloudSave(record, true);
         if (typeof renderSavingsTab === 'function') renderSavingsTab();
-        return { message: `Listo: creé la meta «${record.name}» de ${eur(cmd.amount)}.`, undo: () => deleteGoal(record.id) };
+        return { message: `Listo: creé la meta «${record.name}» de ${eur(cmd.amount)}.`, undo: () => deleteGoal(record.id), last: { section: 'ahorro', name: record.name, amount: cmd.amount } };
       }
       case 'goal_add': {
         if (readOnly('savings')) return { message: 'Ahorros está en modo solo ver: no puedo modificarlo.' };
@@ -450,7 +759,8 @@
         if (typeof applySavingsMovement === 'function') applySavingsMovement(goal.id, cmd.amount);
         const updated = savingsGoals.find(g => g.id === goal.id);
         return { message: `Listo: sumé ${eur(cmd.amount)} a «${goal.name}» (ahora ${eur(updated?.currentAmount ?? 0)}).`,
-          undo: () => { if (typeof undoLastSavingsAction === 'function') undoLastSavingsAction(); } };
+          undo: () => { if (typeof undoLastSavingsAction === 'function') undoLastSavingsAction(); },
+          last: { section: 'ahorro', name: goal.name, amount: Number(updated?.currentAmount) || 0 } };
       }
       case 'goal_delete': {
         if (readOnly('savings')) return { message: 'Ahorros está en modo solo ver: no puedo modificarlo.' };
@@ -458,10 +768,11 @@
         if (found.ambiguous) return { message: ambiguousMsg('metas', cmd.name, found.candidates) };
         const goal = found.item;
         if (!goal) return { message: notFoundMsg('la meta', cmd.name, found.candidates) };
-        return { confirm: `¿Eliminar la meta «${goal.name}» (${eur(goal.currentAmount)} acumulados)?`, run: () => {
+        return { confirm: `¿Eliminar la meta «${goal.name}» (${eur(goal.currentAmount)} acumulados)?`,
+          last: { section: 'ahorro', name: goal.name, amount: Number(goal.currentAmount) || 0 }, run: () => {
           const snapshot = JSON.parse(JSON.stringify(goal));
           deleteGoal(goal.id);
-          return { message: `Eliminé la meta «${goal.name}».`, undo: () => restoreGoal(snapshot) };
+          return { message: `Eliminé la meta «${goal.name}».`, undo: () => restoreGoal(snapshot), last: null };
         } };
       }
       case 'debt_add': {
@@ -480,7 +791,7 @@
         if (typeof renderDebtsTab === 'function') renderDebtsTab();
         if (typeof refreshDebtActiveCountHeader === 'function') refreshDebtActiveCountHeader();
         return { message: `Listo: agregué la deuda «${record.name}» de ${eur(cmd.amount)}${cmd.cuota ? ` con cuota mensual de ${eur(cmd.cuota)}` : ''}.`,
-          undo: () => deleteDebt(record.id) };
+          undo: () => deleteDebt(record.id), last: { section: 'deudas', name: record.name, amount: cmd.amount } };
       }
       case 'debt_delete': {
         if (readOnly('debts')) return { message: 'Deudas está en modo solo ver: no puedo modificarlo.' };
@@ -488,10 +799,11 @@
         if (found.ambiguous) return { message: ambiguousMsg('deudas', cmd.name, found.candidates) };
         const debt = found.item;
         if (!debt) return { message: notFoundMsg('la deuda', cmd.name, found.candidates) };
-        return { confirm: `¿Eliminar la deuda «${debt.name}» (${eur(debt.remainingAmount)} pendientes)?`, run: () => {
+        return { confirm: `¿Eliminar la deuda «${debt.name}» (${eur(debt.remainingAmount)} pendientes)?`,
+          last: { section: 'deudas', name: debt.name, amount: Number(debt.remainingAmount) || 0 }, run: () => {
           const snapshot = JSON.parse(JSON.stringify(debt));
           deleteDebt(debt.id);
-          return { message: `Eliminé la deuda «${debt.name}».`, undo: () => restoreDebt(snapshot) };
+          return { message: `Eliminé la deuda «${debt.name}».`, undo: () => restoreDebt(snapshot), last: null };
         } };
       }
       case 'calendar_mark': {
@@ -499,17 +811,30 @@
         if (foundTag.ambiguous) return { message: ambiguousMsg('etiquetas', cmd.tag, foundTag.candidates) };
         const tag = foundTag.item;
         if (!tag) return { message: `No tenés una etiqueta «${cmd.tag}». Las tuyas: ${(calendarState?.tags || []).map(t => t.name).join(', ')}.` };
+        const isos = [...new Set((Array.isArray(cmd.isos) && cmd.isos.length ? cmd.isos : [cmd.iso])
+          .filter(iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '')))].sort();
+        if (!isos.length) return { message: 'No entendí qué día marcar. Probá: «marcá mañana vacaciones» o «marcá del 30 al 2 como Vacaciones».' };
+        if (isos.length > MAX_RANGE_DAYS)
+          return { message: `Ese rango tiene ${isos.length} días y el máximo por orden es ${MAX_RANGE_DAYS}. Partilo en dos.` };
         if (!calendarState.days) calendarState.days = {};
-        const prev = calendarState.days[cmd.iso] ? JSON.parse(JSON.stringify(calendarState.days[cmd.iso])) : null;
-        const day = calendarState.days[cmd.iso] || { tagIds: [] };
-        if (!Array.isArray(day.tagIds)) day.tagIds = [];
-        if (!day.tagIds.includes(tag.id)) day.tagIds.push(tag.id);
-        calendarState.days[cmd.iso] = day;
+        const prevByIso = new Map(isos.map(iso => [iso,
+          calendarState.days[iso] ? JSON.parse(JSON.stringify(calendarState.days[iso])) : null]));
+        isos.forEach(iso => {
+          const day = calendarState.days[iso] || { tagIds: [] };
+          if (!Array.isArray(day.tagIds)) day.tagIds = [];
+          if (!day.tagIds.includes(tag.id)) day.tagIds.push(tag.id);
+          calendarState.days[iso] = day;
+        });
         if (typeof saveCalendarState === 'function') saveCalendarState(true);
         if (typeof renderCalendarTab === 'function') renderCalendarTab();
-        const label = new Date(`${cmd.iso}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-        return { message: `Listo: marqué el ${label} como «${tag.name}».`, undo: () => {
-          if (prev) calendarState.days[cmd.iso] = prev; else delete calendarState.days[cmd.iso];
+        const fmtDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+        const message = isos.length === 1
+          ? `Listo: marqué el ${fmtDay(isos[0])} como «${tag.name}».`
+          : `Listo: marqué ${isos.length} días como «${tag.name}», del ${fmtDay(isos[0])} al ${fmtDay(isos[isos.length - 1])}.`;
+        return { message, undo: () => {
+          prevByIso.forEach((prev, iso) => {
+            if (prev) calendarState.days[iso] = prev; else delete calendarState.days[iso];
+          });
           if (typeof saveCalendarState === 'function') saveCalendarState(true);
           if (typeof renderCalendarTab === 'function') renderCalendarTab();
         } };
@@ -534,7 +859,7 @@
         saveSavingsGoals();
         if (typeof cloudState !== 'undefined' && cloudState.user) scheduleSavingsCloudSave(goal, true);
         if (typeof renderSavingsTab === 'function') renderSavingsTab();
-        return { message: `Listo: la meta «${goal.name}» quedó en ${eur(cmd.amount)}.`, undo: () => replaceGoal(prev) };
+        return { message: `Listo: la meta «${goal.name}» quedó en ${eur(cmd.amount)}.`, undo: () => replaceGoal(prev), last: { section: 'ahorro', name: goal.name, amount: cmd.amount } };
       }
       case 'debt_set':
       case 'debt_delta':
@@ -557,10 +882,10 @@
         if (typeof renderDebtsTab === 'function') renderDebtsTab();
         if (typeof refreshDebtActiveCountHeader === 'function') refreshDebtActiveCountHeader();
         const verb = cmd.type === 'debt_pay' ? `pagué ${eur(cmd.amount)} de` : 'dejé';
-        return { message: `Listo: ${verb} «${debt.name}» en ${eur(debt.remainingAmount)} pendientes.`, undo: () => replaceDebt(prev) };
+        return { message: `Listo: ${verb} «${debt.name}» en ${eur(debt.remainingAmount)} pendientes.`, undo: () => replaceDebt(prev), last: { section: 'deudas', name: debt.name, amount: debt.remainingAmount } };
       }
       default:
-        return { message: 'No te entendí. Probá por ejemplo: «agregá Comida 300» (Presupuesto), «creá meta Viaje 2000» (Ahorro), «agregá Tarjeta 500 cuota 50» (Deudas), «marcá mañana vacaciones» (Calendario) o «cuánto tengo libre».' };
+        return { message: 'No te entendí. Probá por ejemplo: «agregá Comida 300» (Presupuesto), «creá meta Viaje 2000» (Ahorro), «agregá Tarjeta 500 cuota 50» (Deudas), «marcá del 30 al 2 como Vacaciones» (Calendario) o «cuánto tengo libre».' };
     }
   }
 
@@ -618,14 +943,14 @@
       ?? (debts || []).reduce((s, d) => s + (Number(d.remainingAmount) || 0), 0);
     if (query === 'libre') {
       if (!data) return { message: 'No pude calcular tu libre ahora.' };
-      return { message: `En ${data.monthLabel} tenés ${eur(data.free)} libres (ingreso ${eur(data.netIncome)} − presupuesto ${eur(data.budgeted)}).` };
+      return { message: `En ${data.monthLabel} tenés ${eur(data.free)} libres (ingreso ${eur(data.netIncome)} − presupuesto ${eur(data.budgeted)}).`, last: { section: null, name: null, amount: data.free } };
     }
     if (query === 'patrimonio') {
       const net = Math.round((saved - debtTotal) * 100) / 100;
-      return { message: `Tu patrimonio neto es ${typeof formatSignedEuro === 'function' ? formatSignedEuro(net) : eur(net)} (ahorro ${eur(saved)} − deudas ${eur(debtTotal)}).` };
+      return { message: `Tu patrimonio neto es ${typeof formatSignedEuro === 'function' ? formatSignedEuro(net) : eur(net)} (ahorro ${eur(saved)} − deudas ${eur(debtTotal)}).`, last: { section: null, name: null, amount: net } };
     }
-    if (query === 'deudas') return { message: debtTotal > 0.005 ? `Debés ${eur(debtTotal)} en total.` : 'No tenés deudas pendientes cargadas. 🎉' };
-    if (query === 'ahorro') return { message: `Tenés ${eur(saved)} ahorrados en tus metas.` };
+    if (query === 'deudas') return { message: debtTotal > 0.005 ? `Debés ${eur(debtTotal)} en total.` : 'No tenés deudas pendientes cargadas. 🎉', last: { section: 'deudas', name: null, amount: debtTotal } };
+    if (query === 'ahorro') return { message: `Tenés ${eur(saved)} ahorrados en tus metas.`, last: { section: 'ahorro', name: null, amount: saved } };
     if (query === 'falta_meta') {
       const found = resolveByName(savingsGoals, cmd.name);
       if (found.ambiguous) return { message: ambiguousMsg('metas', cmd.name, found.candidates) };
@@ -633,23 +958,61 @@
       if (!g) return { message: notFoundMsg('la meta', cmd.name, found.candidates) };
       const falta = Math.max(0, (Number(g.targetAmount) || 0) - (Number(g.currentAmount) || 0));
       return { message: falta <= 0.005 ? `«${g.name}» ya está completa: ${eur(g.currentAmount)} de ${eur(g.targetAmount)}. 🎉`
-        : `Para «${g.name}» te faltan ${eur(falta)} (llevás ${eur(g.currentAmount)} de ${eur(g.targetAmount)}).` };
+        : `Para «${g.name}» te faltan ${eur(falta)} (llevás ${eur(g.currentAmount)} de ${eur(g.targetAmount)}).`,
+        last: { section: 'ahorro', name: g.name, amount: falta } };
     }
     if (query === 'mayor') {
       const top = data?.slices?.[0];
       if (!top) return { message: 'No tenés categorías con importe este mes.' };
-      return { message: `Tu categoría mayor es «${top.name}»: ${eur(top.amount)} (${top.pct} % del presupuesto).` };
+      return { message: `Tu categoría mayor es «${top.name}»: ${eur(top.amount)} (${top.pct} % del presupuesto).`, last: { section: 'presupuesto', name: top.name, amount: top.amount } };
+    }
+    if (query === 'pagar_primero') {
+      const items = [];
+      (debts || []).forEach(d => {
+        const subs = (d.subDebts || []).filter(x => Number(x.remainingAmount) > 0.005);
+        if (subs.length) subs.forEach(x => items.push({ name: x.name, balance: Number(x.remainingAmount) || 0,
+          payment: Number(x.reductionAmount) || 0, rate: Number(d.interestRate) || 0 }));
+        else if (Number(d.remainingAmount) > 0.005) items.push({ name: d.name,
+          balance: Number(d.remainingAmount) || 0, payment: Number(d.reductionAmount) || 0,
+          rate: Number(d.interestRate) || 0 });
+      });
+      if (!items.length) return { message: 'No tenés deudas pendientes cargadas, así que no hay nada que priorizar. 🎉' };
+      const byRate = items.slice().sort((a, b) => b.rate - a.rate || a.balance - b.balance);
+      const byBalance = items.slice().sort((a, b) => a.balance - b.balance);
+      const top = byRate[0];
+      const monthlyInterest = top.balance * top.rate / 1200;
+      let message = `Te conviene pagar primero «${top.name}»: debe ${eur(top.balance)}` +
+        (top.rate > 0 ? ` al ${String(top.rate).replace('.', ',')} % anual, el interés más alto (unos ${eur(monthlyInterest)}/mes de interés)` : ', sin interés cargado') +
+        (top.payment > 0 ? `, con cuota de ${eur(top.payment)}/mes` : '') + '.';
+      if (items.length > 1) {
+        message += ` Orden sugerido (avalancha, mayor interés primero): ${byRate.map(x => `«${x.name}»`).join(' → ')}.`;
+        if (byBalance[0].name !== top.name)
+          message += ` Si preferís cerrar una rápido para motivarte (bola de nieve), la más chica es «${byBalance[0].name}» (${eur(byBalance[0].balance)}), aunque ahorrás menos interés.`;
+      }
+      message += ' Pagá siempre al menos la cuota de todas y destiná el extra a esa primera.';
+      return { message, last: { section: 'deudas', name: top.name, amount: top.balance } };
     }
     if (query === 'resumen') {
       if (!data) return { message: 'No pude armar el resumen ahora.' };
       const top = data.slices?.[0];
-      return { message: `Resumen de ${data.monthLabel}: ingreso ${eur(data.netIncome)}, presupuesto ${eur(data.budgeted)}, libre ${eur(data.free)}${top ? `, mayor categoría «${top.name}» ${eur(top.amount)}` : ''}, ahorro ${eur(saved)}, deudas ${eur(debtTotal)}.` };
+      const net = Math.round((saved - debtTotal) * 100) / 100;
+      const lines = [
+        `📋 Resumen de ${data.monthLabel}`,
+        `• Ingreso neto: ${eur(data.netIncome)} · Presupuesto: ${eur(data.budgeted)} · Libre: ${eur(data.free)}`,
+        top ? `• Mayor categoría: «${top.name}» ${eur(top.amount)} (${top.pct} % del presupuesto)` : null,
+        `• Ahorro: ${eur(saved)} · Deudas: ${eur(debtTotal)} · Patrimonio neto: ${typeof formatSignedEuro === 'function' ? formatSignedEuro(net) : eur(net)}`,
+        data.nextPayday ? `• Próximo cobro: ${data.nextPayday.dateLabel}${data.nextPayday.diffDays > 0 ? ` (en ${data.nextPayday.diffDays} días)` : ' (hoy)'}` : null,
+        data.upcoming?.[0] ? `• Próximo vencimiento: ${data.upcoming[0].title || data.upcoming[0].name || ''}${data.upcoming[0].diffDays != null ? ` (en ${data.upcoming[0].diffDays} días)` : ''}` : null,
+        data.free < 0 ? '⚠️ Este mes el presupuesto supera tu ingreso: revisá la categoría mayor o bajá algún importe.' :
+          '✅ El mes cierra con margen libre.'
+      ].filter(Boolean);
+      return { message: lines.join('\n') };
     }
     if (query === 'vacaciones') {
       const ids = new Set((calendarState?.tags || []).filter(t => t && (t.id === 'tag_vacation' || /vacac/i.test(String(t.name || '')))).map(t => t.id));
       const today = new Date(); const todayIso = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
       const next = Object.entries(calendarState?.days || {}).filter(([iso, day]) => iso >= todayIso && Array.isArray(day?.tagIds) && day.tagIds.some(id => ids.has(id))).sort()[0];
-      if (!next) return { message: 'No tenés vacaciones marcadas. Probá: «marcá el 30 como Vacaciones».' };
+      if (!next) return { message: 'No tenés vacaciones marcadas. Probá: «marcá del 30 al 2 como Vacaciones».' };
       const diff = Math.round((new Date(next[0] + 'T12:00:00') - new Date(todayIso + 'T12:00:00')) / 86400000);
       const label = new Date(next[0] + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
       return { message: diff === 0 ? '¡Estás de vacaciones! 🏖️' : diff === 1 ? `¡Mañana empiezan tus vacaciones (${label})!` : `Faltan ${diff} días para tus vacaciones (${label}).` };
@@ -676,7 +1039,8 @@
       category: a.category ? cleanName(String(a.category)) : undefined,
       tag: a.tag ? cleanName(String(a.tag)) : undefined,
       iso: /^\d{4}-\d{2}-\d{2}$/.test(a.iso || '') ? a.iso : undefined,
-      query: ['libre','patrimonio','cobro','deudas','ahorro','mayor','resumen','vacaciones','falta_meta'].includes(a.query) ? a.query : undefined,
+      isos: Array.isArray(a.isos) ? a.isos.filter(iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '')).slice(0, MAX_RANGE_DAYS) : undefined,
+      query: ['libre','patrimonio','cobro','deudas','ahorro','mayor','resumen','vacaciones','falta_meta','pagar_primero'].includes(a.query) ? a.query : undefined,
       amount: Number.isFinite(Number(a.amount)) ? Math.abs(Number(a.amount)) : undefined,
       cuota: Number.isFinite(Number(a.cuota)) ? Math.abs(Number(a.cuota)) : 0,
       delta: Number.isFinite(Number(a.delta)) ? Number(a.delta) : undefined
@@ -698,7 +1062,7 @@
       body: JSON.stringify({
         model: cfg.model || 'gpt-4o-mini', temperature: 0,
         messages: [
-          { role: 'system', content: `Convertí la orden en español a JSON {"actions":[...]} usando solo estos tipos: ${ALLOWED_AI_TYPES.join(', ')}. Campos: name, amount, cuota, delta, category, tag, iso (YYYY-MM-DD), query (libre|patrimonio|cobro|deudas|ahorro|mayor|resumen|vacaciones|falta_meta). Hoy es ${today}. Nombres existentes: ${JSON.stringify(names)}. No inventes importes: si falta un dato, devolvé {"actions":[]}. Solo JSON.` },
+          { role: 'system', content: `Convertí la orden en español a JSON {"actions":[...]} usando solo estos tipos: ${ALLOWED_AI_TYPES.join(', ')}. Campos: name, amount, cuota, delta, category, tag, iso (YYYY-MM-DD) o isos (lista YYYY-MM-DD, máximo 62, para rangos de calendar_mark), query (libre|patrimonio|cobro|deudas|ahorro|mayor|resumen|vacaciones|falta_meta|pagar_primero). Hoy es ${today}. Nombres existentes: ${JSON.stringify(names)}. No inventes importes: si falta un dato, devolvé {"actions":[]}. Solo JSON.` },
           { role: 'user', content: text }
         ]
       })
@@ -720,7 +1084,7 @@
         const g = goals.sort((a, b) => ((b.currentAmount || 0) / b.targetAmount) - ((a.currentAmount || 0) / a.targetAmount))[0];
         bySection.ahorro = `¿Cuánto falta para la meta ${g.name}?`;
       }
-      if ((debts || []).some(d => (Number(d.remainingAmount) || 0) > 0.005)) bySection.deudas = '¿Cuánto debo?';
+      if ((debts || []).some(d => (Number(d.remainingAmount) || 0) > 0.005)) bySection.deudas = '¿Qué me conviene pagar primero?';
       if (data?.slices?.length > 1) bySection.presupuesto = '¿Qué categoría es mayor?';
       bySection.calendario = '¿Cuándo son las vacaciones?';
       if (data && data.free < 0) bySection.presupuesto = 'Resumen del mes';
@@ -730,8 +1094,9 @@
   }
 
   /* ---------- Panel ---------- */
-  const EXAMPLES = ['Agregá Comida 300', 'Cambiá Alquiler a 700', 'Creá meta Viaje 2000', 'Sumá 100 a Viaje',
-    'Agregá Tarjeta 500 cuota 50', 'Pagá 100 de Tarjeta', 'Marcá mañana vacaciones', '¿Cuánto tengo libre?'];
+  const EXAMPLES = ['Agregá Comida 300', 'Marcá del 30 al 2 como Vacaciones', 'Marcá el próximo lunes como Festivo',
+    'Cambiá Alquiler a 700', 'Creá meta Viaje 2000', 'Sumá 100 a Viaje',
+    'Agregá Tarjeta 500 cuota 50', 'Pagá 100 de Tarjeta', '¿Cuánto tengo libre?'];
   let lastUndo = null;
 
   function openAssistant() {
@@ -745,11 +1110,11 @@
     overlay.innerHTML = `
       <div style="background:var(--bg-card);color:var(--text-main);border:1px solid var(--border);border-radius:var(--radius-lg,16px);width:min(540px,100%);max-height:82vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-md)">
         <div style="display:flex;justify-content:space-between;align-items:center;padding:.8rem .9rem;border-bottom:1px solid var(--border)">
-          <strong>✨ Asistente</strong> <small style="color:var(--text-muted);font-weight:400">v122</small>
+          <strong>✨ Asistente</strong> <small style="color:var(--text-muted);font-weight:400">v126</small>
           <button type="button" class="btn btn-ghost" id="v117-close">Cerrar</button>
         </div>
         <div id="v117-log" style="overflow-y:auto;padding:.8rem .9rem;display:grid;gap:.55rem;font-size:.92rem">
-          <p style="margin:0;color:var(--text-muted)">Decime qué agregar, modificar o eliminar y lo hago; podés pedir varias cosas separadas por «y». Antes de borrar te pido confirmación.</p>
+          <p style="margin:0;color:var(--text-muted)">Decime qué agregar, modificar o eliminar y lo hago; podés pedir varias cosas separadas por «y». Después podés seguir con «subilo 50», «borralo» o «¿y en dólares?». Antes de borrar te pido confirmación.</p>
         </div>
         <div style="padding:.4rem .9rem;display:flex;flex-wrap:wrap;gap:.35rem">
           ${[...buildSuggestions(), ...EXAMPLES].filter((v,i,a)=>a.indexOf(v)===i).slice(0,8).map(e => `<button type="button" class="btn btn-ghost" data-v117-example="${escHtml(e)}" style="font-size:.78rem;padding:.3rem .55rem">${escHtml(e)}</button>`).join('')}
@@ -775,6 +1140,19 @@
         </div>
       </div>`;
     document.body.appendChild(overlay);
+    /* v124: memoria corta de esta sesión del panel (se pierde al cerrarlo). */
+    let sessionLast = null;
+    const trackResult = result => {
+      if (!result) return result;
+      if ('last' in result) sessionLast = result.last;
+      if (result.confirm && result.run && !result._v124tracked) {
+        const origRun = result.run;
+        result.run = () => trackResult(origRun());
+        result._v124tracked = true;
+      }
+      return result;
+    };
+    const execTracked = cmd => trackResult(execute(cmd));
     const log = overlay.querySelector('#v117-log');
     const input = overlay.querySelector('#v117-input');
     const close = () => overlay.remove();
@@ -816,7 +1194,7 @@
       addMsg(result.message);
       if (result.choices && result.choices.length) {
         addActions(result.choices.map(c => ({ label: c.label, onClick: () => {
-          let r; try { r = execute(c.cmd); } catch (_) { addMsg('Algo falló; no toqué nada.'); return; }
+          let r; try { r = execTracked(c.cmd); } catch (_) { addMsg('Algo falló; no toqué nada.'); return; }
           showResult(r);
         } })));
       }
@@ -837,13 +1215,13 @@
           return;
         }
         let result;
-        try { result = execute(cmds[i]); }
+        try { result = execTracked(cmds[i]); }
         catch (_) { messages.push('Algo falló en una de las órdenes; sigo con el resto.'); step(i + 1); return; }
         if (result?.choices && result.choices.length) {
           if (messages.length) { addMsg(messages.join('\n')); messages.length = 0; }
           addMsg(result.message);
           addActions(result.choices.map(c => ({ label: c.label, onClick: () => {
-            let r; try { r = execute(c.cmd); } catch (_) { messages.push('Algo falló; no toqué nada.'); step(i + 1); return; }
+            let r; try { r = execTracked(c.cmd); } catch (_) { messages.push('Algo falló; no toqué nada.'); step(i + 1); return; }
             if (r?.confirm) {
               addMsg(r.confirm);
               addActions([
@@ -878,7 +1256,10 @@
       if (!text) return;
       addMsg(text, true);
       input.value = '';
-      const ctx = { categories: financeState?.categories || [], goals: savingsGoals || [], debts: debts || [] };
+      let fx = null;
+      try { fx = JSON.parse(localStorage.getItem('economia-currency-converter-v1') || 'null'); } catch (_) {}
+      const ctx = { categories: financeState?.categories || [], goals: savingsGoals || [], debts: debts || [],
+        last: sessionLast, fx };
       const cmds = parseAssistantCommands(text, new Date(), ctx);
       if (cmds.length && cmds.every(c => c.type !== 'unknown')) { runCommands(cmds); input.focus(); return; }
       if (loadAiConfig().apiKey) {
