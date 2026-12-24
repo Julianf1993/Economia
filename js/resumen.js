@@ -582,6 +582,18 @@ function buildHomeCalendarPreviewHtml() {
   const workedDaysThisMonth = typeof computeHoursBucket === 'function'
     ? computeHoursBucket(monthEntries, workedTagInfo.workedIds, workedTagInfo.holidayIds, { active: false, start: '', end: '' }).workedDays
     : 0;
+  const todayIso = formatIsoDateLocal(today.getFullYear(), today.getMonth(), today.getDate());
+  const nextWorkedEntry = Object.entries(days)
+    .filter(([iso, day]) => iso >= todayIso && /^\\d{4}-\\d{2}-\\d{2}$/.test(iso)
+      && Array.isArray(day?.tagIds)
+      && day.tagIds.some(id => workedTagInfo.workedIds.has(id))
+      && !day.tagIds.some(id => workedTagInfo.holidayIds.has(id)))
+    .sort((a, b) => a[0].localeCompare(b[0]))[0] || null;
+  let nextWorkedLabel = 'Sin próximo día marcado';
+  if (nextWorkedEntry) {
+    const [y, m, d] = nextWorkedEntry[0].split('-').map(Number);
+    nextWorkedLabel = new Date(y, m - 1, d).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', '');
+  }
   const weekStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
   const todayIso = formatIsoDateLocal(today.getFullYear(), today.getMonth(), today.getDate());
@@ -597,7 +609,7 @@ function buildHomeCalendarPreviewHtml() {
     const isToday = iso === todayIso;
     return `<button type="button" class="home-calendar-day ${marked ? 'is-marked' : ''} ${isToday ? 'is-today' : ''}" data-home-jump="CALENDARIO" ${isToday ? 'aria-current="date"' : ''} style="--home-day-color:${esc(color || 'var(--primary)')}" title="${esc(title)}${dayTags.length ? ' · ' + esc(dayTags.map(tag => tag.name).join(', ')) : ''}"><span>${esc(weekday)}</span><strong class="tabular">${date.getDate()}</strong><i aria-hidden="true"></i></button>`;
   }).join('');
-  return `<div class="home-calendar-preview"><div class="home-calendar-preview-head"><strong>Esta semana</strong><span class="home-calendar-worked-pill" title="Días con etiqueta de trabajo en el mes actual">${workedDaysThisMonth} trabajados este mes</span><button type="button" data-home-jump="CALENDARIO">Ver calendario →</button></div><div class="home-calendar-preview-days">${previewDays}</div></div>`;
+  return `<div class="home-calendar-preview"><div class="home-calendar-preview-head"><strong>Esta semana</strong><span class="home-calendar-worked-pill" title="Días con etiqueta de trabajo en el mes actual">${workedDaysThisMonth} trabajados este mes</span><button type="button" class="home-next-worked-pill" data-home-jump="CALENDARIO" title="Abrir calendario en el próximo día marcado como trabajado">Próximo trabajado · ${esc(nextWorkedLabel)}</button><button type="button" data-home-jump="CALENDARIO">Ver calendario →</button></div><div class="home-calendar-preview-days">${previewDays}</div></div>`;
 }
 function renderResumenTab() {
   const container = document.getElementById('tab-resumen');
