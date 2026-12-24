@@ -14069,3 +14069,23 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
   .payslip-monthly-chart-value { font-size:.4rem; letter-spacing:-.03em; }
   .payslip-monthly-chart-item small { font-size:.52rem; }
 }
+
+
+/* v102 · pulido visual localizado: vencimientos, subítems, semanas, ahorro y gráficos */
+.home-payday-countdown { width:auto; max-width:100%; white-space:normal; overflow-wrap:anywhere; line-height:1.35; text-align:left; flex-wrap:wrap; }
+.home-kpi-left { min-width:0; }
+.home-due-days-pill { white-space:normal; text-align:center; max-width:8.5rem; }
+.budget-sub-row-label-wrap { display:flex; flex:1 1 auto; min-width:0; flex-direction:column; gap:.22rem; }
+.budget-sub-proportion { display:block; width:min(100%,8.5rem); height:4px; overflow:hidden; border-radius:999px; background:color-mix(in srgb,var(--border) 72%,transparent); }
+.budget-sub-proportion i { display:block; height:100%; border-radius:inherit; background:var(--primary); }
+.cal-week-row { grid-template-columns:minmax(0,1fr) 66px; }
+.cal-week-hours-pill { writing-mode:horizontal-tb; transform:none; flex-direction:column; gap:.12rem; padding:.28rem .2rem; font-size:.65rem; line-height:1.1; }
+.cal-week-hours-pill small { font-size:.53rem; font-weight:750; opacity:.78; }
+.cal-week-hours-pill strong { font-size:.68rem; font-weight:900; font-variant-numeric:tabular-nums; }
+.savings-progress-wrap { flex-wrap:wrap; }
+.savings-progress-date { flex:1 1 100%; margin-left:calc(27px + .55rem); color:var(--text-muted); font-size:.65rem; font-weight:750; line-height:1.25; }
+.salary-month-difference { display:inline-block; margin-left:.22rem; font-size:.76em; font-weight:900; white-space:nowrap; }
+.payslip-monthly-chart-bars { grid-template-columns:repeat(12,minmax(0,1fr)); }
+.payslip-monthly-chart-item { min-width:0; }
+.payslip-monthly-chart-item small { display:block; width:100%; text-align:center; white-space:nowrap; letter-spacing:-.025em; }
+@media(max-width:380px) { .cal-week-row { grid-template-columns:minmax(0,1fr) 58px; } .cal-week-hours-pill strong { font-size:.6rem; } .home-payday-countdown { font-size:.62rem; } }
