@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-24-asistente-rutas-v122';
+const SW_ASSET_VERSION = '2026-12-24-mejoras-v123';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
@@ -26,6 +26,7 @@ const APP_SHELL = [
   './js/app.js',
   './js/mejoras-v116.js',
   './js/asistente-v117.js',
+  './js/mejoras-v123.js',
   './js/visual-enhancements.js',
   './manifest.webmanifest',
   './icon-192.png',
