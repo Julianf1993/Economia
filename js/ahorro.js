@@ -714,6 +714,7 @@ function renderSavingsTab() {
     return sa.remaining - sb.remaining;
   });
   const completedSavingsGoalRaw = sortedGoals.find(raw => computeSavingsGoalStats(raw).isCompleted) || null;
+  const maxMonthlyContribution = Math.max(0, ...savingsGoals.map(raw => Number(normalizeSavingsGoal(raw).monthlyContribution) || 0));
   const closestSavingsGoalRaw = filteredGoals
     .map(raw => ({ raw, stats: computeSavingsGoalStats(raw) }))
     .filter(item => item.stats.hasTarget && !item.stats.isCompleted)
@@ -737,6 +738,7 @@ function renderSavingsTab() {
         const catMeta = SAVINGS_CATEGORY_META[g.category] || SAVINGS_CATEGORY_META.otro;
         const prioLabels = { high: 'Alta', medium: 'Media', low: 'Baja' };
         const isClosestGoal = Boolean(closestSavingsGoalRaw && raw === closestSavingsGoalRaw);
+        const isTopMonthlyContribution = maxMonthlyContribution > 0.005 && Math.abs(Number(g.monthlyContribution || 0) - maxMonthlyContribution) < 0.005;
         const isTrophyGoal = st.isCompleted || (completedSavingsGoalRaw ? raw === completedSavingsGoalRaw : isClosestGoal);
         const summaryAmountLabel = isClosestGoal ? 'Te faltan' : (st.hasTarget ? 'Falta' : 'Ahorrado');
         const summaryAmountValue = st.hasTarget ? st.remaining : g.currentAmount;
@@ -761,7 +763,7 @@ function renderSavingsTab() {
               <div class="savings-goal-summary-left">
                 <div class="savings-card-icon" aria-hidden="true">${renderCategoryIconSvg(catMeta.label, 20)}</div>
                 <div class="savings-goal-summary-text">
-                  <div class="savings-card-name" title="${esc(g.name)}">${esc(g.name)}${isTrophyGoal ? ' <span class="savings-goal-trophy" aria-label="Meta completada">🏅</span>' : ''}</div>
+                  <div class="savings-card-name" title="${esc(g.name)}">${esc(g.name)}${isTrophyGoal ? ' <span class="savings-goal-trophy" aria-label="Meta completada">🏅</span>' : ''}${isTopMonthlyContribution ? ' <span class="savings-top-monthly-badge" title="Mayor aporte mensual planificado">★ Mayor aporte</span>' : ''}</div>
                   ${isClosestGoal && !st.isCompleted && (st.etaDateLabel || g.targetDate) ? `<span class="savings-closest-eta">Fecha estimada · ${esc(st.etaDateLabel || formatYearMonthLabel(g.targetDate))}</span>` : ''}
                 </div>
               </div>
