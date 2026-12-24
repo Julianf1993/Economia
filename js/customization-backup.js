@@ -646,6 +646,7 @@ function openCustomizationSheet() {
         }
         if (currentlyHidden) delete uiPrefs.hiddenTabs[key];
         else uiPrefs.hiddenTabs[key] = true;
+        uiPrefs.hiddenTabsUpdatedAt = Date.now();
         applyTabVisibility();
         saveUiPrefs();
         drawSheet();

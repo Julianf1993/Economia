@@ -857,6 +857,7 @@ function sanitizeCloudUiPrefs(raw) {
     startupTab: resolvedStartupTab,
     homeTabMigrated: cloudMigrated,
     hiddenTabs,
+    hiddenTabsUpdatedAt: Math.max(0, Number(src.hiddenTabsUpdatedAt) || 0),
     homeCardLayout: (() => { const allowed=['hero','kpis','charts','bottom']; const raw=Array.isArray(src.homeCardLayout)?src.homeCardLayout:[]; return [...new Set(raw.filter(k=>allowed.includes(k))), ...allowed.filter(k=>!raw.includes(k))]; })(),
     homeCardVisibility: (() => { const out={}; ['hero','kpis','charts','bottom'].forEach(k=>{ if(src.homeCardVisibility && src.homeCardVisibility[k] === false) out[k]=false; }); return out; })(),
     homeWidgetLayout: (() => { const allowed=['calendar','fx','hero','debts','savings','upcoming','chart-donut','chart-income-budget','chart-net-history','chart-free-months','chart-category-compare','chart-savings-goals','chart-debts-compare','chart-payslip-gross-net','chart-budget-months']; const raw=Array.isArray(src.homeWidgetLayout)?src.homeWidgetLayout:[]; return [...new Set(raw.filter(k=>allowed.includes(k)))].slice(0, allowed.length); })(),
@@ -1641,6 +1642,79 @@ function isValidHouseholdCode(code) {
   return /^[A-Z0-9_-]{4,32}$/.test(code || '');
 }
 
+/* Puntero local de membresía (v167): la UI del hogar se deriva de
+   users/{uid}/profile/settings.householdCode. Si ese documento no se
+   escribió o su listener falló, la persona figura como miembro en el
+   hogar pero en su app no aparece ningún hogar. Este puntero permite
+   verificar la membresía y reparar settings sin depender del snapshot. */
+let householdRecoveryInFlight = false;
+let householdRecoveryAttemptedKey = '';
+let profileListenerRetryCount = 0;
+let profileListenerRetryTimer = null;
+
+function rememberHouseholdPointer(userId, code, sections) {
+  if (!userId || !isValidHouseholdCode(code)) return;
+  try {
+    localStorage.setItem(getUserStorageKey(KEYS.HOUSEHOLD_POINTER, userId),
+      JSON.stringify({ code, sections: normalizeSharedSections(sections), at: Date.now() }));
+  } catch (_) {}
+}
+
+function readHouseholdPointer(userId) {
+  if (!userId) return null;
+  try {
+    const parsed = JSON.parse(localStorage.getItem(getUserStorageKey(KEYS.HOUSEHOLD_POINTER, userId)) || 'null');
+    const code = normalizeHouseholdCode(parsed?.code);
+    return isValidHouseholdCode(code)
+      ? { code, sections: normalizeSharedSections(parsed.sections) }
+      : null;
+  } catch (_) { return null; }
+}
+
+function clearHouseholdPointer(userId) {
+  if (!userId) return;
+  try { localStorage.removeItem(getUserStorageKey(KEYS.HOUSEHOLD_POINTER, userId)); } catch (_) {}
+}
+
+async function recoverHouseholdMembershipIfNeeded(user) {
+  if (!fb.ready || !fb.db || !user || householdRecoveryInFlight) return false;
+  if (cloudState.householdCode) return false;
+  const pointer = readHouseholdPointer(user.uid);
+  if (!pointer) return false;
+  const attemptKey = `${user.uid}:${pointer.code}`;
+  if (householdRecoveryAttemptedKey === attemptKey) return false;
+  householdRecoveryAttemptedKey = attemptKey;
+  householdRecoveryInFlight = true;
+  try {
+    const fns = fb.fns;
+    const memberSnap = await fns.getDoc(
+      fns.doc(fb.db, 'households', pointer.code, 'members', user.uid));
+    if (!memberSnap.exists() || memberSnap.data()?.status !== 'active') {
+      clearHouseholdPointer(user.uid);
+      return false;
+    }
+    const member = memberSnap.data() || {};
+    const sections = normalizeSharedSections(member.sections || pointer.sections);
+    await saveUserHouseholdCode(pointer.code, sections);
+    if (!cloudState.user || cloudState.user.uid !== user.uid) return false;
+    if (cloudState.householdCode === pointer.code) return true;
+    cloudState.profileLoaded = true;
+    cloudState.householdCode = pointer.code;
+    cloudState.sharedSections = sections;
+    cloudState.activeScope = `households:${pointer.code}|${getSharedSectionsSignature(sections)}`;
+    cloudState.status = 'syncing';
+    renderAuthAndSyncUI();
+    if (typeof renderActiveTab === 'function') renderActiveTab();
+    attachDataListeners(user, pointer.code, 'switch_to_household', sections);
+    return true;
+  } catch (err) {
+    console.warn('No se pudo recuperar la membresía del hogar:', err);
+    return false;
+  } finally {
+    householdRecoveryInFlight = false;
+  }
+}
+
 function generateHouseholdCode() {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let part = '';
@@ -1883,6 +1957,8 @@ async function saveUserHouseholdCode(newCode, sharedSections = null) {
       updatedAt: fns.serverTimestamp()
     });
   }
+  if (cleanCode) rememberHouseholdPointer(userId, cleanCode, nextShared);
+  else clearHouseholdPointer(userId);
   return { code: cleanCode, sharedSections: nextShared };
 }
 
@@ -3484,6 +3560,7 @@ function attachCloudListeners(user) {
   const settingsRef = fns.doc(fb.db, 'users', userId, 'profile', 'settings');
 
   profileUnsub = fns.onSnapshot(settingsRef, snap => {
+    profileListenerRetryCount = 0;
     const data = snap.exists() ? (snap.data() || {}) : {};
     const rawCode = normalizeHouseholdCode(data.householdCode);
     const nextCode = isValidHouseholdCode(rawCode) ? rawCode : '';
@@ -3509,6 +3586,8 @@ function attachCloudListeners(user) {
       if (typeof renderActiveTab === 'function') renderActiveTab();
       attachDataListeners(user, nextCode, transitionMode, nextShared);
     }
+    if (nextCode) rememberHouseholdPointer(userId, nextCode, nextShared);
+    else recoverHouseholdMembershipIfNeeded(user);
   }, err => {
     console.warn('Snapshot profile/settings error (usando modo individual):', err);
     if (!cloudState.profileLoaded) {
@@ -3519,6 +3598,16 @@ function attachCloudListeners(user) {
       renderAuthAndSyncUI();
       if (typeof renderActiveTab === 'function') renderActiveTab();
       attachDataListeners(user, '', 'initial', defaultSharedSections());
+    }
+    recoverHouseholdMembershipIfNeeded(user);
+    // Un error del listener lo termina: sin reintento, la app queda en
+    // modo individual para siempre aunque la membresía exista.
+    if (profileListenerRetryCount < 6 && cloudState.user && cloudState.user.uid === userId) {
+      profileListenerRetryCount += 1;
+      clearTimeout(profileListenerRetryTimer);
+      profileListenerRetryTimer = setTimeout(() => {
+        if (cloudState.user && cloudState.user.uid === userId) attachCloudListeners(user);
+      }, 5000 * profileListenerRetryCount);
     }
   });
 
@@ -3566,12 +3655,18 @@ function attachCloudListeners(user) {
           const hasCloudCalSync = Object.prototype.hasOwnProperty.call(data.uiPrefs, 'calSyncEnabled')
             || Object.prototype.hasOwnProperty.call(data.uiPrefs, 'calSyncStart')
             || Object.prototype.hasOwnProperty.call(data.uiPrefs, 'calSyncEnd');
+          const keepHiddenTabs = (uiPrefs.hiddenTabs && typeof uiPrefs.hiddenTabs === 'object')
+            ? { ...uiPrefs.hiddenTabs } : {};
+          const keepHiddenTabsUpdatedAt = Math.max(0, Number(uiPrefs.hiddenTabsUpdatedAt) || 0);
           const keepStartupTab = uiPrefs.startupTab;
           const keepHomeMigrated = Boolean(uiPrefs.homeTabMigrated);
           const cleanPrefs = sanitizeCloudUiPrefs(data.uiPrefs);
+          const localHiddenTabsNewer = keepHiddenTabsUpdatedAt > (cleanPrefs.hiddenTabsUpdatedAt || 0);
           uiPrefs = {
             ...defaultUiPrefs(),
             ...cleanPrefs,
+            hiddenTabs: localHiddenTabsNewer ? keepHiddenTabs : cleanPrefs.hiddenTabs,
+            hiddenTabsUpdatedAt: Math.max(keepHiddenTabsUpdatedAt, cleanPrefs.hiddenTabsUpdatedAt || 0),
             startupTab: cleanPrefs.homeTabMigrated ? cleanPrefs.startupTab : keepStartupTab,
             homeTabMigrated: cleanPrefs.homeTabMigrated || keepHomeMigrated,
             activeTab: keepActiveTab,
@@ -3594,6 +3689,10 @@ function attachCloudListeners(user) {
         }
         saveCustomization(true);
         saveUiPrefs(true);
+        if (data.uiPrefs && Math.max(0, Number(uiPrefs.hiddenTabsUpdatedAt) || 0) >
+            Math.max(0, Number(data.uiPrefs.hiddenTabsUpdatedAt) || 0)) {
+          scheduleAppearanceCloudSave(false);
+        }
         applyCustomizationStyles();
         applyPrivacyModeUi();
         applyTabVisibility();

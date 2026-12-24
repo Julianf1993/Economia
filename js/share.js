@@ -558,7 +558,23 @@ async function acceptPendingInvite(token, inviteData) {
     if (md.status === 'revoked') {
       throw new Error('Tu acceso a este espacio fue quitado anteriormente. Pide al titular que te vuelva a habilitar.');
     }
-    throw new Error('Ya formas parte de este espacio compartido.');
+    // Ya es miembro pero su profile/settings puede no apuntar al hogar
+    // (por eso no le aparece): reparar el puntero en vez de bloquear.
+    const memberSections = normalizeSharedSections(md.sections || inviteData.sections);
+    if (typeof saveUserHouseholdCode === 'function') {
+      await saveUserHouseholdCode(householdId, memberSections);
+    }
+    if (typeof rememberHouseholdPointer === 'function') {
+      rememberHouseholdPointer(user.uid, householdId, memberSections);
+    }
+    cloudState.pendingTransitionMode = 'switch_to_household';
+    pendingInviteToken = '';
+    pendingInvitePromptShown = false;
+    if (typeof recoverHouseholdMembershipIfNeeded === 'function') {
+      householdRecoveryAttemptedKey = '';
+      recoverHouseholdMembershipIfNeeded(user);
+    }
+    return { householdId, role: md.role || inviteData.role, sections: memberSections };
   }
 
   const settingsSnap = await fns.getDoc(settingsRef);
@@ -602,6 +618,13 @@ async function acceptPendingInvite(token, inviteData) {
 
   cloudState.pendingTransitionMode = 'switch_to_household';
   await batch.commit();
+  if (typeof rememberHouseholdPointer === 'function') {
+    rememberHouseholdPointer(user.uid, householdId, cleanSections);
+  }
+  if (typeof recoverHouseholdMembershipIfNeeded === 'function') {
+    householdRecoveryAttemptedKey = '';
+    recoverHouseholdMembershipIfNeeded(user);
+  }
   pendingInviteToken = '';
   pendingInvitePromptShown = false;
   return { householdId, role: inviteData.role, sections: cleanSections };
