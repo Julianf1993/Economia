@@ -14208,3 +14208,77 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
   #tab-presupuesto .budget-cat-trigger-name { min-width:3rem; font-size:.76rem; }
   #tab-presupuesto .budget-sub-badge { font-size:.56rem; }
 }
+
+
+/* v106 · destacados visuales de cobro, interés, neto y acumulado */
+#tab-resumen .home-payday-countdown {
+  gap:.22rem;
+  padding:.28rem .62rem;
+  border-width:1.5px;
+  border-color:color-mix(in srgb,var(--secondary) 42%,var(--border));
+  background:color-mix(in srgb,var(--secondary) 13%,var(--bg-card));
+  color:var(--secondary);
+  box-shadow:0 2px 8px -5px color-mix(in srgb,var(--secondary) 58%,transparent);
+  font-size:.69rem;
+  font-weight:850;
+}
+#tab-resumen .home-payday-countdown::before {
+  content:"◷";
+  font-size:.86rem;
+  line-height:1;
+}
+#tab-deudas .debt-highest-interest-badge {
+  padding:.2rem .52rem;
+  border-width:1.5px;
+  background:color-mix(in srgb,var(--rose) 15%,var(--bg-card));
+  box-shadow:0 2px 8px -5px color-mix(in srgb,var(--rose) 65%,transparent);
+  font-size:.66rem;
+  font-weight:950;
+}
+#tab-deudas .debt-highest-interest-badge::before {
+  content:"↑";
+  margin-right:.22rem;
+  font-size:.78rem;
+}
+#tab-sueldo .salary-proportion {
+  margin-top:.28rem;
+  padding:.5rem .62rem;
+  border:1px solid color-mix(in srgb,var(--rose) 18%,var(--border));
+  border-radius:11px;
+  background:color-mix(in srgb,var(--bg-card) 86%,var(--rose));
+}
+#tab-sueldo .salary-proportion-track {
+  height:11px;
+  border:1px solid color-mix(in srgb,var(--border) 62%,transparent);
+  background:var(--bg-subtle);
+}
+#tab-sueldo .salary-proportion-earnings {
+  background:color-mix(in srgb,var(--secondary) 88%,var(--bg-card));
+}
+#tab-sueldo .salary-proportion-deductions {
+  background:var(--rose);
+}
+#tab-sueldo .salary-proportion-legend {
+  font-size:.68rem;
+  font-weight:800;
+}
+#tab-nominas .payslip-year-total {
+  border-width:1.5px;
+  border-color:color-mix(in srgb,var(--secondary) 42%,var(--border));
+  background:linear-gradient(110deg,color-mix(in srgb,var(--secondary) 11%,var(--bg-card)),color-mix(in srgb,var(--primary) 6%,var(--bg-card)));
+  box-shadow:0 3px 12px -9px color-mix(in srgb,var(--secondary) 58%,transparent);
+}
+#tab-nominas .payslip-year-total small {
+  color:var(--secondary);
+  font-size:.7rem;
+  font-weight:850;
+}
+#tab-nominas .payslip-year-total strong {
+  color:var(--text-main);
+  font-size:clamp(1.25rem,3.8vw,1.5rem);
+  font-variant-numeric:tabular-nums;
+}
+#tab-nominas .payslip-year-total > i {
+  background:color-mix(in srgb,var(--secondary) 16%,transparent);
+  color:var(--secondary);
+}
