@@ -126,7 +126,6 @@ function renderBudgetTab() {
       <div class="budget-dist-wrap" id="budget-dist-wrap">
         ${buildBudgetDistHtml(bm, focusIdx, sm.activeSyncedIncome)}
       </div>
-      <div id="budget-rule-503020-wrap">${buildBudgetRule503020Html(focusIdx, sm.activeSyncedIncome)}</div>
 
       ${financeState.categories.length === 0 ? `
         <div class="empty-state-box">
@@ -377,76 +376,6 @@ function buildBudgetCategoryProportionHtml(focusIdx, suppliedColors = null) {
   }).join('')}</div>`;
 }
 
-// v115 · Regla 50/30/20 sobre el presupuesto planeado. Las categorías no
-// guardan un tipo necesidad/deseo/ahorro, así que se clasifica por el nombre
-// (y el icono como respaldo) y lo no reconocido queda «Sin clasificar»:
-// nunca se inventa una clasificación. Solo lectura, no toca totales.
-function classifyBudgetCategory503020(cat) {
-  const name = String(cat?.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const has = words => words.some(w => new RegExp(`\\b${w}\\b`).test(name));
-  if (has(['ahorro', 'ahorros', 'hucha', 'inversion', 'inversiones', 'emergencia', 'reserva', 'jubilacion', 'fondo'])) return 'ahorro';
-  if (/\bcomida fuera\b|\bcomer fuera\b|\btake ?away\b/.test(name)) return 'deseos';
-  if (has(['alquiler', 'hipoteca', 'vivienda', 'hogar', 'servicios', 'luz', 'agua', 'gas', 'electricidad', 'internet', 'fibra', 'telefono', 'movil', 'comida', 'supermercado', 'alimentacion', 'mercado', 'transporte', 'combustible', 'gasolina', 'nafta', 'peaje', 'seguro', 'seguros', 'salud', 'farmacia', 'medico', 'dentista', 'impuestos', 'comunidad', 'deuda', 'deudas', 'prestamo', 'credito', 'tarjeta', 'educacion', 'guarderia', 'colegio', 'universidad', 'mascota', 'veterinario', 'limpieza', 'coche', 'auto', 'vehiculo', 'itv'])) return 'necesidades';
-  if (has(['ocio', 'restaurante', 'restaurantes', 'bar', 'cafe', 'cine', 'streaming', 'netflix', 'spotify', 'hbo', 'disney', 'gimnasio', 'viaje', 'viajes', 'vacaciones', 'ropa', 'compras', 'capricho', 'caprichos', 'regalo', 'regalos', 'peluqueria', 'videojuegos', 'suscripcion', 'suscripciones', 'entretenimiento', 'concierto', 'deporte', 'hobby', 'tabaco', 'alcohol', 'delivery', 'pedidos'])) return 'deseos';
-  if (['home', 'food', 'car', 'heart'].includes(cat?.icon)) return 'necesidades';
-  if (['plane', 'gift', 'shopping', 'star'].includes(cat?.icon)) return 'deseos';
-  return 'sinClasificar';
-}
-
-function buildBudgetRule503020Html(focusIdx, netIncome, isOpen = false) {
-  const buckets = {
-    necesidades: { label: 'Necesidades', target: 50, amount: 0, names: [] },
-    deseos: { label: 'Deseos', target: 30, amount: 0, names: [] },
-    ahorro: { label: 'Ahorro', target: 20, amount: 0, names: [] },
-    sinClasificar: { label: 'Sin clasificar', target: null, amount: 0, names: [] }
-  };
-  let monthTotal = 0;
-  (Array.isArray(financeState.categories) ? financeState.categories : []).forEach(cat => {
-    const val = round2(Math.max(0, Number(cat.values?.[focusIdx] ?? 0)));
-    if (val <= 0.005) return;
-    monthTotal = round2(monthTotal + val);
-    const bucket = buckets[classifyBudgetCategory503020(cat)];
-    bucket.amount = round2(bucket.amount + val);
-    bucket.names.push(String(cat.name || 'Concepto').trim() || 'Concepto');
-  });
-  if (monthTotal <= 0.005) return '';
-  const net = round2(Math.max(0, Number(netIncome) || 0));
-  const base = net > 0.005 ? net : monthTotal;
-  const pctOf = amount => round2((amount / base) * 100);
-  const free = net > 0.005 ? round2(net - monthTotal) : 0;
-  const rowHtml = key => {
-    const b = buckets[key];
-    if (b.amount <= 0.005 && key === 'sinClasificar') return '';
-    const pct = pctOf(b.amount);
-    return `
-          <div class="rule503020-row is-${key}">
-            <div class="rule503020-row-head">
-              <span>${b.label}${b.target !== null ? ` <small>· objetivo ${b.target}%</small>` : ''}</span>
-              <strong class="tabular rule503020-amt">${formatEuro(b.amount)} · ${formatPercent(pct)}%</strong>
-            </div>
-            <div class="rule503020-track"><span style="width:${clamp(pct, 0, 100)}%"></span>${b.target !== null ? `<i style="left:${b.target}%" title="Objetivo ${b.target}%"></i>` : ''}</div>
-            ${b.names.length ? `<small class="rule503020-names">${esc(b.names.join(' · '))}</small>` : '<small class="rule503020-names">Sin categorías en este grupo</small>'}
-          </div>`;
-  };
-  return `
-      <details class="rule503020" id="budget-rule-503020" ${isOpen ? 'open' : ''} aria-label="Regla 50 30 20">
-        <summary class="rule503020-summary">
-          <span>Regla 50/30/20</span>
-          <small class="tabular">Necesidades ${formatPercent(pctOf(buckets.necesidades.amount))}% · Deseos ${formatPercent(pctOf(buckets.deseos.amount))}% · Ahorro ${formatPercent(pctOf(buckets.ahorro.amount))}%</small>
-          <span class="rule503020-chevron" aria-hidden="true">⌄</span>
-        </summary>
-        <div class="rule503020-detail">
-          ${rowHtml('necesidades')}${rowHtml('deseos')}${rowHtml('ahorro')}${rowHtml('sinClasificar')}
-          ${free > 0.005 ? `
-          <div class="rule503020-row is-libre">
-            <div class="rule503020-row-head"><span>Libre sin asignar</span><strong class="tabular rule503020-amt">${formatEuro(free)} · ${formatPercent(pctOf(free))}%</strong></div>
-            <div class="rule503020-track"><span style="width:${clamp(pctOf(free), 0, 100)}%"></span></div>
-          </div>` : ''}
-          <p class="rule503020-note">Porcentajes sobre ${net > 0.005 ? 'tu sueldo neto' : 'el presupuesto planeado (sin sueldo cargado)'}. Clasificación automática por el nombre de cada categoría: la app no guarda si es necesidad, deseo o ahorro, así que revisa los nombres de cada grupo; lo que no reconoce queda sin clasificar.</p>
-        </div>
-      </details>`;
-}
-
 function refreshBudgetLiveTotals() {
   const sm = computeSalaryMetrics(financeState);
   const bm = computeMonthlyMetrics(financeState, sm.activeSyncedIncome);
@@ -486,8 +415,6 @@ function refreshBudgetLiveTotals() {
   });
   const distEl = document.getElementById('budget-dist-wrap');
   if (distEl) distEl.innerHTML = buildBudgetDistHtml(bm, focusIdx, sm.activeSyncedIncome);
-  const ruleEl = document.getElementById('budget-rule-503020-wrap');
-  if (ruleEl) ruleEl.innerHTML = buildBudgetRule503020Html(focusIdx, sm.activeSyncedIncome, Boolean(document.getElementById('budget-rule-503020')?.open));
   const statusEl = document.getElementById('budget-total-status');
   if (statusEl) statusEl.outerHTML = buildBudgetMonthStatusHtml(bm, focusIdx, sm.activeSyncedIncome);
   const proportionEl = document.getElementById('budget-header-proportion');
