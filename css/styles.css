@@ -14312,3 +14312,18 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 #tab-nominas .payslip-monthly-chart-item { overflow:visible; }
 #tab-nominas .payslip-monthly-chart-value { overflow:visible; font-size:0.42rem; letter-spacing:-0.02em; }
 #tab-nominas .payslip-monthly-chart-item small { white-space:nowrap; }
+
+/* v112 · correcciones verificadas como invitado */
+/* 2 · Deudas: último nodo de la línea de tiempo completo, sin pegarse al borde */
+#tab-deudas .debt-timeline-scroll { padding-inline:0.15rem 1.75rem; scroll-padding-inline:0.5rem 1.75rem; }
+#tab-deudas .debt-timeline-track { padding-inline-end:1.75rem; }
+#tab-deudas .debt-tl-node:last-child { margin-inline-end:0.5rem; }
+#tab-deudas .debt-tl-date, #tab-deudas .debt-tl-name { overflow-wrap:anywhere; }
+/* 3 · Nóminas: importes Nov/Dic sin solape y Dic libre del botón flotante */
+#tab-nominas .payslip-monthly-chart { padding-inline-end:3.75rem; }
+#tab-nominas .payslip-monthly-chart-value { font-size:0.4rem; letter-spacing:-0.04em; overflow:hidden; text-overflow:clip; }
+#tab-nominas .payslip-monthly-chart-item:last-child .payslip-monthly-chart-value,
+#tab-nominas .payslip-monthly-chart-item:last-child small { transform:translateX(-0.35rem); }
+/* 5 · Presupuesto: pastillas de mes sin corte en el borde */
+#tab-presupuesto .budget-month-strip { padding-inline:0.5rem 1.25rem; scroll-padding-inline:0.75rem 1.25rem; }
+#tab-presupuesto .budget-month-chip { scroll-margin-inline:0.75rem; }

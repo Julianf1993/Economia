@@ -638,7 +638,16 @@ function buildSalaryPayslipMiniChartHtml() {
 
 function buildSalaryMonthComparisonHtml() {
   if (!Array.isArray(payslips) || payslips.length < 2) return '';
-  const ordered = payslips.slice().sort((a, b) => (Number(b?.createdAtMillis) || 0) - (Number(a?.createdAtMillis) || 0));
+  const periodKey = item => {
+    const label = String(item?.periodLabel || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const names = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+    const m = label.match(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b/);
+    const y = label.match(/\b(19|20)\d{2}\b/);
+    if (m) return (y ? Number(y[0]) : new Date().getFullYear()) * 12 + (m[1] === 'setiembre' ? 8 : names.indexOf(m[1]));
+    const created = Number(item?.createdAtMillis) || 0;
+    return created ? new Date(created).getFullYear() * 12 + new Date(created).getMonth() : -1;
+  };
+  const ordered = payslips.slice().sort((a, b) => (periodKey(b) - periodKey(a)) || ((Number(b?.createdAtMillis) || 0) - (Number(a?.createdAtMillis) || 0)));
   const latest = ordered[0];
   const previous = ordered[1];
   if (!latest || !previous || !latest.periodLabel || !previous.periodLabel) return '';

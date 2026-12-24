@@ -18,10 +18,16 @@ function renderBudgetTab() {
   const budgetElapsedDays = new Date(budgetElapsedToday.getFullYear(), budgetElapsedToday.getMonth() + 1, 0).getDate();
   const budgetSelectedMonthName = String(financeState.months[focusIdx] || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const budgetSelectedMonthIdx = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'].indexOf(budgetSelectedMonthName === 'setiembre' ? 'septiembre' : budgetSelectedMonthName);
-  const budgetMonthDiff = budgetSelectedMonthIdx < 0 ? 0 : (budgetSelectedMonthIdx - budgetElapsedToday.getMonth() + 12) % 12;
-  const budgetElapsedPct = budgetMonthDiff === 0
+  const budgetFirstMonthName = String(financeState.months[0] || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const budgetFirstMonthIdx = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'].indexOf(budgetFirstMonthName === 'setiembre' ? 'septiembre' : budgetFirstMonthName);
+  const budgetSelectedYearMatch = String(financeState.months[focusIdx] || '').match(/\b(19|20)\d{2}\b/);
+  const budgetSelectedAbsolute = budgetSelectedMonthIdx < 0 ? null
+    : (budgetSelectedYearMatch ? Number(budgetSelectedYearMatch[0]) * 12 + budgetSelectedMonthIdx
+      : budgetElapsedToday.getFullYear() * 12 + (budgetFirstMonthIdx >= 0 ? budgetFirstMonthIdx + focusIdx : budgetSelectedMonthIdx));
+  const budgetCurrentAbsolute = budgetElapsedToday.getFullYear() * 12 + budgetElapsedToday.getMonth();
+  const budgetElapsedPct = budgetSelectedAbsolute === null || budgetSelectedAbsolute === budgetCurrentAbsolute
     ? round2((budgetElapsedToday.getDate() / budgetElapsedDays) * 100)
-    : (budgetMonthDiff <= 6 ? 0 : 100);
+    : (budgetSelectedAbsolute < budgetCurrentAbsolute ? 100 : 0);
   const budgetMonthVariationHtml = budgetMonthDelta === null
     ? '<span class="budget-month-variation is-neutral">Mes inicial · sin mes anterior</span>'
     : `<span class="budget-month-variation ${budgetMonthDelta > 0.005 ? 'is-up' : (budgetMonthDelta < -0.005 ? 'is-down' : 'is-neutral')}" title=\"Variación respecto al mes anterior\">${budgetMonthDelta > 0.005 ? '↑' : (budgetMonthDelta < -0.005 ? '↓' : '→')} ${formatEuro(Math.abs(budgetMonthDelta))} vs. anterior</span>`;
@@ -277,7 +283,7 @@ function renderBudgetTab() {
 
   if (window.__monthSlideDirection) { animateMonthChange(container, window.__monthSlideDirection); window.__monthSlideDirection = 0; }
   const activeBudgetMonthChip = container.querySelector('.budget-month-chip.active');
-  if (activeBudgetMonthChip) activeBudgetMonthChip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (activeBudgetMonthChip) activeBudgetMonthChip.scrollIntoView({ block: 'nearest', inline: 'center' });
   bindBudgetEvents();
 }
 
