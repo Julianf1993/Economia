@@ -1,4 +1,4 @@
-/* Asistente interno v119 (v117 + coincidencia exacta v119): órdenes en español sobre los datos reales de la app.
+/* Asistente interno v120: órdenes en español sobre los datos reales de la app, parser local mejorado e IA opcional con clave propia.
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
    No inventa importes: si falta un dato, lo pide con ejemplos. */
 (() => {
@@ -20,8 +20,39 @@
   const AMT = '(\\d[\\d.]*(?:,\\d+)?)\\s*(?:€|euros?|eur)?';
   const MONTHS = { enero: 0, febrero: 1, marzo: 2, abril: 3, mayo: 4, junio: 5, julio: 6, agosto: 7, septiembre: 8, setiembre: 8, octubre: 9, noviembre: 10, diciembre: 11 };
 
+  const NUM_WORDS = { cero:0, un:1, uno:1, una:1, dos:2, tres:3, cuatro:4, cinco:5, seis:6, siete:7, ocho:8, nueve:9, diez:10,
+    once:11, doce:12, trece:13, catorce:14, quince:15, dieciseis:16, diecisiete:17, dieciocho:18, diecinueve:19, veinte:20,
+    veintiuno:21, veintidos:22, veintitres:23, veinticuatro:24, veinticinco:25, veintiseis:26, veintisiete:27, veintiocho:28, veintinueve:29,
+    treinta:30, cuarenta:40, cincuenta:50, sesenta:60, setenta:70, ochenta:80, noventa:90, cien:100, ciento:100,
+    doscientos:200, doscientas:200, trescientos:300, trescientas:300, cuatrocientos:400, cuatrocientas:400,
+    quinientos:500, quinientas:500, seiscientos:600, seiscientas:600, setecientos:700, setecientas:700,
+    ochocientos:800, ochocientas:800, novecientos:900, novecientas:900 };
+  /* «mil quinientos», «dos mil», «cincuenta» -> dígitos, antes de parsear. */
+  function wordsToNumbers(text) {
+    const toks = text.split(' ');
+    const out = [];
+    let i = 0;
+    while (i < toks.length) {
+      if (!(toks[i] in NUM_WORDS) && toks[i] !== 'mil' && toks[i] !== 'millon' && toks[i] !== 'millones') { out.push(toks[i]); i++; continue; }
+      let total = 0, current = 0, used = 0;
+      while (i < toks.length) {
+        const t = toks[i];
+        if (t in NUM_WORDS) { current += NUM_WORDS[t]; i++; used++; }
+        else if (t === 'y' && used && toks[i+1] in NUM_WORDS && NUM_WORDS[toks[i+1]] < 10) { i++; }
+        else if (t === 'mil') { total += (current || 1) * 1000; current = 0; i++; used++; }
+        else if (t === 'millon' || t === 'millones') { total += (current || 1) * 1000000; current = 0; i++; used++; }
+        else break;
+      }
+      out.push(String(total + current));
+    }
+    return out.join(' ');
+  }
+  const V_ADD = '(?:agrega|agregar|anade|anadir|crea|crear|mete|meter|pone|poner|pon|nuevo|nueva)';
+  const V_DEL = '(?:elimina|eliminar|borra|borrar|quita|quitar|saca|sacar|suprime)';
+  const V_SET = '(?:cambia|cambiar|modifica|modificar|actualiza|actualizar|pone|poner|pon|deja|sube|subir|baja|bajar|pasa|pasar)';
+
   function parseAssistantCommand(raw, now = new Date()) {
-    const text = norm(raw).replace(/[¿?¡!]/g, '').replace(/\.$/, '');
+    const text = wordsToNumbers(norm(raw).replace(/[¿?¡!]/g, '').replace(/\.$/, ''));
     if (!text) return { type: 'unknown' };
 
     // Consultas
@@ -30,10 +61,15 @@
     if (/(cuando|cuanto falta).*(cobro|cobrar|nomina|sueldo)/.test(text) || /proximo cobro/.test(text)) return { type: 'query', query: 'cobro' };
     if (/(cuanto|cuanta).*(debo|deuda|deudas)/.test(text)) return { type: 'query', query: 'deudas' };
     if (/(cuanto|cuanta).*(ahorr|guardado)/.test(text)) return { type: 'query', query: 'ahorro' };
+    let qm = text.match(/(?:cuanto|cuanta) falta para (?:la )?(?:meta |objetivo )?(.+)$/);
+    if (qm && !/cobrar|nomina/.test(text)) return { type: 'query', query: 'falta_meta', name: cleanName(qm[1]) };
+    if (/(categoria|concepto|gasto).*(mayor|mas grande|mas caro)|que es lo que mas/.test(text)) return { type: 'query', query: 'mayor' };
+    if (/resumen( del mes| mensual)?$|como voy|como estoy este mes/.test(text)) return { type: 'query', query: 'resumen' };
+    if (/(cuando|cuanto falta).*(vacaciones)/.test(text)) return { type: 'query', query: 'vacaciones' };
     if (/^(ayuda|que podes hacer|que puedes hacer|ejemplos?)$/.test(text)) return { type: 'help' };
 
     // Calendario: «marcá mañana como Vacaciones», «marca el 30 como Festivo»
-    let m = text.match(/^(?:marca|marcar|pone|pon|anota)\s+(.+?)\s+como\s+(.+)$/);
+    let m = text.match(/^(?:marca|marcar|pone|poner|pon|anota|anotar|mete|meter)\s+(.+?)\s+como\s+(.+)$/);
     if (m) {
       const when = m[1].trim();
       const tag = cleanName(m[2]);
@@ -67,38 +103,60 @@
     }
 
     // Subítem: «agregá subítem Luz 80 en Servicios»
-    m = text.match(new RegExp(`^(?:agrega|anade|crea|pone|pon)\\s+(?:un\\s+)?subitem\\s+(.+?)\\s+${AMT}\\s+en\\s+(.+)$`));
+    m = text.match(new RegExp(`^${V_ADD}\\s+(?:un\\s+)?subitem\\s+(.+?)\\s+${AMT}\\s+en\\s+(.+)$`));
     if (m) return { type: 'budget_subitem_add', name: cleanName(m[1]), amount: parseAmountToken(m[2]), category: cleanName(m[3]) };
 
     // Ahorro: crear meta / sumar / eliminar meta
-    m = text.match(new RegExp(`^(?:crea|agrega|anade|nueva?)\\s+(?:una\\s+)?(?:meta|objetivo)(?:\\s+de\\s+ahorro)?\\s+(.+?)\\s+${AMT}$`));
+    m = text.match(new RegExp(`^${V_ADD}\\s+(?:una\\s+)?(?:meta|objetivo)(?:\\s+de\\s+ahorro)?\\s+(.+?)\\s+${AMT}$`));
     if (m) return { type: 'goal_create', name: cleanName(m[1]), amount: parseAmountToken(m[2]) };
-    m = text.match(new RegExp(`^(?:suma|aporta|agrega|anade|pone|pon)\\s+${AMT}\\s+(?:a|en)\\s+(?:la\\s+)?(?:meta\\s+)?(.+)$`));
+    m = text.match(new RegExp(`^(?:suma|sumar|aporta|aportar|agrega|anade|mete|pone|pon)\\s+${AMT}\\s+(?:a|en)\\s+(?:la\\s+)?(?:meta\\s+)?(.+)$`));
     if (m && !/^(presupuesto|deuda)/.test(m[2])) return { type: 'goal_add', amount: parseAmountToken(m[1]), name: cleanName(m[2]) };
 
     // Deudas: «agregá deuda Tarjeta 500 cuota 50»
-    m = text.match(new RegExp(`^(?:agrega|anade|crea|nueva?)\\s+(?:una\\s+)?deuda\\s+(.+?)\\s+${AMT}(?:\\s+cuota\\s+${AMT})?$`));
+    m = text.match(new RegExp(`^${V_ADD}\\s+(?:una\\s+)?deuda\\s+(.+?)\\s+${AMT}(?:\\s+cuota\\s+${AMT})?$`));
     if (m) return { type: 'debt_add', name: cleanName(m[1]), amount: parseAmountToken(m[2]), cuota: m[3] ? parseAmountToken(m[3]) : 0 };
 
     // Eliminar (con tipo explícito o genérico de presupuesto)
-    m = text.match(/^(?:elimina|borra|quita|saca|suprime)\s+(?:la\s+|el\s+)?(?:meta|objetivo)(?:\s+de\s+ahorro)?\s+(.+)$/);
+    m = text.match(new RegExp(`^${V_DEL}\\s+(?:la\\s+|el\\s+)?(?:meta|objetivo)(?:\\s+de\\s+ahorro)?\\s+(.+)$`));
     if (m) return { type: 'goal_delete', name: cleanName(m[1]) };
-    m = text.match(/^(?:elimina|borra|quita|saca|suprime)\s+(?:la\s+)?deuda\s+(.+)$/);
+    m = text.match(new RegExp(`^${V_DEL}\\s+(?:la\\s+)?deuda\\s+(.+)$`));
     if (m) return { type: 'debt_delete', name: cleanName(m[1]) };
-    m = text.match(/^(?:elimina|borra|quita|saca|suprime)\s+(?:el\s+|la\s+)?(?:concepto\s+|categoria\s+)?(.+)$/);
+    m = text.match(new RegExp(`^${V_DEL}\\s+(?:el\\s+|la\\s+)?(?:concepto\\s+|categoria\\s+)?(.+)$`));
     if (m) return { type: 'budget_delete', name: cleanName(m[1]) };
 
     // Modificar importe: «cambiá Alquiler a 700», «poné Comida en 350»
-    m = text.match(new RegExp(`^(?:cambia|modifica|actualiza|pone|pon|deja)\\s+(?:el\\s+|la\\s+)?(.+?)\\s+(?:a|en)\\s+${AMT}$`));
+    m = text.match(new RegExp(`^${V_SET}\\s+(?:el\\s+|la\\s+)?(.+?)\\s+(?:a|en)\\s+${AMT}$`));
     if (m) return { type: 'budget_set', name: cleanName(m[1]), amount: parseAmountToken(m[2]) };
 
+    // Subir/bajar en un importe: «subí Comida 50», «bajá Gimnasio 10»
+    m = text.match(new RegExp(`^(sube|subir|baja|bajar)\\s+(?:el\\s+|la\\s+)?(.+?)\\s+${AMT}$`));
+    if (m) return { type: 'budget_delta', name: cleanName(m[2]), delta: (m[1].startsWith('sub') ? 1 : -1) * (parseAmountToken(m[3]) || 0) };
+
     // Agregar concepto: «agregá Comida 300»
-    m = text.match(new RegExp(`^(?:agrega|anade|crea|nuevo|nueva|pone|pon)\\s+(?:un\\s+|una\\s+)?(?:concepto\\s+|categoria\\s+)?(.+?)\\s+${AMT}$`));
+    m = text.match(new RegExp(`^${V_ADD}\\s+(?:un\\s+|una\\s+)?(?:concepto\\s+|categoria\\s+)?(.+?)\\s+${AMT}$`));
     if (m) return { type: 'budget_add', name: cleanName(m[1]), amount: parseAmountToken(m[2]) };
 
     return { type: 'unknown' };
   }
 
+
+  /* Varias órdenes: separadas por ; , «y», «luego», «después» si lo que sigue
+     empieza con un verbo o consulta conocida. */
+  const CMD_START = /^(agrega|agregar|anade|anadir|crea|crear|mete|meter|pone|poner|pon|elimina|eliminar|borra|borrar|quita|quitar|saca|cambia|cambiar|modifica|sube|subir|baja|bajar|pasa|suma|sumar|aporta|marca|marcar|cuanto|cuanta|cuando|resumen|ayuda)\b/;
+  function splitCommands(raw) {
+    const parts = String(raw || '').split(/\s*;\s*/).flatMap(chunk =>
+      chunk.split(/\s*,\s+|\s+y\s+|\s+luego\s+|\s+despues\s+/i).reduce((acc, seg) => {
+        const t = seg.trim();
+        if (!t) return acc;
+        if (acc.length && !CMD_START.test(norm(t))) acc[acc.length - 1] += ' y ' + t;
+        else acc.push(t);
+        return acc;
+      }, []));
+    return parts.filter(Boolean);
+  }
+  function parseAssistantCommands(raw, now = new Date()) {
+    return splitCommands(raw).map(part => parseAssistantCommand(part, now));
+  }
 
   /* Coincidencia por nombre: exacta normalizada primero. Parcial solo si el
      nombre pedido es prefijo claro (>=3 letras) de UNA sola candidata.
@@ -123,7 +181,7 @@
   const findByName = (list, name) => resolveByName(list, name).item;
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { parseAssistantCommand, parseAmountToken, resolveByName, exactByName, findByName };
+    module.exports = { parseAssistantCommand, parseAssistantCommands, splitCommands, wordsToNumbers, parseAmountToken, resolveByName, exactByName, findByName };
     return;
   }
 
@@ -152,7 +210,7 @@
     switch (cmd.type) {
       case 'help': return { message: 'Puedo agregar, modificar y eliminar conceptos, metas y deudas, marcar días y responder consultas. Probá con los ejemplos de abajo.' };
       case 'invalid': return { message: cmd.message };
-      case 'query': return answerQuery(cmd.query);
+      case 'query': return answerQuery(cmd.query, cmd);
       case 'budget_add': {
         if (readOnly('finance')) return { message: 'Presupuesto está en modo solo ver: no puedo modificarlo.' };
         if (!cmd.name || cmd.amount === null) return { message: 'Decime nombre e importe, por ejemplo: «agregá Comida 300».' };
@@ -204,6 +262,20 @@
         }
         if (typeof syncCategoryFromSubItems === 'function') syncCategoryFromSubItems(cat, monthsLen());
         return afterBudget(`Listo: subítem «${cmd.name}» de ${eur(cmd.amount)} en «${cat.name}».${note}`);
+      }
+      case 'budget_delta': {
+        if (readOnly('finance')) return { message: 'Presupuesto está en modo solo ver: no puedo modificarlo.' };
+        const found = resolveByName(financeState.categories, cmd.name);
+        if (found.ambiguous) return { message: ambiguousMsg('categorías', cmd.name, found.candidates) };
+        const cat = found.item;
+        if (!cat) return { message: notFoundMsg('la categoría', cmd.name, found.candidates) };
+        if (Array.isArray(cat.subItems) && cat.subItems.length) return { message: `«${cat.name}» se compone de subítems: ajustá un subítem.` };
+        const idx = typeof getBudgetFocusMonthIndex === 'function' ? getBudgetFocusMonthIndex() : 0;
+        const current = Number(cat.values?.[idx] ?? cat.values?.[0] ?? 0) || 0;
+        const next = Math.max(0, Math.round((current + cmd.delta) * 100) / 100);
+        budgetSnapshot();
+        cat.values = allMonths(next);
+        return afterBudget(`Listo: «${cat.name}» pasó de ${eur(current)} a ${eur(next)} por mes.`);
       }
       case 'budget_delete': {
         if (readOnly('finance')) return { message: 'Presupuesto está en modo solo ver: no puedo modificarlo.' };
@@ -335,7 +407,7 @@
     if (typeof refreshDebtActiveCountHeader === 'function') refreshDebtActiveCountHeader();
   }
 
-  function answerQuery(query) {
+  function answerQuery(query, cmd = {}) {
     let data = null;
     try { if (typeof computeHomeSummaryData === 'function') data = computeHomeSummaryData(); } catch (_) {}
     const saved = data?.savingsOverview?.totalSaved
@@ -352,12 +424,108 @@
     }
     if (query === 'deudas') return { message: debtTotal > 0.005 ? `Debés ${eur(debtTotal)} en total.` : 'No tenés deudas pendientes cargadas. 🎉' };
     if (query === 'ahorro') return { message: `Tenés ${eur(saved)} ahorrados en tus metas.` };
+    if (query === 'falta_meta') {
+      const found = resolveByName(savingsGoals, cmd.name);
+      if (found.ambiguous) return { message: ambiguousMsg('metas', cmd.name, found.candidates) };
+      const g = found.item;
+      if (!g) return { message: notFoundMsg('la meta', cmd.name, found.candidates) };
+      const falta = Math.max(0, (Number(g.targetAmount) || 0) - (Number(g.currentAmount) || 0));
+      return { message: falta <= 0.005 ? `«${g.name}» ya está completa: ${eur(g.currentAmount)} de ${eur(g.targetAmount)}. 🎉`
+        : `Para «${g.name}» te faltan ${eur(falta)} (llevás ${eur(g.currentAmount)} de ${eur(g.targetAmount)}).` };
+    }
+    if (query === 'mayor') {
+      const top = data?.slices?.[0];
+      if (!top) return { message: 'No tenés categorías con importe este mes.' };
+      return { message: `Tu categoría mayor es «${top.name}»: ${eur(top.amount)} (${top.pct} % del presupuesto).` };
+    }
+    if (query === 'resumen') {
+      if (!data) return { message: 'No pude armar el resumen ahora.' };
+      const top = data.slices?.[0];
+      return { message: `Resumen de ${data.monthLabel}: ingreso ${eur(data.netIncome)}, presupuesto ${eur(data.budgeted)}, libre ${eur(data.free)}${top ? `, mayor categoría «${top.name}» ${eur(top.amount)}` : ''}, ahorro ${eur(saved)}, deudas ${eur(debtTotal)}.` };
+    }
+    if (query === 'vacaciones') {
+      const ids = new Set((calendarState?.tags || []).filter(t => t && (t.id === 'tag_vacation' || /vacac/i.test(String(t.name || '')))).map(t => t.id));
+      const today = new Date(); const todayIso = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+      const next = Object.entries(calendarState?.days || {}).filter(([iso, day]) => iso >= todayIso && Array.isArray(day?.tagIds) && day.tagIds.some(id => ids.has(id))).sort()[0];
+      if (!next) return { message: 'No tenés vacaciones marcadas. Probá: «marcá el 30 como Vacaciones».' };
+      const diff = Math.round((new Date(next[0] + 'T12:00:00') - new Date(todayIso + 'T12:00:00')) / 86400000);
+      const label = new Date(next[0] + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
+      return { message: diff === 0 ? '¡Estás de vacaciones! 🏖️' : diff === 1 ? `¡Mañana empiezan tus vacaciones (${label})!` : `Faltan ${diff} días para tus vacaciones (${label}).` };
+    }
     if (query === 'cobro') {
       const p = data?.nextPayday;
       if (!p) return { message: 'No tenés ningún día marcado como «Cobro» en el calendario. Marcá uno, por ejemplo: «marcá el 30 como Cobro».' };
       return { message: p.diffDays === 0 ? 'Cobrás hoy. 💶' : p.diffDays === 1 ? `Cobrás mañana (${p.dateLabel}).` : `Cobrás el ${p.dateLabel}, en ${p.diffDays} días.` };
     }
     return { message: 'No te entendí.' };
+  }
+
+  /* ---------- IA opcional con clave propia (solo local) ---------- */
+  const AI_KEY = 'economia-asistente-ia-v120';
+  const loadAiConfig = () => { try { return JSON.parse(localStorage.getItem(AI_KEY) || '{}'); } catch (_) { return {}; } };
+  const saveAiConfig = cfg => { try { localStorage.setItem(AI_KEY, JSON.stringify(cfg)); } catch (_) {} };
+  const ALLOWED_AI_TYPES = ['budget_add','budget_set','budget_delta','budget_delete','budget_subitem_add',
+    'goal_create','goal_add','goal_delete','debt_add','debt_delete','calendar_mark','query'];
+  function validateAiActions(list) {
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, 5).filter(a => a && ALLOWED_AI_TYPES.includes(a.type)).map(a => ({
+      type: a.type,
+      name: a.name ? cleanName(String(a.name)) : undefined,
+      category: a.category ? cleanName(String(a.category)) : undefined,
+      tag: a.tag ? cleanName(String(a.tag)) : undefined,
+      iso: /^\d{4}-\d{2}-\d{2}$/.test(a.iso || '') ? a.iso : undefined,
+      query: ['libre','patrimonio','cobro','deudas','ahorro','mayor','resumen','vacaciones','falta_meta'].includes(a.query) ? a.query : undefined,
+      amount: Number.isFinite(Number(a.amount)) ? Math.abs(Number(a.amount)) : undefined,
+      cuota: Number.isFinite(Number(a.cuota)) ? Math.abs(Number(a.cuota)) : 0,
+      delta: Number.isFinite(Number(a.delta)) ? Number(a.delta) : undefined
+    })).filter(a => a.type !== 'calendar_mark' || (a.iso && a.tag));
+  }
+  async function askAi(text) {
+    const cfg = loadAiConfig();
+    if (!cfg.apiKey) return null;
+    const names = {
+      categorias: (financeState?.categories || []).map(c => c.name),
+      metas: (savingsGoals || []).map(g => g.name),
+      deudas: (debts || []).map(d => d.name),
+      etiquetas: (calendarState?.tags || []).map(t => t.name)
+    };
+    const today = new Date().toISOString().slice(0, 10);
+    const resp = await fetch(cfg.endpoint || 'https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}` },
+      body: JSON.stringify({
+        model: cfg.model || 'gpt-4o-mini', temperature: 0,
+        messages: [
+          { role: 'system', content: `Convertí la orden en español a JSON {"actions":[...]} usando solo estos tipos: ${ALLOWED_AI_TYPES.join(', ')}. Campos: name, amount, cuota, delta, category, tag, iso (YYYY-MM-DD), query (libre|patrimonio|cobro|deudas|ahorro|mayor|resumen|vacaciones|falta_meta). Hoy es ${today}. Nombres existentes: ${JSON.stringify(names)}. No inventes importes: si falta un dato, devolvé {"actions":[]}. Solo JSON.` },
+          { role: 'user', content: text }
+        ]
+      })
+    });
+    if (!resp.ok) throw new Error(`IA ${resp.status}`);
+    const data = await resp.json();
+    const content = data?.choices?.[0]?.message?.content || '';
+    const json = JSON.parse(content.replace(/^```(?:json)?|```$/g, '').trim());
+    return validateAiActions(json.actions);
+  }
+
+  /* Sugerencias según datos, sin repetir lo ya visible en Inicio. */
+  function buildSuggestions() {
+    const out = [];
+    try {
+      const data = typeof computeHomeSummaryData === 'function' ? computeHomeSummaryData() : null;
+      const goals = (savingsGoals || []).filter(g => (Number(g.targetAmount) || 0) > (Number(g.currentAmount) || 0));
+      if (goals.length) {
+        const g = goals.sort((a, b) => ((b.currentAmount || 0) / b.targetAmount) - ((a.currentAmount || 0) / a.targetAmount))[0];
+        out.push(`¿Cuánto falta para la meta ${g.name}?`);
+      }
+      const debt = (debts || []).filter(d => (Number(d.remainingAmount) || 0) > 0.005)
+        .sort((a, b) => (Number(b.interestRate) || 0) - (Number(a.interestRate) || 0))[0];
+      if (debt) out.push('¿Cuánto debo?');
+      if (data?.slices?.length > 1) out.push('¿Qué categoría es mayor?');
+      if (data && data.free < 0) out.push('Resumen del mes');
+      if (!out.length) out.push('¿Cuánto tengo libre?', '¿Cuándo cobro?');
+    } catch (_) {}
+    return [...new Set(out)].slice(0, 3);
   }
 
   /* ---------- Panel ---------- */
@@ -380,11 +548,25 @@
           <button type="button" class="btn btn-ghost" id="v117-close">Cerrar</button>
         </div>
         <div id="v117-log" style="overflow-y:auto;padding:.8rem .9rem;display:grid;gap:.55rem;font-size:.92rem">
-          <p style="margin:0;color:var(--text-muted)">Decime qué agregar, modificar o eliminar y lo hago. Antes de borrar te pido confirmación.</p>
+          <p style="margin:0;color:var(--text-muted)">Decime qué agregar, modificar o eliminar y lo hago; podés pedir varias cosas separadas por «y». Antes de borrar te pido confirmación.</p>
         </div>
         <div style="padding:.4rem .9rem;display:flex;flex-wrap:wrap;gap:.35rem">
-          ${EXAMPLES.map(e => `<button type="button" class="btn btn-ghost" data-v117-example="${escHtml(e)}" style="font-size:.78rem;padding:.3rem .55rem">${escHtml(e)}</button>`).join('')}
+          ${[...buildSuggestions(), ...EXAMPLES].filter((v,i,a)=>a.indexOf(v)===i).slice(0,8).map(e => `<button type="button" class="btn btn-ghost" data-v117-example="${escHtml(e)}" style="font-size:.78rem;padding:.3rem .55rem">${escHtml(e)}</button>`).join('')}
         </div>
+        <details style="padding:.2rem .9rem .5rem;font-size:.8rem;color:var(--text-muted)">
+          <summary style="cursor:pointer">🤖 IA real (opcional, con tu clave)</summary>
+          <p style="margin:.45rem 0">Sin clave, el asistente entiende órdenes en español sin enviar nada a ningún servidor. Si pegás tu clave de OpenAI (compatible), queda guardada <strong>solo en este dispositivo</strong> y se usa únicamente cuando el asistente local no entiende tu orden: en ese caso se envía tu mensaje y los nombres de tus categorías, metas, deudas y etiquetas (sin importes) al proveedor que configures, que puede cobrarte por uso. Las acciones que proponga pasan por las mismas confirmaciones de borrado.</p>
+          <div style="display:grid;gap:.4rem">
+            <input id="v120-ai-key" class="input" type="password" autocomplete="off" placeholder="Clave de API (sk-…)" aria-label="Clave de API" />
+            <input id="v120-ai-model" class="input" type="text" autocomplete="off" placeholder="Modelo (gpt-4o-mini)" aria-label="Modelo de IA" />
+            <input id="v120-ai-endpoint" class="input" type="url" autocomplete="off" placeholder="Endpoint (https://api.openai.com/v1/chat/completions)" aria-label="Endpoint de IA" />
+            <div style="display:flex;gap:.45rem">
+              <button type="button" class="btn btn-ghost" id="v120-ai-save">Guardar clave</button>
+              <button type="button" class="btn btn-ghost" id="v120-ai-clear">Borrar clave</button>
+              <span id="v120-ai-status" aria-live="polite"></span>
+            </div>
+          </div>
+        </details>
         <div style="display:flex;gap:.5rem;padding:.7rem .9rem;border-top:1px solid var(--border)">
           <input id="v117-input" class="input" type="text" autocomplete="off" enterkeyhint="send"
             placeholder="Ej.: agregá Comida 300" aria-label="Orden para el asistente" style="flex:1;min-width:0" />
@@ -436,14 +618,71 @@
         addActions([{ label: '↺ Deshacer', onClick: () => { try { lastUndo(); } catch (_) {} lastUndo = null; addMsg('Deshecho.'); } }]);
       }
     };
-    const send = () => {
+    const runCommands = cmds => {
+      const messages = [];
+      const undos = [];
+      const step = i => {
+        if (i >= cmds.length) {
+          if (messages.length) addMsg(messages.join('\n'));
+          if (undos.length) addActions([{ label: undos.length > 1 ? '↺ Deshacer todo' : '↺ Deshacer', onClick: () => {
+            undos.reverse().forEach(u => { try { u(); } catch (_) {} }); addMsg('Deshecho.');
+          } }]);
+          return;
+        }
+        let result;
+        try { result = execute(cmds[i]); }
+        catch (_) { messages.push('Algo falló en una de las órdenes; sigo con el resto.'); step(i + 1); return; }
+        if (result?.confirm) {
+          if (messages.length) { addMsg(messages.join('\n')); messages.length = 0; }
+          addMsg(result.confirm);
+          addActions([
+            { label: 'Sí, eliminar', danger: true, onClick: () => { const r = result.run(); if (r?.message) messages.push(r.message); if (r?.undo) undos.push(r.undo); step(i + 1); } },
+            { label: 'Cancelar', onClick: () => { messages.push('Cancelado, no toqué eso.'); step(i + 1); } }
+          ]);
+          return;
+        }
+        if (result?.message) messages.push(result.message);
+        if (result?.undo) undos.push(result.undo);
+        step(i + 1);
+      };
+      step(0);
+    };
+    const send = async () => {
       const text = input.value.trim();
       if (!text) return;
       addMsg(text, true);
       input.value = '';
-      try { showResult(execute(parseAssistantCommand(text))); }
-      catch (err) { addMsg('Algo falló al ejecutar eso; no cambié nada más. Probá con un ejemplo de abajo.'); }
+      const cmds = parseAssistantCommands(text);
+      if (cmds.length && cmds.every(c => c.type !== 'unknown')) { runCommands(cmds); input.focus(); return; }
+      if (loadAiConfig().apiKey) {
+        addMsg('No lo entendí en local; se lo pregunto a tu IA…');
+        try {
+          const actions = await askAi(text);
+          if (actions && actions.length) { runCommands(actions); input.focus(); return; }
+          addMsg('Tu IA tampoco pudo convertirlo en una acción segura. Probá con un ejemplo.');
+        } catch (_) { addMsg('No pude usar tu IA (clave, modelo o conexión). Revisá los ajustes de IA de abajo.'); }
+        input.focus(); return;
+      }
+      runCommands(cmds.length ? cmds : [{ type: 'unknown' }]);
       input.focus();
+    };
+    const aiCfg = loadAiConfig();
+    const aiStatus = overlay.querySelector('#v120-ai-status');
+    if (aiCfg.apiKey) aiStatus.textContent = 'Clave guardada en este dispositivo.';
+    overlay.querySelector('#v120-ai-model').value = aiCfg.model || '';
+    overlay.querySelector('#v120-ai-endpoint').value = aiCfg.endpoint || '';
+    overlay.querySelector('#v120-ai-save').onclick = () => {
+      const key = overlay.querySelector('#v120-ai-key').value.trim();
+      if (!key) { aiStatus.textContent = 'Pegá una clave primero.'; return; }
+      saveAiConfig({ apiKey: key,
+        model: overlay.querySelector('#v120-ai-model').value.trim() || 'gpt-4o-mini',
+        endpoint: overlay.querySelector('#v120-ai-endpoint').value.trim() || 'https://api.openai.com/v1/chat/completions' });
+      overlay.querySelector('#v120-ai-key').value = '';
+      aiStatus.textContent = 'Clave guardada solo en este dispositivo.';
+    };
+    overlay.querySelector('#v120-ai-clear').onclick = () => {
+      try { localStorage.removeItem(AI_KEY); } catch (_) {}
+      aiStatus.textContent = 'Clave borrada.';
     };
     overlay.querySelector('#v117-send').onclick = send;
     input.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
