@@ -1,4 +1,4 @@
-/* Asistente interno v146 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
+/* Asistente interno v147 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
    v146: chat a pantalla completa, degradado según avatar, hora y separador de día, avatar animado al pensar, burbujas con acento, confirmación en tarjeta, indicador con avatar y avatar estilo imagen 3D.
    v145: dictado por voz, historial local persistente y «deshacé lo último».
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
@@ -1280,6 +1280,15 @@ Orden: ${JSON.stringify(String(text || ''))}`;
         if (existingGoal) return { message: `Ya existe una meta llamada «${existingGoal.name}».` };
         const record = normalizeSavingsGoal({ id: uid('sav'), name: cmd.name, targetAmount: cmd.amount, currentAmount: 0, createdAtMillis: Date.now(), updatedAtMillis: Date.now() });
         savingsGoals.unshift(record);
+        /* v147: igual que crearla a mano — grupo desplegado, meta visible y
+           filtro en «Todas», para que se vea en Ahorro al entrar. */
+        if (typeof uiPrefs !== 'undefined' && uiPrefs) {
+          uiPrefs.savingsGoalsExpanded = true;
+          uiPrefs.savingsFilter = 'ALL';
+          if (!uiPrefs.expandedSavingsIds || typeof uiPrefs.expandedSavingsIds !== 'object') uiPrefs.expandedSavingsIds = {};
+          uiPrefs.expandedSavingsIds[record.id] = true;
+          if (typeof saveUiPrefs === 'function') saveUiPrefs();
+        }
         saveSavingsGoals();
         if (typeof cloudState !== 'undefined' && cloudState.user) scheduleSavingsCloudSave(record, true);
         if (typeof renderSavingsTab === 'function') renderSavingsTab();
@@ -1946,7 +1955,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <span class="ai-chat-status-dot" aria-hidden="true"></span>
           </span>
           <div class="ai-chat-title">
-            <strong>Asistente IA <small>v146</small></strong>
+            <strong>Asistente IA <small>v147</small></strong>
             <p id="v142-chat-status" aria-live="polite"></p>
           </div>
           <button type="button" class="ai-chat-avatar-btn" id="v142-avatar-toggle"

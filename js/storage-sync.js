@@ -392,26 +392,27 @@ function getPendingCollectionsKey(userId) {
 }
 
 function readAllPendingCollections(userId) {
-  if (!userId) return { payslips: {}, debts: {}, loans: {} };
+  if (!userId) return { payslips: {}, debts: {}, loans: {}, savings: {} };
   try {
     const raw = localStorage.getItem(getPendingCollectionsKey(userId));
-    if (!raw) return { payslips: {}, debts: {}, loans: {} };
+    if (!raw) return { payslips: {}, debts: {}, loans: {}, savings: {} };
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return { payslips: {}, debts: {}, loans: {} };
+    if (!parsed || typeof parsed !== 'object') return { payslips: {}, debts: {}, loans: {}, savings: {} };
     return {
       payslips: parsed.payslips && typeof parsed.payslips === 'object' ? parsed.payslips : {},
       debts: parsed.debts && typeof parsed.debts === 'object' ? parsed.debts : {},
-      loans: parsed.loans && typeof parsed.loans === 'object' ? parsed.loans : {}
+      loans: parsed.loans && typeof parsed.loans === 'object' ? parsed.loans : {},
+      savings: parsed.savings && typeof parsed.savings === 'object' ? parsed.savings : {}
     };
   } catch (_) {
-    return { payslips: {}, debts: {}, loans: {} };
+    return { payslips: {}, debts: {}, loans: {}, savings: {} };
   }
 }
 
 function writeAllPendingCollections(userId, map) {
   if (!userId) return;
   try {
-    const hasAny = ['payslips', 'debts', 'loans'].some(col => {
+    const hasAny = ['payslips', 'debts', 'loans', 'savings'].some(col => {
       const scopes = map[col] || {};
       return Object.values(scopes).some(b => (b?.upserts?.length || 0) > 0 || (b?.deletes?.length || 0) > 0);
     });
@@ -442,11 +443,12 @@ function hasAnyPendingCollectionOps(userId, householdCode, sharedOverride = null
   if (!userId) return false;
   return hasPendingCollectionOps('payslips', userId, householdCode, sharedOverride)
     || hasPendingCollectionOps('debts', userId, householdCode, sharedOverride)
-    || hasPendingCollectionOps('loans', userId, householdCode, sharedOverride);
+    || hasPendingCollectionOps('loans', userId, householdCode, sharedOverride)
+    || hasPendingCollectionOps('savings', userId, householdCode, sharedOverride);
 }
 
 function queueCollectionOp(col, docId, op, userId, householdCode, sharedOverride = null) {
-  if (!userId || !docId || !['payslips', 'debts', 'loans'].includes(col)) return;
+  if (!userId || !docId || !['payslips', 'debts', 'loans', 'savings'].includes(col)) return;
   const safeId = String(docId);
   const scopeKey = getFinanceScopeKey(userId, householdCode, col, sharedOverride);
   const all = readAllPendingCollections(userId);
@@ -460,7 +462,7 @@ function queueCollectionOp(col, docId, op, userId, householdCode, sharedOverride
 }
 
 function clearCollectionOp(col, docId, op, userId, householdCode, sharedOverride = null) {
-  if (!userId || !docId || !['payslips', 'debts', 'loans'].includes(col)) return;
+  if (!userId || !docId || !['payslips', 'debts', 'loans', 'savings'].includes(col)) return;
   const safeId = String(docId);
   const scopeKey = getFinanceScopeKey(userId, householdCode, col, sharedOverride);
   const all = readAllPendingCollections(userId);
