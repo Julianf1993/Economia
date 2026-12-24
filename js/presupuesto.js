@@ -142,7 +142,7 @@ function renderBudgetTab() {
                 <th class="month-header-cell ${activeCls}">
                   <div class="budget-month-head-wrap">
                     <button type="button" class="month-header-btn" data-month-rename="${mIdx}" title="Toca para renombrar el mes">${esc(mName)}</button>
-                    <span class="budget-month-header-meta tabular">${monthMeta}</span>
+                    <span class="budget-month-header-meta tabular" data-budget-month-head-meta="${mIdx}">${monthMeta}</span>
                   </div>
                 </th>
               `;
@@ -366,6 +366,14 @@ function refreshBudgetLiveTotals() {
     if (td) td.textContent = formatEuro(tot);
     const monthMeta = document.querySelector(`#tab-presupuesto [data-budget-month-meta="${idx}"]`);
     if (monthMeta) monthMeta.textContent = `Total ${formatEuro(tot)} · ${sm.activeSyncedIncome > 0.005 ? `Libre ${formatSignedEuro(sm.activeSyncedIncome - Number(tot || 0))}` : 'Sin sueldo'}`;
+    const monthHeadMeta = document.querySelector(`#tab-presupuesto [data-budget-month-head-meta="${idx}"]`);
+    if (monthHeadMeta) {
+      const monthNet = Math.max(0, Number(sm.activeSyncedIncome) || 0);
+      const monthFree = monthNet - Number(tot || 0);
+      monthHeadMeta.textContent = monthNet > 0.005
+        ? `Total ${formatEuro(tot)} · ${monthFree >= 0 ? 'Libre' : 'Exceso'} ${formatSignedEuro(monthFree)}`
+        : `Total ${formatEuro(tot)}`;
+    }
   });
   const focusIdx = Math.min(Math.max(0, Number(uiPrefs.budgetFocusMonthIdx) || 0), Math.max(0, financeState.months.length - 1));
   const focusTotal = Number(bm.monthTotals[focusIdx] ?? 0);
