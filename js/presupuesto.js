@@ -435,6 +435,7 @@ function renderBudgetCategoryFallbackEditor(cIdx, error) {
         </div>
         <div class="field-group"><label class="field-label" for="bcat-fallback-name">Nombre del concepto</label><input class="input" id="bcat-fallback-name" maxlength="60" value="${esc(cat.name || '')}" /></div>
         <p class="subtle-meta-text">Editor de recuperación activado. El resto del presupuesto no se modifica.</p>
+        <p class="subtle-meta-text" id="bcat-fallback-diagnostic" style="font-size:.68rem;overflow-wrap:anywhere">Obteniendo diagnóstico…</p>
         <div class="modal-actions"><button type="button" class="btn btn-ghost" id="bcat-fallback-cancel">Cancelar</button><button type="button" class="btn btn-primary" id="bcat-fallback-save">Guardar</button></div>
       </div>
     </div>`;
@@ -447,7 +448,17 @@ function renderBudgetCategoryFallbackEditor(cIdx, error) {
     cat.name=name; cat.icon=root.querySelector('#bcat-icon-select').value; cat.color=root.querySelector('#bcat-color-input').value;
     saveFinanceState(true); closeModal(); renderBudgetTab(); showToast('Apariencia de categoría guardada');
   };
-  console.warn('[Budget editor] Se mostró el editor de recuperación:', error);
+  const subValue = cat.subItems ?? cat.subitems ?? cat.subcategories ?? cat.items ?? cat.children ?? null;
+  const shape = subValue === null ? 'sin campo de subítems'
+    : Array.isArray(subValue) ? `array(${subValue.length})`
+    : typeof subValue === 'object' ? `objeto(${Object.keys(subValue).slice(0, 8).join(', ') || 'vacío'})`
+    : typeof subValue;
+  const firstShape = Array.isArray(subValue) && subValue[0] && typeof subValue[0] === 'object'
+    ? Object.keys(subValue[0]).slice(0, 10).join(', ')
+    : '';
+  const diagnostic = root.querySelector('#bcat-fallback-diagnostic');
+  if (diagnostic) diagnostic.textContent = `Error: ${error?.name || 'Error'} · ${error?.message || String(error)}. Datos: ${shape}${firstShape ? ` · campos: ${firstShape}` : ''}.`;
+  console.warn('[Budget editor] Se mostró el editor de recuperación:', error, { categoryKeys: Object.keys(cat), subItemsShape: shape, firstSubItemKeys: firstShape });
 }
 function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
   const cat = financeState.categories[cIdx];
