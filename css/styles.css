@@ -15151,3 +15151,88 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn.is-positioned { botto
 @media (prefers-reduced-motion: reduce) {
   .assistant-floating-btn.is-positioned { transition: none; }
 }
+
+/* ===== v159 · Clima en el calendario (Open-Meteo, Barcelona) ===== */
+#tab-calendario .cal-day-cell.has-weather { min-height: 68px; }
+#tab-calendario .cal-weather {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .12rem;
+  max-width: 100%;
+  padding: .08rem .3rem;
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-card) 76%, transparent);
+  color: var(--text-muted);
+  font-size: .58rem;
+  font-weight: 750;
+  line-height: 1.15;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#tab-calendario .cal-weather svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+}
+#tab-calendario .cal-weather strong { color: var(--text-main); font-weight: 900; }
+#tab-calendario .cal-weather.is-sun,
+#tab-calendario .cal-weather.is-partly,
+#tab-calendario .cal-weather-detail-icon.is-sun,
+#tab-calendario .cal-weather-detail-icon.is-partly { color: #d97706; }
+#tab-calendario .cal-weather.is-rain,
+#tab-calendario .cal-weather.is-drizzle,
+#tab-calendario .cal-weather-detail-icon.is-rain,
+#tab-calendario .cal-weather-detail-icon.is-drizzle { color: #0284c7; }
+#tab-calendario .cal-weather.is-snow,
+#tab-calendario .cal-weather-detail-icon.is-snow { color: #0891b2; }
+#tab-calendario .cal-weather.is-storm,
+#tab-calendario .cal-weather-detail-icon.is-storm { color: #7c3aed; }
+#tab-calendario .cal-weather.is-cloud,
+#tab-calendario .cal-weather.is-fog,
+#tab-calendario .cal-weather-detail-icon.is-cloud,
+#tab-calendario .cal-weather-detail-icon.is-fog { color: var(--text-muted); }
+#tab-calendario .cal-weather-source {
+  margin-top: -.18rem;
+  color: var(--text-muted);
+  font-size: .62rem;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: right;
+}
+#tab-calendario .cal-weather-detail {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding: .5rem .6rem;
+  border: 1px solid color-mix(in srgb, var(--primary) 18%, var(--border));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--primary) 4%, var(--bg-card));
+}
+#tab-calendario .cal-weather-detail-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 10%, var(--bg-card));
+}
+#tab-calendario .cal-weather-detail-icon svg { width: 20px; height: 20px; }
+#tab-calendario .cal-weather-detail > span:last-child {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: .08rem;
+}
+#tab-calendario .cal-weather-detail strong { color: var(--text-main); font-size: .78rem; }
+#tab-calendario .cal-weather-detail small { color: var(--text-muted); font-size: .68rem; font-variant-numeric: tabular-nums; }
+html[data-density="compact"] #tab-calendario .cal-day-cell.has-weather { min-height: 58px; }
+html.is-oled #tab-calendario .cal-weather { background: rgba(255,255,255,.06); border-color: #2a2a2a; }
+html.is-oled #tab-calendario .cal-weather-detail { background: #070707; border-color: #2a2a2a; }
+@media (max-width: 560px) {
+  #tab-calendario .cal-weather { padding-inline: .2rem; font-size: .54rem; }
+  #tab-calendario .cal-weather-min { display: none; }
+}
