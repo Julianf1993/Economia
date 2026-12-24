@@ -189,7 +189,7 @@ function renderBudgetTab() {
                         </span>
                         <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-shrink:0">
                           <span class="budget-cat-pct hidden" id="budget-cat-pct-${cIdx}">${pctText}</span>
-                          ${hasSubs ? `<span class="subtle-meta-text tabular">${subCount}</span>` : ''}
+                          ${hasSubs ? `<span class="budget-sub-badge tabular" title="${subCount} subítems · total del mes">${subCount} · ${formatEuro(focusCatVal)}</span>` : ''}
                         </span>
                       </button>
                     </div>
@@ -453,6 +453,7 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
   if (!cat) return;
   const targetCatId = cat.id;
   const months = financeState.months.slice();
+  const budgetCategoryPalette = ['var(--primary)', 'var(--chart-c2)', 'var(--chart-c3)', 'var(--chart-c4)'];
   const draft = {
     name: String(cat.name || '').slice(0, 60),
     icon: cat.icon || 'default',
