@@ -620,6 +620,8 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
                   const isExpanded = expandedSubIds.has(sub.id);
                   const displayName = (sub.name || '').trim() || 'Sin nombre';
                   const focusAmt = sub.values[focusMonthIdx] ?? 0;
+                  const subFocusTotal = draft.subItems.reduce((sum, item) => sum + Math.max(0, Number(item.values?.[focusMonthIdx] ?? 0)), 0);
+                  const subSharePct = subFocusTotal > 0.005 ? Math.min(100, Math.max(0, focusAmt) / subFocusTotal * 100) : 0;
                   return `
                   <div class="bcat-subitem-card${isExpanded ? ' is-expanded' : ''}" data-bcat-subcard="${sIdx}" style="${isMatch ? '' : 'display:none'}">
                     <div class="bcat-subitem-head">
@@ -643,6 +645,10 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
                           </button>
                         </div>
                       `}
+                    </div>
+                    <div class="bcat-subitem-share" aria-label="${formatPercent(subSharePct)}% del total de subítems">
+                      <span class="bcat-subitem-share-track"><span data-bcat-subshare="${sIdx}" style="width:${subSharePct.toFixed(2)}%"></span></span>
+                      <small data-bcat-subshare-label="${sIdx}">${formatPercent(subSharePct)}%</small>
                     </div>
                     ${isExpanded ? `
                       <div class="bcat-subitem-body">
@@ -909,6 +915,14 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
         if (mIdx === focusMonthIdx) {
           const sumEl = root.querySelector(`[data-bcat-subsum="${sIdx}"]`);
           if (sumEl) sumEl.textContent = formatEuro(parsed);
+          const subFocusTotal = draft.subItems.reduce((sum, item) => sum + Math.max(0, Number(item.values?.[focusMonthIdx] ?? 0)), 0);
+          draft.subItems.forEach((item, index) => {
+            const pct = subFocusTotal > 0.005 ? Math.min(100, Math.max(0, Number(item.values?.[focusMonthIdx] ?? 0)) / subFocusTotal * 100) : 0;
+            const bar = root.querySelector(`[data-bcat-subshare="${index}"]`);
+            const label = root.querySelector(`[data-bcat-subshare-label="${index}"]`);
+            if (bar) bar.style.width = `${pct.toFixed(2)}%`;
+            if (label) label.textContent = `${formatPercent(pct)}%`;
+          });
         }
         updateTotalsStrip();
       };
@@ -1411,8 +1425,8 @@ function bindBudgetEvents() {
       const mIdx = Number(e.target.dataset.cellM);
       beginTypingSnapshot(financeState);
       financeState.categories[cIdx].values[mIdx] = clamp(parseNum(e.target.value), 0, 1e6);
-      saveFinanceState();
       refreshBudgetLiveTotals();
+      saveFinanceState();
     };
   });
 }
