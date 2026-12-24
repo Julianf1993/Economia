@@ -1091,6 +1091,24 @@ function renderCalendarTab() {
   const nocturnalTagIds = new Set(tags.filter(tag => /nocturn|noche/i.test(String(tag.name || ''))).map(tag => tag.id));
   const nocturnalDaysThisMonth = monthDaysEntries.reduce((count, [, day]) => count + (Array.isArray(day?.tagIds) && day.tagIds.some(id => nocturnalTagIds.has(id)) ? 1 : 0), 0);
   const holidayDaysThisMonth = monthHours.holidayDays;
+  const holidayTagIds = getWorkedAndHolidayTagIds(tags).holidayIds;
+  const streakToday = new Date();
+  streakToday.setHours(0, 0, 0, 0);
+  const streakTodayIso = formatIsoDateLocal(streakToday.getFullYear(), streakToday.getMonth(), streakToday.getDate());
+  const workedDaySet = new Set(Object.entries(calendarState.days || {})
+    .filter(([iso, day]) => Array.isArray(day?.tagIds)
+      && day.tagIds.some(id => monthWorkedTagIds.has(id))
+      && !day.tagIds.some(id => holidayTagIds.has(id)))
+    .map(([iso]) => iso));
+  let workedStreak = 0;
+  const streakStart = workedDaySet.has(streakTodayIso) ? 0 : 1;
+  for (let offset = streakStart; offset < 366; offset++) {
+    const date = new Date(streakToday);
+    date.setDate(date.getDate() - offset);
+    const iso = formatIsoDateLocal(date.getFullYear(), date.getMonth(), date.getDate());
+    if (!workedDaySet.has(iso)) break;
+    workedStreak++;
+  }
   const selectedMultiTag = calendarUiState.multiTagId ? tagsMap.get(calendarUiState.multiTagId) : null;
 
   const calLegendHelpHtml = `
@@ -1143,6 +1161,7 @@ function renderCalendarTab() {
         ${monthHeatmapHtml}
         <div class="cal-month-summary-pills" aria-label="Resumen del mes">
           <span class="cal-month-summary-pill is-worked">Trabajados <strong class="tabular">${workedDaysThisMonth}</strong>${monthHours.hours > 0 ? `<small>${monthHours.hours.toLocaleString('es-ES', { maximumFractionDigits: 2 })} h</small>` : ''}</span>
+          <span class="cal-month-summary-pill cal-work-streak" title="Días consecutivos con etiqueta de trabajo">Racha <strong class="tabular">${workedStreak}</strong> días</span>
           <span class="cal-month-summary-pill is-night">Nocturnidades <strong class="tabular">${nocturnalDaysThisMonth}</strong></span>
           <span class="cal-month-summary-pill is-holiday">Festivos <strong class="tabular">${holidayDaysThisMonth}</strong></span>
         </div>
