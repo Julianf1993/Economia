@@ -1,4 +1,5 @@
-/* Asistente interno v144 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v139/v137/v124): órdenes en español sobre los datos reales de la app.
+/* Asistente interno v145 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
+   v145: dictado por voz, historial local persistente y «deshacé lo último».
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
    No inventa importes: si falta un dato, lo pide con ejemplos. */
 (() => {
@@ -911,6 +912,7 @@
 
 
   function parseAssistantCommand(raw, now = new Date(), ctx = {}) {
+    if (isUndoLastCommand(raw)) return { type: 'undo_last' };
     const text = canonicalizeText(raw, ctx);
     if (!text) return unknownClarify(raw, text, ctx);
     const followUp = parseFollowUp(text, ctx);
@@ -924,7 +926,7 @@
 
   /* Varias órdenes: separadas por ; , «y», «luego», «después» si lo que sigue
      empieza con un verbo o consulta conocida. */
-  const CMD_START = /^(llevame|abri|mostrame|guarda|ahorra|paga|pagale|abona|vacaciones|festivo|agrega|agregar|agregale|anade|anadir|crea|crear|creame|mete|meter|metele|pone|poner|pon|elimina|eliminar|borra|borrar|quita|quitar|saca|cambia|cambiar|modifica|sube|subi|subir|baja|bajar|pasa|suma|sumar|sumale|aporta|marca|marcar|cuanto|cuanta|cuando|que|cual|resumen|ayuda|subilo|subila|subile|bajalo|bajala|bajale|borralo|borrala|eliminalo|eliminala|quitalo|quitala|ponelo|ponela|dejalo|dejala|cambialo|cambiala|pasalo|pasala|convertilo|convertila|restale|en (dolares|pesos))\b/;
+  const CMD_START = /^(deshace|deshacer|reverti|anula|llevame|abri|mostrame|guarda|ahorra|paga|pagale|abona|vacaciones|festivo|agrega|agregar|agregale|anade|anadir|crea|crear|creame|mete|meter|metele|pone|poner|pon|elimina|eliminar|borra|borrar|quita|quitar|saca|cambia|cambiar|modifica|sube|subi|subir|baja|bajar|pasa|suma|sumar|sumale|aporta|marca|marcar|cuanto|cuanta|cuando|que|cual|resumen|ayuda|subilo|subila|subile|bajalo|bajala|bajale|borralo|borrala|eliminalo|eliminala|quitalo|quitala|ponelo|ponela|dejalo|dejala|cambialo|cambiala|pasalo|pasala|convertilo|convertila|restale|en (dolares|pesos))\b/;
   function splitCommands(raw) {
     const parts = String(raw || '').split(/\s*;\s*/).flatMap(chunk =>
       chunk.split(/\s*,\s+|\s+y\s+|\s+luego\s+|\s+despues\s+/i).reduce((acc, seg) => {
@@ -978,6 +980,44 @@
   };
   const findByName = (list, name) => resolveByName(list, name).item;
 
+
+  /* ---------- v145: «deshacé lo último» e historial del chat (puro) ----------
+     La frase se detecta en local y ANTES de Gemini: deshacer nunca se
+     le pide a la IA. El historial guarda solo mensajes de texto (nunca
+     claves ni archivos) y la última entidad mencionada. */
+  function isUndoLastCommand(raw) {
+    const text = norm(raw).replace(/[¿?¡!.,;:]/g, ' ').replace(/\s+/g, ' ').trim()
+      .replace(/^(che|por favor|porfa)\s+/, '')
+      .replace(/^(quiero|podes|puedes|podrias|me podes|me puedes)\s+/, '');
+    return /^(deshace|deshacer|deshacelo|deshacela|reverti|revertir|revierte|anula|anular)( (lo|la|el|eso|esto|esa|ese|ultimo|ultima|anterior|accion|cambio))*$/.test(text);
+  }
+  const CHAT_HISTORY_KEY = 'economia-assistant-chat-v145';
+  const CHAT_HISTORY_MAX = 100;
+  function sanitizeChatHistory(raw) {
+    let data = raw;
+    if (typeof raw === 'string') { try { data = JSON.parse(raw); } catch (_) { data = null; } }
+    const list = Array.isArray(data) ? data : (Array.isArray(data?.messages) ? data.messages : []);
+    const messages = list
+      .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string' && m.text.trim())
+      .map(m => ({ role: m.role, text: m.text.slice(0, 2000),
+        ts: Number.isFinite(Number(m.ts)) ? Number(m.ts) : 0 }))
+      .slice(-CHAT_HISTORY_MAX);
+    const rawLast = !Array.isArray(data) ? data?.last : null;
+    const last = rawLast && typeof rawLast === 'object' ? {
+      section: normalizeSection(rawLast.section),
+      name: rawLast.name ? String(rawLast.name).slice(0, 60) : null,
+      amount: rawLast.amount === null || rawLast.amount === undefined || !Number.isFinite(Number(rawLast.amount))
+        ? null : Number(rawLast.amount)
+    } : null;
+    return { messages, last: last && (last.name || last.amount !== null) ? last : null };
+  }
+  function appendChatMessage(history, role, text, ts = Date.now()) {
+    const state = sanitizeChatHistory(history);
+    const clean = String(text || '').trim().slice(0, 2000);
+    if (!clean || (role !== 'user' && role !== 'assistant')) return state;
+    state.messages = [...state.messages, { role, text: clean, ts }].slice(-CHAT_HISTORY_MAX);
+    return state;
+  }
 
   /* ---------- Gemini (interpretación; ejecución siempre local) ----------
      Solo se le manda el mensaje y nombres existentes, nunca importes,
@@ -1091,7 +1131,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { parseAssistantCommand, parseAssistantCommands, splitCommands, parseWhen, parseWhenRange, MAX_RANGE_DAYS, wordsToNumbers, parseAmountToken, resolveByName, exactByName, findByName, existingSections, editDistance, typoThreshold, typoCandidates, correctTypoName, convertAmount, parseFollowUp, lastFromCmd, normalizeSection, canonicalizeText, describeCommand, needsConfirmation, HELP_EXAMPLES, ALLOWED_AI_TYPES, validateAiActions, isComplexAssistantText, shouldUseGemini, shouldUseGeminiFirst, buildGeminiPrompt, parseGeminiResponse };
+    module.exports = { parseAssistantCommand, parseAssistantCommands, splitCommands, parseWhen, parseWhenRange, MAX_RANGE_DAYS, wordsToNumbers, parseAmountToken, resolveByName, exactByName, findByName, existingSections, editDistance, typoThreshold, typoCandidates, correctTypoName, convertAmount, parseFollowUp, lastFromCmd, normalizeSection, canonicalizeText, describeCommand, needsConfirmation, HELP_EXAMPLES, ALLOWED_AI_TYPES, validateAiActions, isComplexAssistantText, shouldUseGemini, shouldUseGeminiFirst, buildGeminiPrompt, parseGeminiResponse, isUndoLastCommand, CHAT_HISTORY_KEY, CHAT_HISTORY_MAX, sanitizeChatHistory, appendChatMessage };
     return;
   }
 
@@ -1821,7 +1861,17 @@ Orden: ${JSON.stringify(String(text || ''))}`;
   }
 
   /* ---------- Panel ---------- */
-  let lastUndo = null;
+  /* v145: pila de deshacer de la sesión (sobrevive cerrar/abrir el
+     panel; no se persiste porque son funciones) e historial local. */
+  const assistantUndoStack = [];
+  function loadChatHistory() {
+    try { return sanitizeChatHistory(localStorage.getItem(CHAT_HISTORY_KEY)); }
+    catch (_) { return { messages: [], last: null }; }
+  }
+  function saveChatHistory(state) {
+    try { localStorage.setItem(CHAT_HISTORY_KEY, JSON.stringify(sanitizeChatHistory(state))); }
+    catch (_) {}
+  }
 
   function openAssistant(initialOrder = '') {
     document.getElementById('v117-assistant-overlay')?.remove();
@@ -1840,13 +1890,16 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <span class="ai-chat-status-dot" aria-hidden="true"></span>
           </span>
           <div class="ai-chat-title">
-            <strong>Asistente IA <small>v144</small></strong>
+            <strong>Asistente IA <small>v145</small></strong>
             <p id="v142-chat-status" aria-live="polite"></p>
           </div>
           <button type="button" class="ai-chat-avatar-btn" id="v142-avatar-toggle"
             aria-expanded="false" aria-controls="v142-avatar-picker" title="Cambiar avatar">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="10" r="1.6" fill="currentColor"/><circle cx="12" cy="7.5" r="1.6" fill="currentColor"/><circle cx="15.5" cy="10" r="1.6" fill="currentColor"/><path d="M12 21c4 0 7-2.2 7-5 0-1.7-1.6-2.5-3.2-2.5H14c-1.2 0-2 .8-2 1.8 0 .8-.5 1.4-1.3 1.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             <span>Avatar</span>
+          </button>
+          <button type="button" class="ai-chat-clear" id="v145-clear-history" aria-label="Borrar historial del chat" title="Borrar historial">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V7m4 4v6m4-6v6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <button type="button" class="ai-chat-close" id="v117-close" aria-label="Cerrar asistente" title="Cerrar">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
@@ -1869,17 +1922,15 @@ Orden: ${JSON.stringify(String(text || ''))}`;
           </div>
           ${avatarEditorHtml()}
         </section>
-        <div id="v117-log" class="ai-chat-log">
-          <div class="ai-chat-row is-assistant">
-            <span class="ai-chat-msg-avatar" data-assistant-avatar-slot="welcome">${assistantAvatarSvg('welcome')}</span>
-            <p class="ai-chat-bubble">Decime qué querés hacer. Si querés subir una nómina, adjuntala con el clip.</p>
-          </div>
-        </div>
+        <div id="v117-log" class="ai-chat-log" aria-live="polite"></div>
         <div class="ai-chat-composer">
           <button type="button" class="ai-chat-attach" id="v144-attach" aria-label="Adjuntar nómina en PDF o imagen" title="Adjuntar nómina (PDF o imagen)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
           <input type="file" id="v144-file" accept="application/pdf,image/*" multiple hidden aria-hidden="true" tabindex="-1" />
+          <button type="button" class="ai-chat-mic" id="v145-mic" aria-label="Dictar por voz" aria-pressed="false" title="Dictar por voz">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
           <input id="v117-input" type="text" autocomplete="off" enterkeyhint="send"
             placeholder="Pedime algo…" aria-label="Orden para el asistente" />
           <button type="button" class="ai-chat-send" id="v117-send" aria-label="Enviar orden" title="Enviar">
@@ -1888,11 +1939,22 @@ Orden: ${JSON.stringify(String(text || ''))}`;
         </div>
       </div>`;
     document.body.appendChild(overlay);
-    /* v124: memoria corta de esta sesión del panel (se pierde al cerrarlo). */
-    let sessionLast = null;
+    /* v145: historial persistente local (solo mensajes de texto y la
+       última entidad; nunca claves ni archivos) + memoria corta. */
+    let chatState = loadChatHistory();
+    let sessionLast = chatState.last || null;
+    let listening = false;
+    let recognition = null;
+    let suppressVoiceSend = false;
+    let voiceHadError = false;
+    let voiceFinalText = '';
     const trackResult = result => {
       if (!result) return result;
-      if ('last' in result) sessionLast = result.last;
+      if ('last' in result) {
+        sessionLast = result.last;
+        chatState = { ...chatState, last: sessionLast };
+        saveChatHistory(chatState);
+      }
       if (result.confirm && result.run && !result._v124tracked) {
         const origRun = result.run;
         result.run = () => trackResult(origRun());
@@ -1903,15 +1965,23 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     const execTracked = cmd => trackResult(execute(cmd));
     const log = overlay.querySelector('#v117-log');
     const input = overlay.querySelector('#v117-input');
-    const close = () => overlay.remove();
+    const clearBtn = overlay.querySelector('#v145-clear-history');
+    const close = () => { stopListening(true); overlay.remove(); };
     const statusEl = overlay.querySelector('#v142-chat-status');
     const setChatStatus = thinking => {
       if (!statusEl) return;
-      statusEl.textContent = thinking ? 'Pensando…' : (geminiApiKey() ? 'En línea · Gemini' : 'Modo local');
+      statusEl.textContent = listening ? 'Escuchando… hablá ahora'
+        : thinking ? 'Pensando…' : (geminiApiKey() ? 'En línea · Gemini' : 'Modo local');
       overlay.classList.toggle('is-thinking', !!thinking);
+      overlay.classList.toggle('is-listening', !!listening);
     };
     setChatStatus(false);
-    const addMsg = (text, mine = false) => {
+    const addMsg = (text, mine = false, opts = {}) => {
+      if (opts.persist !== false) {
+        chatState = appendChatMessage(chatState, mine ? 'user' : 'assistant', opts.persistText ?? text);
+        chatState = { ...chatState, last: sessionLast };
+        saveChatHistory(chatState);
+      }
       const row = document.createElement('div');
       row.className = `ai-chat-row ${mine ? 'is-mine' : 'is-assistant'}`;
       if (!mine) {
@@ -1930,7 +2000,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       return row;
     };
     const addThinking = () => {
-      const row = addMsg('Pensando');
+      const row = addMsg('Pensando', false, { persist: false });
       row.classList.add('is-thinking-msg');
       row.setAttribute('aria-live', 'polite');
       const dots = document.createElement('span');
@@ -1955,19 +2025,76 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       log.appendChild(row);
       log.scrollTop = log.scrollHeight;
     };
+    /* v145: restaurar historial al abrir (sin re-guardarlo) */
+    const showWelcome = () => addMsg('Decime qué querés hacer. Si querés subir una nómina, adjuntala con el clip.', false, { persist: false });
+    if (chatState.messages.length)
+      chatState.messages.forEach(m => addMsg(m.text, m.role === 'user', { persist: false }));
+    else showWelcome();
+    log.scrollTop = log.scrollHeight;
+    /* v145: deshacer la última acción del asistente (botón o frase) */
+    const registerUndoEntry = (items, label) => {
+      if (!items || !items.length) return null;
+      const entry = { items: items.slice(), label: label || 'la última acción', used: false, ts: Date.now() };
+      assistantUndoStack.push(entry);
+      if (assistantUndoStack.length > 20) assistantUndoStack.splice(0, assistantUndoStack.length - 20);
+      return entry;
+    };
+    const runUndoEntry = entry => {
+      if (!entry || entry.used) return false;
+      entry.used = true;
+      const idx = assistantUndoStack.indexOf(entry);
+      if (idx >= 0) assistantUndoStack.splice(idx, 1);
+      [...entry.items].reverse().forEach(item => {
+        try { (typeof item === 'function' ? item : item.fn)(); } catch (_) {}
+      });
+      return true;
+    };
+    const performUndoLast = () => {
+      let entry = null;
+      while (assistantUndoStack.length) {
+        const candidate = assistantUndoStack[assistantUndoStack.length - 1];
+        if (candidate.used) { assistantUndoStack.pop(); continue; }
+        entry = candidate; break;
+      }
+      if (!entry) {
+        addMsg('No hay ninguna acción del asistente para deshacer en esta sesión.');
+        return;
+      }
+      runUndoEntry(entry);
+      addMsg(`Deshecho: ${entry.label}.`);
+    };
+    clearBtn.onclick = () => {
+      if (sending || listening) return;
+      if (!chatState.messages.length) {
+        addMsg('El historial ya está vacío.', false, { persist: false });
+        return;
+      }
+      addMsg('¿Borro todo el historial de este chat? Tus datos financieros no se tocan.');
+      addActions([
+        { label: 'Sí', danger: true, onClick: () => {
+          chatState = { messages: [], last: null };
+          sessionLast = null;
+          saveChatHistory(chatState);
+          log.innerHTML = '';
+          showWelcome();
+          input.focus();
+        } },
+        { label: 'No', onClick: () => addMsg('Historial conservado.') }
+      ]);
+    };
     let sendRef = null;
-    const processResult = (result, done, undos) => {
+    const processResult = (result, done, undos, label) => {
       if (!result) { done(); return; }
       if (result.confirm) {
         addMsg(result.confirm);
         addActions([
-          { label: 'Sí', danger: true, onClick: () => processResult(result.run(), done, undos) },
+          { label: 'Sí', danger: true, onClick: () => processResult(result.run(), done, undos, label) },
           { label: 'No', onClick: () => { addMsg('Cancelado, no toqué nada.'); done(); } }
         ]);
         return;
       }
       if (result.message) addMsg(result.message);
-      if (result.undo) undos.push(result.undo);
+      if (result.undo) undos.push({ fn: result.undo, label: label || 'la última acción' });
       if (result.choices && result.choices.length) {
         addActions(result.choices.map(c => ({ label: c.label,
           onClick: () => processCmd(c.cmd, done, undos) })));
@@ -1976,7 +2103,9 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       done();
     };
     const processCmd = (cmd, done, undos) => {
+      if (cmd?.type === 'undo_last') { performUndoLast(); done(); return; }
       if (cmd?.type === 'example') { input.value = cmd.text; if (sendRef) sendRef(); done(); return; }
+      const label = needsConfirmation(cmd) ? describeCommand(cmd) : null;
       const run = () => {
         let result;
         try { result = execTracked(cmd); }
@@ -1985,7 +2114,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
         if (result?.confirm && needsConfirmation(cmd)) {
           try { result = result.run(); } catch (_) { addMsg('Algo falló; no toqué nada.'); done(); return; }
         }
-        processResult(result, done, undos);
+        processResult(result, done, undos, label);
       };
       if (needsConfirmation(cmd)) {
         addMsg(`Entendí: ${describeCommand(cmd)}. ¿Lo hago?`);
@@ -2001,9 +2130,13 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       const undos = [];
       const step = i => {
         if (i >= cmds.length) {
-          if (undos.length) addActions([{ label: undos.length > 1 ? '↺ Deshacer todo' : '↺ Deshacer', onClick: () => {
-            undos.reverse().forEach(u => { try { u(); } catch (_) {} }); addMsg('Deshecho.');
-          } }]);
+          if (undos.length) {
+            const labels = [...new Set(undos.map(u => u.label).filter(Boolean))];
+            const entry = registerUndoEntry(undos, labels.join('; '));
+            addActions([{ label: undos.length > 1 ? '↺ Deshacer todo' : '↺ Deshacer', onClick: () => {
+              if (runUndoEntry(entry)) addMsg('Deshecho.');
+            } }]);
+          }
           return;
         }
         processCmd(cmds[i], () => step(i + 1), undos);
@@ -2024,8 +2157,11 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       if (sending) return;
       const text = input.value.trim();
       if (!text) return;
+      if (listening) stopListening(true);
       addMsg(text, true);
       input.value = '';
+      /* v145: «deshacé lo último» se resuelve en local, nunca va a Gemini. */
+      if (isUndoLastCommand(text)) { performUndoLast(); input.focus(); return; }
       /* v140: con clave de Google en Ajustes, la orden va directo a
          Gemini, sin pasar por el parser local. El parser local solo
          actúa si no hay clave o si Gemini falla. Las acciones que
@@ -2149,6 +2285,8 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     const setComposerBusy = busy => {
       if (sendBtn) sendBtn.disabled = busy;
       if (attachBtn) attachBtn.disabled = busy;
+      if (micBtn) micBtn.disabled = busy;
+      if (clearBtn) clearBtn.disabled = busy;
     };
     const confirmPayslipLoad = candidate => new Promise(resolve => {
       const r = candidate.record;
@@ -2193,7 +2331,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             addMsg(`«${file.name}» no es un PDF ni una imagen, así que no lo mandé a Gemini.`);
             continue;
           }
-          addMsg(`📎 ${file.name}`, true);
+          addMsg(`📎 ${file.name}`, true, { persistText: '📎 Archivo adjunto (nómina)' });
           const thinking = addThinking();
           let candidate = null;
           try {
@@ -2208,9 +2346,11 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             const undo = commitExtractedPayslip(candidate);
             if (typeof renderPayslipsTab === 'function') renderPayslipsTab();
             addMsg(`Listo: nómina de ${candidate.record.periodLabel} cargada en Nóminas.`);
+            const entry = registerUndoEntry(
+              [{ fn: undo, label: `la carga de la nómina de ${candidate.record.periodLabel}` }],
+              `la carga de la nómina de ${candidate.record.periodLabel}`);
             addActions([{ label: '↺ Deshacer', onClick: () => {
-              try { undo(); } catch (_) {}
-              addMsg('Deshecho: la nómina se eliminó.');
+              if (runUndoEntry(entry)) addMsg('Deshecho: la nómina se eliminó.');
             } }]);
           } else {
             addMsg('Cancelado, no guardé la nómina ni el archivo.');
@@ -2236,6 +2376,83 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       fileInput.value = '';
       handleAttachedFiles(files);
     });
+    /* v145: dictado por voz con el reconocimiento del navegador, en
+       español. Al terminar de hablar, la orden se envía sola (cualquier
+       modificación sigue pidiendo Sí/No). Sin soporte, mensaje claro. */
+    const micBtn = overlay.querySelector('#v145-mic');
+    const updateVoiceUi = () => {
+      micBtn.classList.toggle('is-listening', listening);
+      micBtn.setAttribute('aria-pressed', listening ? 'true' : 'false');
+      micBtn.setAttribute('aria-label', listening ? 'Detener dictado' : 'Dictar por voz');
+      micBtn.title = listening ? 'Detener dictado' : 'Dictar por voz';
+      input.placeholder = listening ? 'Escuchando…' : 'Pedime algo…';
+      setChatStatus(false);
+    };
+    function stopListening(suppress = false) {
+      if (suppress) suppressVoiceSend = true;
+      if (recognition) { try { recognition.stop(); } catch (_) {} }
+    }
+    const startListening = () => {
+      if (sending) return;
+      if (listening || recognition) { stopListening(false); return; }
+      const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!Ctor) {
+        addMsg('Este navegador no permite dictado por voz dentro de la app. Probá con Chrome en Android o escribí la orden.');
+        return;
+      }
+      let rec;
+      try { rec = new Ctor(); } catch (_) {
+        addMsg('No pude iniciar el dictado por voz en este navegador. Escribí la orden o probá con Chrome.');
+        return;
+      }
+      recognition = rec;
+      voiceFinalText = '';
+      voiceHadError = false;
+      suppressVoiceSend = false;
+      rec.lang = 'es-AR';
+      rec.interimResults = true;
+      rec.continuous = false;
+      rec.maxAlternatives = 1;
+      rec.onstart = () => { listening = true; updateVoiceUi(); };
+      rec.onresult = event => {
+        let finalText = '', interimText = '';
+        for (const result of event.results) {
+          const transcript = result[0]?.transcript || '';
+          if (result.isFinal) finalText += transcript; else interimText += transcript;
+        }
+        voiceFinalText = finalText.trim();
+        input.value = (finalText + interimText).trim();
+      };
+      rec.onerror = event => {
+        voiceHadError = true;
+        const messages = {
+          'not-allowed': 'El navegador no tiene permiso para usar el micrófono. Activalo en los permisos del sitio y probá de nuevo.',
+          'service-not-allowed': 'El dictado por voz no está permitido en este navegador. Escribí la orden o probá con Chrome.',
+          'no-speech': 'No escuché nada. Tocá el micrófono y hablá cerca del teléfono.',
+          'audio-capture': 'No encontré un micrófono disponible en este dispositivo.',
+          'network': 'El dictado por voz necesita conexión y falló la red. Escribí la orden o reintentá.'
+        };
+        if (messages[event.error]) addMsg(messages[event.error]);
+      };
+      rec.onend = () => {
+        const wasListening = listening;
+        listening = false;
+        recognition = null;
+        updateVoiceUi();
+        const text = (voiceFinalText || input.value).trim();
+        const shouldSend = wasListening && !suppressVoiceSend && !voiceHadError && !!text;
+        suppressVoiceSend = false;
+        voiceHadError = false;
+        voiceFinalText = '';
+        if (shouldSend) { input.value = text; if (sendRef) sendRef(); }
+        else input.focus();
+      };
+      try { rec.start(); } catch (_) {
+        recognition = null;
+        addMsg('No pude iniciar el dictado por voz. Escribí la orden o probá con Chrome.');
+      }
+    };
+    micBtn.onclick = startListening;
     sendRef = send;
     overlay.querySelector('#v117-send').onclick = send;
     input.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
