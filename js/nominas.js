@@ -73,20 +73,20 @@ function renderPayslipsTab() {
     if (year === preferredPayslipYear && monthIndex >= 0) payslipMonthlyTotals[monthIndex] += Math.max(0, Number(item?.netSalary) || 0);
   });
   const monthlyChartMax = Math.max(0, ...payslipMonthlyTotals);
-  const payslipMonthlyChartHtml = preferredPayslipYear && payslipMonthlyTotals.some(value => value > 0.005) ? \`
-    <section class="payslip-monthly-chart flat-section" aria-label="Neto mensual de \${preferredPayslipYear}">
-      <div class="payslip-monthly-chart-head"><strong>Neto por mes · \${preferredPayslipYear}</strong><span>Acumulado de nóminas registradas</span></div>
+  const payslipMonthlyChartHtml = preferredPayslipYear && payslipMonthlyTotals.some(value => value > 0.005) ? `
+    <section class="payslip-monthly-chart flat-section" aria-label="Neto mensual de ${preferredPayslipYear}">
+      <div class="payslip-monthly-chart-head"><strong>Neto por mes · ${preferredPayslipYear}</strong><span>Acumulado de nóminas registradas</span></div>
       <div class="payslip-monthly-chart-bars">
-        \${payslipMonthlyTotals.map((value, idx) => {
+        ${payslipMonthlyTotals.map((value, idx) => {
           const height = monthlyChartMax > 0 ? Math.max(3, value / monthlyChartMax * 100) : 0;
-          return \`<div class="payslip-monthly-chart-item" title="\${payslipMonthNames[idx]} · \${formatEuro(value)}">
-            <span class="payslip-monthly-chart-value">\${value > 0.005 ? formatEuro(value) : '—'}</span>
-            <span class="payslip-monthly-chart-track"><i style="height:\${height.toFixed(1)}%"></i></span>
-            <small>\${['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'][idx]}</small>
-          </div>\`;
+          return `<div class="payslip-monthly-chart-item" title="${payslipMonthNames[idx]} · ${formatEuro(value)}">
+            <span class="payslip-monthly-chart-value">${value > 0.005 ? formatEuro(value) : '—'}</span>
+            <span class="payslip-monthly-chart-track"><i style="height:${height.toFixed(1)}%"></i></span>
+            <small>${['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'][idx]}</small>
+          </div>`;
         }).join('')}
       </div>
-    </section>\` : '';
+    </section>` : '';
   const payslipBarsHtml = payslips.length ? `
     <div class="payslip-bars-card flat-section" aria-label="Comparación visual de importes netos por nómina">
       <div class="payslip-bars-heading">
