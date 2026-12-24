@@ -1480,7 +1480,7 @@ function buildDebtTimelineData(debtList = debts, refDate = new Date()) {
 
   nodes.sort((a, b) => (a.diffDays - b.diffDays) || a.name.localeCompare(b.name));
   if (nodes.length > 0) {
-    nodes.unshift({ id:'__today__', kind:'today', name:'Hoy', amount:0, remaining:0, dateShort:'Hoy', diffDays:0, stepsLeft:0, payDay:null });
+    nodes.unshift({ id:'__today__', kind:'today', name:'', amount:0, remaining:0, dateShort:'Hoy', diffDays:0, stepsLeft:0, payDay:null });
   }
   if (nodes.length > 0 && maxFinishMonths > 0) {
     nodes.push({
@@ -1529,7 +1529,7 @@ function buildDebtTimelineHtml(debtList = debts) {
               data-tl-steps="${n.stepsLeft}">
               <span class="debt-tl-date tabular">${esc(n.dateShort)}</span>
               <span class="debt-tl-dot" aria-hidden="true"></span>
-              <span class="debt-tl-amt tabular">${n.kind === 'free' ? '0 €' : (n.kind === 'today' ? 'HOY' : esc(formatEuro(n.amount)))}</span>
+              <span class="debt-tl-amt tabular">${n.kind === 'free' ? '0 €' : (n.kind === 'today' ? '' : esc(formatEuro(n.amount)))}</span>
               <span class="debt-tl-name">${esc(n.name)}</span>
             </button>
           `).join('')}

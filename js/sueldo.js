@@ -654,6 +654,25 @@ function buildSalaryMonthComparisonHtml() {
   return `<span class="salary-month-comparison is-${direction}" title="${esc(latest.periodLabel)} frente a ${esc(previous.periodLabel)}">${label} <strong class="salary-month-difference">${amountLabel}</strong> <small>vs. mes anterior</small></span>`;
 }
 
+function buildSalaryProfileComparisonHtml() {
+  const profiles = getSalaryProfilesList();
+  if (!Array.isArray(profiles) || profiles.length < 2) return '';
+  const active = getActiveSalaryProfile();
+  const primary = profiles.find(p => p.isPrimary) || profiles[0];
+  const other = active && active.id !== primary.id ? active : profiles.find(p => p.id !== primary.id);
+  if (!other) return '';
+  const netOf = p => computeSalaryMetrics({ incomeMode: financeState?.incomeMode || 'conjunto', baremoGeneral: p.baremoGeneral, earnings: p.earnings, deductions: p.deductions, partnerSalaries: p.partnerSalaries, months: financeState?.months || [], categories: financeState?.categories || [] }).totalNetoConjunto;
+  const primaryNet = netOf(primary);
+  const otherNet = netOf(other);
+  if (!(primaryNet > 0.005)) return '';
+  const delta = round2(otherNet - primaryNet);
+  const pct = (delta / primaryNet) * 100;
+  const direction = Math.abs(delta) < 0.005 ? 'flat' : delta > 0 ? 'up' : 'down';
+  const arrow = direction === 'up' ? '↑' : direction === 'down' ? '↓' : '→';
+  const amountLabel = direction === 'flat' ? formatEuro(0) : `${delta > 0 ? '+' : '−'}${formatEuro(Math.abs(delta))}`;
+  return `<span class="salary-month-comparison salary-profile-comparison is-${direction}" title="${esc(other.name)} frente a ${esc(primary.name)}">${arrow} ${formatPercent(Math.abs(pct))}% <strong class="salary-month-difference">${amountLabel}</strong> <small>«${esc(other.name)}» vs. sueldo actual</small></span>`;
+}
+
 function renderSalaryTab() {
   const container = document.getElementById('tab-sueldo');
   const editState = getEditingSalaryState();
@@ -687,6 +706,7 @@ function renderSalaryTab() {
       <span class="salary-net-highlight-label">NETO DEL MES</span>
       <span class="salary-net-highlight-amount tabular" id="salary-net-highlight-amount">${formatEuro(m.totalNetoConjunto)}</span>
       <span class="salary-net-annual-estimate">Neto anual estimado · ${formatEuro(round2(m.totalNetoConjunto * 12))} (proyección × 12)</span>
+      ${buildSalaryProfileComparisonHtml()}
       ${buildSalaryMonthComparisonHtml()}
       ${incentiveRowsHtml}
       ${estimatedNetPerDay !== null ? `<div class="salary-net-daily">≈ ${formatEuro(estimatedNetPerDay)}/día trabajado · ${salaryWorkedDays} días en calendario</div>` : ''}

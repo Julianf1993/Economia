@@ -1092,7 +1092,7 @@ function renderCalendarTab() {
   }).map(tag => tag.id));
   const freeDaysThisMonth = monthDaysEntries.filter(([, day]) => Array.isArray(day?.tagIds) && day.tagIds.some(id => freeTagIds.has(id))).length;
   const monthHours = computeHoursBucket(monthDaysEntries, monthWorkedTagIds, getWorkedAndHolidayTagIds(tags).holidayIds, { active: false, start: '', end: '' });
-  const workedDaysThisMonth = monthHours.workedDays;
+  const workedDaysThisMonth = monthHours.countableDays;
   const nocturnalTagIds = new Set(tags.filter(tag => /nocturn|noche/i.test(String(tag.name || ''))).map(tag => tag.id));
   const nocturnalDaysThisMonth = monthDaysEntries.reduce((count, [, day]) => count + (Array.isArray(day?.tagIds) && day.tagIds.some(id => nocturnalTagIds.has(id)) ? 1 : 0), 0);
   const holidayDaysThisMonth = monthHours.holidayDays;

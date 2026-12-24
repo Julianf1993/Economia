@@ -14298,3 +14298,17 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
   max-width:none;
   white-space:nowrap;
 }
+
+/* v109 · correcciones verificadas como invitado */
+/* 2 · Deudas: línea de tiempo sin recorte a la derecha */
+#tab-deudas .debt-timeline-scroll { padding-inline:0.15rem 1rem; scroll-padding-inline-end:1rem; }
+#tab-deudas .debt-timeline-track { padding-inline-end:1rem; }
+#tab-deudas .debt-tl-node { max-width:140px; }
+#tab-deudas .debt-tl-name, #tab-deudas .debt-tl-date { max-width:100%; overflow:visible; text-overflow:clip; white-space:normal; overflow-wrap:break-word; }
+/* 3 · Nóminas: gráfico anual sin recorte ni solape del botón flotante */
+#tab-nominas { padding-bottom:6.5rem; }
+#tab-nominas .payslip-monthly-chart { padding-inline:0.65rem; margin-bottom:1rem; }
+#tab-nominas .payslip-monthly-chart-bars { gap:0.18rem; padding-inline-end:0.35rem; }
+#tab-nominas .payslip-monthly-chart-item { overflow:visible; }
+#tab-nominas .payslip-monthly-chart-value { overflow:visible; font-size:0.42rem; letter-spacing:-0.02em; }
+#tab-nominas .payslip-monthly-chart-item small { white-space:nowrap; }

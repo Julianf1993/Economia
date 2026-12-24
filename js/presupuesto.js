@@ -16,7 +16,12 @@ function renderBudgetTab() {
   const annualizedBudgetEstimate = round2((bm.monthTotals.reduce((sum, total) => sum + Math.max(0, Number(total) || 0), 0) / Math.max(1, bm.monthTotals.length)) * 12);
   const budgetElapsedToday = new Date();
   const budgetElapsedDays = new Date(budgetElapsedToday.getFullYear(), budgetElapsedToday.getMonth() + 1, 0).getDate();
-  const budgetElapsedPct = round2((budgetElapsedToday.getDate() / budgetElapsedDays) * 100);
+  const budgetSelectedMonthName = String(financeState.months[focusIdx] || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const budgetSelectedMonthIdx = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'].indexOf(budgetSelectedMonthName === 'setiembre' ? 'septiembre' : budgetSelectedMonthName);
+  const budgetMonthDiff = budgetSelectedMonthIdx < 0 ? 0 : (budgetSelectedMonthIdx - budgetElapsedToday.getMonth() + 12) % 12;
+  const budgetElapsedPct = budgetMonthDiff === 0
+    ? round2((budgetElapsedToday.getDate() / budgetElapsedDays) * 100)
+    : (budgetMonthDiff <= 6 ? 0 : 100);
   const budgetMonthVariationHtml = budgetMonthDelta === null
     ? '<span class="budget-month-variation is-neutral">Mes inicial · sin mes anterior</span>'
     : `<span class="budget-month-variation ${budgetMonthDelta > 0.005 ? 'is-up' : (budgetMonthDelta < -0.005 ? 'is-down' : 'is-neutral')}" title=\"Variación respecto al mes anterior\">${budgetMonthDelta > 0.005 ? '↑' : (budgetMonthDelta < -0.005 ? '↓' : '→')} ${formatEuro(Math.abs(budgetMonthDelta))} vs. anterior</span>`;

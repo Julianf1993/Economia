@@ -193,7 +193,14 @@ function collectUpcomingHomeItems(maxItems = 5) {
   });
 
   items.sort((a, b) => (a.diffDays - b.diffDays) || a.title.localeCompare(b.title));
-  return items.slice(0, maxItems);
+  const seenUpcoming = new Set();
+  const dedupedItems = items.filter(item => {
+    const key = [item.source, item.iso, String(item.title || '').trim().toLowerCase(), item.amount ?? ''].join('|');
+    if (seenUpcoming.has(key)) return false;
+    seenUpcoming.add(key);
+    return true;
+  });
+  return dedupedItems.slice(0, maxItems);
 }
 
 function getBudgetFocusMonthIndex() {
