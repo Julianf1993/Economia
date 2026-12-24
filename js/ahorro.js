@@ -772,14 +772,10 @@ function renderSavingsTab() {
       </section>
     `;
 
-  const savingsHeaderHelpText = savingsGoals.length === 0
-    ? 'Organiza tus huchas por objetivo.'
-    : `${ov.activeCount} en curso · ${ov.completedCount} completada${ov.completedCount === 1 ? '' : 's'}${ov.emergencySaved > 0 ? ` · Fondo de emergencia: ${formatEuro(ov.emergencySaved)}` : ''}`;
-
   const objetivoGlobalKpiHtml = ov.withTargetSum > 0 ? `
         <div class="savings-kpi-card flat-section">
           <div class="savings-kpi-row">
-            <span class="savings-kpi-label">Objetivo global ${renderHelpQBtn('Objetivo global', `${formatPercent(ov.globalPct)}% completado · Faltan ${formatEuro(ov.totalRemaining)}`)}</span>
+            <span class="savings-kpi-label">Objetivo global</span>
             <span class="savings-kpi-val tabular">${formatEuro(ov.withTargetSum)}</span>
           </div>
           <div class="savings-mini-bar"><div class="savings-mini-fill" style="width:${ov.globalPct}%"></div></div>
@@ -791,7 +787,6 @@ function renderSavingsTab() {
         <div class="savings-header-info">
           <div class="savings-header-title">
             <span>Ahorros y Metas</span>
-            ${renderHelpQBtn('Ahorros y Metas', savingsHeaderHelpText)}
             ${cloudState.householdCode ? `<span class="subtle-meta-text" style="color:var(--primary)">· Hogar compartido</span>` : ''}
           </div>
         </div>

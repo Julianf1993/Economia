@@ -305,20 +305,11 @@ function buildBudgetDistHtml(bm, focusIdx, netIncome) {
     });
   }
 
-    const spentRatioText = net > 0
-    ? `${Math.round((monthTotal / net) * 100)}% del neto`
-    : '100% del gasto';
-
-  const legendModalHtml = `<div class="help-legend-list">${top.map(seg => {
-    const pct = Math.max(1, Math.round((seg.val / scale) * 100));
-    return `<div class="help-legend-row"><span class="help-legend-left"><i class="budget-dist-dot" style="background:${seg.dotColor || seg.color}"></i><span>${esc(seg.label)}</span></span><span class="tabular"><strong>${formatEuro(seg.val)}</strong> · ${pct}%</span></div>`;
-  }).join('')}</div>`;
 
   return `
     <div class="budget-dist-top">
       <span class="budget-dist-title">
         <span>Reparto · ${esc(monthName)}</span>
-        ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn(`Reparto · ${monthName} (${spentRatioText})`, legendModalHtml) : ''}
       </span>
     </div>
     <div class="budget-dist-bar" role="img" aria-label="Distribución visual del presupuesto">

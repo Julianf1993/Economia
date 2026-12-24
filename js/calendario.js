@@ -1205,16 +1205,6 @@ function renderCalendarTab() {
   }
   const selectedMultiTag = calendarUiState.multiTagId ? tagsMap.get(calendarUiState.multiTagId) : null;
 
-  const calLegendHelpHtml = `
-    <p class="help-modal-text">Cada día marcado usa la intensidad de tu color principal según sus complementos. En total tienes <strong>${stats.totalMarkedAll}</strong> ${stats.totalMarkedAll === 1 ? 'día anotado' : 'días anotados'}.</p>
-    <div class="help-legend-list">
-      <div class="help-legend-row"><i class="cal-heat-swatch is-0"></i><span><strong>Neutro:</strong> sin marcas ni complementos</span></div>
-      <div class="help-legend-row"><i class="cal-heat-swatch is-marked"></i><span><strong>Anotado:</strong> día con marca simple o nota</span></div>
-      <div class="help-legend-row"><i class="cal-heat-swatch is-1"></i><span><strong>Intensidad baja:</strong> domingo o complemento simple</span></div>
-      <div class="help-legend-row"><i class="cal-heat-swatch is-2"></i><span><strong>Intensidad media:</strong> nocturnidad o festivo</span></div>
-      <div class="help-legend-row"><i class="cal-heat-swatch is-3"></i><span><strong>Intensidad alta:</strong> nocturnidad + festivo o domingo</span></div>
-    </div>
-  `;
 
   container.innerHTML = `
     <div style="display:flex;flex-direction:column;gap:1.15rem">
@@ -1222,7 +1212,6 @@ function renderCalendarTab() {
         <div class="cal-top-row">
           <div style="display:flex;align-items:center;gap:0.2rem;min-width:0">
             <h2 style="font-size:1.05rem;font-weight:800;margin:0;color:var(--text-main)">Calendario personal</h2>
-            ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Mapa de calor y registros', calLegendHelpHtml) : ''}
           </div>
           <div class="cal-header-actions">
             <span class="subtle-meta-text tabular">${stats.totalMarkedMonth} este mes</span>

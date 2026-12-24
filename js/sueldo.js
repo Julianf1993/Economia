@@ -444,9 +444,6 @@ function buildSalaryProfilesBarHtml() {
   const active = getActiveSalaryProfile();
   const isDraft = Boolean(active && !active.isPrimary);
   const canDelete = profiles.length > 1;
-  const statusHelp = isDraft
-    ? `Editando borrador «${active.name}». Tu sueldo actual sigue activo en Inicio y Presupuesto.`
-    : `«${active.name}» es el sueldo activo que alimenta Inicio y Presupuesto.`;
   return `
     <div class="salary-profiles-card flat-section">
       <div class="salary-profiles-top">
@@ -466,7 +463,6 @@ function buildSalaryProfilesBarHtml() {
             <svg class="ico" style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
             Nuevo
           </button>
-          ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Estado del sueldo', statusHelp) : ''}
           ${isDraft ? `<button type="button" class="btn btn-primary salary-profile-act-btn" id="btn-promote-salary-profile">Usar como actual</button>` : ''}
           <div class="overflow-menu-wrap">
             <button type="button" class="overflow-menu-btn salary-profile-menu-btn" data-overflow-toggle aria-haspopup="true" aria-expanded="false" aria-label="Opciones del sueldo" title="Más opciones del sueldo">${DOTS_ICON_SVG}</button>
@@ -746,7 +742,6 @@ function renderSalaryTab() {
                   <div class="baremo-general-info">
                     <div class="baremo-general-title">
                       <span>Baremo general</span>
-                      ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Baremo general', 'Valor base de referencia [Baremo general] usado en tus cuentas y fórmulas de devengos.') : ''}
                     </div>
                   </div>
                   <div class="baremo-general-input-wrap">
@@ -775,7 +770,6 @@ function renderSalaryTab() {
                         ` : `
                           <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
                             <div class="item-row-name">${esc(itemName)}</div>
-                            ${meta ? (typeof renderHelpQBtn === 'function' ? renderHelpQBtn(itemName, esc(meta)) : '') : ''}
                           </div>
                         `}
                       </div>
@@ -856,13 +850,11 @@ function renderSalaryTab() {
               <div class="card-body" id="deductions-body">
                 ${m.deductionBreakdown.length === 0 ? `<div class="empty-box"><strong>Sin deducciones cargadas</strong><span>Añade IRPF, Seguridad Social u otros descuentos si corresponde.</span></div>` : m.deductionBreakdown.map(({ item, amount }, idx) => {
                   const dedName = (item.name || '').trim() || 'Deducción';
-                  const dedDetail = item.type === 'percentage' ? `${formatPercent(item.value)}% sobre bruto` : 'Cuota fija';
                   return `
                   <div class="item-row">
                     <div class="item-row-info">
                       <div style="display:flex;align-items:center;gap:0.35rem">
                         <div class="item-row-name">${esc(dedName)}</div>
-                        ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn(dedName, dedDetail) : ''}
                       </div>
                       <div class="salary-deduction-mini-track ${amount <= 0.005 || m.totalDescuentos <= 0.005 ? 'is-zero' : ''}" role="img" aria-label="${formatPercent(m.totalDescuentos > 0 ? amount / m.totalDescuentos * 100 : 0)}% del total de deducciones"><span class="${amount <= 0.005 || m.totalDescuentos <= 0.005 ? 'is-zero' : ''}" style="width:${m.totalDescuentos > 0 ? Math.min(100, amount / m.totalDescuentos * 100).toFixed(2) : 0}%"></span></div>
                     </div>

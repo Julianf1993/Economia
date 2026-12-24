@@ -643,13 +643,9 @@ function undoLastDebtReduction() {
 
 function buildDebtLedgerHtml() {
   const sum = computeAllDebtsSummary();
-  const curMonth = getCurrentMonthKey();
-  const curMonthLabel = formatMonthKeyEs(curMonth);
   const etaText = sum.maxMonthlySteps > 0
     ? `${sum.maxMonthlySteps} ${sum.maxMonthlySteps === 1 ? 'mes' : 'meses'} (máx. auto)`
     : '—';
-
-  const debtRulesHelp = `Las deudas en modo Automática mensual se descuentan una sola vez al mes al llegar su día (${esc(curMonthLabel)}). Cuando una deuda o ítem llega a 0 €, se elimina automáticamente.`;
 
   return `
     <div class="ledger-card primary-surface mobile-collapsible ${isMobileLedgerOpen('debts') ? 'is-open' : ''}" id="debt-ledger-card">
@@ -658,7 +654,6 @@ function buildDebtLedgerHtml() {
         <div class="ledger-header">
           <div style="display:flex;align-items:center;gap:0.35rem;min-width:0">
             <div class="ledger-title">Resumen de Deudas</div>
-            ${renderHelpQBtn('Descuento automático', debtRulesHelp, 'is-on-dark')}
           </div>
           <button class="btn-ledger-outline" id="btn-copy-debts" type="button">
             <svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
@@ -1492,7 +1487,6 @@ function buildDebtTimelineHtml(debtList = debts) {
     <div class="debt-timeline-card flat-section">
       <div class="debt-timeline-head">
         <span class="debt-timeline-title">Línea de tiempo de vencimientos</span>
-        ${renderHelpQBtn('Línea de tiempo', 'Desliza horizontalmente y toca cualquier punto para ver su próxima cuota y tu fecha estimada libre de deudas.')}
       </div>
       <div class="debt-timeline-scroll" role="list" aria-label="Próximos vencimientos de deudas">
         <div class="debt-timeline-track">

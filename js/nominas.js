@@ -260,7 +260,6 @@ function renderPayslipsTab() {
           <div class="card-body">
             <div style="display:flex;align-items:center;gap:0.4rem">
               <div style="font-weight:700;font-size:1rem">IRPF recomendado para la Renta</div>
-              ${renderHelpQBtn('IRPF recomendado para la Renta', 'Cuando subas tus nóminas arriba, aquí verás el porcentaje de IRPF recomendado para evitar sorpresas o no tener que pagar de más al hacer la Declaración de la Renta.')}
             </div>
             ${buildLegislationPanelHtml(false)}
           </div>
@@ -688,13 +687,8 @@ function buildPayslipAveragesHtml(avg) {
     }).join('');
   };
 
-  let avgHelpHtml = '';
   let bodyHtml = '';
   if (avg.analyzedCount > 0) {
-    avgHelpHtml = `
-      <p class="help-modal-text">Desglose automático por concepto basado en <strong>${avg.analyzedCount}</strong> ${avg.analyzedCount === 1 ? 'nómina analizada' : 'nóminas analizadas'}${avg.missingBreakdownCount > 0 ? ` (de ${avg.totalCount} guardadas)` : ''} · Proyección anual con <strong>${avg.periods} pagas</strong> en fijos y 12 meses en variables${avg.avgBaremoGeneral > 0 ? ` · Baremo general medio: <strong>${esc(formatBaremo(avg.avgBaremoGeneral))}</strong>` : ''}.</p>
-      ${avg.missingBreakdownCount > 0 ? `<p class="help-modal-text" style="margin-top:0.5rem">${avg.missingBreakdownCount} ${avg.missingBreakdownCount === 1 ? 'nómina guardada no tiene' : 'nóminas guardadas no tienen'} desglose automático. Súbela en PDF/foto para que la IA separe todos sus ítems.</p>` : ''}
-    `;
     bodyHtml = `
       <div style="display:flex;flex-direction:column;gap:6px">
         <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--text-muted);gap:8px;flex-wrap:wrap">
@@ -751,7 +745,6 @@ function buildPayslipAveragesHtml(avg) {
       </div>
     `;
   } else {
-    avgHelpHtml = `Promedio general de ${avg.totalCount} ${avg.totalCount === 1 ? 'nómina guardada' : 'nóminas guardadas'}. Sube una nómina en PDF/foto para que se desglosen automáticamente todos sus montos fijos y variables.`;
     bodyHtml = `
       <div class="ai-extract-grid">
         <div class="ai-stat-tile"><div class="stat-label">Bruto medio</div><div class="stat-value tabular">${formatEuro(avg.allAvgGross)}</div></div>
@@ -767,7 +760,6 @@ function buildPayslipAveragesHtml(avg) {
       <div class="card-header collapsible ${isOpen ? 'open' : ''}" id="toggle-payslip-averages">
         <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
           <div class="card-header-title">Promedios por concepto</div>
-          ${renderHelpQBtn('Promedios por concepto', avgHelpHtml)}
         </div>
         <div style="display:flex;align-items:center;gap:8px">
           <span class="payslip-annual-average tabular">Neto anual medio ${formatEuro((avg.analyzedCount > 0 ? avg.avgNetAnalyzed : avg.allAvgNet) * avg.periods)}</span>
@@ -1046,20 +1038,11 @@ function applyExtractedBreakdownToSalary(ext) {
 }
 
 function buildIrpfRecommendationHtml(rec) {
-  const thresholdMsg = rec.mustFileRentaByIncome
-    ? `Con ${formatEuro(rec.estimatedAnnualGross)} brutos anuales superas el umbral de ${formatEuro(rec.filingThresholdEuro)} (${uiPrefs.payersMode === 'MULTIPLE_PAYERS' ? '2 o más pagadores' : '1 pagador'}), por lo que tendrás que presentar la Renta. Con un ${formatPercent(rec.recommendedIrpfRate)}% cubrirías tu cuota sin pagar diferencia.`
-    : `Con ${formatEuro(rec.estimatedAnnualGross)} brutos anuales no superas el límite general de ${formatEuro(rec.filingThresholdEuro)} (${uiPrefs.payersMode === 'MULTIPLE_PAYERS' ? '2 o más pagadores' : '1 pagador'}) para estar obligado a declarar. Si decides presentarla o quieres ir cubierto, el porcentaje exacto sería ${formatPercent(rec.recommendedIrpfRate)}%.`;
-
   const bal = rec.estimatedRentaBalanceWithCurrentRate;
   const balText = bal > 0 ? `+ ${formatEuro(bal)} (a pagar)` : (bal < 0 ? `− ${formatEuro(-bal)} (a devolver)` : '0,00 € (cuadrada)');
   const balColor = bal > 0 ? 'var(--rose-vibrant)' : 'var(--secondary-vibrant)';
   const showCatchUp = rec.catchUpIrpfRateRemainingYear !== null && rec.payslipCount < rec.annualPeriodsUsed && rec.catchUpIrpfRateRemainingYear > rec.recommendedIrpfRate + 0.05;
 
-  const irpfHelpHtml = `
-    <p class="help-modal-text">${esc(thresholdMsg)}</p>
-    ${showCatchUp ? `<p class="help-modal-text" style="margin-top:0.5rem"><strong>Compensación:</strong> para las ${rec.annualPeriodsUsed - rec.payslipCount} pagas restantes del año necesitarías subir al ${formatPercent(rec.catchUpIrpfRateRemainingYear)}%.</p>` : ''}
-    <p class="help-modal-text" style="margin-top:0.5rem">Estimación orientativa según normativa vigente (${taxRules.taxYear}) sin deducciones familiares o autonómicas específicas.</p>
-  `;
 
   return `
     <div class="ledger-card flat-section mobile-collapsible hide-toggle-val-when-open ${isMobileLedgerOpen('irpf') ? 'is-open' : ''}">
@@ -1068,7 +1051,6 @@ function buildIrpfRecommendationHtml(rec) {
         <div class="ledger-header">
           <div style="display:flex;align-items:center;gap:0.4rem;min-width:0">
             <div class="ledger-title">IRPF recomendado para la Renta</div>
-            ${renderHelpQBtn('IRPF recomendado para la Renta', irpfHelpHtml, 'is-on-dark')}
           </div>
         </div>
 

@@ -276,25 +276,11 @@ function buildSimulatorLedgerHtml(cur, off) {
   const diffSign = isGain ? '+ ' : (isLoss ? '− ' : '');
   const diffColor = isGain ? 'var(--secondary-vibrant)' : (isLoss ? 'var(--rose-vibrant)' : 'var(--ledger-text)');
 
-  let insightHtml = '';
-  if (diffAnnualGross > 0) {
-    const retainedPct = clamp(round2((diffAnnualNet / diffAnnualGross) * 100), 0, 100);
-    insightHtml = `De cada <strong>+100 €</strong> brutos extra, te quedarían aproximadamente <strong>${formatEuro(retainedPct)}</strong> netos tras Seguridad Social e IRPF.`;
-  } else if (diffAnnualGross < 0) {
-    const netDropPct = cur.totalGross > 0 ? clamp(round2((Math.abs(diffAnnualNet) / Math.abs(diffAnnualGross)) * 100), 0, 100) : 0;
-    insightHtml = `Aunque el bruto baja <strong>${formatEuro(Math.abs(diffAnnualGross))}</strong> al año, tu neto solo baja <strong>${formatEuro(Math.abs(diffAnnualNet))}</strong> (${formatPercent(netDropPct)}% del recorte) por el ajuste fiscal.`;
-  } else {
-    insightHtml = `Introduce tu bruto anual actual y el de la oferta (o desglósalo en fijo y variables) para ver cuánto cambiaría tu sueldo neto real.`;
-  }
 
   const pctBadge = cur.annualNet > 0 && (isGain || isLoss)
     ? ` (${isGain ? '+' : '−'}${formatPercent(Math.abs(diffPctNet))}% neto)`
     : '';
 
-  const simHelpHtml = `
-    <p class="help-modal-text">${insightHtml}</p>
-    <p class="help-modal-text">Estimación orientativa usando la tabla IRPF ${taxRules.taxYear} configurada en Nóminas (sin deducciones personales/autonómicas específicas ni tope máximo de cotización SS).</p>
-  `;
 
   return `
     <div class="ledger-card primary-surface mobile-collapsible hide-toggle-val-when-open ${isMobileLedgerOpen('sim') ? 'is-open' : ''}">
@@ -303,7 +289,6 @@ function buildSimulatorLedgerHtml(cur, off) {
         <div class="ledger-header">
           <div class="ledger-title">Comparativa Neta Real</div>
           <div style="display:flex;align-items:center;gap:0.25rem">
-            ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Comparativa Neta Real', simHelpHtml, 'is-on-dark') : ''}
             <button class="btn-ledger-outline" id="btn-copy-sim" type="button">
               <svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
               Copiar

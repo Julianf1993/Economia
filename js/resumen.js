@@ -699,12 +699,8 @@ function renderResumenTab() {
   const heroDetailText = !hasIncome && !hasBudget
     ? 'Carga tu sueldo y tu presupuesto planeado para ver cuánto te queda libre.'
     : `${isFreePositive ? `Te quedan ${formatEuro(data.free)} libres.` : `El presupuesto supera tus ingresos en ${formatEuro(Math.abs(data.free))}.`} ${paydayClosingText}`;
-  const donutHelpHtml = data.slices.length > 0
-    ? `<div class="help-legend-list">${data.slices.map((s, idx) => `<button type="button" class="home-legend-row" data-donut-select="${idx}"><span class="home-legend-main"><i class="home-legend-dot" style="background:${s.color}"></i><span class="home-legend-name">${esc(s.name)}</span></span><span class="home-legend-meta"><strong class="home-legend-amt tabular">${formatEuro(s.amount)}</strong><span class="home-legend-pct tabular">${formatPercent(s.pct)}%</span></span></button>`).join('')}</div>`
-    : 'Añade categorías en Presupuesto para ver su reparto.';
 
   const barFocusSeries = data.barSeries.find(item => item.isFocus) || data.barSeries[data.barSeries.length - 1] || null;
-  const barHelpHtml = `<div class="help-legend-list"><div class="help-legend-row"><span class="help-legend-left"><i class="home-legend-dot" style="background:var(--secondary)"></i><span>Ingresos netos</span></span><span>Sueldo activo</span></div><div class="help-legend-row"><span class="help-legend-left"><i class="home-legend-dot" style="background:var(--primary)"></i><span>Presupuesto planeado</span></span><span>Últimos ${data.barSeries.length || 6} meses</span></div></div>`;
   const savExpanded = Boolean(uiPrefs.homeSavingsExpanded);
   const upExpanded = Boolean(uiPrefs.homeUpcomingExpanded);
 
@@ -717,7 +713,6 @@ function renderResumenTab() {
         <div class="home-head-title-row">
           <h1 class="home-title">Resumen del mes</h1>
           <span class="home-month-days-left">${Math.max(0, new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() - new Date().getDate())} días restantes</span>
-          ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Resumen del mes', `${esc(data.monthLabel)} · Vista de tu presupuesto planeado respecto a tu sueldo neto activo.`) : ''}
           ${(typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance')) ? '<span class="subtle-meta-text">Solo ver</span>' : ''}
         </div>
         <div class="home-head-actions">
@@ -736,7 +731,6 @@ function renderResumenTab() {
         <div class="home-hero-top">
           <span class="home-hero-kicker">Libre después del presupuesto</span>
           <div class="home-hero-top-actions">
-            ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Importe libre', heroDetailText) : ''}
             <button type="button" class="home-hero-link-btn home-salary-shortcut" data-home-jump="SUELDO">Sueldo · ${formatEuro(data.netIncome)} ${HOME_ICONS.chevron}</button>
             <button type="button" class="home-hero-link-btn" data-home-jump="PRESUPUESTO">Presupuesto · ${formatEuro(data.budgeted)} ${HOME_ICONS.chevron}</button>
           </div>
@@ -792,7 +786,6 @@ function renderResumenTab() {
           <div class="home-card-head">
             <div class="home-card-title-group">
               <h2 class="home-card-title"><span class="home-section-icon">${HOME_ICONS.budget}</span>Presupuesto por categoría</h2>
-              ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn(`Categorías · ${data.monthLabel}`, donutHelpHtml) : ''}
             </div>
             <button type="button" class="home-card-action" data-home-jump="PRESUPUESTO">Editar</button>
           </div>
@@ -815,7 +808,6 @@ function renderResumenTab() {
           <div class="home-card-head">
             <div class="home-card-title-group">
               <h2 class="home-card-title"><span class="home-section-icon">${HOME_ICONS.balance}</span>Ingresos vs. presupuesto</h2>
-              ${typeof renderHelpQBtn === 'function' ? renderHelpQBtn('Leyenda del gráfico', barHelpHtml) : ''}
             </div>
           </div>
           ${hasBars ? `
