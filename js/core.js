@@ -1427,13 +1427,24 @@ function normalizeFinanceState(raw) {
 
   const categories = Array.isArray(raw.categories) && raw.categories.length
     ? raw.categories.slice(0, 50).map((c, i) => {
-        const subItems = Array.isArray(c.subItems)
-          ? c.subItems.slice(0, 40).map((s, sIdx) => ({
-              id: String(s?.id || `subcat_${i}_${sIdx}_${uid('sc')}`),
-              name: String(s?.name ?? `Subítem ${sIdx + 1}`).slice(0, 60),
-              values: months.map((_, mIdx) => clamp(round2(parseNum(s?.values?.[mIdx] ?? 0)), 0, 1e6))
-            }))
-          : [];
+        // Accept current arrays and legacy keyed objects without discarding existing subitems.
+        const rawSubItems = Array.isArray(c.subItems)
+          ? c.subItems
+          : (c.subItems && typeof c.subItems === 'object'
+            ? Object.entries(c.subItems).map(([key, value]) => value && typeof value === 'object' ? { id: key, ...value } : { id: key, name: key, amount: value })
+            : []);
+        const subItems = rawSubItems.slice(0, 40).map((s, sIdx) => {
+          const sourceValues = s?.values ?? s?.monthlyValues ?? s?.monthValues ?? s?.amounts ?? null;
+          const values = months.map((monthName, mIdx) => {
+            let rawValue = 0;
+            if (Array.isArray(sourceValues)) rawValue = sourceValues[mIdx] ?? 0;
+            else if (sourceValues && typeof sourceValues === 'object') rawValue = sourceValues[mIdx] ?? sourceValues[String(mIdx)] ?? sourceValues[monthName] ?? 0;
+            else if (sourceValues != null) rawValue = sourceValues;
+            else rawValue = s?.amount ?? s?.value ?? s?.monthlyAmount ?? 0;
+            return clamp(round2(parseNum(rawValue)), 0, 1e6);
+          });
+          return { id: String(s?.id || `subcat_${i}_${sIdx}_${uid('sc')}`), name: String(s?.name ?? s?.label ?? `Subítem ${sIdx + 1}`).slice(0, 60), values };
+        });
         const cat = {
           id: String(c.id || `cat_${i}_${uid('c')}`),
           name: String(c.name ?? `Concepto ${i + 1}`).slice(0, 60),
@@ -1442,7 +1453,11 @@ function normalizeFinanceState(raw) {
           values: months.map((_, mIdx) => clamp(round2(parseNum(c.values?.[mIdx] ?? 0)), 0, 1e6)),
           subItems
         };
-        syncCategoryFromSubItems(cat, months.length);
+        // Preserve the existing category amount if legacy subitems contain no usable values.
+        const hasSubAmounts = subItems.some(sub => sub.values.some(value => value > 0.005));
+        const hasCategoryAmounts = cat.values.some(value => value > 0.005);
+        if (subItems.length && !hasSubAmounts && hasCategoryAmounts) subItems[0].values = cat.values.slice();
+        if (subItems.length) syncCategoryFromSubItems(cat, months.length);
         return cat;
       })
     : base.categories.map(c => ({ ...c, subItems: [] }));
