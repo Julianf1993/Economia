@@ -897,8 +897,11 @@ function renderCalendarTab() {
   })();
 
   const cellsHtml = [];
+  const todayIso = todayIsoLocal();
   const { workedIds: nextWorkedTagIds } = getWorkedAndHolidayTagIds(tags);
-  const nextWorkedIso = Object.entries(calendarState.days || {}).filter(([iso, day]) => iso >= todayIsoLocal() && Array.isArray(day?.tagIds) && day.tagIds.some(id => nextWorkedTagIds.has(id))).sort((a, b) => a[0].localeCompare(b[0]))[0]?.[0] || null;
+  const nextWorkedIso = Object.entries(calendarState.days || {}).filter(([iso, day]) => iso >= todayIso && Array.isArray(day?.tagIds) && day.tagIds.some(id => nextWorkedTagIds.has(id))).sort((a, b) => a[0].localeCompare(b[0]))[0]?.[0] || null;
+  const paydayTagIds = new Set(tags.filter(tag => getCalendarSemanticType(tag) === 'type-payday').map(tag => tag.id));
+  const nextPaydayIso = Object.entries(calendarState.days || {}).filter(([iso, day]) => iso >= todayIso && Array.isArray(day?.tagIds) && day.tagIds.some(id => paydayTagIds.has(id))).sort((a, b) => a[0].localeCompare(b[0]))[0]?.[0] || null;
   const previousMonthDays = new Date(year, month, 0).getDate();
   for (let i = 0; i < startOffset; i++) {
     const outsideDay = previousMonthDays - startOffset + i + 1;
@@ -914,6 +917,7 @@ function renderCalendarTab() {
     const isMarked = Boolean(primaryColor || dayTags.length > 0 || (dayObj && dayObj.note));
     const isToday = iso === todayIso;
     const isNextWorked = iso === nextWorkedIso;
+    const isNextPayday = iso === nextPaydayIso;
     const isCurrentWeek = iso >= currentWeekStartIso && iso <= currentWeekEndIso;
     const dow = (startOffset + dayNum - 1) % 7;
     const isWeekend = dow >= 5;
@@ -964,13 +968,14 @@ function renderCalendarTab() {
 
     const titleParts = [formatSpanishLongDate(iso)];
     if (isNextWorked) titleParts.push('Próximo día trabajado');
+    if (isNextPayday) titleParts.push('Próximo cobro');
     if (dayTags.length) titleParts.push(dayTags.map(t => t.name).join(', '));
     if (heatLevel > 0) titleParts.push(`Intensidad: ${['', 'baja', 'media', 'alta'][heatLevel]}`);
     if (dayObj?.note) titleParts.push(dayObj.note);
 
     cellsHtml.push(`
       <button type="button"
-        class="cal-day-cell ${dayTypeClasses.join(' ')} ${dayTags.length ? 'has-tag-color' : ''} ${calendarUiState.inspectedDate === iso ? 'is-inspected' : ''} ${isToday ? 'is-today' : ''} ${isNextWorked ? 'is-next-worked' : ''} ${isCurrentWeek ? 'is-current-week' : ''} ${isWeekend ? 'is-weekend' : ''} ${isMarked ? 'is-marked' : ''} ${heatClass} ${inActiveRange ? 'is-in-range' : ''} ${isSelected ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}"
+        class="cal-day-cell ${dayTypeClasses.join(' ')} ${dayTags.length ? 'has-tag-color' : ''} ${calendarUiState.inspectedDate === iso ? 'is-inspected' : ''} ${isToday ? 'is-today' : ''} ${isNextWorked ? 'is-next-worked' : ''} ${isNextPayday ? 'is-next-payday' : ''} ${isCurrentWeek ? 'is-current-week' : ''} ${isWeekend ? 'is-weekend' : ''} ${isMarked ? 'is-marked' : ''} ${heatClass} ${inActiveRange ? 'is-in-range' : ''} ${isSelected ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}"
         data-cal-date="${iso}"
         style="--day-color:${dayColor};--day-type-background:${dayTypeBackground};--day-type-bar:${dayTypeBar}"
         aria-pressed="${isMultiMode ? (isSelected ? 'true' : 'false') : 'false'}"
