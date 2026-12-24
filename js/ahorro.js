@@ -89,10 +89,11 @@ function computeSavingsGoalStats(goal) {
 }
 
 function computeSavingsOverview() {
-  const sm = computeSalaryMetrics(financeState);
-  const bm = computeMonthlyMetrics(financeState, sm.activeSyncedIncome);
-  const netIncome = round2(sm.activeSyncedIncome);
-  const currentMonthExpense = round2(bm.monthTotals[0] ?? 0);
+  const associations = getBudgetMonthAssociations(financeState);
+  const bm = computeMonthlyMetrics(financeState, associations.map(a => a.income));
+  const focusIdx = Math.min(Math.max(0, Number(uiPrefs?.budgetFocusMonthIdx) || 0), Math.max(0, bm.monthTotals.length - 1));
+  const netIncome = round2(associations[focusIdx]?.income ?? 0);
+  const currentMonthExpense = round2(bm.monthTotals[focusIdx] ?? 0);
   const validMonthExpenses = bm.monthTotals.filter(v => Number.isFinite(v) && v > 0);
   const avgExpense = validMonthExpenses.length > 0
     ? round2(validMonthExpenses.reduce((a, b) => a + b, 0) / validMonthExpenses.length)

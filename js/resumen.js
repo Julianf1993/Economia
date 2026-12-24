@@ -212,12 +212,14 @@ function getBudgetFocusMonthIndex() {
 
 function computeHomeSummaryData() {
   const sm = computeSalaryMetrics(financeState);
-  const bm = computeMonthlyMetrics(financeState, sm.activeSyncedIncome);
+  const associations = getBudgetMonthAssociations(financeState);
+  const bm = computeMonthlyMetrics(financeState, associations.map(a => a.income));
   const focusIdx = getBudgetFocusMonthIndex();
+  const focusAssociation = associations[focusIdx] || null;
   const months = Array.isArray(financeState?.months) ? financeState.months : [];
   const monthLabel = (months[focusIdx] || '').trim() || 'Mes actual';
 
-  const netIncome = round2(sm.activeSyncedIncome || 0);
+  const netIncome = round2(focusAssociation?.income ?? sm.activeSyncedIncome ?? 0);
   const budgeted = round2(bm.monthTotals[focusIdx] ?? 0);
   const free = round2(netIncome - budgeted);
   const usedPct = netIncome > 0 ? round2((budgeted / netIncome) * 100) : 0;
@@ -257,7 +259,7 @@ function computeHomeSummaryData() {
     barSeries.push({
       label: shortLabel,
       fullLabel: labelRaw,
-      income: netIncome,
+      income: round2(associations[i]?.income ?? netIncome),
       budget: round2(bm.monthTotals[i] ?? 0),
       isFocus: i === focusIdx
     });
@@ -339,8 +341,10 @@ function computeHomeSummaryData() {
     nextPayday,
     nextDueCountdown,
     draftCount,
+    salaryProfileName: focusAssociation?.profileName || 'Sueldo actual',
+    salaryIsDefault: focusAssociation ? focusAssociation.isDefault : true,
     incomeMode: financeState?.incomeMode === 'solo' ? 'solo' : 'conjunto',
-    hasPartner: (sm.partnerBreakdown || []).length > 0
+    hasPartner: ((focusAssociation?.metrics || sm).partnerBreakdown || []).length > 0
   };
 }
 
@@ -913,7 +917,7 @@ function renderResumenTab() {
         <div class="home-hero-top">
           <span class="home-hero-kicker">Libre después del presupuesto</span>
           <div class="home-hero-top-actions">
-            <button type="button" class="home-hero-link-btn home-salary-shortcut" data-home-jump="SUELDO">Sueldo · ${formatEuro(data.netIncome)} ${HOME_ICONS.chevron}</button>
+            <button type="button" class="home-hero-link-btn home-salary-shortcut" data-home-jump="SUELDO">${esc(data.salaryProfileName || 'Sueldo')} · ${formatEuro(data.netIncome)} ${HOME_ICONS.chevron}</button>
             <button type="button" class="home-hero-link-btn" data-home-jump="PRESUPUESTO">Presupuesto · ${formatEuro(data.budgeted)} ${HOME_ICONS.chevron}</button>
           </div>
         </div>

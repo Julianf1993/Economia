@@ -14720,3 +14720,10 @@ html.is-oled .ai-chat-day-sep span { background:#0a0a0a; }
   #tab-resumen .home-wrap > [data-home-widget="hero"],
   #tab-resumen .home-wrap > .home-widgets-empty { grid-column: 1 / -1; }
 }
+
+
+/* v153 · Sueldo asociado a cada mes de presupuesto */
+.budget-salary-assoc-row{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;padding:.55rem .9rem;background:var(--bg-subtle);border-bottom:1px solid color-mix(in srgb,var(--border) 60%,transparent)}
+.budget-salary-assoc-label{font-size:.8rem;font-weight:700;color:var(--text-muted);white-space:nowrap}
+.budget-salary-assoc-select{flex:1 1 180px;min-width:0;min-height:44px}
+.budget-salary-assoc-net{font-size:.9rem;font-weight:800;color:var(--text-main);white-space:nowrap}

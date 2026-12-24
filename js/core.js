@@ -279,6 +279,8 @@ function originalFinanceState() {
     partnerSalaries: [],
     months: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo'],
     monthNotes: ['', '', '', '', ''],
+    // v153 · Sueldo asociado a cada mes de presupuesto ('' = sueldo actual).
+    monthSalaryProfileIds: ['', '', '', '', ''],
     categories: [
       { id: 'cat_0', name: 'Servicios', values: [0, 0, 0, 0, 0] },
       { id: 'cat_1', name: 'Alquiler', values: [0, 0, 0, 0, 0] },
@@ -1384,6 +1386,12 @@ function formatEarningCalcMeta(item, resolved, nodeById, baremoGeneral = 0) {
   return baseMeta;
 }
 
+function normalizeMonthSalaryProfileIds(raw, months) {
+  const list = Array.isArray(months) ? months : [];
+  const source = Array.isArray(raw) ? raw : [];
+  return list.map((_, i) => String(source[i] || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64));
+}
+
 function normalizeFinanceState(raw) {
   const base = originalFinanceState();
   if (!raw || typeof raw !== 'object') return base;
@@ -1446,6 +1454,7 @@ function normalizeFinanceState(raw) {
       partnerSalaries: legacyPartners,
       months: bMonths,
       monthNotes: bMonths.map((_, i) => String(raw.monthNotes?.[i] || '').slice(0, 280)),
+      monthSalaryProfileIds: normalizeMonthSalaryProfileIds(raw.monthSalaryProfileIds ?? raw.budget?.monthSalaryProfileIds, bMonths),
       categories: bCats
     };
   }
@@ -1565,6 +1574,7 @@ function normalizeFinanceState(raw) {
     partnerSalaries,
     months,
     monthNotes: months.map((_, i) => String(raw.monthNotes?.[i] || '').slice(0, 280)),
+    monthSalaryProfileIds: normalizeMonthSalaryProfileIds(raw.monthSalaryProfileIds, months),
     categories
   };
 }
@@ -1632,11 +1642,61 @@ function computeSalaryMetrics(state) {
   };
 }
 
+// v153 · Asociación sueldo ↔ presupuesto: cada mes puede usar un sueldo
+// guardado concreto (ej.: presupuesto de febrero con el sueldo de enero).
+// '' o un id que ya no existe = sueldo actual, como hasta v152.
+function getBudgetMonthAssociations(state = financeState) {
+  const months = Array.isArray(state?.months) ? state.months : [];
+  const ids = normalizeMonthSalaryProfileIds(state?.monthSalaryProfileIds, months);
+  let profiles = [];
+  try {
+    profiles = typeof getSalaryProfilesList === 'function' ? getSalaryProfilesList() : (Array.isArray(salaryProfiles) ? salaryProfiles : []);
+  } catch (_) { profiles = Array.isArray(salaryProfiles) ? salaryProfiles : []; }
+  const primary = profiles.find(p => p && p.isPrimary) || profiles[0] || null;
+  const metricsCache = new Map();
+  const metricsFor = profile => {
+    if (!profile || profile.isPrimary) return computeSalaryMetrics(state);
+    if (!metricsCache.has(profile.id)) {
+      metricsCache.set(profile.id, computeSalaryMetrics({
+        incomeMode: state.incomeMode,
+        baremoGeneral: profile.baremoGeneral,
+        earnings: Array.isArray(profile.earnings) ? profile.earnings : [],
+        deductions: Array.isArray(profile.deductions) ? profile.deductions : [],
+        partnerSalaries: Array.isArray(profile.partnerSalaries) ? profile.partnerSalaries : []
+      }));
+    }
+    return metricsCache.get(profile.id);
+  };
+  return months.map((_, idx) => {
+    const explicitId = ids[idx] || '';
+    const explicit = explicitId ? profiles.find(p => p && p.id === explicitId) || null : null;
+    const profile = explicit || primary;
+    const metrics = metricsFor(profile);
+    return {
+      monthIdx: idx,
+      explicitId,
+      isDefault: !explicit,
+      profile,
+      profileName: profile?.name || 'Sueldo actual',
+      metrics,
+      income: round2(metrics.activeSyncedIncome || 0)
+    };
+  });
+}
+
+function getBudgetMonthAssociation(state, monthIdx) {
+  const list = getBudgetMonthAssociations(state || financeState);
+  return list[Math.max(0, Math.min(list.length - 1, Number(monthIdx) || 0))] || null;
+}
+
 function computeMonthlyMetrics(state, syncedIncome) {
   const numMonths = state.months.length;
   if (numMonths === 0) {
-    return { monthTotals: [], monthDiffs: [], maxAmount: 0, maxMonth: '—', minAmount: 0, minMonth: '—' };
+    return { monthTotals: [], monthDiffs: [], monthIncomes: [], maxAmount: 0, maxMonth: '—', minAmount: 0, minMonth: '—' };
   }
+  const monthIncomes = Array.isArray(syncedIncome)
+    ? state.months.map((_, idx) => round2(Number(syncedIncome[idx]) || 0))
+    : state.months.map(() => round2(Number(syncedIncome) || 0));
   const monthTotals = new Array(numMonths).fill(0);
   state.categories.forEach(cat => {
     for (let m = 0; m < numMonths; m++) {
@@ -1652,11 +1712,12 @@ function computeMonthlyMetrics(state, syncedIncome) {
     const name = (state.months[idx] || '').trim() || `Mes ${idx + 1}`;
     if (tot > maxAmount) { maxAmount = tot; maxMonth = name; }
     if (tot < minAmount) { minAmount = tot; minMonth = name; }
-    return round2(syncedIncome - tot);
+    return round2(monthIncomes[idx] - tot);
   });
   return {
     monthTotals,
     monthDiffs,
+    monthIncomes,
     maxAmount: maxAmount === -Infinity ? 0 : maxAmount,
     maxMonth,
     minAmount: minAmount === Infinity ? 0 : minAmount,

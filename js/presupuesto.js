@@ -4,10 +4,15 @@
 function renderBudgetTab() {
   const container = document.getElementById('tab-presupuesto');
   const sm = computeSalaryMetrics(financeState);
-  const bm = computeMonthlyMetrics(financeState, sm.activeSyncedIncome);
+  const associations = getBudgetMonthAssociations(financeState);
+  const bm = computeMonthlyMetrics(financeState, associations.map(a => a.income));
   const numMonths = financeState.months.length;
   const focusIdx = Math.min(Math.max(0, Number(uiPrefs.budgetFocusMonthIdx) || 0), Math.max(0, numMonths - 1));
   uiPrefs.budgetFocusMonthIdx = focusIdx;
+  const focusAssociation = associations[focusIdx] || null;
+  const salaryProfilesForBudget = typeof getSalaryProfilesList === 'function' ? getSalaryProfilesList() : [];
+  const primarySalaryProfile = salaryProfilesForBudget.find(p => p.isPrimary) || salaryProfilesForBudget[0] || null;
+  const isReadOnlyBudget = typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance');
   const isFocusMode = numMonths > 1 && uiPrefs.budgetViewMode !== 'ALL';
   const visibleMonthIndices = isFocusMode ? [focusIdx] : financeState.months.map((_, i) => i);
   const previousMonthTotal = focusIdx > 0 ? round2(Number(bm.monthTotals[focusIdx - 1] ?? 0)) : null;
@@ -87,10 +92,19 @@ function renderBudgetTab() {
         ${numMonths > 1 ? `
           <div class="budget-month-strip" role="tablist" aria-label="Seleccionar mes del presupuesto">
             ${financeState.months.map((month, idx) => `
-              <button type="button" class="budget-month-chip ${idx === focusIdx ? 'active' : ''}" data-budget-month-select="${idx}" role="tab" aria-selected="${idx === focusIdx ? 'true' : 'false'}"><span class="budget-month-chip-name">${esc(month || `Mes ${idx + 1}`)}</span>${idx === focusIdx ? '' : `<small class="budget-month-chip-meta tabular" data-budget-month-meta="${idx}">Total ${formatEuro(bm.monthTotals[idx] ?? 0)} · ${sm.activeSyncedIncome > 0.005 ? `Libre ${formatSignedEuro(sm.activeSyncedIncome - Number(bm.monthTotals[idx] ?? 0))}` : 'Sin sueldo'}</small>`}</button>
+              <button type="button" class="budget-month-chip ${idx === focusIdx ? 'active' : ''}" data-budget-month-select="${idx}" role="tab" aria-selected="${idx === focusIdx ? 'true' : 'false'}"><span class="budget-month-chip-name">${esc(month || `Mes ${idx + 1}`)}</span>${idx === focusIdx ? '' : `<small class="budget-month-chip-meta tabular" data-budget-month-meta="${idx}">Total ${formatEuro(bm.monthTotals[idx] ?? 0)} · ${bm.monthIncomes[idx] > 0.005 ? `Libre ${formatSignedEuro(bm.monthIncomes[idx] - Number(bm.monthTotals[idx] ?? 0))}` : 'Sin sueldo'}</small>`}</button>
             `).join('')}
           </div>
         ` : ''}
+      </div>
+
+      <div class="budget-salary-assoc-row">
+        <label class="budget-salary-assoc-label" for="budget-salary-assoc">Sueldo para ${esc(financeState.months[focusIdx] || `Mes ${focusIdx + 1}`)}</label>
+        <select class="input budget-salary-assoc-select" id="budget-salary-assoc" data-budget-salary-assoc="${focusIdx}" ${isReadOnlyBudget ? 'disabled' : ''} aria-label="Sueldo asociado al presupuesto de ${esc(financeState.months[focusIdx] || `Mes ${focusIdx + 1}`)}">
+          <option value="" ${!focusAssociation?.explicitId ? 'selected' : ''}>Sueldo actual${primarySalaryProfile ? ` · ${esc(primarySalaryProfile.name)}` : ''}</option>
+          ${salaryProfilesForBudget.map(profile => `<option value="${esc(profile.id)}" ${focusAssociation?.explicitId === profile.id ? 'selected' : ''}>${esc(profile.name)}${profile.isPrimary ? ' (actual)' : ''}</option>`).join('')}
+        </select>
+        <span class="budget-salary-assoc-net tabular">${focusAssociation && focusAssociation.income > 0.005 ? formatEuro(focusAssociation.income) : 'Sin sueldo'}</span>
       </div>
 
       <div class="budget-month-variation-row" aria-label="Variación del total respecto al mes anterior">
@@ -101,7 +115,7 @@ function renderBudgetTab() {
       </div>
 
       <div class="budget-dist-wrap" id="budget-dist-wrap">
-        ${buildBudgetDistHtml(bm, focusIdx, sm.activeSyncedIncome)}
+        ${buildBudgetDistHtml(bm, focusIdx, bm.monthIncomes[focusIdx] ?? 0)}
       </div>
 
       ${financeState.categories.length === 0 ? `
@@ -238,7 +252,7 @@ function renderBudgetTab() {
           </tbody>
           <tfoot>
             <tr class="budget-month-total-row">
-              <td class="sticky-col-cell"><span class="budget-total-label">TOTAL MES</span>${buildBudgetMonthStatusHtml(bm, focusIdx, sm.activeSyncedIncome)}</td>
+              <td class="sticky-col-cell"><span class="budget-total-label">TOTAL MES</span>${buildBudgetMonthStatusHtml(bm, focusIdx, bm.monthIncomes[focusIdx] ?? 0)}</td>
               ${visibleMonthIndices.map(mIdx => {
                 const tot = bm.monthTotals[mIdx] ?? 0;
                 return `
@@ -323,14 +337,14 @@ function buildBudgetDistHtml(bm, focusIdx, netIncome) {
 
 
 function refreshBudgetLiveTotals() {
-  const sm = computeSalaryMetrics(financeState);
-  const bm = computeMonthlyMetrics(financeState, sm.activeSyncedIncome);
+  const associations = getBudgetMonthAssociations(financeState);
+  const bm = computeMonthlyMetrics(financeState, associations.map(a => a.income));
 
   bm.monthTotals.forEach((tot, idx) => {
     const td = document.getElementById(`budget-col-tot-${idx}`);
     if (td) td.textContent = formatEuro(tot);
     const monthMeta = document.querySelector(`#tab-presupuesto [data-budget-month-meta="${idx}"]`);
-    if (monthMeta) monthMeta.textContent = `Total ${formatEuro(tot)} · ${sm.activeSyncedIncome > 0.005 ? `Libre ${formatSignedEuro(sm.activeSyncedIncome - Number(tot || 0))}` : 'Sin sueldo'}`;
+    if (monthMeta) monthMeta.textContent = `Total ${formatEuro(tot)} · ${bm.monthIncomes[idx] > 0.005 ? `Libre ${formatSignedEuro(bm.monthIncomes[idx] - Number(tot || 0))}` : 'Sin sueldo'}`;
   });
   const focusIdx = Math.min(Math.max(0, Number(uiPrefs.budgetFocusMonthIdx) || 0), Math.max(0, financeState.months.length - 1));
   const focusTotal = Number(bm.monthTotals[focusIdx] ?? 0);
@@ -352,9 +366,9 @@ function refreshBudgetLiveTotals() {
     if (trigEl) trigEl.style.setProperty('--cat-pct', `${pctNum}%`);
   });
   const distEl = document.getElementById('budget-dist-wrap');
-  if (distEl) distEl.innerHTML = buildBudgetDistHtml(bm, focusIdx, sm.activeSyncedIncome);
+  if (distEl) distEl.innerHTML = buildBudgetDistHtml(bm, focusIdx, bm.monthIncomes[focusIdx] ?? 0);
   const statusEl = document.getElementById('budget-total-status');
-  if (statusEl) statusEl.outerHTML = buildBudgetMonthStatusHtml(bm, focusIdx, sm.activeSyncedIncome);
+  if (statusEl) statusEl.outerHTML = buildBudgetMonthStatusHtml(bm, focusIdx, bm.monthIncomes[focusIdx] ?? 0);
   renderSummaryStrip();
 }
 
@@ -1104,6 +1118,8 @@ function openCopyBudgetMonthModal() {
       financeState.months.push(newName);
       if (!Array.isArray(financeState.monthNotes)) financeState.monthNotes = [];
       financeState.monthNotes.push('');
+      financeState.monthSalaryProfileIds = financeState.months.slice(0, -1).map((_, i) => String(financeState.monthSalaryProfileIds?.[i] || ''));
+      financeState.monthSalaryProfileIds.push(String(financeState.monthSalaryProfileIds[fromIdx] || ''));
       targetIdx = financeState.months.length - 1;
       financeState.categories.forEach(c => {
         c.values.push(0);
@@ -1139,6 +1155,16 @@ function bindBudgetEvents() {
   const container = document.getElementById('tab-presupuesto');
   const sortAmountBtn = container?.querySelector('[data-budget-sort-amount]');
   if (sortAmountBtn) sortAmountBtn.onclick = () => { uiPrefs.budgetSortByAmount = !Boolean(uiPrefs.budgetSortByAmount); saveUiPrefs(); renderBudgetTab(); };
+  const salaryAssocSelect = container?.querySelector('[data-budget-salary-assoc]');
+  if (salaryAssocSelect) salaryAssocSelect.onchange = () => {
+    const mIdx = Number(salaryAssocSelect.dataset.budgetSalaryAssoc);
+    if (!Number.isInteger(mIdx) || mIdx < 0 || mIdx >= financeState.months.length) return;
+    commitPendingTypingSnapshot();
+    pushUndoSnapshot(financeState);
+    financeState.monthSalaryProfileIds = financeState.months.map((_, i) => i === mIdx ? String(salaryAssocSelect.value || '').slice(0, 64) : String(financeState.monthSalaryProfileIds?.[i] || ''));
+    saveFinanceState();
+    renderBudgetTab();
+  };
   if (container) container.querySelectorAll('[data-budget-cat-edit]').forEach(button => {
     button.onclick = event => { event.preventDefault(); event.stopPropagation(); const cIdx=Number(button.dataset.budgetCatEdit); if(Number.isInteger(cIdx)&&financeState.categories[cIdx]) openBudgetCategoryModal(cIdx); };
   });
@@ -1277,6 +1303,8 @@ function bindBudgetEvents() {
     financeState.months.push(suggested);
     if (!Array.isArray(financeState.monthNotes)) financeState.monthNotes = [];
     financeState.monthNotes.push('');
+    financeState.monthSalaryProfileIds = financeState.months.slice(0, -1).map((_, i) => String(financeState.monthSalaryProfileIds?.[i] || ''));
+    financeState.monthSalaryProfileIds.push('');
     financeState.categories.forEach(c => {
       c.values.push(0);
       if (Array.isArray(c.subItems)) {
@@ -1311,6 +1339,7 @@ function bindBudgetEvents() {
           pushUndoSnapshot(financeState);
           financeState.months.splice(mIdx, 1);
           if (Array.isArray(financeState.monthNotes)) financeState.monthNotes.splice(mIdx, 1);
+          if (Array.isArray(financeState.monthSalaryProfileIds)) financeState.monthSalaryProfileIds.splice(mIdx, 1);
           financeState.categories.forEach(c => {
             c.values.splice(mIdx, 1);
             if (Array.isArray(c.subItems) && c.subItems.length > 0) {

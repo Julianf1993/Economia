@@ -260,6 +260,8 @@ service cloud.firestore {
              (data.months.size() == 0 || (data.months[0] is string && data.months[0].size() <= 40)) &&
              (!('monthNotes' in data) || (data.monthNotes is list && data.monthNotes.size() <= 24 &&
                (data.monthNotes.size() == 0 || (data.monthNotes[0] is string && data.monthNotes[0].size() <= 280)))) &&
+             (!('monthSalaryProfileIds' in data) || (data.monthSalaryProfileIds is list && data.monthSalaryProfileIds.size() <= 24 &&
+               (data.monthSalaryProfileIds.size() == 0 || (data.monthSalaryProfileIds[0] is string && data.monthSalaryProfileIds[0].size() <= 64)))) &&
              data.categories is list && data.categories.size() >= 1 && data.categories.size() <= 50 &&
              (data.categories.size() == 0 || isValidCategoryItem(data.categories[0]));
     }
@@ -459,7 +461,7 @@ service cloud.firestore {
       let req = incoming();
       return isOwner(userId) &&
              configId in ['current', 'base'] &&
-             req.keys().size() <= 12 &&
+             req.keys().size() <= 13 &&
              (!('createdAt' in req) || (req.createdAt is timestamp && req.createdAt <= request.time)) &&
              req.updatedAt is timestamp && req.updatedAt <= request.time &&
              isValidFinanceConfig(req, userId);
@@ -473,7 +475,7 @@ service cloud.firestore {
              (!('userId' in req) || !('userId' in cur) || req.userId == cur.userId) &&
              (!('createdAt' in req) || !('createdAt' in cur) || req.createdAt == cur.createdAt) &&
              req.updatedAt is timestamp && req.updatedAt <= request.time &&
-             req.keys().size() <= 12 &&
+             req.keys().size() <= 13 &&
              isValidFinanceConfig(req, userId);
     }
 
@@ -776,7 +778,7 @@ service cloud.firestore {
       return canAccessHouseholdSection(householdId, 'finance', true) &&
              configId in ['current', 'base'] &&
              (!('userId' in req) || req.userId == request.auth.uid) &&
-             req.keys().size() <= 12 &&
+             req.keys().size() <= 13 &&
              (!('createdAt' in req) || (req.createdAt is timestamp && req.createdAt <= request.time)) &&
              req.updatedAt is timestamp && req.updatedAt <= request.time &&
              isValidHouseholdFinanceConfig(req);
@@ -790,7 +792,7 @@ service cloud.firestore {
              (!('userId' in req) || !('userId' in cur) || req.userId == cur.userId) &&
              (!('createdAt' in req) || !('createdAt' in cur) || req.createdAt == cur.createdAt) &&
              req.updatedAt is timestamp && req.updatedAt <= request.time &&
-             req.keys().size() <= 12 &&
+             req.keys().size() <= 13 &&
              isValidHouseholdFinanceConfig(req);
     }
 

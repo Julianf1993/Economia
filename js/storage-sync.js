@@ -1582,6 +1582,7 @@ function buildFirestoreFinanceDoc(userId, state, forCreate) {
     partnerSalaries: safePartners,
     months: safeMonths,
     monthNotes: safeMonths.map((_, i) => clipUtf8(norm.monthNotes?.[i] || '', 280)),
+    monthSalaryProfileIds: normalizeMonthSalaryProfileIds(norm.monthSalaryProfileIds, safeMonths),
     categories: safeCategories,
     updatedAt: fns.serverTimestamp()
   };
@@ -1600,6 +1601,9 @@ function preserveLocalFinanceFields(cloudRaw, normalized, localState) {
   if (!cloudRaw || typeof cloudRaw !== 'object' || !normalized || !localState) return normalized;
   if (!Array.isArray(cloudRaw.monthNotes) && Array.isArray(localState.monthNotes)) {
     normalized.monthNotes = normalized.months.map((_, i) => String(localState.monthNotes[i] || '').slice(0, 280));
+  }
+  if (!Array.isArray(cloudRaw.monthSalaryProfileIds) && Array.isArray(localState.monthSalaryProfileIds)) {
+    normalized.monthSalaryProfileIds = normalizeMonthSalaryProfileIds(localState.monthSalaryProfileIds, normalized.months);
   }
   if (Array.isArray(cloudRaw.categories) && Array.isArray(localState.categories)) {
     normalized.categories.forEach((cat, i) => {
