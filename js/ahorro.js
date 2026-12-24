@@ -719,7 +719,7 @@ function renderSavingsTab() {
     .map(raw => {
       const stats = computeSavingsGoalStats(raw);
       const goal = normalizeSavingsGoal(raw);
-      const explicitDate = /^\\d{4}-\\d{2}$/.test(String(goal.targetDate || '')) ? goal.targetDate : '';
+      const explicitDate = /^\d{4}-\d{2}$/.test(String(goal.targetDate || '')) ? goal.targetDate : '';
       const eta = explicitDate
         ? new Date(Number(explicitDate.slice(0, 4)), Number(explicitDate.slice(5, 7)) - 1, 1)
         : (stats.monthsToGoal != null ? new Date(new Date().getFullYear(), new Date().getMonth() + stats.monthsToGoal, 1) : null);
