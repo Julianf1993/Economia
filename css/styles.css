@@ -14006,4 +14006,17 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .savings-top-monthly-badge { display:inline-flex; align-items:center; margin-left:.25rem; padding:.12rem .38rem; border:1px solid color-mix(in srgb,var(--secondary) 34%,var(--border)); border-radius:999px; background:color-mix(in srgb,var(--secondary) 10%,var(--bg-card)); color:var(--secondary); font-size:.58rem; font-weight:900; vertical-align:middle; white-space:nowrap; }
 .cal-type-legend-hours { display:inline-flex; align-items:center; flex:0 0 auto; padding:.08rem .26rem; border-radius:999px; background:color-mix(in srgb,var(--tag-color) 12%,var(--bg-card)); color:var(--text-muted); font-size:.58rem; font-weight:850; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .salary-deduction-mini-track > span.is-zero { display:none !important; width:0 !important; min-width:0 !important; }
+.salary-deduction-mini-track.is-zero { background:transparent !important; }
+.home-debt-paid-mini { display:flex; align-items:center; gap:.3rem; margin-top:.22rem; }
+.home-debt-paid-mini svg { width:20px; height:20px; flex:0 0 20px; transform:rotate(-90deg); }
+.home-debt-paid-track,.home-debt-paid-fill { fill:none; stroke-width:3; }
+.home-debt-paid-track { stroke:var(--border); }
+.home-debt-paid-fill { stroke:var(--secondary); stroke-linecap:round; }
+.home-debt-paid-mini small { color:var(--text-muted); font-size:.58rem; font-weight:750; line-height:1.2; white-space:normal; }
+.payslip-best-quarter { display:flex; align-items:center; gap:.65rem; margin:.2rem 0 .55rem; padding:.68rem .85rem; border:1px solid color-mix(in srgb,var(--secondary) 30%,var(--border)); border-radius:13px; background:color-mix(in srgb,var(--secondary) 7%,var(--bg-card)); }
+.payslip-best-quarter-icon { display:grid; place-items:center; width:32px; height:32px; flex:0 0 32px; border-radius:10px; background:color-mix(in srgb,var(--secondary) 13%,transparent); color:var(--secondary); font-size:1rem; }
+.payslip-best-quarter > span:last-child { display:flex; flex-direction:column; gap:.12rem; min-width:0; }
+.payslip-best-quarter small { color:var(--text-muted); font-size:.65rem; font-weight:750; }
+.payslip-best-quarter strong { color:var(--text-main); font-size:.9rem; font-weight:900; font-variant-numeric:tabular-nums; }
+.cal-work-streak { border-color:color-mix(in srgb,var(--secondary) 30%,var(--border)) !important; background:color-mix(in srgb,var(--secondary) 8%,var(--bg-card)) !important; color:var(--secondary) !important; }
 @media (max-width:380px) { .home-upcoming-card .home-due-row { padding:.62rem .55rem; gap:.42rem; } .bcat-subitem-share { padding-left:1.55rem; } .cal-type-legend-chip { gap:.25rem; padding-inline:.42rem; } }
