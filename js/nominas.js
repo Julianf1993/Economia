@@ -56,6 +56,37 @@ function renderPayslipsTab() {
       <span><small>Acumulado neto · ${preferredPayslipYear}</small><strong class="tabular">${formatEuro(payslipYearTotal)}</strong></span>
       <i aria-hidden="true">Σ</i>
     </div>` : '';
+  const payslipMonthlyTotals = new Array(12).fill(0);
+  payslips.forEach(item => {
+    const label = String(item?.periodLabel || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const yearMatch = label.match(/\b(19|20)\d{2}\b/);
+    let year = yearMatch ? Number(yearMatch[0]) : 0;
+    let monthIndex = payslipMonthNames.findIndex(name => label.includes(name));
+    if (monthIndex === 9) monthIndex = 8;
+    if (monthIndex > 9) monthIndex--;
+    if (monthIndex < 0) {
+      const numericMonth = label.match(/\b(0?[1-9]|1[0-2])[\/-](19|20)\d{2}\b/);
+      if (numericMonth) { monthIndex = Number(numericMonth[1]) - 1; year = Number((numericMonth[0].match(/(19|20)\d{2}/) || [])[0]) || year; }
+    }
+    if (!year && Number(item?.createdAtMillis) > 0) year = new Date(Number(item.createdAtMillis)).getFullYear();
+    if (monthIndex < 0 && Number(item?.createdAtMillis) > 0) monthIndex = new Date(Number(item.createdAtMillis)).getMonth();
+    if (year === preferredPayslipYear && monthIndex >= 0) payslipMonthlyTotals[monthIndex] += Math.max(0, Number(item?.netSalary) || 0);
+  });
+  const monthlyChartMax = Math.max(0, ...payslipMonthlyTotals);
+  const payslipMonthlyChartHtml = preferredPayslipYear && payslipMonthlyTotals.some(value => value > 0.005) ? \`
+    <section class="payslip-monthly-chart flat-section" aria-label="Neto mensual de \${preferredPayslipYear}">
+      <div class="payslip-monthly-chart-head"><strong>Neto por mes · \${preferredPayslipYear}</strong><span>Acumulado de nóminas registradas</span></div>
+      <div class="payslip-monthly-chart-bars">
+        \${payslipMonthlyTotals.map((value, idx) => {
+          const height = monthlyChartMax > 0 ? Math.max(3, value / monthlyChartMax * 100) : 0;
+          return \`<div class="payslip-monthly-chart-item" title="\${payslipMonthNames[idx]} · \${formatEuro(value)}">
+            <span class="payslip-monthly-chart-value">\${value > 0.005 ? formatEuro(value) : '—'}</span>
+            <span class="payslip-monthly-chart-track"><i style="height:\${height.toFixed(1)}%"></i></span>
+            <small>\${['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'][idx]}</small>
+          </div>\`;
+        }).join('')}
+      </div>
+    </section>\` : '';
   const payslipBarsHtml = payslips.length ? `
     <div class="payslip-bars-card flat-section" aria-label="Comparación visual de importes netos por nómina">
       <div class="payslip-bars-heading">
@@ -144,6 +175,7 @@ function renderPayslipsTab() {
 
       ${avgSummary ? buildPayslipAveragesHtml(avgSummary) : ''}
       ${payslipYearTotalHtml}
+      ${payslipMonthlyChartHtml}
       ${bestPayslipQuarterHtml}
       ${payslipBarsHtml}
 
