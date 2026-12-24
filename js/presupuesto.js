@@ -220,11 +220,15 @@ function renderBudgetTab() {
                   `;
                 }).join('')}
               </tr>
-              ${isCatExpanded ? subs.map(sub => `
+              ${isCatExpanded ? subs.map(sub => {
+                const subFocusValue = Number(sub.values?.[focusIdx] ?? 0);
+                const parentFocusValue = Number(cat.values?.[focusIdx] ?? 0);
+                const subFocusSharePct = parentFocusValue > 0 ? Math.min(100, Math.max(0, (subFocusValue / parentFocusValue) * 100)) : 0;
+                return `
               <tr class="budget-sub-row">
                 <td class="sticky-col-cell">
                   <div class="budget-sub-row-inner">
-                    <span class="budget-sub-row-name" title="${esc(sub.name)}">${esc(sub.name)}</span>
+                    <span class="budget-sub-row-label-wrap"><span class="budget-sub-row-name" title="${esc(sub.name)}">${esc(sub.name)}</span><span class="budget-sub-proportion" role="img" aria-label="Proporción del subítem dentro de la categoría: ${subFocusSharePct.toFixed(0)}%"><i style="width:${subFocusSharePct.toFixed(1)}%"></i></span></span>
                     <button type="button" class="pencil-edit-btn bcat-pencil-sm" data-sub-quick-edit-c="${cIdx}" data-sub-quick-edit-id="${esc(sub.id)}" title="Editar ${esc(sub.name)}" aria-label="Editar ${esc(sub.name)}">
                       ${PENCIL_ICON_SVG}
                     </button>
@@ -243,7 +247,8 @@ function renderBudgetTab() {
                   `;
                 }).join('')}
               </tr>
-              `).join('') : ''}
+              `;
+              }).join('') : ''}
             `;
               }).join('');
             })()}
