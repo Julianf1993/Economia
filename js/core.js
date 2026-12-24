@@ -278,6 +278,7 @@ function originalFinanceState() {
     ],
     partnerSalaries: [],
     months: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo'],
+    monthNotes: ['', '', '', '', ''],
     categories: [
       { id: 'cat_0', name: 'Servicios', values: [0, 0, 0, 0, 0] },
       { id: 'cat_1', name: 'Alquiler', values: [0, 0, 0, 0, 0] },
@@ -1440,6 +1441,7 @@ function normalizeFinanceState(raw) {
       deductions: legacyDeductions,
       partnerSalaries: legacyPartners,
       months: bMonths,
+      monthNotes: bMonths.map((_, i) => String(raw.monthNotes?.[i] || '').slice(0, 280)),
       categories: bCats
     };
   }
@@ -1558,6 +1560,7 @@ function normalizeFinanceState(raw) {
     deductions,
     partnerSalaries,
     months,
+    monthNotes: months.map((_, i) => String(raw.monthNotes?.[i] || '').slice(0, 280)),
     categories
   };
 }

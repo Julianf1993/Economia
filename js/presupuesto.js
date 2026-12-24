@@ -831,7 +831,8 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
             ${financeState.categories.length > 1 ? `
               <button class="btn btn-ghost" id="bcat-delete-cat" type="button" style="color:var(--rose)">Eliminar concepto</button>
             ` : `<span></span>`}
-            <div style="display:flex;gap:0.5rem">
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:flex-end">
+              <button class="btn btn-ghost" id="bcat-duplicate-cat" type="button" title="Crear una copia de este concepto con sus importes y subítems">⧉ Duplicar</button>
               <button class="btn btn-ghost" id="bcat-cancel" type="button">Cancelar</button>
               <button class="btn btn-primary" id="bcat-save" type="button">Guardar</button>
             </div>
@@ -873,6 +874,33 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
             showToast(`Concepto "${cName}" eliminado`);
           }
         });
+      };
+    }
+
+    const dupCatBtn = document.getElementById('bcat-duplicate-cat');
+    if (dupCatBtn) {
+      dupCatBtn.onclick = () => {
+        if (typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance')) { showToast('Solo ver: no puedes duplicar conceptos'); return; }
+        if (financeState.categories.length >= 50) { showToast('Máximo de 50 conceptos alcanzado'); return; }
+        const srcIdx = financeState.categories.findIndex(c => c.id === targetCatId);
+        const src = financeState.categories[srcIdx >= 0 ? srcIdx : cIdx];
+        if (!src) return;
+        commitPendingTypingSnapshot();
+        pushUndoSnapshot(financeState);
+        const copy = clone(src);
+        copy.id = uid('cat');
+        copy.name = `${String(src.name || 'Concepto').slice(0, 52)} (copia)`.slice(0, 60);
+        copy.values = financeState.months.map((_, mIdx) => clamp(round2(parseNum(src.values?.[mIdx] ?? 0)), 0, 1e6));
+        copy.subItems = (Array.isArray(src.subItems) ? src.subItems : []).map(s => ({
+          ...clone(s),
+          id: uid('subcat'),
+          values: financeState.months.map((_, mIdx) => clamp(round2(parseNum(s.values?.[mIdx] ?? 0)), 0, 1e6))
+        }));
+        financeState.categories.splice((srcIdx >= 0 ? srcIdx : cIdx) + 1, 0, copy);
+        saveFinanceState();
+        closeModal();
+        renderBudgetTab();
+        showToast(`Concepto duplicado: «${copy.name}»`);
       };
     }
 
@@ -1209,6 +1237,8 @@ function openCopyBudgetMonthModal() {
       }
       const newName = MONTH_SUGGESTIONS[financeState.months.length] || `Mes ${financeState.months.length + 1}`;
       financeState.months.push(newName);
+      if (!Array.isArray(financeState.monthNotes)) financeState.monthNotes = [];
+      financeState.monthNotes.push('');
       targetIdx = financeState.months.length - 1;
       financeState.categories.forEach(c => {
         c.values.push(0);
@@ -1396,6 +1426,8 @@ function bindBudgetEvents() {
     const idx = financeState.months.length;
     const suggested = MONTH_SUGGESTIONS[idx] || `Mes ${idx + 1}`;
     financeState.months.push(suggested);
+    if (!Array.isArray(financeState.monthNotes)) financeState.monthNotes = [];
+    financeState.monthNotes.push('');
     financeState.categories.forEach(c => {
       c.values.push(0);
       if (Array.isArray(c.subItems)) {
@@ -1429,6 +1461,7 @@ function bindBudgetEvents() {
           commitPendingTypingSnapshot();
           pushUndoSnapshot(financeState);
           financeState.months.splice(mIdx, 1);
+          if (Array.isArray(financeState.monthNotes)) financeState.monthNotes.splice(mIdx, 1);
           financeState.categories.forEach(c => {
             c.values.splice(mIdx, 1);
             if (Array.isArray(c.subItems) && c.subItems.length > 0) {
