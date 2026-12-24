@@ -188,6 +188,18 @@ const FONT_FAMILIES = {
     label: 'Editorial',
     desc: 'Clásica con remate',
     stack: 'ui-serif, "New York", "Cambria", "Noto Serif", Georgia, serif'
+  },
+  NUMERIC: {
+    key: 'NUMERIC',
+    label: 'Numérica',
+    desc: 'Monoespaciada para importes',
+    stack: 'ui-monospace, "SF Mono", "Roboto Mono", "DejaVu Sans Mono", monospace'
+  },
+  CONDENSED: {
+    key: 'CONDENSED',
+    label: 'Estrecha',
+    desc: 'Condensada, más datos por línea',
+    stack: '"Roboto Condensed", "Arial Narrow", "Helvetica Neue Condensed", sans-serif'
   }
 };
 

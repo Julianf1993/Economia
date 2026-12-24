@@ -232,7 +232,10 @@ function applyCustomizationStyles() {
       : seasonalKey === 'VERANO'
         ? (isDark ? '#FBBF24' : '#F59E0B')
         : secondary;
-    bgLayer.style.background = buildTimeOfDayAmbientGradient(primary, ambientSecondary, pageBg, isDark, customization.backgroundMode === 'GRADIENT');
+    // v155: el fondo según la hora es optativo (apagado por defecto).
+    let v155TimeBg = false;
+    try { v155TimeBg = JSON.parse(localStorage.getItem('economia-visual-v155') || '{}').timeBg === true; } catch (_) {}
+    bgLayer.style.background = buildTimeOfDayAmbientGradient(primary, ambientSecondary, pageBg, isDark, customization.backgroundMode === 'GRADIENT', v155TimeBg ? null : 12);
     bgImg.style.backgroundImage = '';
   } else {
     bgLayer.style.background = '';
