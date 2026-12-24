@@ -326,39 +326,6 @@ function computeHomeSummaryData() {
   };
 }
 
-function buildSparklineSvg(values, strokeColor = 'var(--primary)', gradId = 'spk', ariaLabel = 'Tendencia') {
-  const nums = (Array.isArray(values) ? values : []).map(v => Number(v) || 0);
-  if (nums.length < 2) return '';
-  const w = 96;
-  const h = 28;
-  const padY = 4;
-  const minVal = Math.min(...nums);
-  const maxVal = Math.max(...nums);
-  const span = Math.max(0.01, maxVal - minVal);
-  const pts = nums.map((v, i) => {
-    const x = (i / (nums.length - 1)) * w;
-    const y = (maxVal === minVal)
-      ? h / 2
-      : (h - padY) - ((v - minVal) / span) * (h - padY * 2);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  });
-  const linePts = pts.join(' ');
-  const areaPts = `0,${h} ${linePts} ${w},${h}`;
-  const lastPt = pts[pts.length - 1].split(',');
-  return `
-    <svg class="home-sparkline" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(ariaLabel)}">
-      <defs>
-        <linearGradient id="${esc(gradId)}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.26" />
-          <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.02" />
-        </linearGradient>
-      </defs>
-      <polygon points="${areaPts}" fill="url(#${esc(gradId)})" />
-      <polyline points="${linePts}" fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-      <circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="2.6" fill="${strokeColor}" />
-    </svg>
-  `;
-}
 
 function buildHomeNetHistoryHtml(history) {
   const values=Array.isArray(history)?history:[]; if(!values.length)return '';
@@ -722,15 +689,6 @@ function renderResumenTab() {
     ? clamp((savingsTargetSaved / savingsTargetTotal) * 100, 0, 100)
     : 0;
 
-  const freeSeries = data.barSeries.map(d => round2(d.income - d.budget));
-  const incomeSeries = data.barSeries.map(d => round2(d.income));
-  const budgetSeries = data.barSeries.map(d => round2(d.budget));
-  const freeSparkColor = data.free < -0.005
-    ? 'var(--rose)'
-    : (freeSeries.length >= 2 && freeSeries[freeSeries.length - 1] >= freeSeries[0] ? 'var(--secondary)' : 'var(--primary)');
-  const incomeSparkColor = hasIncome ? 'var(--secondary)' : 'var(--primary)';
-  const budgetSparkColor = (hasIncome && data.budgeted > data.netIncome + 0.005) ? 'var(--rose)' : 'var(--primary)';
-
   const compareMax = Math.max(data.netIncome, data.budgeted, 1);
   const incomeComparePct = (data.netIncome / compareMax) * 100;
   const budgetComparePct = (data.budgeted / compareMax) * 100;
@@ -793,15 +751,7 @@ function renderResumenTab() {
                           <div class="home-budget-progress-track"><span class="${data.usedPct > 100 ? 'is-over' : ''}" style="width:${clamp(data.usedPct, 0, 100)}%"></span></div>
                         </div>
                       ` : ''}
-            ${(hasIncome || hasBudget) ? `
-              <button type="button" class="home-detail-toggle" id="btn-home-hero-detail" aria-expanded="false">
-                <span>Ver tendencia</span>
-                ${HOME_ICONS.chevron}
-              </button>
-              <div class="home-hero-extra hidden" id="home-hero-extra">
-                <div class="home-spark-row">${buildSparklineSvg(freeSeries, freeSparkColor, 'spkFree', 'Tendencia de importe libre')}</div>
-              </div>
-            ` : `<div class="home-hero-meta">${esc(heroDetailText)}</div>`}
+            ${(!hasIncome && !hasBudget) ? `<div class="home-hero-meta">${esc(heroDetailText)}</div>` : ''}
           </div>
         </div>
         ${data.nextPayday ? `<p class="home-hero-payday">Próximo cobro · ${esc(data.nextPayday.dateLabel)} · ${data.nextPayday.diffDays <= 0 ? 'hoy' : data.nextPayday.diffDays === 1 ? 'mañana' : `en ${data.nextPayday.diffDays} días`}</p>` : ''}
@@ -1029,17 +979,6 @@ function renderResumenTab() {
   if (shareSumBtn) {
     shareSumBtn.onclick = () => {
       if (typeof openShareSummaryModal === 'function') openShareSummaryModal();
-    };
-  }
-
-  const heroDetailBtn = document.getElementById('btn-home-hero-detail');
-  const heroExtraEl = document.getElementById('home-hero-extra');
-  if (heroDetailBtn && heroExtraEl) {
-    heroDetailBtn.onclick = () => {
-      const opening = heroExtraEl.classList.contains('hidden');
-      heroExtraEl.classList.toggle('hidden', !opening);
-      heroDetailBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
-      heroDetailBtn.classList.toggle('is-open', opening);
     };
   }
 

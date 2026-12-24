@@ -10021,31 +10021,6 @@ body.has-ambient-glass.is-dark .cal-collapse-card {
     0 1px 0 0 rgba(255, 255, 255, 0.05) inset;
 }
 
-/* 2. Mini trend sparklines in summary cards */
-.home-spark-row {
-  margin-top: 0.45rem;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  width: 100%;
-  max-width: 152px;
-}
-
-.home-kpi-spark {
-  display: inline-flex;
-  align-items: center;
-  margin-top: 0.32rem;
-  width: 100%;
-  max-width: 118px;
-}
-
-.home-sparkline {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-
 /* 3. Horizontal scrollable Debt Timeline */
 .debt-timeline-card {
   width: 100%;
