@@ -1075,7 +1075,7 @@ function renderCalendarTab() {
   const { workedIds: monthWorkedTagIds } = getWorkedAndHolidayTagIds(tags);
   const monthDaysEntries = Object.entries(calendarState.days || {}).filter(([iso]) => iso.startsWith(stats.monthPrefix));
   const freeTagIds = new Set(tags.filter(tag => {
-    const name = String(tag?.name || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+    const name = String(tag?.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     return tag?.id === 'tag_off' || tag?.id === 'tag_vacation' || tag?.id === 'tag_holiday' || /libre|descans|vacac|festiv/.test(name);
   }).map(tag => tag.id));
   const freeDaysThisMonth = monthDaysEntries.filter(([, day]) => Array.isArray(day?.tagIds) && day.tagIds.some(id => freeTagIds.has(id))).length;
