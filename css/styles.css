@@ -13965,3 +13965,16 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .savings-goal-trophy { display:inline-flex; align-items:center; margin-left:.16rem; font-size:.88em; vertical-align:middle; }
 .debt-free-trophy { display:inline-flex; align-items:center; margin-left:.3rem; padding:.1rem .38rem; border:1px solid color-mix(in srgb,var(--secondary) 30%,transparent); border-radius:999px; background:color-mix(in srgb,var(--secondary) 10%,transparent); color:var(--secondary-vibrant); font-size:.66rem; font-weight:850; white-space:nowrap; }
 #tab-nominas .payslip-best-label { display:inline-flex; align-items:center; gap:.12rem; color:var(--secondary-vibrant); font-weight:900; }
+
+
+/* v95 · accesos y resúmenes visuales */
+.home-salary-shortcut { white-space:nowrap; }
+.budget-major-share-badge { display:none; align-items:center; flex:0 0 auto; margin-left:.28rem; padding:.12rem .34rem; border-radius:999px; background:color-mix(in srgb,var(--rose) 12%,transparent); color:var(--rose); font-size:.58rem; font-weight:850; white-space:nowrap; }
+.budget-table tr.is-major-share .budget-major-share-badge { display:inline-flex; }
+.cal-free-days-pill { display:inline-flex; align-items:center; padding:.18rem .46rem; border:1px solid color-mix(in srgb,var(--secondary) 28%,transparent); border-radius:999px; background:color-mix(in srgb,var(--secondary) 9%,transparent); color:var(--secondary-vibrant); font-size:.66rem; font-weight:800; white-space:nowrap; }
+.savings-global-ring-row { display:flex; align-items:center; gap:.58rem; margin-top:.42rem; }
+.savings-global-ring { width:48px; height:48px; flex:0 0 48px; overflow:visible; }
+.savings-global-ring circle { fill:none; stroke-width:4; }
+.savings-global-ring-track { stroke:var(--border); }
+.savings-global-ring-fill { stroke:var(--secondary); stroke-linecap:round; transform:rotate(-90deg); transform-origin:24px 24px; transition:stroke-dashoffset .35s ease; }
+.savings-global-ring text { fill:var(--text-main); font-size:9px; font-weight:850; }
