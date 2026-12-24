@@ -280,8 +280,14 @@ function computeHomeSummaryData() {
     : (nextPayday ? { diffDays: nextPayday.diffDays, title: nextPayday.dateLabel, kind: 'Cobro' } : null);
 
   // Recorded net payslips only: no estimates and no changes to income totals.
-  const netHistory = (Array.isArray(payslips) ? payslips : []).filter(item => Number(item?.netSalary) > 0.005).slice()
-    .sort((a,b)=>(Number(a.createdAtMillis)||0)-(Number(b.createdAtMillis)||0)).slice(-6)
+  const recordedPayslips = (Array.isArray(payslips) ? payslips : []).filter(item => Number(item?.netSalary) > 0.005).slice()
+    .sort((a,b)=>(Number(a.createdAtMillis)||0)-(Number(b.createdAtMillis)||0));
+  const latestPayslipRaw = recordedPayslips[recordedPayslips.length - 1] || null;
+  const latestPayslip = latestPayslipRaw ? {
+    label: String(latestPayslipRaw.periodLabel || 'Última nómina').trim().slice(0, 24),
+    amount: round2(Number(latestPayslipRaw.netSalary) || 0)
+  } : null;
+  const netHistory = recordedPayslips.slice(-6)
     .map(item=>({label:String(item.periodLabel||'Nómina').trim().slice(0,12),amount:round2(Number(item.netSalary)||0)}));
   // Draft salary indicator if user has another salary in progress
   const activeProfiles = typeof getSalaryProfilesList === 'function' ? getSalaryProfilesList() : [];
@@ -298,6 +304,7 @@ function computeHomeSummaryData() {
     donutTotal,
     barSeries,
     netHistory,
+    latestPayslip,
     savingsOverview,
     goals,
     nearestSavingsGoal,
@@ -769,6 +776,14 @@ function renderResumenTab() {
         </button>
       </div>
 
+      ${data.latestPayslip ? `
+        <button type="button" class="home-last-payslip-link flat-section" data-home-jump="NOMINAS" aria-label="Abrir Nóminas, última nómina ${esc(data.latestPayslip.label)} por ${formatEuro(data.latestPayslip.amount)}">
+          <span class="home-last-payslip-icon">${HOME_ICONS.income}</span>
+          <span class="home-last-payslip-copy"><strong>Última nómina</strong><small>${esc(data.latestPayslip.label)}</small></span>
+          <strong class="home-last-payslip-amount tabular">${formatEuro(data.latestPayslip.amount)}</strong>
+          ${HOME_ICONS.chevron}
+        </button>
+      ` : ""}
       <div class="home-income-budget-compare" aria-label="Comparación de ingresos y presupuesto">
         <div class="home-income-budget-item is-income">
           <div class="home-income-budget-label"><span><i></i>Ingresos</span><strong class="tabular">${formatEuro(data.netIncome)}</strong></div>
