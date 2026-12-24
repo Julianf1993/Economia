@@ -457,7 +457,6 @@ function buildSalaryProfilesBarHtml() {
               <button type="button" class="salary-profile-chip ${isActive ? 'active' : ''}" data-sal-profile-switch="${esc(p.id)}" role="tab" aria-selected="${isActive ? 'true' : 'false'}">
                 <span class="salary-profile-dot ${p.isPrimary ? 'is-primary' : ''}" aria-hidden="true"></span>
                 <span class="salary-profile-chip-copy"><span>${esc(p.name)}</span><small class="salary-profile-net tabular">${formatEuro(computeSalaryMetrics({ incomeMode: financeState?.incomeMode || 'conjunto', baremoGeneral: p.baremoGeneral, earnings: p.earnings, deductions: p.deductions, partnerSalaries: p.partnerSalaries, months: financeState?.months || [], categories: financeState?.categories || [] }).totalNetoConjunto)}</small></span>
-                ${p.isPrimary ? '' : `<span class="subtle-meta-text">Borrador</span>`}
               </button>
             `;
           }).join('')}
