@@ -1,4 +1,4 @@
-/* Asistente interno v157 (historial visual de cambios con deshacer por cambio vigente; base v156 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
+/* Asistente interno v158 (burbuja IA arrastrable que se pega al borde; base v157 historial visual de cambios; base v156 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
    v146: chat a pantalla completa, degradado según avatar, hora y separador de día, avatar animado al pensar, burbujas con acento, confirmación en tarjeta, indicador con avatar y avatar estilo imagen 3D.
    v145: dictado por voz, historial local persistente y «deshacé lo último».
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
@@ -2013,7 +2013,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <span class="ai-chat-status-dot" aria-hidden="true"></span>
           </span>
           <div class="ai-chat-title">
-            <strong>Asistente IA <small>v157</small></strong>
+            <strong>Asistente IA <small>v158</small></strong>
             <p id="v142-chat-status" aria-live="polite"></p>
           </div>
           <button type="button" class="ai-chat-avatar-btn" id="v142-avatar-toggle"
@@ -2779,17 +2779,146 @@ Orden: ${JSON.stringify(String(text || ''))}`;
 
   let homeAssistantDraft = '';
   let scheduled = false;
+
+  /* v158 · Burbuja IA arrastrable: se mueve con el dedo o el ratón y
+     al soltar se pega al borde izquierdo o derecho que quede más
+     cerca. La posición se guarda solo en este dispositivo. Sin
+     posición guardada queda donde estaba (derecha, arriba del +).
+     Nunca queda sobre el botón + ni sobre la navegación inferior:
+     al soltar y al girar/redimensionar se recoloca si haría falta.
+     Un toque sin arrastrar sigue abriendo el chat. */
+  const BUBBLE_POS_KEY = 'economia-assistant-bubble-v158';
+  const BUBBLE_SIZE = 48;
+  const BUBBLE_EDGE = 12;
+  function loadBubblePos() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(BUBBLE_POS_KEY) || 'null');
+      if (raw && (raw.side === 'left' || raw.side === 'right') && Number.isFinite(raw.yRatio)) {
+        return { side: raw.side, yRatio: Math.min(1, Math.max(0, raw.yRatio)) };
+      }
+    } catch (_) {}
+    return null;
+  }
+  function saveBubblePos(pos) {
+    try { localStorage.setItem(BUBBLE_POS_KEY, JSON.stringify(pos)); } catch (_) {}
+  }
+  /* Límites verticales seguros: bajo la barra superior y por encima
+     de la navegación inferior; en el borde derecho, además por
+     encima del botón + para no taparlo nunca. */
+  function bubbleTopLimits(side) {
+    const vh = window.innerHeight || 0;
+    let minTop = 72;
+    let maxTop = Math.max(minTop, vh - BUBBLE_SIZE - BUBBLE_EDGE);
+    const nav = document.querySelector('.main-tabs-shell');
+    if (nav && getComputedStyle(nav).display !== 'none') {
+      const r = nav.getBoundingClientRect();
+      if (r.height > 0 && r.top > 0) maxTop = Math.min(maxTop, r.top - BUBBLE_SIZE - 10);
+    }
+    if (side === 'right') {
+      const fab = document.querySelector('.fab-root');
+      if (fab && getComputedStyle(fab).display !== 'none') {
+        const r = fab.getBoundingClientRect();
+        if (r.height > 0 && r.top > 0) maxTop = Math.min(maxTop, r.top - BUBBLE_SIZE - 10);
+      }
+    }
+    return { minTop, maxTop: Math.max(minTop, maxTop) };
+  }
+  function placeBubble(btn, pos) {
+    if (!pos) return;
+    const { minTop, maxTop } = bubbleTopLimits(pos.side);
+    const top = Math.round(minTop + pos.yRatio * (maxTop - minTop));
+    btn.classList.add('is-positioned');
+    btn.style.left = pos.side === 'left' ? `${BUBBLE_EDGE}px` : 'auto';
+    btn.style.right = pos.side === 'right' ? `${BUBBLE_EDGE}px` : 'auto';
+    btn.style.top = `${top}px`;
+    btn.style.bottom = 'auto';
+  }
+  function makeBubbleDraggable(btn) {
+    let drag = null;
+    let suppressClick = false;
+    btn.addEventListener('pointerdown', event => {
+      if (event.button !== undefined && event.button !== 0) return;
+      const rect = btn.getBoundingClientRect();
+      drag = {
+        id: event.pointerId, startX: event.clientX, startY: event.clientY,
+        offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top,
+        moved: false
+      };
+      try { btn.setPointerCapture(event.pointerId); } catch (_) {}
+    });
+    btn.addEventListener('pointermove', event => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const dx = event.clientX - drag.startX;
+      const dy = event.clientY - drag.startY;
+      if (!drag.moved && Math.hypot(dx, dy) < 7) return;
+      drag.moved = true;
+      btn.classList.add('is-dragging', 'is-positioned');
+      const vw = window.innerWidth || 0;
+      const { minTop, maxTop } = bubbleTopLimits('left');
+      const left = Math.min(Math.max(4, event.clientX - drag.offsetX), Math.max(4, vw - BUBBLE_SIZE - 4));
+      const top = Math.min(Math.max(minTop, event.clientY - drag.offsetY), maxTop);
+      btn.style.left = `${Math.round(left)}px`;
+      btn.style.right = 'auto';
+      btn.style.top = `${Math.round(top)}px`;
+      btn.style.bottom = 'auto';
+      event.preventDefault();
+    });
+    const finishDrag = event => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const wasMoved = drag.moved;
+      drag = null;
+      btn.classList.remove('is-dragging');
+      if (!wasMoved) return;
+      suppressClick = true;
+      setTimeout(() => { suppressClick = false; }, 350);
+      const rect = btn.getBoundingClientRect();
+      const vw = window.innerWidth || 0;
+      const side = (rect.left + rect.width / 2) < vw / 2 ? 'left' : 'right';
+      const { minTop, maxTop } = bubbleTopLimits(side);
+      const top = Math.min(Math.max(minTop, rect.top), maxTop);
+      const yRatio = maxTop > minTop ? (top - minTop) / (maxTop - minTop) : 0;
+      const pos = { side, yRatio: Math.round(yRatio * 1000) / 1000 };
+      saveBubblePos(pos);
+      placeBubble(btn, pos);
+    };
+    btn.addEventListener('pointerup', finishDrag);
+    btn.addEventListener('pointercancel', finishDrag);
+    btn.addEventListener('click', event => {
+      if (suppressClick) { event.preventDefault(); event.stopPropagation(); return; }
+      openAssistant();
+    });
+    /* Teclado: flechas mueven la burbuja de borde y de altura. */
+    btn.addEventListener('keydown', event => {
+      const pos = loadBubblePos() || { side: 'right', yRatio: 1 };
+      let handled = true;
+      if (event.key === 'ArrowLeft') pos.side = 'left';
+      else if (event.key === 'ArrowRight') pos.side = 'right';
+      else if (event.key === 'ArrowUp') pos.yRatio = Math.max(0, pos.yRatio - 0.12);
+      else if (event.key === 'ArrowDown') pos.yRatio = Math.min(1, pos.yRatio + 0.12);
+      else handled = false;
+      if (!handled) return;
+      event.preventDefault();
+      saveBubblePos(pos);
+      placeBubble(btn, pos);
+    });
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => placeBubble(btn, loadBubblePos()), 120);
+    });
+  }
   function ensureFloatingButton() {
     if (!document.body || document.getElementById('btn-assistant-floating')) return;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.id = 'btn-assistant-floating';
     btn.className = 'assistant-floating-btn';
-    btn.title = 'Hablar con la IA';
-    btn.setAttribute('aria-label', 'Abrir asistente IA');
+    btn.title = 'Hablar con la IA · arrastrá para moverla';
+    btn.setAttribute('aria-label', 'Abrir asistente IA. Arrastrá para mover la burbuja a otro borde.');
     btn.innerHTML = `${assistantAvatarSvg('floating')}<span class="assistant-floating-spark" aria-hidden="true">✦</span>`;
-    btn.onclick = () => openAssistant();
     document.body.appendChild(btn);
+    placeBubble(btn, loadBubblePos());
+    makeBubbleDraggable(btn);
   }
   function ensureHomeOrderRow() {
     const head = document.querySelector('#tab-resumen .home-head');
@@ -2837,7 +2966,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
        búsqueda con IA (abrir el chat y dibujar el avatar elegido). */
     window.EconomiaAssistant = {
       open: openAssistant,
-      avatarSvg: suffix => assistantAvatarSvg(suffix || 'v157')
+      avatarSvg: suffix => assistantAvatarSvg(suffix || 'v158')
     };
     new MutationObserver(decorate).observe(document.body, { subtree: true, childList: true });
     decorate();

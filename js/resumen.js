@@ -629,9 +629,24 @@ function buildHomeCategoryCompareHtml(data) {
   return buildHomePairedBarsHtml(rows, labels.current, labels.prev);
 }
 
+/* v158 · Inicio en mosaico tipo galería: optativo, apagado por
+   defecto y guardado solo en este dispositivo (sin tocar la
+   sincronización). Los tamaños por importancia viven en CSS. */
+const HOME_MOSAIC_KEY = 'economia-home-mosaic-v158';
+function isHomeMosaicEnabled() {
+  try { return localStorage.getItem(HOME_MOSAIC_KEY) === '1'; } catch (_) { return false; }
+}
+function setHomeMosaicEnabled(on) {
+  try {
+    if (on) localStorage.setItem(HOME_MOSAIC_KEY, '1');
+    else localStorage.removeItem(HOME_MOSAIC_KEY);
+  } catch (_) {}
+}
+
 function openHomeCardsCustomizer() {
   const root = document.getElementById('modal-root');
   if (!root) return;
+  let mosaic = isHomeMosaicEnabled();
   let order = getHomeWidgetOrder();
   const visibility = {};
   HOME_WIDGET_KEYS.forEach(k => { visibility[k] = isHomeWidgetVisible(k); });
@@ -640,6 +655,9 @@ function openHomeCardsCustomizer() {
   root.innerHTML = `<div class="modal-backdrop" id="home-cards-backdrop"><div class="modal-card home-cards-modal" role="dialog" aria-modal="true" aria-label="Personalizar Inicio">
     <div class="modal-title">Personalizar Inicio</div>
     <p class="modal-sub">Marcá qué tarjetas y gráficos se ven, y ordenalos con las flechas. Los gráficos comparativos vienen apagados: activalos si los querés.</p>
+    <div class="home-card-sort-row home-mosaic-toggle-row">
+      <label><input type="checkbox" id="home-mosaic-toggle" ${mosaic ? 'checked' : ''} /> Inicio en mosaico <small>tipo galería, tamaños según importancia</small></label>
+    </div>
     <div id="home-cards-slot"></div>
     <div class="modal-actions">
       <button class="btn btn-ghost" id="home-cards-reset" type="button">Restablecer</button>
@@ -679,14 +697,19 @@ function openHomeCardsCustomizer() {
   const backdrop = document.getElementById('home-cards-backdrop');
   backdrop.onclick = e => { if (e.target === backdrop) closeModal(); };
   document.getElementById('home-cards-cancel').onclick = closeModal;
+  const mosaicToggle = document.getElementById('home-mosaic-toggle');
+  if (mosaicToggle) mosaicToggle.onchange = () => { mosaic = mosaicToggle.checked; };
   document.getElementById('home-cards-reset').onclick = () => {
     order = HOME_WIDGET_KEYS.slice();
     HOME_WIDGETS.forEach(w => { visibility[w.key] = w.def; });
+    mosaic = false;
+    if (mosaicToggle) mosaicToggle.checked = false;
     renderList();
   };
   document.getElementById('home-cards-save').onclick = () => {
     uiPrefs.homeWidgetLayout = order.slice();
     uiPrefs.homeWidgetVisibility = { ...visibility };
+    setHomeMosaicEnabled(mosaic);
     saveUiPrefs();
     closeModal();
     renderResumenTab();
@@ -1129,6 +1152,7 @@ function renderResumenTab() {
   // v152 · Orden y visibilidad de widgets según «Personalizar Inicio».
   const homeWrap = container.querySelector('.home-wrap');
   if (homeWrap) {
+    homeWrap.classList.toggle('is-mosaic', isHomeMosaicEnabled());
     const order = getHomeWidgetOrder();
     const head = homeWrap.querySelector('.home-head');
     if (head) head.style.order = '-1';

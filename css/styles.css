@@ -15076,3 +15076,78 @@ html.is-oled .ai-change-row { background:#070707; border-color:#2a2a2a; }
   .ai-change-history { animation:none; }
   .ai-change-undo:active { transform:none; }
 }
+
+/* ===== v158 · Inicio en mosaico (optativo) y burbuja IA arrastrable ===== */
+/* Mosaico tipo galería: solo si Julian lo activa en «Personalizar
+   Inicio» (apagado por defecto). Tamaños según importancia: lo
+   principal ocupa todo el ancho, lo secundario comparte fila. El
+   orden y la visibilidad siguen siendo los de Personalizar. */
+.home-mosaic-toggle-row label { font-weight: 700; }
+.home-mosaic-toggle-row small { color: var(--text-muted); font-weight: 600; }
+#tab-resumen .home-wrap.is-mosaic {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: dense;
+  align-items: stretch;
+  gap: .7rem;
+}
+#tab-resumen .home-wrap.is-mosaic > .home-head,
+#tab-resumen .home-wrap.is-mosaic > .home-widgets-empty { grid-column: 1 / -1; }
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget] {
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+/* Grandes: libre del mes, semana, donut e ingresos vs. presupuesto. */
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget="hero"],
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget="calendar"],
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget="chart-donut"],
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget="chart-income-budget"],
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget="savings"],
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget="upcoming"],
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget="chart-category-compare"],
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget="chart-payslip-gross-net"] { grid-column: 1 / -1; }
+/* Chicos que comparten fila: conversor, deudas y comparativas cortas. */
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget="fx"],
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget="debts"],
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget="chart-net-history"],
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget="chart-free-months"],
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget="chart-savings-goals"],
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget="chart-debts-compare"],
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget="chart-budget-months"] { grid-column: span 1; }
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget="debts"] .home-debt-shortcut-sub,
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget="debts"] .home-debt-paid-mini { display: none; }
+#tab-resumen .home-wrap.is-mosaic .home-card-title { font-size: .92rem; }
+#tab-resumen .home-wrap.is-mosaic .home-compare-vals { font-size: .66rem; }
+@media (min-width: 900px) {
+  #tab-resumen .home-wrap.is-mosaic { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .85rem; }
+  #tab-resumen .home-wrap.is-mosaic > [data-home-widget="hero"] { grid-column: span 2; grid-row: span 2; }
+  #tab-resumen .home-wrap.is-mosaic > [data-home-widget="calendar"],
+  #tab-resumen .home-wrap.is-mosaic > [data-home-widget="chart-donut"],
+  #tab-resumen .home-wrap.is-mosaic > [data-home-widget="chart-income-budget"],
+  #tab-resumen .home-wrap.is-mosaic > [data-home-widget="savings"],
+  #tab-resumen .home-wrap.is-mosaic > [data-home-widget="upcoming"] { grid-column: span 2; }
+  #tab-resumen .home-wrap.is-mosaic > [data-home-widget="chart-category-compare"],
+  #tab-resumen .home-wrap.is-mosaic > [data-home-widget="chart-payslip-gross-net"] { grid-column: span 2; }
+}
+
+/* Burbuja IA arrastrable: con posición guardada manda left/top en
+   línea y ya no sigue al botón +; sin guardar, queda como siempre. */
+.assistant-floating-btn { touch-action: none; -webkit-user-select: none; user-select: none; }
+.assistant-floating-btn.is-positioned {
+  bottom: auto !important;
+  transition: left .24s cubic-bezier(.22,1,.36,1), top .24s cubic-bezier(.22,1,.36,1),
+    transform .18s ease, opacity .18s ease;
+}
+body:has(.fab-root.is-hidden) .assistant-floating-btn.is-positioned,
+body:has(.fab-root.is-collision-hidden) .assistant-floating-btn.is-positioned,
+body:has(.fab-root.is-unavailable) .assistant-floating-btn.is-positioned { bottom: auto; }
+.assistant-floating-btn.is-dragging {
+  transition: none;
+  cursor: grabbing;
+  transform: scale(1.08);
+  box-shadow: 0 22px 40px -10px rgba(124,58,237,.75), 0 6px 14px rgba(15,23,42,.3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .assistant-floating-btn.is-positioned { transition: none; }
+}
