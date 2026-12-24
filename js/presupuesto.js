@@ -190,7 +190,7 @@ function renderBudgetTab() {
                         </span>
                         <span style="display:inline-flex;align-items:center;gap:0.35rem;flex-shrink:0">
                           <span class="budget-cat-pct hidden" id="budget-cat-pct-${cIdx}">${pctText}</span>
-                          ${hasSubs ? `<span class="budget-sub-badge tabular" title="${subCount} subítems · total del mes">${subCount} subítems · ${formatEuro(focusCatVal)}</span>` : ''}
+                          ${hasSubs ? `<span class="budget-sub-badge tabular" title="${subCount} subítems">${subCount} subítems</span>` : ''}
                         </span>
                       </button>
                     </div>
