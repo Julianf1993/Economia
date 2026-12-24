@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-24-modo-papel-v160';
+const SW_ASSET_VERSION = '2026-12-24-nominas-carrusel-v161';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
@@ -35,6 +35,7 @@ const APP_SHELL = [
   './js/visual-v155.js',
   './js/gestos-busqueda-v156.js',
   './js/calendario-clima-v159.js',
+  './js/nominas-carrusel-v161.js',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',

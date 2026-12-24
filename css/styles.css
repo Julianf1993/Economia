@@ -15294,3 +15294,135 @@ html[data-full-theme="paper"] select,
 html[data-full-theme="paper"] textarea {
   background-color: color-mix(in srgb, var(--bg-card) 88%, var(--bg-page));
 }
+
+/* ===== v161 · Nóminas en carrusel deslizable mes a mes ===== */
+/* Vista optativa dentro de «Nóminas guardadas»: Carrusel o la lista
+   de siempre, nunca las dos a la vez (sin datos repetidos). */
+#tab-nominas .v161-root { margin-bottom: .35rem; }
+#tab-nominas .v161-view-toggle {
+  display: inline-flex; gap: .2rem; padding: .2rem; margin-bottom: .55rem;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--bg-subtle);
+}
+#tab-nominas .v161-view-toggle button {
+  min-height: 36px; padding: 0 .95rem; border: 0; border-radius: 999px;
+  font: inherit; font-size: .82rem; font-weight: 750; cursor: pointer;
+  color: var(--text-muted); background: transparent;
+}
+#tab-nominas .v161-view-toggle button[aria-pressed="true"] {
+  color: var(--on-primary, #fff); background: var(--primary);
+  box-shadow: var(--shadow-sm);
+}
+#tab-nominas .v161-view-toggle button:focus-visible,
+#tab-nominas .v161-track:focus-visible,
+#tab-nominas .v161-nav-btn:focus-visible,
+#tab-nominas .v161-dot:focus-visible,
+#tab-nominas .v161-slide-detail:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 2px;
+}
+#tab-nominas .card-body.v161-view-carrusel > .payslip-card { display: none; }
+#tab-nominas .v161-track {
+  display: flex; gap: .7rem; overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+  padding: .25rem .1rem .65rem; scrollbar-width: none;
+}
+#tab-nominas .v161-track::-webkit-scrollbar { display: none; }
+#tab-nominas .v161-slide {
+  flex: 0 0 min(84%, 340px); scroll-snap-align: center;
+  display: flex; flex-direction: column; gap: .3rem;
+  padding: 1rem 1.05rem .9rem; border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border));
+  background: linear-gradient(160deg,
+    color-mix(in srgb, var(--primary) 9%, var(--bg-card)),
+    var(--bg-card) 62%);
+  opacity: .72; transform: scale(.985);
+  transition: opacity .2s ease, transform .2s ease;
+}
+#tab-nominas .v161-slide.is-active { opacity: 1; transform: none; }
+#tab-nominas .v161-slide-top {
+  display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; min-height: 1.4rem;
+}
+#tab-nominas .v161-slide-period { font-size: 1rem; font-weight: 850; }
+#tab-nominas .v161-slide-badge {
+  padding: .12rem .55rem; border-radius: 999px; font-size: .68rem; font-weight: 800;
+  color: var(--primary); background: var(--primary-tint);
+  border: 1px solid var(--primary-border);
+}
+#tab-nominas .v161-slide-net-label {
+  margin-top: .35rem; font-size: .7rem; font-weight: 800;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted);
+}
+#tab-nominas .v161-slide-net {
+  font-size: 1.95rem; line-height: 1.08; font-weight: 900; color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+#tab-nominas .v161-slide-trend {
+  align-self: flex-start; padding: .1rem .5rem; border-radius: 999px;
+  font-size: .72rem; font-weight: 800; font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border); color: var(--text-muted); background: var(--bg-card);
+}
+#tab-nominas .v161-slide-trend.is-up { color: var(--secondary); }
+#tab-nominas .v161-slide-trend.is-down { color: var(--rose); }
+#tab-nominas .v161-slide-stats {
+  display: grid; grid-template-columns: 1fr 1fr; gap: .6rem;
+  margin-top: .55rem; padding-top: .65rem;
+  border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+#tab-nominas .v161-slide-stats span {
+  display: block; font-size: .7rem; font-weight: 700; color: var(--text-muted);
+}
+#tab-nominas .v161-slide-stats strong {
+  display: block; margin-top: .12rem; font-size: 1rem; font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+#tab-nominas .v161-slide-irpf { color: var(--rose); }
+#tab-nominas .v161-slide-detail {
+  align-self: flex-start; margin-top: .7rem; min-height: 40px; padding: 0 .85rem;
+  border-radius: 999px; font: inherit; font-size: .8rem; font-weight: 750; cursor: pointer;
+  color: var(--primary); background: var(--primary-tint);
+  border: 1px solid var(--primary-border);
+}
+#tab-nominas .v161-slide-detail:active { transform: scale(.97); }
+#tab-nominas .v161-carousel-nav {
+  display: flex; align-items: center; justify-content: center; gap: .9rem;
+}
+#tab-nominas .v161-nav-btn {
+  width: 40px; height: 40px; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: 1.25rem; line-height: 1; font-weight: 800;
+  color: var(--text-main); background: var(--bg-card); border: 1px solid var(--border);
+}
+#tab-nominas .v161-nav-btn:disabled { opacity: .35; cursor: default; }
+#tab-nominas .v161-counter {
+  min-width: 4.2rem; text-align: center; font-size: .8rem; font-weight: 750;
+  color: var(--text-muted); font-variant-numeric: tabular-nums;
+}
+#tab-nominas .v161-dots {
+  display: flex; justify-content: center; gap: .35rem; margin-top: .45rem; flex-wrap: wrap;
+}
+#tab-nominas .v161-dot {
+  width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
+  background: color-mix(in srgb, var(--text-muted) 38%, transparent);
+  transition: width .2s ease, background .2s ease;
+}
+#tab-nominas .v161-dot.is-active { width: 22px; background: var(--primary); }
+#tab-nominas .payslip-card.v161-highlight {
+  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  outline-offset: 3px; border-radius: 12px;
+}
+body.privacy-mode #tab-nominas .v161-slide-net,
+body.privacy-mode #tab-nominas .v161-slide-stats strong,
+body.privacy-mode #tab-nominas .v161-slide-trend {
+  filter: blur(6.5px); user-select: none;
+}
+html.is-oled #tab-nominas .v161-slide {
+  background: linear-gradient(160deg, rgba(155,147,255,.10), #070707 62%);
+  border-color: #2a2a2a;
+}
+html.is-oled #tab-nominas .v161-view-toggle { background: #0a0a0a; border-color: #2a2a2a; }
+html.is-oled #tab-nominas .v161-nav-btn { background: #0a0a0a; border-color: #2a2a2a; }
+html[data-density="compact"] #tab-nominas .v161-slide { padding: .75rem .85rem .7rem; }
+html[data-density="compact"] #tab-nominas .v161-slide-net { font-size: 1.6rem; }
+@media (prefers-reduced-motion: reduce) {
+  #tab-nominas .v161-slide, #tab-nominas .v161-dot { transition: none; }
+  #tab-nominas .v161-slide-detail:active { transform: none; }
+}
