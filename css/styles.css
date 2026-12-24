@@ -14035,3 +14035,37 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .cal-day-cell.is-next-payday .cal-day-num { color:var(--secondary); font-weight:950; }
 .budget-sub-badge { padding:.14rem .42rem; border:1px solid color-mix(in srgb,var(--primary) 24%,var(--border)); background:color-mix(in srgb,var(--primary) 7%,var(--bg-card)); font-size:.62rem; }
 @media (max-width:380px) { .home-last-payslip-link { gap:.45rem; padding:.62rem .65rem; } .home-last-payslip-amount { font-size:.82rem; } }
+
+
+/* v101 · anillo de ahorro, acceso táctil, cobro y gráficos anuales */
+.home-nearest-savings { position:relative; }
+.home-nearest-savings-ring {
+  display:grid; place-items:center; flex:0 0 42px; width:42px; height:42px;
+  border-radius:50%; background:conic-gradient(var(--secondary) var(--progress-pct),var(--border) 0);
+  position:relative; color:var(--text-main); font-size:.62rem; font-weight:900; font-variant-numeric:tabular-nums;
+}
+.home-nearest-savings-ring::before {
+  content:""; position:absolute; inset:4px; border-radius:50%; background:var(--bg-card);
+}
+.home-nearest-savings-ring strong { position:relative; z-index:1; }
+.home-last-payslip-link { cursor:pointer; pointer-events:auto; position:relative; z-index:2; touch-action:manipulation; }
+.budget-sub-chevron { display:inline-grid; place-items:center; width:20px; height:20px; flex:0 0 20px; border-radius:7px; background:color-mix(in srgb,var(--primary) 10%,var(--bg-card)); color:var(--primary); font-size:1.05rem; font-weight:950; line-height:1; transition:transform .18s ease; }
+.budget-cat-trigger[aria-expanded="true"] .budget-sub-chevron { transform:rotate(180deg); }
+.cal-next-payday-text { display:inline-flex; align-items:center; margin-left:auto; padding:.08rem .28rem; border-radius:5px; background:color-mix(in srgb,var(--secondary) 15%,var(--bg-card)); color:var(--secondary); font-size:.48rem; line-height:1.2; font-weight:950; letter-spacing:.015em; white-space:nowrap; }
+.cal-day-cell.is-next-payday { outline:2px solid var(--secondary); outline-offset:-2px; box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--secondary) 16%,transparent); }
+.payslip-monthly-chart { margin:.75rem 0; padding:.85rem; border:1px solid var(--border); border-radius:14px; background:var(--bg-card); }
+.payslip-monthly-chart-head { display:flex; justify-content:space-between; align-items:baseline; gap:.5rem; margin-bottom:.65rem; }
+.payslip-monthly-chart-head strong { font-size:.84rem; font-weight:900; }
+.payslip-monthly-chart-head span { color:var(--text-muted); font-size:.62rem; text-align:right; }
+.payslip-monthly-chart-bars { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:.28rem; align-items:end; min-height:116px; }
+.payslip-monthly-chart-item { min-width:0; height:116px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:.22rem; }
+.payslip-monthly-chart-value { display:block; max-width:100%; min-height:1em; overflow:hidden; color:var(--text-muted); font-size:.48rem; line-height:1; text-overflow:clip; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.payslip-monthly-chart-track { display:flex; align-items:flex-end; justify-content:center; width:100%; height:76px; border-radius:5px 5px 2px 2px; background:var(--bg-subtle); overflow:hidden; }
+.payslip-monthly-chart-track i { display:block; width:72%; min-height:0; border-radius:5px 5px 1px 1px; background:var(--primary); }
+.payslip-monthly-chart-item small { color:var(--text-muted); font-size:.58rem; font-weight:750; }
+@media(max-width:420px) {
+  .payslip-monthly-chart { padding:.65rem .45rem; }
+  .payslip-monthly-chart-bars { gap:.14rem; }
+  .payslip-monthly-chart-value { font-size:.4rem; letter-spacing:-.03em; }
+  .payslip-monthly-chart-item small { font-size:.52rem; }
+}
