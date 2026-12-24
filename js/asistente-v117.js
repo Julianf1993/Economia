@@ -1,4 +1,4 @@
-/* Asistente interno v121: órdenes en español sobre los datos reales de la app, parser local mejorado e IA opcional con clave propia.
+/* Asistente interno v122: órdenes en español sobre los datos reales de la app, parser local mejorado e IA opcional con clave propia.
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
    No inventa importes: si falta un dato, lo pide con ejemplos. */
 (() => {
@@ -51,7 +51,72 @@
   const V_DEL = '(?:elimina|eliminar|borra|borrar|borrame|quita|quitar|quitale|saca|sacar|sacale|suprime)';
   const V_SET = '(?:cambia|cambiar|cambiale|modifica|modificar|actualiza|actualizar|pone|poner|pon|ponele|deja|sube|subi|subir|subile|baja|bajar|bajale|pasa|pasar)';
 
-  function parseAssistantCommand(raw, now = new Date()) {
+
+  /* ---------- Enrutado por intención (v122) ----------
+     Presupuesto es el último recurso, no el cajón por defecto: primero
+     mandan las pistas de sección y los nombres ya existentes. */
+  const BUDGET_WORDS = new Set(('comida supermercado mercado alquiler renta hipoteca servicios luz agua gas internet wifi telefono movil transporte nafta combustible gasolina gimnasio gym salud farmacia medico ropa ocio suscripciones seguro seguros impuestos expensas colegio escuela mascota restaurante delivery cafe peluqueria limpieza hogar supermercado verduleria carniceria panaderia transporte colectivo subte taxi uber combustible peaje estacionamiento').split(' '));
+  const AMBIGUOUS_WORDS = new Set(('viaje vacaciones auto coche carro moto bicicleta bici casa departamento piso computadora ordenador portatil celular fondo emergencia jubilacion boda casamiento estudio universidad curso mudanza regalo fiesta cumpleanos').split(' '));
+  const nameTokens = name => norm(name).split(' ').filter(Boolean);
+  const hasWord = (name, set) => nameTokens(name).some(t => set.has(t));
+  function ctxItems(ctx, key) {
+    const list = (ctx && ctx[key]) || [];
+    return list.map(x => typeof x === 'string' ? { name: x } : x).filter(x => x && x.name);
+  }
+  function ctxMatch(ctx, key, name) {
+    const items = ctxItems(ctx, key); const q = norm(name);
+    if (!q) return null;
+    return items.find(x => norm(x.name) === q)
+      || (q.length >= 3 ? (items.filter(x => norm(x.name).startsWith(q)).length === 1
+          ? items.find(x => norm(x.name).startsWith(q)) : null) : null);
+  }
+  /* Secciones donde ya existe ese nombre: ['ahorro'|'deudas'|'presupuesto'] */
+  function existingSections(ctx, name) {
+    const out = [];
+    if (ctxMatch(ctx, 'goals', name)) out.push('ahorro');
+    if (ctxMatch(ctx, 'debts', name)) out.push('deudas');
+    if (ctxMatch(ctx, 'categories', name)) out.push('presupuesto');
+    return out;
+  }
+  const SECTION_LABEL = { presupuesto: 'Presupuesto', ahorro: 'Ahorro', deudas: 'Deudas' };
+  function ambiguousCmd(name, options) {
+    return { type: 'ambiguous', name,
+      message: `«${name}» puede ir en más de una sección. ¿Dónde lo querés?`,
+      options: options.map(o => ({ section: o.section, label: SECTION_LABEL[o.section], cmd: o.cmd })) };
+  }
+  function ambiguousAdd(name, amount, sections) {
+    const all = {
+      presupuesto: { section: 'presupuesto', cmd: { type: 'budget_add', name, amount } },
+      ahorro: { section: 'ahorro', cmd: { type: 'goal_create', name, amount } },
+      deudas: { section: 'deudas', cmd: { type: 'debt_add', name, amount, cuota: 0 } }
+    };
+    return ambiguousCmd(name, (sections && sections.length ? sections : ['presupuesto','ahorro','deudas']).map(k => all[k]));
+  }
+  function ambiguousExisting(name, sections, makeCmd) {
+    return ambiguousCmd(name, sections.map(k => ({ section: k, cmd: makeCmd(k) })));
+  }
+  function parseWhen(when, now) {
+    const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let date = null;
+    if (when === 'hoy') date = base;
+    else if (when === 'manana') { date = new Date(base); date.setDate(date.getDate() + 1); }
+    else if (when === 'pasado manana') { date = new Date(base); date.setDate(date.getDate() + 2); }
+    else {
+      const dm = when.match(/^(?:el\s+)?(\d{1,2})(?:\s*(?:\/|de)\s*(\d{1,2}|[a-z]+))?$/);
+      if (!dm) return null;
+      const day = Number(dm[1]); let month = base.getMonth(); let year = base.getFullYear();
+      if (dm[2]) {
+        month = /^\d+$/.test(dm[2]) ? Number(dm[2]) - 1 : MONTHS[dm[2]];
+        if (month === undefined || month < 0 || month > 11) return null;
+        if (month < base.getMonth()) year += 1;
+      } else if (day < base.getDate()) { month += 1; if (month > 11) { month = 0; year += 1; } }
+      date = new Date(year, month, day);
+      if (date.getDate() !== day) return { invalid: `El ${day} no existe en ese mes.` };
+    }
+    return { iso: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` };
+  }
+
+  function parseAssistantCommand(raw, now = new Date(), ctx = {}) {
     const text = wordsToNumbers(norm(raw).replace(/[¿?¡!]/g, '').replace(/\.$/, ''));
     if (!text) return { type: 'unknown' };
 
@@ -68,73 +133,149 @@
     if (/(cuando|cuanto falta).*(vacaciones)/.test(text)) return { type: 'query', query: 'vacaciones' };
     if (/^(ayuda|que podes hacer|que puedes hacer|ejemplos?)$/.test(text)) return { type: 'help' };
 
-    // Calendario: «marcá mañana como Vacaciones», «marca el 30 como Festivo»
-    let m = text.match(/^(?:marca|marcar|pone|poner|pon|anota|anotar|mete|meter)\s+(.+?)\s+como\s+(.+)$/);
+    let m;
+    // Calendario: «marcá mañana como Vacaciones», «marcá mañana vacaciones»,
+    // «marcá vacaciones mañana», «anotá festivo el 30»
+    m = text.match(/^(?:marca|marcar|pone|poner|pon|anota|anotar|mete|meter|agrega|agregar)\s+(.+?)\s+como\s+(.+)$/);
     if (m) {
-      const when = m[1].trim();
-      const tag = cleanName(m[2]);
-      let date = null;
-      const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      if (when === 'hoy') date = base;
-      else if (when === 'manana') { date = new Date(base); date.setDate(date.getDate() + 1); }
-      else if (when === 'pasado manana') { date = new Date(base); date.setDate(date.getDate() + 2); }
-      else {
-        const dm = when.match(/^(?:el\s+)?(\d{1,2})(?:\s*(?:\/|de)\s*(\d{1,2}|[a-z]+))?$/);
-        if (dm) {
-          const day = Number(dm[1]);
-          let month = base.getMonth();
-          let year = base.getFullYear();
-          if (dm[2]) {
-            month = /^\d+$/.test(dm[2]) ? Number(dm[2]) - 1 : MONTHS[dm[2]];
-            if (month === undefined || month < 0 || month > 11) return { type: 'unknown' };
-            if (month < base.getMonth()) year += 1;
-          } else if (day < base.getDate()) {
-            month += 1; if (month > 11) { month = 0; year += 1; }
-          }
-          date = new Date(year, month, day);
-          if (date.getDate() !== day) return { type: 'invalid', message: `El ${day} no existe en ese mes.` };
-        }
-      }
-      if (date && tag) {
-        const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-        return { type: 'calendar_mark', iso, tag };
-      }
+      const when = parseWhen(m[1].trim(), now); const tag = cleanName(m[2]);
+      if (when?.invalid) return { type: 'invalid', message: when.invalid };
+      if (when?.iso && tag) return { type: 'calendar_mark', iso: when.iso, tag };
       return { type: 'unknown' };
+    }
+    m = text.match(/^(?:marca|marcar|pone|poner|pon|anota|anotar|mete|meter|agrega|agregar)\s+(.+)$/);
+    if (m && /(vacaciones|festivo|feriado|cobro|vencimiento|trabajado|nocturnidad|libre|descanso|calendario)/.test(m[1])) {
+      const rest = m[1].trim();
+      // «mañana vacaciones» / «el 30 festivo»
+      let mm = rest.match(/^(hoy|manana|pasado manana|el \d{1,2}(?: de [a-z]+)?|\d{1,2}(?:\/\d{1,2})?)\s+(?:como\s+|de\s+)?(.+)$/);
+      if (mm) { const when = parseWhen(mm[1], now); if (when?.iso) return { type: 'calendar_mark', iso: when.iso, tag: cleanName(mm[2]) }; }
+      // «vacaciones mañana» / «festivo el 30»
+      mm = rest.match(/^(.+?)\s+(hoy|manana|pasado manana|el \d{1,2}(?: de [a-z]+)?)$/);
+      if (mm) { const when = parseWhen(mm[2], now); if (when?.iso) return { type: 'calendar_mark', iso: when.iso, tag: cleanName(mm[1]) }; }
+      return { type: 'guide', section: 'calendario', tab: 'CALENDARIO',
+        message: 'Eso va en Calendario. Decime día y etiqueta, por ejemplo: «marcá mañana vacaciones» o «marcá el 30 como Festivo».' };
     }
 
     // Subítem: «agregá subítem Luz 80 en Servicios»
     m = text.match(new RegExp(`^${V_ADD}\\s+(?:un\\s+)?subitem\\s+(.+?)\\s+${AMT}\\s+en\\s+(.+)$`));
     if (m) return { type: 'budget_subitem_add', name: cleanName(m[1]), amount: parseAmountToken(m[2]), category: cleanName(m[3]) };
 
-    // Ahorro: crear meta / sumar / eliminar meta
-    m = text.match(new RegExp(`^${V_ADD}\\s+(?:una\\s+)?(?:meta|objetivo)(?:\\s+de\\s+ahorro)?\\s+(.+?)\\s+${AMT}$`));
+    // Sueldo/nómina/cobro: no es Presupuesto; guiar a su sección.
+    if (new RegExp(`^(?:${V_ADD}|${V_SET})\\s+(?:mi\\s+|el\\s+|la\\s+)?(sueldo|nomina|cobro|salario)\\b`).test(text)) {
+      return { type: 'guide', section: 'sueldo', tab: 'SUELDO',
+        message: 'Eso se cambia en Sueldo, no en Presupuesto. Te llevo ahí para que lo edites con sus deducciones.' };
+    }
+
+    // Ahorro explícito: meta/ahorro/hucha/objetivo
+    m = text.match(new RegExp(`^${V_ADD}\\s+(?:una\\s+)?(?:meta|objetivo|hucha|ahorro)(?:\\s+de\\s+ahorro)?\\s+(?:para\\s+)?(.+?)\\s+${AMT}$`));
     if (m) return { type: 'goal_create', name: cleanName(m[1]), amount: parseAmountToken(m[2]) };
-    m = text.match(new RegExp(`^(?:suma|sumar|sumale|aporta|aportar|aportale|agrega|anade|mete|metele|pone|pon)\\s+${AMT}\\s+(?:a|en)\\s+(?:la\\s+)?(?:meta\\s+)?(.+)$`));
-    if (m && !/^(presupuesto|deuda)/.test(m[2])) return { type: 'goal_add', amount: parseAmountToken(m[1]), name: cleanName(m[2]) };
+    m = text.match(new RegExp(`^(?:quiero\\s+)?(?:ahorra|ahorrar)\\s+${AMT}\\s+para\\s+(.+)$`));
+    if (m) return { type: 'goal_create', name: cleanName(m[2]), amount: parseAmountToken(m[1]) };
 
-    // Deudas: «agregá deuda Tarjeta 500 cuota 50»
-    m = text.match(new RegExp(`^${V_ADD}\\s+(?:una\\s+)?deuda\\s+(.+?)\\s+${AMT}(?:\\s+cuota\\s+${AMT})?$`));
+    // Deudas explícitas: deuda/préstamo, o cualquier alta con «cuota»
+    m = text.match(new RegExp(`^${V_ADD}\\s+(?:una\\s+|un\\s+)?(?:deuda|prestamo)(?:\\s+de\\s+|\\s+)(.+?)\\s+${AMT}(?:\\s+cuota\\s+${AMT})?$`));
     if (m) return { type: 'debt_add', name: cleanName(m[1]), amount: parseAmountToken(m[2]), cuota: m[3] ? parseAmountToken(m[3]) : 0 };
+    m = text.match(new RegExp(`^${V_ADD}\\s+(?:una\\s+)?(tarjeta(?:\\s+de\\s+credito)?)\\s+${AMT}(?:\\s+cuota\\s+${AMT})?$`));
+    if (m) return { type: 'debt_add', name: cleanName(m[1]), amount: parseAmountToken(m[2]), cuota: m[3] ? parseAmountToken(m[3]) : 0 };
+    m = text.match(new RegExp(`^${V_ADD}\\s+(.+?)\\s+${AMT}\\s+cuota\\s+${AMT}$`));
+    if (m) return { type: 'debt_add', name: cleanName(m[1]), amount: parseAmountToken(m[2]), cuota: parseAmountToken(m[3]) };
+    // Pagar una deuda: «pagá 100 de Tarjeta»
+    m = text.match(new RegExp(`^(?:paga|pagar|pagale|abona|abonar)\\s+${AMT}\\s+(?:de|a|en)\\s+(?:la\\s+)?(?:deuda\\s+)?(.+)$`));
+    if (m) return { type: 'debt_pay', amount: parseAmountToken(m[1]), name: cleanName(m[2]) };
 
-    // Eliminar (con tipo explícito o genérico de presupuesto)
-    m = text.match(new RegExp(`^${V_DEL}\\s+(?:la\\s+|el\\s+)?(?:meta|objetivo)(?:\\s+de\\s+ahorro)?\\s+(.+)$`));
+    // Sumar/aportar: manda la sección donde ya existe el nombre
+    m = text.match(new RegExp(`^(?:suma|sumar|sumale|aporta|aportar|aportale|agrega|agregale|anade|mete|metele|pone|pon)\\s+${AMT}\\s+(?:a|en)\\s+(?:la\\s+|el\\s+)?(?:(meta|objetivo|hucha|deuda|prestamo|categoria|concepto)\\s+)?(.+)$`));
+    if (m) {
+      const amount = parseAmountToken(m[1]); const hint = m[2]; const name = cleanName(m[3]);
+      if (hint && /meta|objetivo|hucha/.test(hint)) return { type: 'goal_add', amount, name };
+      if (hint && /deuda|prestamo/.test(hint)) return { type: 'debt_pay', amount, name };
+      if (hint) return { type: 'budget_delta', name, delta: amount };
+      const sections = existingSections(ctx, name);
+      if (sections.length > 1) return ambiguousExisting(name, sections, k =>
+        k === 'ahorro' ? { type: 'goal_add', amount, name }
+        : k === 'deudas' ? { type: 'debt_pay', amount, name }
+        : { type: 'budget_delta', name, delta: amount });
+      if (sections[0] === 'presupuesto') return { type: 'budget_delta', name, delta: amount };
+      if (sections[0] === 'deudas') return { type: 'debt_pay', amount, name };
+      if (hasWord(name, BUDGET_WORDS)) return { type: 'budget_delta', name, delta: amount };
+      return { type: 'goal_add', amount, name };
+    }
+
+    // Eliminar: explícito, existente, pista de sección, y recién después Presupuesto
+    m = text.match(new RegExp(`^${V_DEL}\\s+(?:la\\s+|el\\s+)?(?:meta|objetivo|hucha)(?:\\s+de\\s+ahorro)?\\s+(.+)$`));
     if (m) return { type: 'goal_delete', name: cleanName(m[1]) };
-    m = text.match(new RegExp(`^${V_DEL}\\s+(?:la\\s+)?deuda\\s+(.+)$`));
+    m = text.match(new RegExp(`^${V_DEL}\\s+(?:la\\s+|el\\s+)?(?:deuda|prestamo)\\s+(.+)$`));
     if (m) return { type: 'debt_delete', name: cleanName(m[1]) };
-    m = text.match(new RegExp(`^${V_DEL}\\s+(?:el\\s+|la\\s+)?(?:concepto\\s+|categoria\\s+)?(.+)$`));
-    if (m) return { type: 'budget_delete', name: cleanName(m[1]) };
+    m = text.match(new RegExp(`^${V_DEL}\\s+(?:el\\s+|la\\s+)?(?:(concepto|categoria)\\s+)?(.+)$`));
+    if (m) {
+      const explicit = !!m[1]; const name = cleanName(m[2]);
+      if (explicit) return { type: 'budget_delete', name };
+      const sections = existingSections(ctx, name);
+      if (sections.length > 1) return ambiguousExisting(name, sections, k =>
+        k === 'ahorro' ? { type: 'goal_delete', name } : k === 'deudas' ? { type: 'debt_delete', name } : { type: 'budget_delete', name });
+      if (sections[0] === 'ahorro') return { type: 'goal_delete', name };
+      if (sections[0] === 'deudas') return { type: 'debt_delete', name };
+      if (sections[0] === 'presupuesto') return { type: 'budget_delete', name };
+      if (/\b(tarjeta|prestamo|deuda)\b/.test(norm(name))) return { type: 'debt_delete', name };
+      if (hasWord(name, BUDGET_WORDS)) return { type: 'budget_delete', name };
+      if (hasWord(name, AMBIGUOUS_WORDS)) return ambiguousExisting(name, ['presupuesto','ahorro','deudas'], k =>
+        k === 'ahorro' ? { type: 'goal_delete', name } : k === 'deudas' ? { type: 'debt_delete', name } : { type: 'budget_delete', name });
+      return { type: 'budget_delete', name };
+    }
 
-    // Modificar importe: «cambiá Alquiler a 700», «poné Comida en 350»
-    m = text.match(new RegExp(`^${V_SET}\\s+(?:el\\s+|la\\s+)?(.+?)\\s+(?:a|en)\\s+${AMT}$`));
-    if (m) return { type: 'budget_set', name: cleanName(m[1]), amount: parseAmountToken(m[2]) };
+    // Modificar importe: «cambiá Alquiler a 700», «poné Viaje en 2000»
+    m = text.match(new RegExp(`^${V_SET}\\s+(?:el\\s+|la\\s+)?(?:(meta|objetivo|hucha|deuda|prestamo|categoria|concepto)\\s+)?(.+?)\\s+(?:a|en)\\s+${AMT}$`));
+    if (m) {
+      const hint = m[1]; const name = cleanName(m[2]); const amount = parseAmountToken(m[3]);
+      if (hint && /meta|objetivo|hucha/.test(hint)) return { type: 'goal_set', name, amount };
+      if (hint && /deuda|prestamo/.test(hint)) return { type: 'debt_set', name, amount };
+      if (hint) return { type: 'budget_set', name, amount };
+      const sections = existingSections(ctx, name);
+      if (sections.length > 1) return ambiguousExisting(name, sections, k =>
+        k === 'ahorro' ? { type: 'goal_set', name, amount } : k === 'deudas' ? { type: 'debt_set', name, amount } : { type: 'budget_set', name, amount });
+      if (sections[0] === 'ahorro') return { type: 'goal_set', name, amount };
+      if (sections[0] === 'deudas') return { type: 'debt_set', name, amount };
+      if (sections[0] === 'presupuesto' || hasWord(name, BUDGET_WORDS)) return { type: 'budget_set', name, amount };
+      if (/\b(tarjeta|prestamo|deuda)\b/.test(norm(name))) return { type: 'debt_set', name, amount };
+      if (hasWord(name, AMBIGUOUS_WORDS)) return ambiguousExisting(name, ['presupuesto','ahorro','deudas'], k =>
+        k === 'ahorro' ? { type: 'goal_set', name, amount } : k === 'deudas' ? { type: 'debt_set', name, amount } : { type: 'budget_set', name, amount });
+      return { type: 'budget_set', name, amount };
+    }
 
-    // Subir/bajar en un importe: «subí Comida 50», «bajá Gimnasio 10»
-    m = text.match(new RegExp(`^(sube|subi|subir|subile|baja|bajar|bajale)\\s+(?:el\\s+|la\\s+)?(.+?)\\s+${AMT}$`));
-    if (m) return { type: 'budget_delta', name: cleanName(m[2]), delta: (m[1].startsWith('sub') ? 1 : -1) * (parseAmountToken(m[3]) || 0) };
+    // Subir/bajar en un importe: «subí Comida 50», «bajá Tarjeta 100»
+    m = text.match(new RegExp(`^(sube|subi|subir|subile|baja|bajar|bajale)\\s+(?:el\\s+|la\\s+)?(?:(meta|objetivo|hucha|deuda|prestamo|categoria|concepto)\\s+)?(.+?)\\s+${AMT}$`));
+    if (m) {
+      const hint = m[2]; const name = cleanName(m[3]);
+      const delta = (m[1].startsWith('sub') ? 1 : -1) * (parseAmountToken(m[4]) || 0);
+      if (hint && /meta|objetivo|hucha/.test(hint)) return { type: 'goal_add', amount: delta, name };
+      if (hint && /deuda|prestamo/.test(hint)) return { type: 'debt_delta', name, delta };
+      if (hint) return { type: 'budget_delta', name, delta };
+      const sections = existingSections(ctx, name);
+      if (sections.length > 1) return ambiguousExisting(name, sections, k =>
+        k === 'ahorro' ? { type: 'goal_add', amount: delta, name } : k === 'deudas' ? { type: 'debt_delta', name, delta } : { type: 'budget_delta', name, delta });
+      if (sections[0] === 'ahorro') return { type: 'goal_add', amount: delta, name };
+      if (sections[0] === 'deudas') return { type: 'debt_delta', name, delta };
+      if (sections[0] === 'presupuesto' || hasWord(name, BUDGET_WORDS)) return { type: 'budget_delta', name, delta };
+      if (hasWord(name, AMBIGUOUS_WORDS)) return ambiguousExisting(name, ['presupuesto','ahorro','deudas'], k =>
+        k === 'ahorro' ? { type: 'goal_add', amount: delta, name } : k === 'deudas' ? { type: 'debt_delta', name, delta } : { type: 'budget_delta', name, delta });
+      return { type: 'budget_delta', name, delta };
+    }
 
-    // Agregar concepto: «agregá Comida 300»
-    m = text.match(new RegExp(`^${V_ADD}\\s+(?:un\\s+|una\\s+)?(?:concepto\\s+|categoria\\s+)?(.+?)\\s+${AMT}$`));
-    if (m) return { type: 'budget_add', name: cleanName(m[1]), amount: parseAmountToken(m[2]) };
+    // Agregar genérico: «agregá Comida 300» (Presupuesto),
+    // «agregá Viaje 2000» (ambiguo: pregunta), nombre existente manda.
+    m = text.match(new RegExp(`^${V_ADD}\\s+(?:un\\s+|una\\s+)?(?:(concepto|categoria|gasto)\\s+)?(.+?)\\s+${AMT}$`));
+    if (m) {
+      const explicit = !!m[1]; const name = cleanName(m[2]); const amount = parseAmountToken(m[3]);
+      if (explicit) return { type: 'budget_add', name, amount };
+      const sections = existingSections(ctx, name);
+      if (sections.length > 1) return ambiguousAdd(name, amount, sections);
+      if (sections[0] === 'ahorro') return { type: 'goal_add', amount, name };
+      if (sections[0] === 'deudas') return { type: 'debt_delta', name, delta: amount };
+      if (sections[0] === 'presupuesto') return { type: 'budget_add', name, amount };
+      if (hasWord(name, BUDGET_WORDS)) return { type: 'budget_add', name, amount };
+      if (hasWord(name, AMBIGUOUS_WORDS)) return ambiguousAdd(name, amount);
+      return { type: 'budget_add', name, amount };
+    }
 
     return { type: 'unknown' };
   }
@@ -154,8 +295,8 @@
       }, []));
     return parts.filter(Boolean);
   }
-  function parseAssistantCommands(raw, now = new Date()) {
-    return splitCommands(raw).map(part => parseAssistantCommand(part, now));
+  function parseAssistantCommands(raw, now = new Date(), ctx = {}) {
+    return splitCommands(raw).map(part => parseAssistantCommand(part, now, ctx));
   }
 
   /* Coincidencia por nombre: exacta normalizada primero. Parcial solo si el
@@ -181,7 +322,7 @@
   const findByName = (list, name) => resolveByName(list, name).item;
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { parseAssistantCommand, parseAssistantCommands, splitCommands, wordsToNumbers, parseAmountToken, resolveByName, exactByName, findByName };
+    module.exports = { parseAssistantCommand, parseAssistantCommands, splitCommands, wordsToNumbers, parseAmountToken, resolveByName, exactByName, findByName, existingSections };
     return;
   }
 
@@ -373,8 +514,53 @@
           if (typeof renderCalendarTab === 'function') renderCalendarTab();
         } };
       }
+
+      case 'ambiguous':
+        return { message: cmd.message || `«${cmd.name}» puede ir en más de una sección. ¿Dónde lo querés?`,
+          choices: (cmd.options || []).map(o => ({ label: o.label, cmd: o.cmd })) };
+      case 'guide':
+        return { message: cmd.message, choices: cmd.tab ? [{ label: `Ir a ${cmd.section === 'sueldo' ? 'Sueldo' : 'Calendario'}`, cmd: { type: 'goto', tab: cmd.tab } }] : [] };
+      case 'goto':
+        if (typeof switchTab === 'function') switchTab(cmd.tab);
+        return { message: 'Te llevé a esa sección; cerrá el asistente para verla.' };
+      case 'goal_set': {
+        if (readOnly('savings')) return { message: 'Ahorros está en modo solo ver: no puedo modificarlo.' };
+        const found = resolveByName(savingsGoals, cmd.name);
+        if (found.ambiguous) return { message: ambiguousMsg('metas', cmd.name, found.candidates) };
+        const goal = found.item;
+        if (!goal) return { message: notFoundMsg('la meta', cmd.name, found.candidates, `Creala con: «creá meta ${cmd.name} ${cmd.amount ?? ''}».`) };
+        const prev = JSON.parse(JSON.stringify(goal));
+        goal.targetAmount = cmd.amount; goal.updatedAtMillis = Date.now();
+        saveSavingsGoals();
+        if (typeof cloudState !== 'undefined' && cloudState.user) scheduleSavingsCloudSave(goal, true);
+        if (typeof renderSavingsTab === 'function') renderSavingsTab();
+        return { message: `Listo: la meta «${goal.name}» quedó en ${eur(cmd.amount)}.`, undo: () => replaceGoal(prev) };
+      }
+      case 'debt_set':
+      case 'debt_delta':
+      case 'debt_pay': {
+        if (readOnly('debts')) return { message: 'Deudas está en modo solo ver: no puedo modificarlo.' };
+        const found = resolveByName(debts, cmd.name);
+        if (found.ambiguous) return { message: ambiguousMsg('deudas', cmd.name, found.candidates) };
+        const debt = found.item;
+        if (!debt) return { message: notFoundMsg('la deuda', cmd.name, found.candidates, `Creala con: «agregá deuda ${cmd.name} ${cmd.amount ?? ''}».`) };
+        const prev = JSON.parse(JSON.stringify(debt));
+        const before = Number(debt.remainingAmount) || 0;
+        const next = cmd.type === 'debt_set' ? cmd.amount
+          : cmd.type === 'debt_pay' ? Math.max(0, before - (cmd.amount || 0))
+          : Math.max(0, before + (cmd.delta || 0));
+        debt.remainingAmount = Math.round(next * 100) / 100;
+        if (debt.remainingAmount > (Number(debt.originalAmount) || 0)) debt.originalAmount = debt.remainingAmount;
+        debt.updatedAtMillis = Date.now();
+        saveDebts();
+        if (typeof cloudState !== 'undefined' && cloudState.user) scheduleDebtCloudSave(debt, true);
+        if (typeof renderDebtsTab === 'function') renderDebtsTab();
+        if (typeof refreshDebtActiveCountHeader === 'function') refreshDebtActiveCountHeader();
+        const verb = cmd.type === 'debt_pay' ? `pagué ${eur(cmd.amount)} de` : 'dejé';
+        return { message: `Listo: ${verb} «${debt.name}» en ${eur(debt.remainingAmount)} pendientes.`, undo: () => replaceDebt(prev) };
+      }
       default:
-        return { message: 'No te entendí. Probá por ejemplo: «agregá Comida 300», «cambiá Alquiler a 700», «creá meta Viaje 2000», «sumá 100 a Viaje», «agregá deuda Tarjeta 500 cuota 50», «marcá mañana como Vacaciones» o «cuánto tengo libre».' };
+        return { message: 'No te entendí. Probá por ejemplo: «agregá Comida 300» (Presupuesto), «creá meta Viaje 2000» (Ahorro), «agregá Tarjeta 500 cuota 50» (Deudas), «marcá mañana vacaciones» (Calendario) o «cuánto tengo libre».' };
     }
   }
 
@@ -401,6 +587,22 @@
   function restoreDebt(snapshot) {
     const record = normalizeDebt({ ...snapshot, updatedAtMillis: Date.now() });
     debts.unshift(record);
+    saveDebts();
+    if (typeof cloudState !== 'undefined' && cloudState.user) scheduleDebtCloudSave(record, true);
+    if (typeof renderDebtsTab === 'function') renderDebtsTab();
+    if (typeof refreshDebtActiveCountHeader === 'function') refreshDebtActiveCountHeader();
+  }
+
+  function replaceGoal(snapshot) {
+    const record = normalizeSavingsGoal({ ...snapshot, updatedAtMillis: Date.now() });
+    savingsGoals = savingsGoals.map(g => g.id === record.id ? record : g);
+    saveSavingsGoals();
+    if (typeof cloudState !== 'undefined' && cloudState.user) scheduleSavingsCloudSave(record, true);
+    if (typeof renderSavingsTab === 'function') renderSavingsTab();
+  }
+  function replaceDebt(snapshot) {
+    const record = normalizeDebt({ ...snapshot, updatedAtMillis: Date.now() });
+    debts = debts.map(d => d.id === record.id ? record : d);
     saveDebts();
     if (typeof cloudState !== 'undefined' && cloudState.user) scheduleDebtCloudSave(record, true);
     if (typeof renderDebtsTab === 'function') renderDebtsTab();
@@ -465,7 +667,7 @@
   const loadAiConfig = () => { try { return JSON.parse(localStorage.getItem(AI_KEY) || '{}'); } catch (_) { return {}; } };
   const saveAiConfig = cfg => { try { localStorage.setItem(AI_KEY, JSON.stringify(cfg)); } catch (_) {} };
   const ALLOWED_AI_TYPES = ['budget_add','budget_set','budget_delta','budget_delete','budget_subitem_add',
-    'goal_create','goal_add','goal_delete','debt_add','debt_delete','calendar_mark','query'];
+    'goal_create','goal_add','goal_delete','goal_set','debt_add','debt_delete','debt_set','debt_delta','debt_pay','calendar_mark','query'];
   function validateAiActions(list) {
     if (!Array.isArray(list)) return [];
     return list.slice(0, 5).filter(a => a && ALLOWED_AI_TYPES.includes(a.type)).map(a => ({
@@ -510,27 +712,26 @@
 
   /* Sugerencias según datos, sin repetir lo ya visible en Inicio. */
   function buildSuggestions() {
-    const out = [];
+    const bySection = { presupuesto: null, ahorro: null, deudas: null, calendario: null };
     try {
       const data = typeof computeHomeSummaryData === 'function' ? computeHomeSummaryData() : null;
       const goals = (savingsGoals || []).filter(g => (Number(g.targetAmount) || 0) > (Number(g.currentAmount) || 0));
       if (goals.length) {
         const g = goals.sort((a, b) => ((b.currentAmount || 0) / b.targetAmount) - ((a.currentAmount || 0) / a.targetAmount))[0];
-        out.push(`¿Cuánto falta para la meta ${g.name}?`);
+        bySection.ahorro = `¿Cuánto falta para la meta ${g.name}?`;
       }
-      const debt = (debts || []).filter(d => (Number(d.remainingAmount) || 0) > 0.005)
-        .sort((a, b) => (Number(b.interestRate) || 0) - (Number(a.interestRate) || 0))[0];
-      if (debt) out.push('¿Cuánto debo?');
-      if (data?.slices?.length > 1) out.push('¿Qué categoría es mayor?');
-      if (data && data.free < 0) out.push('Resumen del mes');
-      if (!out.length) out.push('¿Cuánto tengo libre?', '¿Cuándo cobro?');
+      if ((debts || []).some(d => (Number(d.remainingAmount) || 0) > 0.005)) bySection.deudas = '¿Cuánto debo?';
+      if (data?.slices?.length > 1) bySection.presupuesto = '¿Qué categoría es mayor?';
+      bySection.calendario = '¿Cuándo son las vacaciones?';
+      if (data && data.free < 0) bySection.presupuesto = 'Resumen del mes';
     } catch (_) {}
-    return [...new Set(out)].slice(0, 3);
+    const out = [bySection.presupuesto, bySection.ahorro, bySection.deudas, bySection.calendario].filter(Boolean);
+    return [...new Set(out.length ? out : ['¿Cuánto tengo libre?', '¿Cuándo cobro?'])].slice(0, 4);
   }
 
   /* ---------- Panel ---------- */
   const EXAMPLES = ['Agregá Comida 300', 'Cambiá Alquiler a 700', 'Creá meta Viaje 2000', 'Sumá 100 a Viaje',
-    'Agregá deuda Tarjeta 500 cuota 50', 'Marcá mañana como Vacaciones', '¿Cuánto tengo libre?', '¿Cuándo cobro?'];
+    'Agregá Tarjeta 500 cuota 50', 'Pagá 100 de Tarjeta', 'Marcá mañana vacaciones', '¿Cuánto tengo libre?'];
   let lastUndo = null;
 
   function openAssistant() {
@@ -544,7 +745,7 @@
     overlay.innerHTML = `
       <div style="background:var(--bg-card);color:var(--text-main);border:1px solid var(--border);border-radius:var(--radius-lg,16px);width:min(540px,100%);max-height:82vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-md)">
         <div style="display:flex;justify-content:space-between;align-items:center;padding:.8rem .9rem;border-bottom:1px solid var(--border)">
-          <strong>✨ Asistente</strong> <small style="color:var(--text-muted);font-weight:400">v121</small>
+          <strong>✨ Asistente</strong> <small style="color:var(--text-muted);font-weight:400">v122</small>
           <button type="button" class="btn btn-ghost" id="v117-close">Cerrar</button>
         </div>
         <div id="v117-log" style="overflow-y:auto;padding:.8rem .9rem;display:grid;gap:.55rem;font-size:.92rem">
@@ -613,6 +814,12 @@
         return;
       }
       addMsg(result.message);
+      if (result.choices && result.choices.length) {
+        addActions(result.choices.map(c => ({ label: c.label, onClick: () => {
+          let r; try { r = execute(c.cmd); } catch (_) { addMsg('Algo falló; no toqué nada.'); return; }
+          showResult(r);
+        } })));
+      }
       if (result.undo) {
         lastUndo = result.undo;
         addActions([{ label: '↺ Deshacer', onClick: () => { try { lastUndo(); } catch (_) {} lastUndo = null; addMsg('Deshecho.'); } }]);
@@ -632,6 +839,25 @@
         let result;
         try { result = execute(cmds[i]); }
         catch (_) { messages.push('Algo falló en una de las órdenes; sigo con el resto.'); step(i + 1); return; }
+        if (result?.choices && result.choices.length) {
+          if (messages.length) { addMsg(messages.join('\n')); messages.length = 0; }
+          addMsg(result.message);
+          addActions(result.choices.map(c => ({ label: c.label, onClick: () => {
+            let r; try { r = execute(c.cmd); } catch (_) { messages.push('Algo falló; no toqué nada.'); step(i + 1); return; }
+            if (r?.confirm) {
+              addMsg(r.confirm);
+              addActions([
+                { label: 'Sí, eliminar', danger: true, onClick: () => { const rr = r.run(); if (rr?.message) messages.push(rr.message); if (rr?.undo) undos.push(rr.undo); step(i + 1); } },
+                { label: 'Cancelar', onClick: () => { messages.push('Cancelado, no toqué eso.'); step(i + 1); } }
+              ]);
+              return;
+            }
+            if (r?.message) messages.push(r.message);
+            if (r?.undo) undos.push(r.undo);
+            step(i + 1);
+          } })));
+          return;
+        }
         if (result?.confirm) {
           if (messages.length) { addMsg(messages.join('\n')); messages.length = 0; }
           addMsg(result.confirm);
@@ -652,7 +878,8 @@
       if (!text) return;
       addMsg(text, true);
       input.value = '';
-      const cmds = parseAssistantCommands(text);
+      const ctx = { categories: financeState?.categories || [], goals: savingsGoals || [], debts: debts || [] };
+      const cmds = parseAssistantCommands(text, new Date(), ctx);
       if (cmds.length && cmds.every(c => c.type !== 'unknown')) { runCommands(cmds); input.focus(); return; }
       if (loadAiConfig().apiKey) {
         addMsg('No lo entendí en local; se lo pregunto a tu IA…');
