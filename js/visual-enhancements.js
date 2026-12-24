@@ -43,7 +43,15 @@
           const idx = Number(seg.dataset.donutIdx);
           const slices = typeof computeHomeSummaryData === 'function' ? computeHomeSummaryData().slices : [];
           const slice = slices?.[idx];
-          if (slice) wrap.style.setProperty('--donut-active-color',slice.color);
+          if (slice) {
+            wrap.style.setProperty('--donut-active-color',slice.color);
+            const kicker = $('#home-donut-center-kicker', wrap);
+            const value = $('#home-donut-center-value', wrap);
+            const pct = $('#home-donut-center-pct', wrap);
+            if (kicker) kicker.textContent = slice.name;
+            if (value) value.textContent = formatEuro(slice.amount);
+            if (pct) pct.textContent = formatPercent(slice.pct) + '% del total';
+          }
           wrap.classList.add('has-selection');
         };
         wrap.addEventListener('click',select);
