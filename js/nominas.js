@@ -13,6 +13,21 @@ function renderPayslipsTab() {
   const recentPayslipAverage = recentPayslipAmounts.length
     ? recentPayslipAmounts.reduce((sum, value) => sum + value, 0) / recentPayslipAmounts.length
     : 0;
+  const payslipTotalsByYear = new Map();
+  payslips.forEach(item => {
+    const labelYear = String(item?.periodLabel || '').match(/\\b(19|20)\\d{2}\\b/);
+    const createdYear = Number(item?.createdAtMillis) > 0 ? new Date(Number(item.createdAtMillis)).getFullYear() : 0;
+    const year = labelYear ? Number(labelYear[0]) : createdYear;
+    const net = Math.max(0, Number(item?.netSalary) || 0);
+    if (year && net > 0.005) payslipTotalsByYear.set(year, (payslipTotalsByYear.get(year) || 0) + net);
+  });
+  const preferredPayslipYear = payslipTotalsByYear.has(new Date().getFullYear()) ? new Date().getFullYear() : Math.max(0, ...payslipTotalsByYear.keys());
+  const payslipYearTotal = preferredPayslipYear ? round2(payslipTotalsByYear.get(preferredPayslipYear) || 0) : 0;
+  const payslipYearTotalHtml = preferredPayslipYear ? `
+    <div class="payslip-year-total flat-section" aria-label="Total neto acumulado de ${preferredPayslipYear}">
+      <span><small>Acumulado neto · ${preferredPayslipYear}</small><strong class="tabular">${formatEuro(payslipYearTotal)}</strong></span>
+      <i aria-hidden="true">Σ</i>
+    </div>` : '';
   const payslipBarsHtml = payslips.length ? `
     <div class="payslip-bars-card flat-section" aria-label="Comparación visual de importes netos por nómina">
       <div class="payslip-bars-heading">
@@ -100,6 +115,7 @@ function renderPayslipsTab() {
       </div>
 
       ${avgSummary ? buildPayslipAveragesHtml(avgSummary) : ''}
+      ${payslipYearTotalHtml}
       ${payslipBarsHtml}
 
       <!-- REGISTERED PAYSLIPS LIST (COLLAPSIBLE) -->
