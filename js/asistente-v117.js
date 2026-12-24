@@ -1,4 +1,4 @@
-/* Asistente interno v150 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
+/* Asistente interno v151 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
    v146: chat a pantalla completa, degradado según avatar, hora y separador de día, avatar animado al pensar, burbujas con acento, confirmación en tarjeta, indicador con avatar y avatar estilo imagen 3D.
    v145: dictado por voz, historial local persistente y «deshacé lo último».
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
@@ -1955,7 +1955,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <span class="ai-chat-status-dot" aria-hidden="true"></span>
           </span>
           <div class="ai-chat-title">
-            <strong>Asistente IA <small>v150</small></strong>
+            <strong>Asistente IA <small>v151</small></strong>
             <p id="v142-chat-status" aria-live="polite"></p>
           </div>
           <button type="button" class="ai-chat-avatar-btn" id="v142-avatar-toggle"
@@ -2601,20 +2601,6 @@ Orden: ${JSON.stringify(String(text || ''))}`;
 
   let homeAssistantDraft = '';
   let scheduled = false;
-  function ensureButton() {
-    const actions = document.querySelector('.toolbar-actions');
-    if (!actions || document.getElementById('btn-assistant')) return;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'icon-btn';
-    btn.id = 'btn-assistant';
-    btn.title = 'Asistente: pedile cambios en español';
-    btn.setAttribute('aria-label', 'Abrir asistente');
-    btn.style.cssText = 'font-size:1rem;line-height:1';
-    btn.textContent = '✨';
-    btn.onclick = () => openAssistant();
-    actions.insertBefore(btn, document.getElementById('btn-global-search') || document.getElementById('btn-more-menu') || null);
-  }
   function ensureFloatingButton() {
     if (!document.body || document.getElementById('btn-assistant-floating')) return;
     const btn = document.createElement('button');
@@ -2664,7 +2650,6 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     scheduled = true;
     requestAnimationFrame(() => {
       scheduled = false;
-      try { ensureButton(); } catch (_) {}
       try { ensureFloatingButton(); } catch (_) {}
       try { ensureHomeOrderRow(); } catch (_) {}
     });
