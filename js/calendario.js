@@ -816,6 +816,100 @@ function ensureCalendarSemanticTags() {
   if (before !== after) saveCalendarState(true);
 }
 
+
+// v113: copiar las marcas de la semana anterior a la semana destino.
+function getCalendarCopyWeekTargetMonday() {
+  const year = calendarUiState.year;
+  const month = calendarUiState.month;
+  const prefix = `${String(year).padStart(4, '0')}-${String(month + 1).padStart(2, '0')}-`;
+  let anchor = null;
+  if (calendarUiState.inspectedDate && calendarUiState.inspectedDate.startsWith(prefix)) {
+    const parts = calendarUiState.inspectedDate.split('-').map(Number);
+    anchor = new Date(parts[0], parts[1] - 1, parts[2]);
+  } else {
+    const now = new Date();
+    anchor = (now.getFullYear() === year && now.getMonth() === month)
+      ? new Date(year, month, now.getDate())
+      : new Date(year, month, 1);
+  }
+  const monday = new Date(anchor);
+  monday.setDate(anchor.getDate() - ((anchor.getDay() + 6) % 7));
+  return monday;
+}
+
+function calendarDayMarks(day) {
+  if (!day) return null;
+  const norm = normalizeCalendarDay({ tagIds: day.tagIds || [], color: day.color || '' });
+  return norm;
+}
+
+function copyPreviousCalendarWeek() {
+  const monday = getCalendarCopyWeekTargetMonday();
+  const validIds = new Set(getCalendarTagMap().keys());
+  const pairs = [];
+  for (let i = 0; i < 7; i++) {
+    const target = new Date(monday); target.setDate(monday.getDate() + i);
+    const source = new Date(monday); source.setDate(monday.getDate() + i - 7);
+    const targetIso = formatIsoDateLocal(target.getFullYear(), target.getMonth(), target.getDate());
+    const sourceIso = formatIsoDateLocal(source.getFullYear(), source.getMonth(), source.getDate());
+    const sourceMarks = calendarDayMarks(calendarState.days[sourceIso]);
+    if (!sourceMarks) continue;
+    const targetDay = calendarState.days[targetIso] || null;
+    const targetMarks = calendarDayMarks(targetDay);
+    const same = JSON.stringify(sourceMarks) === JSON.stringify(targetMarks);
+    if (same) continue;
+    pairs.push({ targetIso, sourceMarks, conflict: Boolean(targetMarks) });
+  }
+  if (pairs.length === 0) {
+    showToast('La semana anterior no tiene marcas nuevas para copiar');
+    return;
+  }
+  const conflicts = pairs.filter(x => x.conflict).length;
+  const apply = (overwrite) => {
+    const undo = [];
+    let copied = 0;
+    pairs.forEach(({ targetIso, sourceMarks, conflict }) => {
+      if (conflict && !overwrite) return;
+      undo.push({ iso: targetIso, prev: calendarState.days[targetIso] ? clone(calendarState.days[targetIso]) : null });
+      const note = calendarState.days[targetIso]?.note || '';
+      const norm = normalizeCalendarDay({ tagIds: sourceMarks.tagIds, color: sourceMarks.color || '', note }, validIds);
+      if (norm) calendarState.days[targetIso] = norm;
+      else delete calendarState.days[targetIso];
+      copied++;
+    });
+    if (copied === 0) { showToast('No se copió ningún día'); return; }
+    calendarUiState.lastCopyWeekUndo = undo;
+    saveCalendarState(true);
+    renderCalendarTab();
+    const skipped = pairs.length - copied;
+    showToast(`Semana anterior copiada en ${copied} día${copied === 1 ? '' : 's'}${skipped ? ` · ${skipped} sin pisar` : ''}`);
+  };
+  if (conflicts > 0) {
+    showConfirmDialog({
+      title: 'Copiar semana anterior',
+      message: `${conflicts} día${conflicts === 1 ? '' : 's'} de esta semana ya tiene${conflicts === 1 ? '' : 'n'} marcas distintas. Si confirmás, se reemplazan por las de la semana anterior (las notas se conservan). Si cancelás, no se copia nada.`,
+      confirmLabel: 'Copiar y reemplazar',
+      isDestructive: false,
+      onConfirm: () => apply(true)
+    });
+  } else {
+    apply(false);
+  }
+}
+
+function undoCopyPreviousCalendarWeek() {
+  const undo = calendarUiState.lastCopyWeekUndo;
+  if (!Array.isArray(undo) || undo.length === 0) return;
+  undo.forEach(({ iso, prev }) => {
+    if (prev) calendarState.days[iso] = clone(prev);
+    else delete calendarState.days[iso];
+  });
+  calendarUiState.lastCopyWeekUndo = null;
+  saveCalendarState(true);
+  renderCalendarTab();
+  showToast('Copia de semana deshecha');
+}
+
 function renderCalendarTab() {
   ensureCalendarSemanticTags();
   const container = document.getElementById('tab-calendario');
@@ -1169,6 +1263,11 @@ function renderCalendarTab() {
           <span class="cal-month-summary-pill is-holiday">Festivos <strong class="tabular">${holidayDaysThisMonth}</strong></span>
         </div>
 
+        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-top:0.6rem">
+          <button type="button" class="btn btn-tonal" id="btn-cal-copy-prev-week" style="min-height:38px;padding:0.3rem 0.8rem;font-size:0.8rem">Copiar semana anterior</button>
+          ${calendarUiState.lastCopyWeekUndo ? '<button type="button" class="btn btn-ghost" id="btn-cal-undo-copy-week" style="min-height:38px;padding:0.3rem 0.7rem;font-size:0.8rem">↺ Deshacer copia</button>' : ''}
+          <span style="font-size:0.74rem;color:var(--text-muted)">Copia las marcas a la semana del día seleccionado (o de hoy)</span>
+        </div>
         ${nextHolidayHtml}
         <div class="cal-weekdays">
           <div class="cal-weekdays-days">${CALENDAR_WEEKDAY_HEADERS.map(d => `<div class="cal-weekday">${d}</div>`).join('')}</div>
@@ -1520,6 +1619,10 @@ function renderCalendarTab() {
 
   document.getElementById('btn-cal-month-picker').onclick = openCalendarMonthPickerModal;
   document.getElementById('btn-cal-manage-tags').onclick = () => openCalendarTagsManagerModal();
+  const copyPrevWeekBtn = document.getElementById('btn-cal-copy-prev-week');
+  if (copyPrevWeekBtn) copyPrevWeekBtn.onclick = copyPreviousCalendarWeek;
+  const undoCopyWeekBtn = document.getElementById('btn-cal-undo-copy-week');
+  if (undoCopyWeekBtn) undoCopyWeekBtn.onclick = undoCopyPreviousCalendarWeek;
 
   const clearAllBtn = document.getElementById('btn-cal-clear-all');
   if (clearAllBtn) {
