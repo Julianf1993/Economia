@@ -584,7 +584,7 @@ function buildHomeCalendarPreviewHtml() {
     : 0;
   const todayIso = formatIsoDateLocal(today.getFullYear(), today.getMonth(), today.getDate());
   const nextWorkedEntry = Object.entries(days)
-    .filter(([iso, day]) => iso >= todayIso && /^\\d{4}-\\d{2}-\\d{2}$/.test(iso)
+    .filter(([iso, day]) => iso >= todayIso && /^\d{4}-\d{2}-\d{2}$/.test(iso)
       && Array.isArray(day?.tagIds)
       && day.tagIds.some(id => workedTagInfo.workedIds.has(id))
       && !day.tagIds.some(id => workedTagInfo.holidayIds.has(id)))
