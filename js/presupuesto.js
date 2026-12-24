@@ -14,20 +14,6 @@ function renderBudgetTab() {
   const currentMonthTotal = round2(Number(bm.monthTotals[focusIdx] ?? 0));
   const budgetMonthDelta = previousMonthTotal === null ? null : round2(currentMonthTotal - previousMonthTotal);
   const annualizedBudgetEstimate = round2((bm.monthTotals.reduce((sum, total) => sum + Math.max(0, Number(total) || 0), 0) / Math.max(1, bm.monthTotals.length)) * 12);
-  const budgetElapsedToday = new Date();
-  const budgetElapsedDays = new Date(budgetElapsedToday.getFullYear(), budgetElapsedToday.getMonth() + 1, 0).getDate();
-  const budgetSelectedMonthName = String(financeState.months[focusIdx] || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const budgetSelectedMonthIdx = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'].indexOf(budgetSelectedMonthName === 'setiembre' ? 'septiembre' : budgetSelectedMonthName);
-  const budgetFirstMonthName = String(financeState.months[0] || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const budgetFirstMonthIdx = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'].indexOf(budgetFirstMonthName === 'setiembre' ? 'septiembre' : budgetFirstMonthName);
-  const budgetSelectedYearMatch = String(financeState.months[focusIdx] || '').match(/\b(19|20)\d{2}\b/);
-  const budgetSelectedAbsolute = budgetSelectedMonthIdx < 0 ? null
-    : (budgetSelectedYearMatch ? Number(budgetSelectedYearMatch[0]) * 12 + budgetSelectedMonthIdx
-      : budgetElapsedToday.getFullYear() * 12 + (budgetFirstMonthIdx >= 0 ? budgetFirstMonthIdx + focusIdx : budgetSelectedMonthIdx));
-  const budgetCurrentAbsolute = budgetElapsedToday.getFullYear() * 12 + budgetElapsedToday.getMonth();
-  const budgetElapsedPct = budgetSelectedAbsolute === null || budgetSelectedAbsolute === budgetCurrentAbsolute
-    ? round2((budgetElapsedToday.getDate() / budgetElapsedDays) * 100)
-    : (budgetSelectedAbsolute < budgetCurrentAbsolute ? 100 : 0);
   const budgetMonthVariationHtml = budgetMonthDelta === null
     ? '<span class="budget-month-variation is-neutral">Mes inicial · sin mes anterior</span>'
     : `<span class="budget-month-variation ${budgetMonthDelta > 0.005 ? 'is-up' : (budgetMonthDelta < -0.005 ? 'is-down' : 'is-neutral')}" title=\"Variación respecto al mes anterior\">${budgetMonthDelta > 0.005 ? '↑' : (budgetMonthDelta < -0.005 ? '↓' : '→')} ${formatEuro(Math.abs(budgetMonthDelta))} vs. anterior</span>`;
@@ -112,10 +98,6 @@ function renderBudgetTab() {
         ${budgetMonthVariationHtml}
         <span class="budget-daily-equivalent">≈ ${formatEuro(round2(Number(bm.monthTotals[focusIdx] ?? 0) / 30))}/día</span>
         <span class="budget-annual-estimate" title="Promedio de los meses cargados multiplicado por 12">≈ ${formatEuro(annualizedBudgetEstimate)}/año</span>
-      </div>
-      <div class="budget-month-elapsed" role="progressbar" aria-label="Mes transcurrido: ${formatPercent(budgetElapsedPct)}%" aria-valuenow="${budgetElapsedPct}" aria-valuemin="0" aria-valuemax="100">
-        <div class="budget-month-elapsed-meta"><span>Mes transcurrido</span><strong class="tabular">${formatPercent(budgetElapsedPct)}%</strong></div>
-        <div class="budget-month-elapsed-track"><span style="width:${budgetElapsedPct}%"></span></div>
       </div>
       ${buildBudgetCategoryProportionHtml(focusIdx, budgetCategoryColors)}
 
