@@ -699,9 +699,21 @@ function renderSalaryTab() {
   container.innerHTML = `
     ${buildSalaryProfilesBarHtml()}
     <div class="salary-net-highlight" aria-label="Sueldo neto del mes">
+      ${m.partnerBreakdown.length > 0 ? `
+      <div class="salary-net-figures">
+        <div class="salary-net-figure is-primary">
+          <span class="salary-net-highlight-label">NETO NÓMINA PRINCIPAL</span>
+          <span class="salary-net-highlight-amount tabular" id="salary-net-primary-amount">${formatEuro(m.tuNeto)}</span>
+        </div>
+        <div class="salary-net-figure is-total">
+          <span class="salary-net-highlight-label">NETO TOTAL</span>
+          <span class="salary-net-highlight-amount tabular" id="salary-net-highlight-amount">${formatEuro(m.totalNetoConjunto)}</span>
+          <span class="salary-net-figure-note">con ${m.partnerBreakdown.length} ${m.partnerBreakdown.length === 1 ? 'nómina adicional' : 'nóminas adicionales'}</span>
+        </div>
+      </div>` : `
       <span class="salary-net-highlight-label">NETO DEL MES</span>
-      <span class="salary-net-highlight-amount tabular" id="salary-net-highlight-amount">${formatEuro(m.totalNetoConjunto)}</span>
-      <span class="salary-net-annual-estimate">Neto anual estimado · ${formatEuro(round2(m.totalNetoConjunto * 12))} (proyección × 12)</span>
+      <span class="salary-net-highlight-amount tabular" id="salary-net-highlight-amount">${formatEuro(m.totalNetoConjunto)}</span>`}
+      <span class="salary-net-annual-estimate" id="salary-net-annual-estimate">Neto anual estimado${m.partnerBreakdown.length > 0 ? ' (total)' : ''} · ${formatEuro(round2(m.totalNetoConjunto * 12))} (proyección × 12)</span>
       ${buildSalaryProfileComparisonHtml()}
       ${buildSalaryMonthComparisonHtml()}
       ${estimatedNetPerDay !== null ? `<div class="salary-net-daily">≈ ${formatEuro(estimatedNetPerDay)}/día trabajado · ${salaryWorkedDays} días en calendario</div>` : ''}
@@ -1019,6 +1031,10 @@ function refreshSalaryLiveTotals() {
   if (pb) pb.textContent = formatEuro(m.sueldoNovia);
   const netHighlight = document.getElementById('salary-net-highlight-amount');
   if (netHighlight) netHighlight.textContent = formatEuro(m.totalNetoConjunto);
+  const netPrimary = document.getElementById('salary-net-primary-amount');
+  if (netPrimary) netPrimary.textContent = formatEuro(m.tuNeto);
+  const netAnnual = document.getElementById('salary-net-annual-estimate');
+  if (netAnnual) netAnnual.textContent = `Neto anual estimado${m.partnerBreakdown.length > 0 ? ' (total)' : ''} · ${formatEuro(round2(m.totalNetoConjunto * 12))} (proyección × 12)`;
   if (lh) {
     lh.innerHTML = buildLedgerHtml(m);
     bindCopySummaryBtn();

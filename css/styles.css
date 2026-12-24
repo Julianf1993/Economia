@@ -14659,3 +14659,15 @@ html.is-oled .ai-chat-day-sep span { background:#0a0a0a; }
   .ai-chat-msg-avatar.is-typing-avatar,
   .ai-chat-day-sep, .ai-confirm-card { animation:none; }
 }
+
+/* v150 · Sueldo: neto de la nómina principal junto al neto total */
+.salary-net-figures { display:grid; grid-template-columns:1fr 1fr; gap:1rem; width:100%; }
+.salary-net-figure { display:flex; flex-direction:column; gap:.15rem; min-width:0; }
+.salary-net-figure.is-total { align-items:flex-end; text-align:right; border-left:1px solid color-mix(in srgb, var(--primary) 22%, var(--border)); padding-left:1rem; }
+.salary-net-figures .salary-net-highlight-label { font-size:.72rem; letter-spacing:.04em; }
+.salary-net-figure-note { color:var(--text-muted); font-size:.68rem; font-weight:650; }
+@media (max-width:420px) {
+  .salary-net-figures { gap:.75rem; }
+  .salary-net-figure.is-total { padding-left:.75rem; }
+  .salary-net-figures .salary-net-highlight-amount { font-size:1.15rem; }
+}
