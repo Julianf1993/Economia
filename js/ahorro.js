@@ -716,9 +716,17 @@ function renderSavingsTab() {
   const completedSavingsGoalRaw = sortedGoals.find(raw => computeSavingsGoalStats(raw).isCompleted) || null;
   const maxMonthlyContribution = Math.max(0, ...savingsGoals.map(raw => Number(normalizeSavingsGoal(raw).monthlyContribution) || 0));
   const closestSavingsGoalRaw = filteredGoals
-    .map(raw => ({ raw, stats: computeSavingsGoalStats(raw) }))
-    .filter(item => item.stats.hasTarget && !item.stats.isCompleted)
-    .sort((a, b) => b.stats.pct - a.stats.pct || a.stats.remaining - b.stats.remaining)[0]?.raw || null;
+    .map(raw => {
+      const stats = computeSavingsGoalStats(raw);
+      const goal = normalizeSavingsGoal(raw);
+      const explicitDate = /^\\d{4}-\\d{2}$/.test(String(goal.targetDate || '')) ? goal.targetDate : '';
+      const eta = explicitDate
+        ? new Date(Number(explicitDate.slice(0, 4)), Number(explicitDate.slice(5, 7)) - 1, 1)
+        : (stats.monthsToGoal != null ? new Date(new Date().getFullYear(), new Date().getMonth() + stats.monthsToGoal, 1) : null);
+      return { raw, stats, eta };
+    })
+    .filter(item => item.stats.hasTarget && !item.stats.isCompleted && item.eta instanceof Date && Number.isFinite(item.eta.getTime()))
+    .sort((a, b) => a.eta - b.eta || a.stats.remaining - b.stats.remaining)[0]?.raw || null;
 
   const goalsGroupOpen = Boolean(uiPrefs.savingsGoalsExpanded);
   const expandedMap = uiPrefs.expandedSavingsIds && typeof uiPrefs.expandedSavingsIds === 'object' ? uiPrefs.expandedSavingsIds : {};
