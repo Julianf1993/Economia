@@ -1,1 +1,2 @@
-/* v164: reemplazado por carrusel-efecto-v164.js; archivo vacío para que ninguna caché vieja lo resucite. */
+/* v166: carruseles eliminados a pedido de Julian; archivo vacío
+   para que ninguna caché vieja los resucite. Ya no se carga. */

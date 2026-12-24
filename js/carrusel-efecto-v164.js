@@ -1,1 +1,2 @@
-/* v165: reemplazado por carrusel-moderno-v165.js; archivo vacío para que ninguna caché vieja lo resucite. */
+/* v166: carruseles eliminados a pedido de Julian; archivo vacío
+   para que ninguna caché vieja los resucite. Ya no se carga. */

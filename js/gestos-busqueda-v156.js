@@ -1,7 +1,7 @@
 /* v156: atajos de pantalla de inicio (IA), bajar para actualizar
-   con el avatar en todas las (deslizar entre pestañas pasó al
-   carrusel con efecto de v164) y
-   secciones) y búsqueda con IA sobre la búsqueda global existente.
+   con el avatar en todas las secciones y búsqueda con IA sobre la
+   búsqueda global existente.
+   v166: sin deslizar entre pestañas ni carruseles.
    Capa aditiva: no modifica cálculos, datos ni sincronización. */
 (() => {
   'use strict';
@@ -15,6 +15,11 @@
     || !!document.getElementById('v117-assistant-overlay')
     || !!document.getElementById('v116-search-overlay')
     || (document.getElementById('modal-root')?.children.length > 0);
+  const SECTION_IDS = {
+    RESUMEN: 'tab-resumen', SUELDO: 'tab-sueldo', PRESUPUESTO: 'tab-presupuesto',
+    AHORROS: 'tab-ahorros', DEUDAS: 'tab-deudas', NOMINAS: 'tab-nominas',
+    SIMULADOR: 'tab-simulador', CALENDARIO: 'tab-calendario'
+  };
 
   /* ---------- 1. Atajos: ?action=ia / ?action=buscar ----------
      Las pestañas (?tab=SUELDO, etc.) ya las resuelve getInitialTabKey.
@@ -43,104 +48,7 @@
     }, 400);
   }
 
-  /* ---------- 2a. Deslizar entre pestañas ---------- */
-  const SECTION_IDS = {
-    RESUMEN: 'tab-resumen', SUELDO: 'tab-sueldo', PRESUPUESTO: 'tab-presupuesto',
-    AHORROS: 'tab-ahorros', DEUDAS: 'tab-deudas', NOMINAS: 'tab-nominas',
-    SIMULADOR: 'tab-simulador', CALENDARIO: 'tab-calendario'
-  };
-  let suppressClickUntil = 0;
-  document.addEventListener('click', e => {
-    if (Date.now() < suppressClickUntil) { e.preventDefault(); e.stopPropagation(); }
-  }, true);
-
-  function visibleTabs() {
-    try { return typeof getVisibleTabs === 'function' ? getVisibleTabs() : []; } catch (_) { return []; }
-  }
-  function neighbourTab(dir) {
-    const tabs = visibleTabs();
-    const idx = tabs.findIndex(t => t.key === uiPrefs?.activeTab);
-    if (idx < 0) return null;
-    return tabs[idx + dir] || null;
-  }
-  function startsInHorizontalScroller(target, root) {
-    let el = target instanceof Element ? target : null;
-    while (el && el !== root) {
-      if (el.scrollWidth > el.clientWidth + 8) {
-        const ox = getComputedStyle(el).overflowX;
-        if (ox === 'auto' || ox === 'scroll') return true;
-      }
-      el = el.parentElement;
-    }
-    return false;
-  }
-  const SWIPE_IGNORE = 'input, textarea, select, [contenteditable="true"], [type="range"], '
-    + '.cat-drag-handle, [draggable="true"], .swipe-card-shell, .budget-cat-swipe-wrap, '
-    + '.fab-root, .assistant-floating-btn, .main-tabs, canvas';
-
-  function initTabSwipe() {
-    const main = document.querySelector('main.container');
-    if (!main || main.dataset.v156Swipe) return;
-    main.dataset.v156Swipe = '1';
-    const hint = document.createElement('div');
-    hint.className = 'v156-swipe-hint';
-    hint.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(hint);
-
-    let start = null;
-    main.addEventListener('touchstart', e => {
-      start = null;
-      hint.classList.remove('show');
-      if (appBlocked() || !e.touches || e.touches.length !== 1) return;
-      const t = e.touches[0];
-      /* Bordes: gesto de «atrás» del sistema, no competir. */
-      if (t.clientX < 24 || t.clientX > window.innerWidth - 24) return;
-      if (e.target.closest?.(SWIPE_IGNORE)) return;
-      if (startsInHorizontalScroller(e.target, main)) return;
-      start = { x: t.clientX, y: t.clientY, at: Date.now(), locked: false };
-    }, { passive: true });
-
-    main.addEventListener('touchmove', e => {
-      if (!start || !e.touches || e.touches.length !== 1) return;
-      const dx = e.touches[0].clientX - start.x;
-      const dy = e.touches[0].clientY - start.y;
-      if (!start.locked) {
-        if (Math.abs(dy) > 18 && Math.abs(dy) >= Math.abs(dx)) { start = null; hint.classList.remove('show'); return; }
-        if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy) * 1.6) start.locked = true;
-        else return;
-      }
-      const dir = dx < 0 ? 1 : -1;
-      const next = neighbourTab(dir);
-      if (!next || Math.abs(dx) < 34) { hint.classList.remove('show'); return; }
-      hint.textContent = dir > 0 ? `${next.label} ›` : `‹ ${next.label}`;
-      hint.classList.toggle('is-left', dir < 0);
-      hint.classList.toggle('is-ready', Math.abs(dx) >= 70);
-      hint.classList.add('show');
-    }, { passive: true });
-
-    const finish = e => {
-      hint.classList.remove('show');
-      if (!start) return;
-      const s = start;
-      start = null;
-      const t = e.changedTouches?.[0];
-      if (!t || !s.locked) return;
-      const dx = t.clientX - s.x;
-      const dy = t.clientY - s.y;
-      /* Rápido y horizontal: la pulsación larga de reordenar en
-         Presupuesto (vertical) nunca llega hasta acá. */
-      if (Date.now() - s.at > 650 || Math.abs(dx) < 70 || Math.abs(dy) > 56) return;
-      const next = neighbourTab(dx < 0 ? 1 : -1);
-      if (!next || typeof switchTab !== 'function') return;
-      suppressClickUntil = Date.now() + 350;
-      try { navigator.vibrate?.(10); } catch (_) {}
-      switchTab(next.key);
-    };
-    main.addEventListener('touchend', finish, { passive: true });
-    main.addEventListener('touchcancel', () => { start = null; hint.classList.remove('show'); }, { passive: true });
-  }
-
-  /* ---------- 2b. Bajar para actualizar con el avatar ----------
+  /* ---------- 2. Bajar para actualizar con el avatar ----------
      Inicio ya tenía pull-to-refresh: se le pone el avatar al
      indicador existente y el mismo gesto se extiende al resto de
      pestañas reutilizando ese indicador. */
@@ -465,7 +373,6 @@
     });
   }
   function start() {
-    /* initTabSwipe quedó reemplazado por el carrusel v164. */
     try { initPullToRefresh(); } catch (_) {}
     try { handleLaunchAction(); } catch (_) {}
     new MutationObserver(decorate).observe(document.body, { subtree: true, childList: true });

@@ -774,9 +774,9 @@ function bindCardGestureSuite(opts) {
         clearTimeout(holdTimer);
         holdTimer = null;
         if (!enableSwipe) {
-          /* Sin swipe propio (Ahorros/Presupuesto): el gesto horizontal
-             es de otro (carrusel v163); no dejar la pulsación larga
-             armada para que salte en mitad del deslizar. */
+          /* Sin swipe propio (Ahorros/Presupuesto): ante un gesto
+             horizontal claro no dejar la pulsación larga armada
+             para que salte en mitad del movimiento. */
           mode = 'idle';
           return;
         }
@@ -804,8 +804,7 @@ function bindCardGestureSuite(opts) {
 
     if (mode === 'holding') {
       if (Math.abs(dx) > 18 && Math.abs(dx) > Math.abs(dy) * 1.25) {
-        /* Deslizar horizontal tras mantener: cancela la vista previa
-           y deja el gesto al carrusel v163. */
+        /* Deslizar horizontal tras mantener: cancela la vista previa. */
         if (typeof onHoldPreviewEnd === 'function') onHoldPreviewEnd();
         resetVisualState(false);
         mode = 'idle';

@@ -1,4 +1,2 @@
-/* v162 quedó reemplazada por v163 (carrusel completo en
-   js/carrusel-completo-v163.js). Este archivo ya no se carga desde
-   index.html; queda vacío por si una copia vieja en caché lo pide,
-   para que las tarjetitas resumen no vuelvan a aparecer. */
+/* v166: carruseles eliminados a pedido de Julian; archivo vacío
+   para que ninguna caché vieja los resucite. Ya no se carga. */
