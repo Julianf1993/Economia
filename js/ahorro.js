@@ -747,7 +747,7 @@ function renderSavingsTab() {
         const prioLabels = { high: 'Alta', medium: 'Media', low: 'Baja' };
         const isClosestGoal = Boolean(closestSavingsGoalRaw && raw === closestSavingsGoalRaw);
         const isTopMonthlyContribution = maxMonthlyContribution > 0.005 && Math.abs(Number(g.monthlyContribution || 0) - maxMonthlyContribution) < 0.005;
-        const isTrophyGoal = st.isCompleted || (completedSavingsGoalRaw ? raw === completedSavingsGoalRaw : isClosestGoal);
+        const isTrophyGoal = st.isCompleted;
         const summaryAmountLabel = isClosestGoal ? 'Te faltan' : (st.hasTarget ? 'Falta' : 'Ahorrado');
         const summaryAmountValue = st.hasTarget ? st.remaining : g.currentAmount;
         const canQuickStep = g.monthlyContribution > 0 && !st.isCompleted;
