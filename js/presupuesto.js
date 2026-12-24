@@ -376,7 +376,7 @@ function refreshBudgetLiveTotals() {
   });
   financeState.categories.forEach((cat, cIdx) => {
     const v = Number(cat.values[focusIdx] ?? 0);
-    const row = document.querySelector(`#tab-presupuesto .budget-table tbody tr[data-cat-id="${CSS.escape(String(cat.id))}"]`);
+    const row = Array.from(document.querySelectorAll('#tab-presupuesto .budget-table tbody tr[data-cat-id]')).find(el => el.dataset.catId === String(cat.id));
     if (row) row.classList.toggle('is-major-share', focusTotal > 0.005 && v / focusTotal > 0.5);
     const pctNum = (focusTotal > 0 && v > 0) ? Math.min(100, Math.round((v / focusTotal) * 100)) : 0;
     const pctEl = document.getElementById(`budget-cat-pct-${cIdx}`);
