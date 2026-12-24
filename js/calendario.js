@@ -1091,14 +1091,12 @@ function renderCalendarTab() {
   const nocturnalTagIds = new Set(tags.filter(tag => /nocturn|noche/i.test(String(tag.name || ''))).map(tag => tag.id));
   const nocturnalDaysThisMonth = monthDaysEntries.reduce((count, [, day]) => count + (Array.isArray(day?.tagIds) && day.tagIds.some(id => nocturnalTagIds.has(id)) ? 1 : 0), 0);
   const holidayDaysThisMonth = monthHours.holidayDays;
-  const holidayTagIds = getWorkedAndHolidayTagIds(tags).holidayIds;
   const streakToday = new Date();
   streakToday.setHours(0, 0, 0, 0);
   const streakTodayIso = formatIsoDateLocal(streakToday.getFullYear(), streakToday.getMonth(), streakToday.getDate());
   const workedDaySet = new Set(Object.entries(calendarState.days || {})
     .filter(([iso, day]) => Array.isArray(day?.tagIds)
-      && day.tagIds.some(id => monthWorkedTagIds.has(id))
-      && !day.tagIds.some(id => holidayTagIds.has(id)))
+      && day.tagIds.some(id => monthWorkedTagIds.has(id)))
     .map(([iso]) => iso));
   let workedStreak = 0;
   const streakStart = workedDaySet.has(streakTodayIso) ? 0 : 1;
