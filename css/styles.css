@@ -14101,3 +14101,19 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .payslip-monthly-best-badge { display:block; min-height:1em; color:var(--secondary-vibrant); font-size:.43rem; line-height:1; font-weight:950; white-space:nowrap; }
 .payslip-monthly-chart-item:not(.is-best-month) .payslip-monthly-best-badge { visibility:hidden; }
 @media(max-width:420px) { .payslip-monthly-best-badge { font-size:.36rem; letter-spacing:-.04em; } }
+
+
+/* v104 · retoques visuales localizados */
+.budget-sub-badge { max-width:104px; min-width:0; padding:.12rem .32rem; white-space:normal; overflow-wrap:anywhere; text-align:center; line-height:1.12; }
+@media(max-width:390px) { .budget-sub-badge { max-width:82px; font-size:.56rem; padding:.1rem .24rem; } }
+.home-free-margin { width:min(100%,260px); margin-top:.48rem; }
+.home-free-margin-meta { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.22rem; color:var(--text-muted); font-size:.64rem; font-weight:750; }
+.home-free-margin-meta strong { color:var(--secondary); font-variant-numeric:tabular-nums; }
+.home-free-margin-track { height:6px; overflow:hidden; border-radius:999px; background:color-mix(in srgb,var(--border-strong) 58%,transparent); }
+.home-free-margin-track > span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--secondary),color-mix(in srgb,var(--secondary) 62%,var(--primary))); transition:width .25s ease; }
+.home-free-margin-track > span.is-over { background:var(--rose); }
+.budget-month-variation-row { align-items:center; gap:.48rem; }
+.budget-month-variation { font-weight:850; }
+.cal-day-cell.is-today { position:relative; box-shadow:inset 0 0 0 1.5px var(--primary),0 0 0 2px color-mix(in srgb,var(--primary) 18%,transparent); }
+.cal-day-cell.is-today .cal-today-dot { width:5px; height:5px; flex:0 0 5px; border-radius:50%; background:var(--primary); box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 16%,transparent); }
+.savings-advice-val { display:inline-flex; align-items:center; width:fit-content; max-width:100%; padding:.24rem .52rem; border-radius:10px; background:color-mix(in srgb,var(--secondary) 10%,var(--bg-card)); border:1px solid color-mix(in srgb,var(--secondary) 26%,var(--border)); color:var(--text-main); font-weight:900; }
