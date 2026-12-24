@@ -924,9 +924,13 @@ function renderSavingsTab() {
             <span class="savings-kpi-label">Total ahorrado</span>
             <span class="savings-kpi-val tabular" style="color:var(--secondary)">${formatEuro(ov.totalSaved)}</span>
           </div>
-          <div class="savings-total-progress" aria-label="Progreso conjunto de todas las metas">
-            <div class="savings-total-progress-track"><span style="width:${ov.allGoalsGlobalPct}%"></span></div>
-            <span class="savings-total-progress-label">${formatPercent(ov.allGoalsGlobalPct)}% de progreso conjunto</span>
+          <div class="savings-global-ring-row" aria-label="Progreso global de todas las metas">
+            <svg class="savings-global-ring" viewBox="0 0 48 48" role="img" aria-label="${formatPercent(ov.allGoalsGlobalPct)}% de progreso global">
+              <circle class="savings-global-ring-track" cx="24" cy="24" r="19"></circle>
+              <circle class="savings-global-ring-fill" cx="24" cy="24" r="19" stroke-dasharray="${(2 * Math.PI * 19).toFixed(2)}" stroke-dashoffset="${(2 * Math.PI * 19 * (1 - ov.allGoalsGlobalPct / 100)).toFixed(2)}"></circle>
+              <text x="24" y="26.5" text-anchor="middle">${formatPercent(ov.allGoalsGlobalPct)}%</text>
+            </svg>
+            <span class="savings-total-progress-label">Progreso global de todas las metas</span>
           </div>
         </div>
 
