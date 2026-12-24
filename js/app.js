@@ -886,7 +886,7 @@ document.addEventListener('DOMContentLoaded', () => {
         cloudState.status === 'error' ||
         hasPendingAppearanceSync(cloudState.user.uid) ||
         hasPendingCalendarSync(cloudState.user.uid) ||
-        hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode) ||
+        hasAnyPendingFinanceSync(cloudState.user.uid) ||
         hasAnyPendingCollectionOps(cloudState.user.uid, cloudState.householdCode)
       )) {
         const prevErr = cloudState.error;

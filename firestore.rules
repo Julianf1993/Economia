@@ -196,7 +196,8 @@ service cloud.firestore {
 
     function isValidDeductionItem(item) {
       return item is map &&
-             item.keys().size() == 3 &&
+             item.keys().hasOnly(['id', 'name', 'type', 'value']) &&
+             (!('id' in item) || (item.id is string && item.id.size() >= 1 && item.id.size() <= 80)) &&
              item.name is string && item.name.size() <= 60 &&
              item.type in ['percentage', 'fixed'] &&
              item.value >= 0 &&
@@ -211,7 +212,8 @@ service cloud.firestore {
 
     function isValidPartnerItem(item) {
       return item is map &&
-             item.keys().size() == 2 &&
+             item.keys().hasOnly(['id', 'name', 'amount']) &&
+             (!('id' in item) || (item.id is string && item.id.size() >= 1 && item.id.size() <= 80)) &&
              item.name is string && item.name.size() <= 60 &&
              item.amount >= 0 && item.amount <= 1000000;
     }
@@ -224,7 +226,8 @@ service cloud.firestore {
 
     function isValidCategorySubItem(item) {
       return item is map &&
-             item.keys().size() == 2 &&
+             item.keys().hasOnly(['id', 'name', 'values']) &&
+             (!('id' in item) || (item.id is string && item.id.size() >= 1 && item.id.size() <= 80)) &&
              item.name is string && item.name.size() <= 60 &&
              item.values is list && item.values.size() <= 24;
     }
@@ -237,7 +240,10 @@ service cloud.firestore {
 
     function isValidCategoryItem(cat) {
       return cat is map &&
-             cat.keys().size() == ('subItems' in cat ? 3 : 2) &&
+             cat.keys().hasOnly(['id', 'name', 'icon', 'color', 'values', 'subItems']) &&
+             (!('id' in cat) || (cat.id is string && cat.id.size() >= 1 && cat.id.size() <= 80)) &&
+             (!('icon' in cat) || (cat.icon is string && cat.icon.size() <= 24)) &&
+             (!('color' in cat) || (cat.color is string && cat.color.size() <= 7)) &&
              cat.name is string && cat.name.size() <= 60 &&
              cat.values is list && cat.values.size() <= 24 &&
              (!('subItems' in cat) || isValidCategorySubItemsList(cat.subItems));
@@ -252,6 +258,8 @@ service cloud.firestore {
              (!('partnerSalaries' in data) || isValidPartnerSalariesList(data.partnerSalaries)) &&
              data.months is list && data.months.size() >= 1 && data.months.size() <= 24 &&
              (data.months.size() == 0 || (data.months[0] is string && data.months[0].size() <= 40)) &&
+             (!('monthNotes' in data) || (data.monthNotes is list && data.monthNotes.size() <= 24 &&
+               (data.monthNotes.size() == 0 || (data.monthNotes[0] is string && data.monthNotes[0].size() <= 280)))) &&
              data.categories is list && data.categories.size() >= 1 && data.categories.size() <= 50 &&
              (data.categories.size() == 0 || isValidCategoryItem(data.categories[0]));
     }
@@ -275,7 +283,8 @@ service cloud.firestore {
              data.socialSecurityAmount is number && data.socialSecurityAmount >= 0 && data.socialSecurityAmount <= 1000000 &&
              data.netSalary is number && data.netSalary >= 0 && data.netSalary <= 1000000 &&
              data.payPeriodsPerYear is int && data.payPeriodsPerYear >= 1 && data.payPeriodsPerYear <= 24 &&
-             data.notes is string && data.notes.size() <= 500;
+             data.notes is string && data.notes.size() <= 500 &&
+             (!('breakdownJson' in data) || (data.breakdownJson is string && data.breakdownJson.size() <= 20000));
     }
 
     function isValidPayslip(data, userId) {
@@ -325,6 +334,7 @@ service cloud.firestore {
              data.payDay is int && data.payDay >= 1 && data.payDay <= 28 &&
              data.lastAppliedMonth is string && data.lastAppliedMonth.matches('^(\\d{4}-\\d{2})?$') &&
              data.notes is string && data.notes.size() <= 500 &&
+             (!('interestRate' in data) || (data.interestRate is number && data.interestRate >= 0 && data.interestRate <= 100)) &&
              (!('subDebts' in data) || isValidSubDebtsList(data.subDebts));
     }
 
@@ -367,6 +377,18 @@ service cloud.firestore {
              isValidLoanSimulationBody(data);
     }
 
+    function isValidMovementHistory(list) {
+      return list is list &&
+             list.size() <= 120 &&
+             (list.size() == 0 || (
+               list[0] is map &&
+               list[0].keys().hasOnly(['month', 'delta', 'atMillis']) &&
+               list[0].month is string && list[0].month.matches('^\\d{4}-\\d{2}$') &&
+               list[0].delta is number && list[0].delta >= -10000000 && list[0].delta <= 10000000 &&
+               list[0].atMillis is number
+             ));
+    }
+
     function isValidSavingsGoalBody(data) {
       return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
              data.category is string && data.category in ['emergencia', 'hogar', 'viajes', 'tecnologia', 'inversion', 'otro'] &&
@@ -376,7 +398,10 @@ service cloud.firestore {
              data.monthlyContribution is number && data.monthlyContribution >= 0 && data.monthlyContribution <= 1000000 &&
              data.priority is string && data.priority in ['high', 'medium', 'low'] &&
              data.targetDate is string && data.targetDate.matches('^(\\d{4}-\\d{2})?$') &&
-             data.notes is string && data.notes.size() <= 400;
+             data.notes is string && data.notes.size() <= 400 &&
+             (!('coverImage' in data) || (data.coverImage is string && data.coverImage.size() <= 700000 &&
+               (data.coverImage == '' || data.coverImage.matches('^data:image/(png|jpeg|webp);base64,.*')))) &&
+             (!('movementHistory' in data) || isValidMovementHistory(data.movementHistory));
     }
 
     function isValidSavingsGoal(data, userId) {
@@ -434,7 +459,7 @@ service cloud.firestore {
       let req = incoming();
       return isOwner(userId) &&
              configId in ['current', 'base'] &&
-             req.keys().size() <= 11 &&
+             req.keys().size() <= 12 &&
              (!('createdAt' in req) || (req.createdAt is timestamp && req.createdAt <= request.time)) &&
              req.updatedAt is timestamp && req.updatedAt <= request.time &&
              isValidFinanceConfig(req, userId);
@@ -448,7 +473,7 @@ service cloud.firestore {
              (!('userId' in req) || !('userId' in cur) || req.userId == cur.userId) &&
              (!('createdAt' in req) || !('createdAt' in cur) || req.createdAt == cur.createdAt) &&
              req.updatedAt is timestamp && req.updatedAt <= request.time &&
-             req.keys().size() <= 11 &&
+             req.keys().size() <= 12 &&
              isValidFinanceConfig(req, userId);
     }
 
@@ -474,7 +499,7 @@ service cloud.firestore {
                        incoming().keys().hasOnly([
                          'userId', 'fileName', 'periodLabel', 'grossSalary',
                          'irpfRateApplied', 'irpfWithheldAmount', 'socialSecurityAmount',
-                         'netSalary', 'payPeriodsPerYear', 'notes', 'createdAt', 'updatedAt'
+                         'netSalary', 'payPeriodsPerYear', 'notes', 'breakdownJson', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
                        (!('updatedAt' in incoming()) || (incoming().updatedAt is timestamp && incoming().updatedAt <= request.time)) &&
@@ -489,7 +514,7 @@ service cloud.firestore {
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'fileName', 'periodLabel', 'grossSalary',
                          'irpfRateApplied', 'irpfWithheldAmount', 'socialSecurityAmount',
-                         'netSalary', 'payPeriodsPerYear', 'notes', 'updatedAt'
+                         'netSalary', 'payPeriodsPerYear', 'notes', 'breakdownJson', 'updatedAt'
                        ]);
 
       allow delete: if isOwner(userId) && isValidId(payslipId);
@@ -509,7 +534,7 @@ service cloud.firestore {
                        incoming().keys().hasOnly([
                          'userId', 'name', 'remainingAmount', 'originalAmount',
                          'reductionAmount', 'frequency', 'payDay', 'lastAppliedMonth',
-                         'notes', 'subDebts', 'createdAt', 'updatedAt'
+                         'notes', 'interestRate', 'subDebts', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
@@ -523,7 +548,7 @@ service cloud.firestore {
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'name', 'remainingAmount', 'originalAmount', 'reductionAmount',
-                         'frequency', 'payDay', 'lastAppliedMonth', 'notes', 'subDebts', 'updatedAt'
+                         'frequency', 'payDay', 'lastAppliedMonth', 'notes', 'interestRate', 'subDebts', 'updatedAt'
                        ]);
 
       allow delete: if isOwner(userId) && isValidId(debtId);
@@ -560,11 +585,11 @@ service cloud.firestore {
                        isValidId(goalId) &&
                        incoming().keys().hasAll([
                          'userId', 'name', 'category', 'icon', 'currentAmount', 'targetAmount',
-                         'monthlyContribution', 'priority', 'targetDate', 'notes', 'createdAt', 'updatedAt'
+                         'monthlyContribution', 'priority', 'targetDate', 'notes', 'coverImage', 'movementHistory', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().keys().hasOnly([
                          'userId', 'name', 'category', 'icon', 'currentAmount', 'targetAmount',
-                         'monthlyContribution', 'priority', 'targetDate', 'notes', 'createdAt', 'updatedAt'
+                         'monthlyContribution', 'priority', 'targetDate', 'notes', 'coverImage', 'movementHistory', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
@@ -578,7 +603,7 @@ service cloud.firestore {
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'name', 'category', 'icon', 'currentAmount', 'targetAmount',
-                         'monthlyContribution', 'priority', 'targetDate', 'notes', 'updatedAt'
+                         'monthlyContribution', 'priority', 'targetDate', 'notes', 'coverImage', 'movementHistory', 'updatedAt'
                        ]);
 
       allow delete: if isOwner(userId) && isValidId(goalId);
@@ -751,7 +776,7 @@ service cloud.firestore {
       return canAccessHouseholdSection(householdId, 'finance', true) &&
              configId in ['current', 'base'] &&
              (!('userId' in req) || req.userId == request.auth.uid) &&
-             req.keys().size() <= 11 &&
+             req.keys().size() <= 12 &&
              (!('createdAt' in req) || (req.createdAt is timestamp && req.createdAt <= request.time)) &&
              req.updatedAt is timestamp && req.updatedAt <= request.time &&
              isValidHouseholdFinanceConfig(req);
@@ -765,7 +790,7 @@ service cloud.firestore {
              (!('userId' in req) || !('userId' in cur) || req.userId == cur.userId) &&
              (!('createdAt' in req) || !('createdAt' in cur) || req.createdAt == cur.createdAt) &&
              req.updatedAt is timestamp && req.updatedAt <= request.time &&
-             req.keys().size() <= 11 &&
+             req.keys().size() <= 12 &&
              isValidHouseholdFinanceConfig(req);
     }
 
@@ -792,7 +817,7 @@ service cloud.firestore {
                        incoming().keys().hasOnly([
                          'userId', 'fileName', 'periodLabel', 'grossSalary',
                          'irpfRateApplied', 'irpfWithheldAmount', 'socialSecurityAmount',
-                         'netSalary', 'payPeriodsPerYear', 'notes', 'createdAt', 'updatedAt'
+                         'netSalary', 'payPeriodsPerYear', 'notes', 'breakdownJson', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
                        (!('updatedAt' in incoming()) || (incoming().updatedAt is timestamp && incoming().updatedAt <= request.time)) &&
@@ -807,7 +832,7 @@ service cloud.firestore {
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'fileName', 'periodLabel', 'grossSalary',
                          'irpfRateApplied', 'irpfWithheldAmount', 'socialSecurityAmount',
-                         'netSalary', 'payPeriodsPerYear', 'notes', 'updatedAt'
+                         'netSalary', 'payPeriodsPerYear', 'notes', 'breakdownJson', 'updatedAt'
                        ]);
 
       allow delete: if canAccessHouseholdSection(householdId, 'payslips', true) && isValidId(payslipId);
@@ -828,7 +853,7 @@ service cloud.firestore {
                        incoming().keys().hasOnly([
                          'userId', 'name', 'remainingAmount', 'originalAmount',
                          'reductionAmount', 'frequency', 'payDay', 'lastAppliedMonth',
-                         'notes', 'subDebts', 'createdAt', 'updatedAt'
+                         'notes', 'interestRate', 'subDebts', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
@@ -842,7 +867,7 @@ service cloud.firestore {
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'name', 'remainingAmount', 'originalAmount', 'reductionAmount',
-                         'frequency', 'payDay', 'lastAppliedMonth', 'notes', 'subDebts', 'updatedAt'
+                         'frequency', 'payDay', 'lastAppliedMonth', 'notes', 'interestRate', 'subDebts', 'updatedAt'
                        ]);
 
       allow delete: if canAccessHouseholdSection(householdId, 'debts', true) && isValidId(debtId);
@@ -881,11 +906,11 @@ service cloud.firestore {
                        incoming().userId == request.auth.uid &&
                        incoming().keys().hasAll([
                          'userId', 'name', 'category', 'icon', 'currentAmount', 'targetAmount',
-                         'monthlyContribution', 'priority', 'targetDate', 'notes', 'createdAt', 'updatedAt'
+                         'monthlyContribution', 'priority', 'targetDate', 'notes', 'coverImage', 'movementHistory', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().keys().hasOnly([
                          'userId', 'name', 'category', 'icon', 'currentAmount', 'targetAmount',
-                         'monthlyContribution', 'priority', 'targetDate', 'notes', 'createdAt', 'updatedAt'
+                         'monthlyContribution', 'priority', 'targetDate', 'notes', 'coverImage', 'movementHistory', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
@@ -899,7 +924,7 @@ service cloud.firestore {
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'name', 'category', 'icon', 'currentAmount', 'targetAmount',
-                         'monthlyContribution', 'priority', 'targetDate', 'notes', 'updatedAt'
+                         'monthlyContribution', 'priority', 'targetDate', 'notes', 'coverImage', 'movementHistory', 'updatedAt'
                        ]);
 
       allow delete: if canAccessHouseholdSection(householdId, 'savings', true) && isValidId(goalId);

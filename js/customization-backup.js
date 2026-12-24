@@ -952,6 +952,9 @@ async function applyValidatedBackup(v) {
   if (parsed.payslipBreakdowns && typeof parsed.payslipBreakdowns === 'object' && !Array.isArray(parsed.payslipBreakdowns)) {
     payslipBreakdowns = clone(parsed.payslipBreakdowns);
     savePayslipBreakdowns();
+    if (isCloud && typeof flushPendingCollectionOps === 'function') {
+      flushPendingCollectionOps('payslips', cloudState.householdCode, cloudState.sharedSections);
+    }
   }
 
   if (parsed.aiAuditReport !== undefined) {
