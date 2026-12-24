@@ -1,5 +1,5 @@
-/* Mejoras v126: capacidad de cuota (Deudas), recurrentes pequeños
-   (Presupuesto) y plan semanal de meta (Ahorros). Capa aditiva, tarjetas
+/* Mejoras v126: capacidad de cuota (Deudas) y recurrentes pequeños
+   (Presupuesto). Capa aditiva, tarjetas
    plegadas: cerradas no repiten importes ya visibles; el detalle nuevo
    aparece a un toque. No modifica cálculos, totales ni datos. */
 (() => {
@@ -53,34 +53,9 @@
       yearly: round2(found.reduce((s, x) => s + x.yearly, 0)) };
   }
 
-  /* Meta incompleta con fecha futura más cercana; si ninguna tiene fecha,
-     la más avanzada. Aporte semanal necesario hasta la fecha (o en 26
-     semanas si no hay fecha), sin tocar la meta. */
-  function weeklyGoalPlan(goals, todayIso) {
-    const today = todayIso || new Date().toISOString().slice(0, 10);
-    const open = (goals || []).map(g => ({
-      name: g?.name || '', current: Math.max(0, Number(g?.currentAmount) || 0),
-      target: Math.max(0, Number(g?.targetAmount) || 0),
-      targetDate: /^\d{4}-\d{2}-\d{2}$/.test(g?.targetDate || '') ? g.targetDate : null
-    })).filter(g => g.target > g.current + 0.005);
-    if (!open.length) return null;
-    const dated = open.filter(g => g.targetDate && g.targetDate > today)
-      .sort((a, b) => a.targetDate.localeCompare(b.targetDate));
-    const goal = dated[0] || open.slice().sort((a, b) =>
-      (b.current / b.target) - (a.current / a.target))[0];
-    const missing = round2(goal.target - goal.current);
-    let weeks = 26;
-    if (goal.targetDate && goal.targetDate > today)
-      weeks = Math.max(1, Math.ceil((new Date(goal.targetDate + 'T12:00:00')
-        - new Date(today + 'T12:00:00')) / (7 * 86400000)));
-    return { name: goal.name, missing, weeks, weekly: round2(missing / weeks),
-      targetDate: goal.targetDate && goal.targetDate > today ? goal.targetDate : null,
-      pct: round2(goal.current / goal.target * 100) };
-  }
-
   if (typeof document === 'undefined') {
     if (typeof module !== 'undefined')
-      module.exports = { debtCapacity, smallRecurring, weeklyGoalPlan };
+      module.exports = { debtCapacity, smallRecurring };
     return;
   }
 
@@ -133,15 +108,6 @@
           `<br>Total: <strong>${eur(rec.monthly)}/mes · ${eur(rec.yearly)}/año</strong>.` +
           `<br><span style="color:var(--text-muted)">Detectados por nombre o por repetirse igual en varios meses; revisalos por si alguno ya no lo usás.</span>`);
         else removeCard('tab-presupuesto', 'v126-recurring');
-      } catch (_) {}
-      try {
-        const plan = weeklyGoalPlan(typeof savingsGoals !== 'undefined' ? savingsGoals : []);
-        if (plan) ensureCard('tab-ahorros', 'v126-weekly-goal', '📅 Plan semanal de meta', eur(plan.weekly) + '/semana',
-          `Para «<strong>${escHtml(plan.name)}</strong>» te faltan <strong>${eur(plan.missing)}</strong>` +
-          (plan.targetDate ? ` y tu fecha es el ${escHtml(plan.targetDate.split('-').reverse().join('/'))}` : ' (sin fecha puesta, calculado en 26 semanas)') +
-          `: apartando <strong>${eur(plan.weekly)} por semana</strong> durante ${plan.weeks} semana${plan.weeks === 1 ? '' : 's'} llegás.` +
-          `<br><span style="color:var(--text-muted)">Hoy llevás el ${String(plan.pct).replace('.', ',')} % de esa meta.</span>`);
-        else removeCard('tab-ahorros', 'v126-weekly-goal');
       } catch (_) {}
     });
   }

@@ -6669,129 +6669,6 @@ body.has-wallpaper .loan-table th {
   line-height: 1;
 }
 
-.savings-advice-card {
-  background: color-mix(in srgb, var(--primary) 5%, var(--bg-card));
-  border: 1px solid color-mix(in srgb, var(--primary) 24%, var(--border));
-  border-radius: var(--radius-md);
-  padding: 1.05rem 1.25rem;
-  box-shadow: var(--shadow-sm);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.1rem;
-  flex-wrap: wrap;
-}
-
-.savings-advice-left {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.9rem;
-  min-width: 0;
-  flex: 1 1 320px;
-}
-
-.savings-advice-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--primary) 14%, transparent);
-  color: var(--primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.35rem;
-  flex-shrink: 0;
-}
-
-.savings-advice-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.28rem;
-  min-width: 0;
-}
-
-.savings-advice-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  flex-wrap: wrap;
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-}
-
-.savings-advice-val {
-  font-size: 1.35rem;
-  font-weight: 800;
-  color: var(--primary);
-  line-height: 1.2;
-}
-
-.savings-advice-desc {
-  font-size: 0.82rem;
-  color: var(--text-muted);
-  line-height: 1.4;
-}
-
-.savings-advice-paces {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-  flex: 0 1 360px;
-  min-width: 240px;
-  max-width: 100%;
-}
-
-.savings-pace-pill {
-  background: var(--bg-subtle);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0.5rem 0.65rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  text-align: center;
-}
-
-.savings-pace-pill.is-suggested {
-  background: color-mix(in srgb, var(--primary) 10%, var(--bg-card));
-  border-color: color-mix(in srgb, var(--primary) 38%, var(--border));
-}
-
-.savings-pace-horizon {
-  font-size: 0.69rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
-}
-
-.savings-pace-amount {
-  font-size: 0.88rem;
-  font-weight: 800;
-  color: var(--text-main);
-}
-
-.savings-advice-meta-badge {
-  display: inline-flex;
-  align-items: center;
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 0.18rem 0.5rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--secondary) 14%, transparent);
-  color: var(--secondary);
-  text-transform: none;
-  letter-spacing: 0;
-}
-
-.savings-advice-meta-badge.is-warn {
-  background: color-mix(in srgb, var(--rose) 14%, transparent);
-  color: var(--rose);
-}
-
 .savings-group-card {
   overflow: hidden;
 }
@@ -7298,7 +7175,6 @@ body.has-wallpaper .loan-table th {
 
 body.has-wallpaper .savings-header-card,
 body.has-wallpaper .savings-kpi-card,
-body.has-wallpaper .savings-advice-card,
 body.has-wallpaper .savings-empty-state {
   background: color-mix(in srgb, var(--bg-card) 76%, transparent);
   backdrop-filter: blur(12px);
@@ -7311,7 +7187,6 @@ body.has-wallpaper .savings-goal-item.is-expanded {
 
 body.has-wallpaper .savings-goal-item:not(.is-expanded),
 body.has-wallpaper .savings-template-card,
-body.has-wallpaper .savings-pace-pill:not(.is-suggested),
 body.has-wallpaper .savings-filter-pill:not(.active),
 body.has-wallpaper .savings-sort-select,
 body.has-wallpaper .savings-collapse-btn {
@@ -7321,10 +7196,6 @@ body.has-wallpaper .savings-collapse-btn {
 @media (max-width: 580px) {
   .savings-kpi-grid {
     grid-template-columns: 1fr;
-  }
-  .savings-advice-paces {
-    flex: 1 1 100%;
-    min-width: 0;
   }
   .savings-group-toolbar {
     padding: 0.75rem 0.9rem;
@@ -11842,7 +11713,6 @@ body.has-wallpaper .primary-surface {
 
 .home-card.flat-section,
 .debt-timeline-card.flat-section,
-.savings-advice-card.flat-section,
 .cal-collapse-card.flat-section {
   padding-top: 0.35rem !important;
   padding-bottom: 0.35rem !important;
@@ -13633,7 +13503,6 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 
 /* v79 · detalles visuales de resumen, ahorro, nóminas y presupuesto */
 #tab-resumen .home-greeting-date { display:block; margin-top:.08rem; color:var(--text-muted); font-size:.68rem; font-weight:600; }
-.savings-12m-hint { display:inline-flex; align-items:center; padding:.18rem .45rem; border:1px solid color-mix(in srgb,var(--primary) 18%,var(--border)); border-radius:999px; color:var(--text-muted); background:color-mix(in srgb,var(--primary) 5%,var(--bg-card)); font-size:.65rem; font-weight:650; }
 .payslip-bars-card { margin:.75rem 0; padding:.8rem .85rem .65rem; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--bg-card); }
 .payslip-bars-title { margin-bottom:.55rem; color:var(--text-muted); font-size:.72rem; font-weight:750; }
 .payslip-bars { display:flex; align-items:stretch; gap:.3rem; min-height:128px; overflow-x:auto; padding:.1rem 0 .15rem; }
@@ -13897,7 +13766,6 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 /* v92 · detalles visuales de semana, categoría líder y aportes */
 .budget-top-category-crown { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; color:#c49a36; font-size:.78rem; line-height:1; opacity:.88; }
 .salary-net-daily { margin:.12rem 0 .25rem; color:var(--secondary); font-size:.7rem; font-weight:750; }
-.savings-date-target-hint { display:inline-flex; align-items:center; padding:.18rem .48rem; border:1px solid color-mix(in srgb,var(--secondary) 28%,var(--border)); border-radius:999px; color:var(--secondary); background:color-mix(in srgb,var(--secondary) 6%,var(--bg-card)); font-size:.65rem; font-weight:750; }
 
 
 /* v93 · cierre diario, cuota semanal, fines de semana y mejor nómina */
@@ -14074,7 +13942,6 @@ html.is-oled .home-calendar-preview { background:color-mix(in srgb,var(--bg-card
 .budget-month-variation { font-weight:850; }
 .cal-day-cell.is-today { position:relative; box-shadow:inset 0 0 0 1.5px var(--primary),0 0 0 2px color-mix(in srgb,var(--primary) 18%,transparent); }
 .cal-day-cell.is-today .cal-today-dot { width:5px; height:5px; flex:0 0 5px; border-radius:50%; background:var(--primary); box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 16%,transparent); }
-.savings-advice-val { display:inline-flex; align-items:center; width:fit-content; max-width:100%; padding:.24rem .52rem; border-radius:10px; background:color-mix(in srgb,var(--secondary) 10%,var(--bg-card)); border:1px solid color-mix(in srgb,var(--secondary) 26%,var(--border)); color:var(--text-main); font-weight:900; }
 
 
 /* v105 · encaje móvil de Presupuesto, sin cambios funcionales */

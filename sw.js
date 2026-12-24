@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-24-presupuesto-sin-mes-transcurrido-v133';
+const SW_ASSET_VERSION = '2026-12-24-ahorro-sin-aporte-recomendado-v134';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [

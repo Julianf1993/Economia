@@ -111,10 +111,6 @@ function computeSavingsOverview() {
   let plannedMonthly = 0;
   let activeCount = 0;
   let completedCount = 0;
-  let datedRequiredMonthly = 0;
-  let datedGoalCount = 0;
-  let undatedRemaining = 0;
-  const nowDate = new Date();
 
   savingsGoals.forEach(raw => {
     const g = normalizeSavingsGoal(raw);
@@ -132,118 +128,12 @@ function computeSavingsOverview() {
     } else {
       activeCount++;
       plannedMonthly = round2(plannedMonthly + g.monthlyContribution);
-      if (st.hasTarget && st.remaining > 0) {
-        if (g.targetDate && /^\d{4}-\d{2}$/.test(g.targetDate)) {
-          const [ty, tm] = g.targetDate.split('-').map(Number);
-          const diffMonths = Math.max(1, (ty - nowDate.getFullYear()) * 12 + (tm - (nowDate.getMonth() + 1)));
-          datedRequiredMonthly = round2(datedRequiredMonthly + (st.remaining / diffMonths));
-          datedGoalCount++;
-        } else {
-          undatedRemaining = round2(undatedRemaining + st.remaining);
-        }
-      }
     }
   });
 
   const totalRemaining = round2(Math.max(0, withTargetSum - withTargetSaved));
   const globalPct = withTargetSum > 0 ? clamp(round2((withTargetSaved / withTargetSum) * 100), 0, 100) : (totalSaved > 0 ? 100 : 0);
   const allGoalsGlobalPct = allGoalsProgressTarget > 0 ? clamp(round2((allGoalsProgressSaved / allGoalsProgressTarget) * 100), 0, 100) : 0;
-
-  // Compute monthly recommendation to reach the remaining target amount
-  let recommendedMonthly = 0;
-  let recommendedMonths = null;
-  let adviceBadge = '';
-  let adviceBadgeWarn = false;
-  let adviceHeadline = '';
-  let adviceDesc = '';
-  let paceOptions = [];
-
-  if (totalRemaining > 0) {
-    let undatedMonthly = 0;
-    if (undatedRemaining > 0) {
-      const pace6 = round2(undatedRemaining / 6);
-      const pace12 = round2(undatedRemaining / 12);
-      const pace18 = round2(undatedRemaining / 18);
-      const pace24 = round2(undatedRemaining / 24);
-      if (effectiveFree > 0) {
-        const marginAfterDated = Math.max(0, round2(effectiveFree - datedRequiredMonthly));
-        const sustainableCap = round2(marginAfterDated * 0.55);
-        if (undatedRemaining <= 300) {
-          undatedMonthly = round2(undatedRemaining / 3);
-        } else if (sustainableCap >= pace6) {
-          undatedMonthly = pace6;
-        } else if (sustainableCap >= pace12) {
-          undatedMonthly = pace12;
-        } else if (sustainableCap >= pace24 && sustainableCap > 0) {
-          undatedMonthly = sustainableCap;
-        } else {
-          undatedMonthly = pace18;
-        }
-      } else {
-        undatedMonthly = undatedRemaining <= 300 ? round2(undatedRemaining / 3) : pace12;
-      }
-    }
-
-    recommendedMonthly = round2(datedRequiredMonthly + undatedMonthly);
-    if (recommendedMonthly > totalRemaining) recommendedMonthly = totalRemaining;
-    recommendedMonths = recommendedMonthly > 0 ? Math.max(1, Math.ceil(totalRemaining / recommendedMonthly)) : null;
-
-    const etaDate = recommendedMonths
-      ? new Date(nowDate.getFullYear(), nowDate.getMonth() + recommendedMonths, 1)
-      : null;
-    const etaYm = etaDate ? `${etaDate.getFullYear()}-${String(etaDate.getMonth() + 1).padStart(2, '0')}` : '';
-    const etaWord = recommendedMonths === 1 ? '1 mes' : `${recommendedMonths} meses`;
-
-    adviceHeadline = `Separa ${formatEuro(recommendedMonthly)}/mes`;
-
-    if (effectiveFree > 0 && recommendedMonthly > effectiveFree) {
-      adviceBadge = 'Ajustar plazo o gasto';
-      adviceBadgeWarn = true;
-      adviceDesc = `Para juntar los ${formatEuro(totalRemaining)} restantes en ~${etaWord}, esta cuota supera tu margen libre estimado (${formatEuro(effectiveFree)}/mes). Puedes elegir un ritmo de 18–24 meses para ir más holgado.`;
-    } else if (datedGoalCount > 0 && undatedRemaining <= 0) {
-      adviceBadge = `En ${etaWord} (${formatYearMonthLabel(etaYm)})`;
-      adviceDesc = `Calculado según tus fechas objetivo para reunir los ${formatEuro(totalRemaining)} restantes y alcanzar ${formatEuro(withTargetSum)}.`;
-    } else if (effectiveFree > 0) {
-      const pctOfIncome = netIncome > 0 ? Math.round((recommendedMonthly / netIncome) * 100) : null;
-      adviceBadge = `En ~${etaWord} (${formatYearMonthLabel(etaYm)})`;
-      adviceDesc = `Para juntar los ${formatEuro(totalRemaining)} restantes y llegar a ${formatEuro(withTargetSum)}.${pctOfIncome !== null ? ` Equivale al ${pctOfIncome}% de tu ingreso neto y te deja margen libre (${formatEuro(effectiveFree)}/mes disponibles).` : ''}`;
-    } else {
-      adviceBadge = `Ritmo de ${etaWord}`;
-      adviceDesc = `Aportando ${formatEuro(recommendedMonthly)} cada mes completarás los ${formatEuro(totalRemaining)} que te faltan para llegar a ${formatEuro(withTargetSum)} hacia ${formatYearMonthLabel(etaYm)}.`;
-    }
-
-    paceOptions = [
-      { label: 'Rápido · 6m', amount: round2(totalRemaining / 6), months: 6 },
-      { label: 'Equilibrado · 12m', amount: round2(totalRemaining / 12), months: 12 },
-      { label: 'Suave · 24m', amount: round2(totalRemaining / 24), months: 24 }
-    ];
-    const closestPace = paceOptions.reduce((best, opt) =>
-      Math.abs(opt.amount - recommendedMonthly) < Math.abs(best.amount - recommendedMonthly) ? opt : best
-    , paceOptions[1]);
-    closestPace.suggested = true;
-  } else if (savingsGoals.length > 0) {
-    if (netIncome > 0) {
-      const minSug = round2(netIncome * 0.15);
-      const maxSug = round2(netIncome * 0.20);
-      adviceHeadline = `Separa ${formatEuro(minSug)} – ${formatEuro(maxSug)}/mes`;
-      adviceBadge = '15%–20% de tu ingreso';
-      adviceDesc = 'Tus metas con tope fijo ya están completadas. Mantén este hábito mensual en una hucha abierta o crea un nuevo objetivo.';
-    } else {
-      adviceHeadline = '¡Metas con objetivo completadas!';
-      adviceBadge = 'Al día';
-      adviceDesc = 'Ya alcanzaste el monto de tus metas fijas. Puedes seguir sumando a tus huchas abiertas o definir un nuevo objetivo.';
-    }
-  } else if (netIncome > 0) {
-    const minSug = round2(netIncome * 0.15);
-    const maxSug = round2(netIncome * 0.20);
-    adviceHeadline = `Separa entre ${formatEuro(minSug)} y ${formatEuro(maxSug)}/mes`;
-    adviceBadge = '15%–20% recomendado';
-    adviceDesc = `Según tu ingreso neto (${formatEuro(netIncome)}/mes). Crea una meta con el monto que quieres alcanzar y calcularemos la cuota mensual exacta.`;
-  } else {
-    adviceHeadline = 'Define tu monto objetivo';
-    adviceBadge = 'Calculadora de cuota';
-    adviceDesc = 'Crea una meta con el importe que quieres juntar y te aconsejaremos exactamente cuánto separar cada mes.';
-  }
 
   return {
     netIncome,
@@ -259,14 +149,7 @@ function computeSavingsOverview() {
     globalPct,
     plannedMonthly,
     activeCount,
-    completedCount,
-    recommendedMonthly,
-    recommendedMonths,
-    adviceBadge,
-    adviceBadgeWarn,
-    adviceHeadline,
-    adviceDesc,
-    paceOptions
+    completedCount
   };
 }
 
@@ -477,7 +360,7 @@ function openSavingsGoalModal({ goalId = null, template = null } = {}) {
       priority: template.priority,
       targetAmount: suggestedTarget,
       currentAmount: 0,
-      monthlyContribution: overview.monthlyFree > 0 ? round2(Math.min(overview.monthlyFree * 0.4, 300)) : 0,
+      monthlyContribution: 0,
       notes: ''
     });
   } else {
@@ -754,15 +637,6 @@ function renderSavingsTab() {
         const stepAmount = canQuickStep
           ? (st.hasTarget ? round2(Math.min(g.monthlyContribution, st.remaining)) : g.monthlyContribution)
           : 0;
-        const twelveMonthSuggestion = st.hasTarget && !st.isCompleted ? round2(st.remaining / 12) : 0;
-        const targetDateParts = /^\d{4}-\d{2}$/.test(String(g.targetDate || '')) ? g.targetDate.split('-').map(Number) : null;
-        const nowForTarget = new Date();
-        const targetDateMonthsLeft = targetDateParts
-          ? (targetDateParts[0] - nowForTarget.getFullYear()) * 12 + (targetDateParts[1] - (nowForTarget.getMonth() + 1))
-          : 0;
-        const targetDateSuggestion = st.hasTarget && !st.isCompleted && targetDateMonthsLeft > 0
-          ? round2(st.remaining / targetDateMonthsLeft)
-          : null;
         const isExpanded = Boolean(expandedMap[g.id]);
 
         return `
@@ -829,8 +703,6 @@ function renderSavingsTab() {
                 <div class="savings-meta-footer savings-plan-row tabular">
                   <span>${g.monthlyContribution > 0 ? `<span class="savings-monthly-plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"></rect><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17"></path></svg>Plan: +${formatEuro(g.monthlyContribution)}/mes</span>` : 'Aporte libre'}</span>
                   <span>${st.isCompleted ? 'Completada' : esc(st.etaLabel)}</span>
-                  ${targetDateSuggestion !== null ? `<span class="savings-date-target-hint" title="Aporte mensual orientativo para alcanzar la meta antes de la fecha objetivo">Para llegar en fecha · ${formatEuro(targetDateSuggestion)}/mes</span>` : ''}
-                  ${!st.isCompleted && twelveMonthSuggestion > 0 ? `<span class="savings-12m-hint" title="Aporte mensual orientativo para alcanzar la meta en 12 meses">En 12 meses · ${formatEuro(twelveMonthSuggestion)}/mes</span>` : ''}
                   ${!st.isCompleted && st.hasTarget && st.etaDateLabel ? `<span class="savings-eta-pill">Fecha estimada · ${esc(st.etaDateLabel)}</span>` : ''}
                 </div>
 
@@ -906,12 +778,8 @@ function renderSavingsTab() {
     `;
 
   const savingsHeaderHelpText = savingsGoals.length === 0
-    ? 'Organiza tus huchas por objetivo y calcula cuánto separar cada mes.'
+    ? 'Organiza tus huchas por objetivo.'
     : `${ov.activeCount} en curso · ${ov.completedCount} completada${ov.completedCount === 1 ? '' : 's'}${ov.emergencySaved > 0 ? ` · Fondo de emergencia: ${formatEuro(ov.emergencySaved)}` : ''}`;
-  const savingsAdviceHelpHtml = `
-    <p class="help-modal-text">${esc(ov.adviceDesc)}</p>
-    ${ov.adviceBadge ? `<p class="help-modal-text" style="margin-top:0.5rem"><strong>${esc(ov.adviceBadge)}</strong></p>` : ''}
-  `;
 
   container.innerHTML = `
     <div class="savings-shell">
@@ -952,28 +820,6 @@ function renderSavingsTab() {
           </div>
           ${ov.withTargetSum > 0 ? `<div class="savings-mini-bar"><div class="savings-mini-fill" style="width:${ov.globalPct}%"></div></div>` : ''}
         </div>
-      </section>
-
-      <section class="savings-advice-card flat-section" aria-label="Consejo mensual de ahorro">
-        <div class="savings-advice-left">
-          <div class="savings-advice-body">
-            <div class="savings-advice-eyebrow">
-              <span>Aporte mensual recomendado</span>
-              ${renderHelpQBtn('Aporte mensual recomendado', savingsAdviceHelpHtml)}
-            </div>
-            <div class="savings-advice-val tabular">${esc(ov.adviceHeadline)}</div>
-          </div>
-        </div>
-        ${ov.paceOptions.length > 0 ? `
-          <div class="savings-advice-paces" aria-label="Opciones por plazo">
-            ${ov.paceOptions.map(p => `
-              <div class="savings-pace-pill ${p.suggested ? 'is-suggested' : ''}">
-                <span class="savings-pace-horizon">${esc(p.label)}</span>
-                <span class="savings-pace-amount tabular">${formatEuro(p.amount)}/mes</span>
-              </div>
-            `).join('')}
-          </div>
-        ` : ''}
       </section>
 
       ${goalsSectionHtml}
