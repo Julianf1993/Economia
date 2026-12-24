@@ -15602,3 +15602,105 @@ html.is-oled .v164-peek {
 @media (prefers-reduced-motion: reduce) {
   .v164-peek { display: none; }
 }
+
+/* ===== v165 · Carrusel moderno: spring, profundidad 3D y snap elástico =====
+   El movimiento lo calcula el resorte en JS (posición y velocidad);
+   acá solo va la superficie: origen de la rotación 3D, la tarjeta que
+   asoma con cristal y parallax interno, el velo de profundidad y los
+   puntos con rebote. Sin transiciones CSS en el gesto. */
+.v165-dragging {
+  will-change: transform, opacity, filter;
+  transform-origin: 50% 42%;
+  backface-visibility: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.v165-surface-card { border-radius: 22px; }
+.v165-scrim {
+  position: fixed;
+  z-index: 59;
+  pointer-events: none;
+  border-radius: 22px;
+  opacity: 0;
+  background: radial-gradient(115% 90% at 50% 42%, transparent 46%, rgb(8 12 30 / .62) 100%);
+  will-change: opacity;
+}
+.v165-peek {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1px solid color-mix(in srgb, var(--primary) 34%, var(--border));
+  background:
+    radial-gradient(130% 95% at 50% -8%, color-mix(in srgb, var(--primary) 24%, transparent), transparent 62%),
+    linear-gradient(165deg, color-mix(in srgb, var(--bg-card) 92%, var(--primary) 8%), var(--bg-card) 58%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 26%, transparent);
+  transform-origin: 50% 42%;
+  backface-visibility: hidden;
+  will-change: transform, opacity, filter;
+}
+.v165-peek-inner {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  padding: 1.2rem;
+  text-align: center;
+  will-change: transform;
+}
+.v165-peek-arrow {
+  width: 52px;
+  height: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-size: 1.7rem;
+  line-height: 1;
+  font-weight: 850;
+  color: var(--on-primary, #fff);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--primary) 82%, #fff 18%), var(--primary));
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--primary) 38%, transparent);
+}
+.v165-peek-kicker {
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.v165-peek-title {
+  font-size: clamp(1.4rem, 6vw, 2rem);
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: -.01em;
+  color: var(--text-main);
+  overflow-wrap: anywhere;
+}
+/* Puntos y flechas con el mismo aire elástico del resorte. */
+#tab-sueldo .v163-dot::before, #tab-presupuesto .v163-dot::before,
+#tab-ahorros .v163-dot::before, #tab-deudas .v163-dot::before {
+  transition: width .45s cubic-bezier(.34, 1.56, .64, 1), background .3s ease;
+}
+#tab-sueldo .v163-nav-btn, #tab-presupuesto .v163-nav-btn,
+#tab-ahorros .v163-nav-btn, #tab-deudas .v163-nav-btn {
+  transition: transform .22s cubic-bezier(.34, 1.56, .64, 1), opacity .2s ease;
+}
+html.is-oled .v165-peek {
+  background:
+    radial-gradient(130% 95% at 50% -8%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 62%),
+    linear-gradient(165deg, #0c0c0c, #050505 58%);
+  border-color: #2c2c2c;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .07);
+}
+@media (prefers-reduced-motion: reduce) {
+  .v165-peek, .v165-scrim { display: none; }
+  .v165-dragging { will-change: auto; }
+  #tab-sueldo .v163-dot::before, #tab-presupuesto .v163-dot::before,
+  #tab-ahorros .v163-dot::before, #tab-deudas .v163-dot::before,
+  #tab-sueldo .v163-nav-btn, #tab-presupuesto .v163-nav-btn,
+  #tab-ahorros .v163-nav-btn, #tab-deudas .v163-nav-btn { transition: none; }
+}
