@@ -15,7 +15,7 @@ function renderPayslipsTab() {
     : 0;
   const payslipTotalsByYear = new Map();
   payslips.forEach(item => {
-    const labelYear = String(item?.periodLabel || '').match(/\\b(19|20)\\d{2}\\b/);
+    const labelYear = String(item?.periodLabel || '').match(/\b(19|20)\d{2}\b/);
     const createdYear = Number(item?.createdAtMillis) > 0 ? new Date(Number(item.createdAtMillis)).getFullYear() : 0;
     const year = labelYear ? Number(labelYear[0]) : createdYear;
     const net = Math.max(0, Number(item?.netSalary) || 0);
