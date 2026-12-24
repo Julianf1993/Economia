@@ -1,4 +1,4 @@
-/* Asistente interno v139 (Gemini automático con la clave de Google de Ajustes cuando el parser local no entiende o la frase es compleja; base v137/v124): órdenes en español sobre los datos reales de la app y parser local.
+/* Asistente interno v140 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v139/v137/v124): órdenes en español sobre los datos reales de la app.
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
    No inventa importes: si falta un dato, lo pide con ejemplos. */
 (() => {
@@ -985,7 +985,7 @@
      que luego pasan por la misma confirmación Sí/No y deshacer. */
   const ALLOWED_AI_TYPES = ['budget_add','budget_set','budget_delta','budget_delete','budget_subitem_add',
     'goal_create','goal_add','goal_delete','goal_set','debt_add','debt_delete','debt_set','debt_delta','debt_pay',
-    'calendar_mark','query','goto','message'];
+    'calendar_mark','query','goto','message','convert','help'];
   const AI_QUERIES = ['libre','patrimonio','cobro','deudas','ahorro','mayor','resumen','vacaciones','falta_meta','pagar_primero','categoria','meta','deuda','sueldo'];
   const AI_TABS = { RESUMEN: 'Inicio', SUELDO: 'Sueldo', PRESUPUESTO: 'Presupuesto', AHORROS: 'Ahorro',
     DEUDAS: 'Deudas', NOMINAS: 'Nóminas', SIMULADOR: 'Simulador', CALENDARIO: 'Calendario' };
@@ -1014,6 +1014,8 @@
       }
       if (AI_QUERIES.includes(a.query)) out.query = a.query;
       if (AI_TABS[a.tab]) { out.tab = a.tab; out.label = AI_TABS[a.tab]; }
+      if (['USD', 'ARS'].includes(a.currency)) out.currency = a.currency;
+      if (['presupuesto', 'ahorro', 'deudas', 'calendario', 'consultas'].includes(a.section)) out.section = a.section;
       if (a.type === 'message') out.message = String(a.message || '').trim().slice(0, 600);
       const hasName = !!out.name, hasAmount = out.amount !== undefined && Math.abs(out.amount) <= 1000000;
       switch (out.type) {
@@ -1035,6 +1037,10 @@
           return out.query && (!['categoria','meta','deuda','falta_meta'].includes(out.query) || hasName) ? out : null;
         case 'goto': return out.tab ? out : null;
         case 'message': return out.message ? out : null;
+        /* Sin amount es válido: puede referirse al último importe de la
+           conversación, que se completa en local sin enviarlo a Gemini. */
+        case 'convert': return out.currency && (out.amount === undefined || (hasAmount && out.amount >= 0)) ? out : null;
+        case 'help': return out;
         default: return null;
       }
     }).filter(Boolean);
@@ -1057,6 +1063,11 @@
     if (list.every(c => ['query','help','goto','convert','cancel'].includes(c?.type))) return false;
     return isComplexAssistantText(raw) || list.length > 3;
   }
+  /* v140: con clave de Google en Ajustes, Gemini interpreta primero
+     TODA orden, sin pasar por el parser local. El parser local queda
+     solo como respaldo: sin clave, o si Gemini falla/no devuelve una
+     acción segura ni una aclaración. */
+  const shouldUseGeminiFirst = hasGeminiKey => !!hasGeminiKey;
   function buildGeminiPrompt(text, names, today, last) {
     const safeNames = {
       categorias: (names?.categorias || []).slice(0, 100),
@@ -1066,7 +1077,7 @@
     };
     const lastText = last?.name ? ` Último elemento mencionado en esta conversación: «${last.name}»${last.section ? ` (${last.section})` : ''}, sin importe.` : '';
     return `Convertí la orden en español rioplatense o neutro a JSON {"actions":[...],"message":""} usando solo estos tipos: ${ALLOWED_AI_TYPES.join(', ')}.
-Campos según el tipo: name, amount, cuota, delta, category, tag, iso (YYYY-MM-DD), isos (lista YYYY-MM-DD, máximo 62, para rangos de calendar_mark), query (${AI_QUERIES.join('|')}), tab (${Object.keys(AI_TABS).join('|')}), message.
+Campos según el tipo: name, amount, cuota, delta, category, tag, iso (YYYY-MM-DD), isos (lista YYYY-MM-DD, máximo 62, para rangos de calendar_mark), query (${AI_QUERIES.join('|')}), tab (${Object.keys(AI_TABS).join('|')}), currency (USD|ARS, solo para convert; omití amount si se refiere al importe anterior), section (presupuesto|ahorro|deudas|calendario|consultas, solo para help), message.
 Hoy es ${today}.${lastText}
 Nombres existentes (solo nombres, sin importes): ${JSON.stringify(safeNames)}.
 Reglas: no inventes importes, fechas, nombres ni secciones; usá un nombre existente solo si la orden lo menciona o es inequívoco; si falta un dato o es ambiguo, devolvé {"actions":[],"message":"pregunta breve de aclaración en español"}; message solo sirve para explicar o preguntar, nunca afirmes que ya ejecutaste un cambio ni des cifras financieras que no estén en la orden; máximo 5 acciones; solo JSON válido, sin markdown.
@@ -1080,7 +1091,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { parseAssistantCommand, parseAssistantCommands, splitCommands, parseWhen, parseWhenRange, MAX_RANGE_DAYS, wordsToNumbers, parseAmountToken, resolveByName, exactByName, findByName, existingSections, editDistance, typoThreshold, typoCandidates, correctTypoName, convertAmount, parseFollowUp, lastFromCmd, normalizeSection, canonicalizeText, describeCommand, needsConfirmation, HELP_EXAMPLES, ALLOWED_AI_TYPES, validateAiActions, isComplexAssistantText, shouldUseGemini, buildGeminiPrompt, parseGeminiResponse };
+    module.exports = { parseAssistantCommand, parseAssistantCommands, splitCommands, parseWhen, parseWhenRange, MAX_RANGE_DAYS, wordsToNumbers, parseAmountToken, resolveByName, exactByName, findByName, existingSections, editDistance, typoThreshold, typoCandidates, correctTypoName, convertAmount, parseFollowUp, lastFromCmd, normalizeSection, canonicalizeText, describeCommand, needsConfirmation, HELP_EXAMPLES, ALLOWED_AI_TYPES, validateAiActions, isComplexAssistantText, shouldUseGemini, shouldUseGeminiFirst, buildGeminiPrompt, parseGeminiResponse };
     return;
   }
 
@@ -1607,7 +1618,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     overlay.innerHTML = `
       <div style="background:var(--bg-card);color:var(--text-main);border:1px solid var(--border);border-radius:var(--radius-lg,16px);width:min(540px,100%);max-height:82vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-md)">
         <div style="display:flex;justify-content:space-between;align-items:center;padding:.8rem .9rem;border-bottom:1px solid var(--border)">
-          <strong>✨ Asistente</strong> <small style="color:var(--text-muted);font-weight:400">v139</small>
+          <strong>✨ Asistente</strong> <small style="color:var(--text-muted);font-weight:400">v140</small>
           <button type="button" class="btn btn-ghost" id="v117-close">Cerrar</button>
         </div>
         <div id="v117-log" style="overflow-y:auto;padding:.8rem .9rem;display:grid;gap:.55rem;font-size:.92rem">
@@ -1622,7 +1633,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <p style="margin:.5rem 0 .25rem"><strong>${label}</strong></p>
             <div style="display:flex;flex-wrap:wrap;gap:.35rem">${HELP_EXAMPLES[key].map(e => `<button type="button" class="btn btn-ghost" data-v117-example="${escHtml(e)}" style="font-size:.78rem;padding:.3rem .55rem">${escHtml(e)}</button>`).join('')}</div>`).join('')}
         </details>
-        <p id="v139-gemini-note" style="margin:0;padding:.2rem .9rem .5rem;font-size:.8rem;color:var(--text-muted)"></p>
+        <p id="v140-gemini-note" style="margin:0;padding:.2rem .9rem .5rem;font-size:.8rem;color:var(--text-muted)"></p>
         <div style="display:flex;gap:.5rem;padding:.7rem .9rem;border-top:1px solid var(--border)">
           <input id="v117-input" class="input" type="text" autocomplete="off" enterkeyhint="send"
             placeholder="Ej.: agregá Comida 300" aria-label="Orden para el asistente" style="flex:1;min-width:0" />
@@ -1726,42 +1737,66 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       };
       step(0);
     };
-    const send = async () => {
-      const text = input.value.trim();
-      if (!text) return;
-      addMsg(text, true);
-      input.value = '';
+    let sending = false;
+    const sendBtn = overlay.querySelector('#v117-send');
+    const runLocal = text => {
       let fx = null;
       try { fx = JSON.parse(localStorage.getItem('economia-currency-converter-v1') || 'null'); } catch (_) {}
       const ctx = { categories: financeState?.categories || [], goals: savingsGoals || [], debts: debts || [], tags: calendarState?.tags || [],
         last: sessionLast, fx };
       const cmds = parseAssistantCommands(text, new Date(), ctx);
-      if (shouldUseGemini(text, cmds) && geminiApiKey()) {
-        const understoodLocally = cmds.length && !cmds.some(c => c.type === 'unknown'
-          || (c.type === 'clarify' && /no entendi/i.test(norm(c.understood || c.message || ''))));
-        addMsg(understoodLocally
-          ? 'Es una frase compleja; se la pregunto a Gemini con tu clave de Ajustes…'
-          : 'No lo entendí en local; se lo pregunto a Gemini con tu clave de Ajustes…');
+      runCommands(cmds.length ? cmds : [{ type: 'unknown' }]);
+    };
+    const send = async () => {
+      if (sending) return;
+      const text = input.value.trim();
+      if (!text) return;
+      addMsg(text, true);
+      input.value = '';
+      /* v140: con clave de Google en Ajustes, la orden va directo a
+         Gemini, sin pasar por el parser local. El parser local solo
+         actúa si no hay clave o si Gemini falla. Las acciones que
+         devuelve Gemini ya vienen validadas contra la lista blanca y
+         pasan por la misma confirmación Sí/No y deshacer de siempre. */
+      if (shouldUseGeminiFirst(geminiApiKey())) {
+        sending = true;
+        if (sendBtn) sendBtn.disabled = true;
+        const thinking = addMsg('Pensando…');
+        thinking.setAttribute('aria-live', 'polite');
         try {
           const result = await askGemini(text, sessionLast);
-          if (result?.actions?.length) { runCommands(result.actions); input.focus(); return; }
-          if (result?.message) { addMsg(result.message); input.focus(); return; }
-          addMsg('Gemini tampoco pudo convertirlo en una acción segura.');
+          thinking.remove();
+          if (result?.actions?.length) {
+            /* «¿Y en dólares?» sin importe escrito: se completa con el
+               último importe de la conversación, en local. */
+            const actions = result.actions.map(cmd => cmd.type === 'convert' && cmd.amount === undefined
+              ? (sessionLast?.amount != null
+                ? { ...cmd, amount: sessionLast.amount, section: sessionLast.section || null, name: sessionLast.name || null }
+                : { type: 'message', message: 'Decime qué importe querés convertir, por ejemplo: «300 en dólares».' })
+              : cmd);
+            runCommands(actions); return;
+          }
+          if (result?.message) { addMsg(result.message); return; }
+          addMsg('Gemini no pudo convertirlo en una acción segura; lo pruebo en local.');
+          runLocal(text);
         } catch (_) {
-          addMsg('No pude usar Gemini (clave de Ajustes o conexión).');
+          thinking.remove();
+          addMsg('No pude usar Gemini (clave de Ajustes o conexión); lo pruebo en local.');
+          runLocal(text);
+        } finally {
+          sending = false;
+          if (sendBtn) sendBtn.disabled = false;
+          input.focus();
         }
-        /* Si el parser local sí había entendido algo seguro, se ofrece
-           ese camino; si no, queda la aclaración local con botones. */
-        runCommands(cmds.length ? cmds : [{ type: 'unknown' }]);
-        input.focus(); return;
+        return;
       }
-      runCommands(cmds.length ? cmds : [{ type: 'unknown' }]);
+      runLocal(text);
       input.focus();
     };
-    const geminiNote = overlay.querySelector('#v139-gemini-note');
+    const geminiNote = overlay.querySelector('#v140-gemini-note');
     geminiNote.textContent = geminiApiKey()
-      ? `🤖 Usa automáticamente tu clave de Google de Ajustes (${geminiModel()}) solo si no entiendo en local o la frase es compleja. Envío tu mensaje y los nombres de categorías, metas, deudas y etiquetas, sin importes de tus datos. Antes de modificar, te pido confirmación.`
-      : 'Sin clave de Google en Ajustes, uso solo reglas locales y no envío nada. Si cargás tu clave en Ajustes, la uso automáticamente cuando no entienda o la frase sea compleja.';
+      ? `🤖 Cada orden va directo a Gemini con tu clave de Google de Ajustes (${geminiModel()}). Envío tu mensaje y los nombres de categorías, metas, deudas y etiquetas, sin importes de tus datos salvo los que escribas. Antes de modificar, te pido confirmación.`
+      : 'Sin clave de Google en Ajustes, uso solo reglas locales y no envío nada. Si cargás tu clave en Ajustes, cada orden va directo a Gemini.';
     sendRef = send;
     overlay.querySelector('#v117-send').onclick = send;
     input.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
