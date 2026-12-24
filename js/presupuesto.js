@@ -52,10 +52,12 @@ function renderBudgetTab() {
   ]));
   container.innerHTML = `
     <div class="card primary-surface">
-      <div class="card-header" style="border-bottom:none;padding-bottom:0.65rem">
-        <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
-          <div class="card-header-title">Presupuesto</div>
-          ${sm.partnerBreakdown.length > 0 ? `<span class="subtle-meta-text">${financeState.incomeMode === 'solo' ? 'Solo' : 'Conjunto'}</span>` : ''}
+      <div class="card-header budget-card-header" style="border-bottom:none;padding-bottom:0.65rem">
+        <div class="budget-header-main">
+          <div class="budget-title-row">
+            <div class="card-header-title budget-card-title">Presupuesto</div>
+            ${sm.partnerBreakdown.length > 0 ? `<span class="subtle-meta-text budget-income-mode">${financeState.incomeMode === 'solo' ? 'Solo' : 'Conjunto'}</span>` : ''}
+          </div>
           <label class="budget-category-search" for="budget-category-search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
             <input id="budget-category-search" type="search" placeholder="Buscar categoría" autocomplete="off" aria-label="Buscar categoría" />
@@ -98,7 +100,7 @@ function renderBudgetTab() {
       <div class="budget-toolbar-row">
         <div class="budget-toolbar-actions">
           <button class="btn btn-primary" id="btn-add-concept" type="button" style="min-height:44px;padding:0.45rem 0.95rem">+ Concepto</button>
-          <button class="btn btn-ghost budget-sort-amount-btn ${budgetSortByAmount ? 'is-active' : ''}" id="btn-budget-sort-amount" type="button" data-budget-sort-amount aria-pressed="${budgetSortByAmount ? 'true' : 'false'}" title="Ordenar categorías por importe del mes">${budgetSortByAmount ? 'Importe ↓' : 'Ordenar por importe'}</button>
+          <button class="btn btn-ghost budget-sort-amount-btn ${budgetSortByAmount ? 'is-active' : ''}" id="btn-budget-sort-amount" type="button" data-budget-sort-amount aria-pressed="${budgetSortByAmount ? 'true' : 'false'}" title="Ordenar categorías por importe del mes" aria-label="Ordenar categorías por importe del mes">${budgetSortByAmount ? 'Importe ↓' : 'Ordenar'}</button>
         </div>
         ${numMonths > 1 ? `
           <div class="budget-month-strip" role="tablist" aria-label="Seleccionar mes del presupuesto">

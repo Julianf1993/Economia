@@ -1,44 +1,13 @@
-/* Mejoras v124: redondear importes de Presupuesto a 5 € (vista previa +
-   deshacer) e inflación personal (mes enfocado vs. mismo mes del año
+/* Mejoras v124: inflación personal (mes enfocado vs. mismo mes del año
    anterior, solo si hay base). Capa aditiva: no modifica cálculos ni
-   totales existentes; el redondeo solo actúa tras confirmar la vista
-   previa y usa el deshacer existente. Detalle a un toque: botón discreto
-   en la barra de Presupuesto y tarjeta plegada al final. Sin estado
-   propio persistente. Presupuesto planeado: nada de registro de gastos. */
+   totales existentes. Detalle a un toque: tarjeta plegada al final.
+   Sin estado propio persistente. Presupuesto planeado: nada de registro
+   de gastos. */
 (() => {
   'use strict';
 
   /* ---------- Funciones puras (testeables en Node) ---------- */
   const round2 = v => Math.round((Number(v) || 0) * 100) / 100;
-  const roundToStep = (value, step = 5) => Math.max(0, Math.round((Number(value) || 0) / step) * step);
-
-  /* Plan de redondeo del mes indicado: no muta nada. Categorías con
-     subítems se redondean por subítem (el total se resincroniza al aplicar). */
-  function planRounding(categories, monthIdx, step = 5) {
-    const changes = [];
-    let totalFrom = 0, totalTo = 0;
-    (categories || []).forEach(cat => {
-      const subs = Array.isArray(cat?.subItems) ? cat.subItems : [];
-      if (subs.length) {
-        subs.forEach(sub => {
-          const from = round2(sub?.values?.[monthIdx] ?? 0);
-          const to = roundToStep(from, step);
-          totalFrom += from; totalTo += to;
-          if (Math.abs(to - from) > 0.005)
-            changes.push({ catId: cat.id, catName: cat.name, subId: sub.id, name: `${cat.name} · ${sub.name}`, from, to });
-        });
-      } else {
-        const from = round2(cat?.values?.[monthIdx] ?? 0);
-        const to = roundToStep(from, step);
-        totalFrom += from; totalTo += to;
-        if (Math.abs(to - from) > 0.005)
-          changes.push({ catId: cat.id, catName: cat.name, subId: null, name: cat.name, from, to });
-      }
-    });
-    return { changes, totalFrom: round2(totalFrom), totalTo: round2(totalTo),
-      delta: round2(totalTo - totalFrom), monthIdx, step };
-  }
-
   const MONTH_NAMES = ['enero','febrero','marzo','abril','mayo','junio','julio',
     'agosto','septiembre','octubre','noviembre','diciembre'];
   const normLabel = s => String(s ?? '').toLowerCase().normalize('NFD')
@@ -97,7 +66,7 @@
 
   if (typeof document === 'undefined') {
     if (typeof module !== 'undefined')
-      module.exports = { roundToStep, planRounding, parseMonthLabel, findYearAgoIndex, monthTotalAt, personalInflation };
+      module.exports = { parseMonthLabel, findYearAgoIndex, monthTotalAt, personalInflation };
     return;
   }
 
@@ -105,7 +74,6 @@
   const signedEur = v => (typeof formatSignedEuro === 'function' ? formatSignedEuro(v)
     : `${v > 0 ? '+' : v < 0 ? '−' : ''}${eur(Math.abs(v))}`);
   const escHtml = s => (typeof esc === 'function' ? esc(s) : String(s ?? ''));
-  const readOnly = () => typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance');
   const focusIdx = () => {
     const len = financeState?.months?.length || 0;
     if (!len) return 0;
@@ -114,103 +82,7 @@
   let scheduled = false;
   let inflationOpen = false;
 
-  /* ---------- 1. Redondear a 5 € con vista previa y deshacer ---------- */
-  function applyRounding(plan) {
-    if (typeof commitPendingTypingSnapshot === 'function') commitPendingTypingSnapshot();
-    if (typeof pushUndoSnapshot === 'function') pushUndoSnapshot(financeState);
-    plan.changes.forEach(change => {
-      const cat = (financeState.categories || []).find(c => c.id === change.catId);
-      if (!cat) return;
-      if (change.subId) {
-        const sub = (cat.subItems || []).find(s => s.id === change.subId);
-        if (sub) { if (!Array.isArray(sub.values)) sub.values = []; sub.values[plan.monthIdx] = change.to; }
-        if (typeof syncCategoryFromSubItems === 'function')
-          syncCategoryFromSubItems(cat, financeState.months.length);
-      } else {
-        if (!Array.isArray(cat.values)) cat.values = [];
-        cat.values[plan.monthIdx] = change.to;
-      }
-    });
-    if (typeof saveFinanceState === 'function') saveFinanceState();
-    if (typeof renderBudgetTab === 'function') renderBudgetTab();
-  }
-
-  function openRoundingPreview() {
-    const idx = focusIdx();
-    const plan = planRounding(financeState?.categories, idx, 5);
-    if (!plan.changes.length) {
-      if (typeof showToast === 'function') showToast('Ya está todo redondeado a 5 € en este mes');
-      return;
-    }
-    document.getElementById('v124-round-overlay')?.remove();
-    const overlay = document.createElement('div');
-    overlay.id = 'v124-round-overlay';
-    overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-label', 'Redondear importes a 5 euros');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:1rem';
-    const monthName = financeState.months?.[idx] || 'este mes';
-    const rows = plan.changes.map(c => `
-      <div style="display:flex;justify-content:space-between;gap:.7rem;border-bottom:1px solid var(--border);padding:.35rem 0">
-        <span style="overflow-wrap:anywhere">${escHtml(c.name)}</span>
-        <span class="tabular" style="white-space:nowrap">${eur(c.from)} → <strong>${eur(c.to)}</strong></span>
-      </div>`).join('');
-    overlay.innerHTML = `
-      <div style="background:var(--bg-card);color:var(--text-main);border:1px solid var(--border);border-radius:var(--radius-lg,16px);width:min(480px,100%);max-height:82vh;display:flex;flex-direction:column;padding:.9rem;box-shadow:var(--shadow-md)">
-        <strong>≈ Redondear a 5 € · ${escHtml(monthName)}</strong>
-        <p style="margin:.45rem 0;color:var(--text-muted);font-size:.86rem">Solo cambia el mes que estás viendo (${plan.changes.length} importe${plan.changes.length === 1 ? '' : 's'}). Total: ${eur(plan.totalFrom)} → <strong>${eur(plan.totalTo)}</strong> (${signedEur(plan.delta)}). Podés deshacerlo después.</p>
-        <div style="overflow-y:auto;font-size:.9rem">${rows}</div>
-        <div id="v124-round-actions" style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:.8rem">
-          <button type="button" class="btn btn-ghost" id="v124-round-cancel">Cancelar</button>
-          <button type="button" class="btn btn-primary" id="v124-round-apply">Redondear</button>
-        </div>
-      </div>`;
-    document.body.appendChild(overlay);
-    const close = () => overlay.remove();
-    overlay.querySelector('#v124-round-cancel').onclick = close;
-    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
-    overlay.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-    overlay.querySelector('#v124-round-apply').onclick = () => {
-      applyRounding(plan);
-      const actions = overlay.querySelector('#v124-round-actions');
-      actions.innerHTML = `
-        <span style="flex:1;font-size:.88rem;align-self:center">Listo: ${escHtml(monthName)} quedó en ${eur(plan.totalTo)}.</span>
-        <button type="button" class="btn btn-ghost" id="v124-round-undo">↺ Deshacer</button>
-        <button type="button" class="btn btn-primary" id="v124-round-done">Cerrar</button>`;
-      actions.querySelector('#v124-round-done').onclick = close;
-      actions.querySelector('#v124-round-undo').onclick = () => {
-        if (typeof performUndo === 'function') performUndo();
-        close();
-      };
-    };
-  }
-
-  function ensureRoundButton() {
-    const host = document.getElementById('tab-presupuesto');
-    const actions = host?.querySelector('.budget-toolbar-actions');
-    let btn = host?.querySelector('#v124-round-btn');
-    if (!host || !actions || !Array.isArray(financeState?.categories)) return;
-    const idx = focusIdx();
-    const plan = planRounding(financeState.categories, idx, 5);
-    if (readOnly() || !plan.changes.length) { btn?.remove(); return; }
-    const sig = `${idx}|${plan.changes.length}|${plan.totalFrom}|${plan.totalTo}`;
-    if (btn?.dataset.sig === sig) return;
-    if (!btn) {
-      btn = document.createElement('button');
-      btn.type = 'button';
-      btn.id = 'v124-round-btn';
-      btn.className = 'btn btn-ghost';
-      btn.textContent = '≈ Redondear a 5 €';
-      btn.onclick = openRoundingPreview;
-      actions.style.flexWrap = 'wrap';
-      actions.appendChild(btn);
-    }
-    btn.dataset.sig = sig;
-    btn.title = `Redondear ${plan.changes.length} importe(s) de ${financeState.months?.[idx] || 'este mes'} al múltiplo de 5 € más cercano, con vista previa`;
-    btn.setAttribute('aria-label', btn.title);
-  }
-
-  /* ---------- 2. Inflación personal (tarjeta plegada, solo con base) ---------- */
+  /* ---------- Inflación personal (tarjeta plegada, solo con base) ---------- */
   function ensurePersonalInflation() {
     const host = document.getElementById('tab-presupuesto');
     const cardHost = host?.querySelector('.card');
@@ -257,7 +129,6 @@
     scheduled = true;
     requestAnimationFrame(() => {
       scheduled = false;
-      try { ensureRoundButton(); } catch (_) {}
       try { ensurePersonalInflation(); } catch (_) {}
     });
   }

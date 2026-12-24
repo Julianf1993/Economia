@@ -373,7 +373,6 @@
     btn.title = 'Guardar este mes como plantilla y aplicarla a otro mes, con vista previa';
     btn.setAttribute('aria-label', btn.title);
     btn.onclick = openTemplates;
-    actions.style.flexWrap = 'wrap';
     actions.appendChild(btn);
   }
 
