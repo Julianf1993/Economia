@@ -1,4 +1,4 @@
-/* Asistente interno v137 (fechas relativas y rangos en Calendario; base v124: memoria de conversación, conversión y corrección de tipeo): órdenes en español sobre los datos reales de la app, parser local mejorado e IA opcional con clave propia.
+/* Asistente interno v139 (Gemini automático con la clave de Google de Ajustes cuando el parser local no entiende o la frase es compleja; base v137/v124): órdenes en español sobre los datos reales de la app y parser local.
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
    No inventa importes: si falta un dato, lo pide con ejemplos. */
 (() => {
@@ -978,8 +978,109 @@
   };
   const findByName = (list, name) => resolveByName(list, name).item;
 
+
+  /* ---------- Gemini (interpretación; ejecución siempre local) ----------
+     Solo se le manda el mensaje y nombres existentes, nunca importes,
+     saldos ni totales de los datos. Devuelve acciones de lista blanca
+     que luego pasan por la misma confirmación Sí/No y deshacer. */
+  const ALLOWED_AI_TYPES = ['budget_add','budget_set','budget_delta','budget_delete','budget_subitem_add',
+    'goal_create','goal_add','goal_delete','goal_set','debt_add','debt_delete','debt_set','debt_delta','debt_pay',
+    'calendar_mark','query','goto','message'];
+  const AI_QUERIES = ['libre','patrimonio','cobro','deudas','ahorro','mayor','resumen','vacaciones','falta_meta','pagar_primero','categoria','meta','deuda','sueldo'];
+  const AI_TABS = { RESUMEN: 'Inicio', SUELDO: 'Sueldo', PRESUPUESTO: 'Presupuesto', AHORROS: 'Ahorro',
+    DEUDAS: 'Deudas', NOMINAS: 'Nóminas', SIMULADOR: 'Simulador', CALENDARIO: 'Calendario' };
+  const validIso = iso => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return false;
+    const d = new Date(`${iso}T12:00:00`);
+    return !Number.isNaN(d.getTime()) && isoOf(d) === iso;
+  };
+  function validateAiActions(list) {
+    if (!Array.isArray(list)) return [];
+    const num = v => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) ? undefined : Number(v);
+    return list.slice(0, 5).map(a => {
+      if (!a || !ALLOWED_AI_TYPES.includes(a.type)) return null;
+      const out = { type: a.type };
+      if (a.name) out.name = cleanName(String(a.name));
+      if (a.category) out.category = cleanName(String(a.category));
+      if (a.tag) out.tag = cleanName(String(a.tag));
+      const amount = num(a.amount), delta = num(a.delta), cuota = num(a.cuota);
+      if (amount !== undefined) out.amount = a.type === 'goal_add' ? amount : Math.abs(amount);
+      if (delta !== undefined) out.delta = delta;
+      if (cuota !== undefined) out.cuota = Math.abs(cuota);
+      if (validIso(a.iso)) out.iso = a.iso;
+      if (Array.isArray(a.isos)) {
+        const isos = [...new Set(a.isos.filter(validIso))].sort();
+        if (isos.length) out.isos = isos.slice(0, MAX_RANGE_DAYS);
+      }
+      if (AI_QUERIES.includes(a.query)) out.query = a.query;
+      if (AI_TABS[a.tab]) { out.tab = a.tab; out.label = AI_TABS[a.tab]; }
+      if (a.type === 'message') out.message = String(a.message || '').trim().slice(0, 600);
+      const hasName = !!out.name, hasAmount = out.amount !== undefined && Math.abs(out.amount) <= 1000000;
+      switch (out.type) {
+        case 'budget_add': case 'budget_set': case 'goal_set': case 'debt_set':
+          return hasName && hasAmount && out.amount >= 0 ? out : null;
+        case 'goal_create': case 'debt_add': case 'debt_pay':
+          return hasName && hasAmount && out.amount > 0 ? out : null;
+        case 'goal_add':
+          return hasName && hasAmount && out.amount !== 0 ? out : null;
+        case 'budget_delta': case 'debt_delta':
+          return hasName && out.delta !== undefined && out.delta !== 0 && Math.abs(out.delta) <= 1000000 ? out : null;
+        case 'budget_subitem_add':
+          return hasName && !!out.category && hasAmount && out.amount >= 0 ? out : null;
+        case 'budget_delete': case 'goal_delete': case 'debt_delete':
+          return hasName ? out : null;
+        case 'calendar_mark':
+          return !!out.tag && (out.iso || out.isos?.length) ? out : null;
+        case 'query':
+          return out.query && (!['categoria','meta','deuda','falta_meta'].includes(out.query) || hasName) ? out : null;
+        case 'goto': return out.tab ? out : null;
+        case 'message': return out.message ? out : null;
+        default: return null;
+      }
+    }).filter(Boolean);
+  }
+  function isComplexAssistantText(raw) {
+    const text = norm(raw);
+    if (!text) return false;
+    if (/\b(que pasa si|conviene|recomenda|recomienda|recomendacion|analiza|analisis|explica|explicame|compara|comparacion|diferencia entre|por que|deberia|en vez de|salvo que|excepto|aunque|mientras que|sin tocar|sin cambiar|prioriza|optimiza|reparte|distribui|distribuye|segun|dependiendo|teniendo en cuenta|de forma que|para que no|antes de que|despues de que)\b/.test(text)) return true;
+    if (/^si\b/.test(text) || /,\s*si\b/.test(text)) return true;
+    const words = text.split(' ').filter(Boolean);
+    return words.length > 24 || text.length > 170;
+  }
+  function shouldUseGemini(raw, cmds) {
+    const list = Array.isArray(cmds) ? cmds : [];
+    if (!list.length) return true;
+    if (list.some(c => c?.type === 'unknown')) return true;
+    if (list.some(c => c?.type === 'clarify' && /no entendi/i.test(norm(c.understood || c.message || '')))) return true;
+    /* Consultas/ayuda/navegación ya resueltas en local no necesitan IA,
+       aunque lleven palabras como «conviene» («pagar primero»). */
+    if (list.every(c => ['query','help','goto','convert','cancel'].includes(c?.type))) return false;
+    return isComplexAssistantText(raw) || list.length > 3;
+  }
+  function buildGeminiPrompt(text, names, today, last) {
+    const safeNames = {
+      categorias: (names?.categorias || []).slice(0, 100),
+      metas: (names?.metas || []).slice(0, 100),
+      deudas: (names?.deudas || []).slice(0, 100),
+      etiquetas: (names?.etiquetas || []).slice(0, 100)
+    };
+    const lastText = last?.name ? ` Último elemento mencionado en esta conversación: «${last.name}»${last.section ? ` (${last.section})` : ''}, sin importe.` : '';
+    return `Convertí la orden en español rioplatense o neutro a JSON {"actions":[...],"message":""} usando solo estos tipos: ${ALLOWED_AI_TYPES.join(', ')}.
+Campos según el tipo: name, amount, cuota, delta, category, tag, iso (YYYY-MM-DD), isos (lista YYYY-MM-DD, máximo 62, para rangos de calendar_mark), query (${AI_QUERIES.join('|')}), tab (${Object.keys(AI_TABS).join('|')}), message.
+Hoy es ${today}.${lastText}
+Nombres existentes (solo nombres, sin importes): ${JSON.stringify(safeNames)}.
+Reglas: no inventes importes, fechas, nombres ni secciones; usá un nombre existente solo si la orden lo menciona o es inequívoco; si falta un dato o es ambiguo, devolvé {"actions":[],"message":"pregunta breve de aclaración en español"}; message solo sirve para explicar o preguntar, nunca afirmes que ya ejecutaste un cambio ni des cifras financieras que no estén en la orden; máximo 5 acciones; solo JSON válido, sin markdown.
+Orden: ${JSON.stringify(String(text || ''))}`;
+  }
+  function parseGeminiResponse(data) {
+    const content = data?.candidates?.[0]?.content?.parts?.map(part => part?.text || '').join('') || '';
+    const json = JSON.parse(content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/g, '').trim());
+    return { actions: validateAiActions(json.actions),
+      message: String(json.message || '').trim().slice(0, 600) };
+  }
+
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { parseAssistantCommand, parseAssistantCommands, splitCommands, parseWhen, parseWhenRange, MAX_RANGE_DAYS, wordsToNumbers, parseAmountToken, resolveByName, exactByName, findByName, existingSections, editDistance, typoThreshold, typoCandidates, correctTypoName, convertAmount, parseFollowUp, lastFromCmd, normalizeSection, canonicalizeText, describeCommand, needsConfirmation, HELP_EXAMPLES };
+    module.exports = { parseAssistantCommand, parseAssistantCommands, splitCommands, parseWhen, parseWhenRange, MAX_RANGE_DAYS, wordsToNumbers, parseAmountToken, resolveByName, exactByName, findByName, existingSections, editDistance, typoThreshold, typoCandidates, correctTypoName, convertAmount, parseFollowUp, lastFromCmd, normalizeSection, canonicalizeText, describeCommand, needsConfirmation, HELP_EXAMPLES, ALLOWED_AI_TYPES, validateAiActions, isComplexAssistantText, shouldUseGemini, buildGeminiPrompt, parseGeminiResponse };
     return;
   }
 
@@ -1017,6 +1118,7 @@
       case 'clarify':
         return { message: cmd.message, choices: (cmd.options || []).map(o => ({ label: o.label, cmd: o.cmd })) };
       case 'cancel': return { message: 'Cancelado, no toqué nada.' };
+      case 'message': return { message: cmd.message };
       case 'example': return { message: 'Probá escribiendo: «' + cmd.text + '».' };
       case 'invalid': return { message: cmd.message };
       case 'needs_context': return { message: cmd.message };
@@ -1433,53 +1535,40 @@
     return { message: 'No te entendí.' };
   }
 
-  /* ---------- IA opcional con clave propia (solo local) ---------- */
-  const AI_KEY = 'economia-asistente-ia-v120';
-  const loadAiConfig = () => { try { return JSON.parse(localStorage.getItem(AI_KEY) || '{}'); } catch (_) { return {}; } };
-  const saveAiConfig = cfg => { try { localStorage.setItem(AI_KEY, JSON.stringify(cfg)); } catch (_) {} };
-  const ALLOWED_AI_TYPES = ['budget_add','budget_set','budget_delta','budget_delete','budget_subitem_add',
-    'goal_create','goal_add','goal_delete','goal_set','debt_add','debt_delete','debt_set','debt_delta','debt_pay','calendar_mark','query'];
-  function validateAiActions(list) {
-    if (!Array.isArray(list)) return [];
-    return list.slice(0, 5).filter(a => a && ALLOWED_AI_TYPES.includes(a.type)).map(a => ({
-      type: a.type,
-      name: a.name ? cleanName(String(a.name)) : undefined,
-      category: a.category ? cleanName(String(a.category)) : undefined,
-      tag: a.tag ? cleanName(String(a.tag)) : undefined,
-      iso: /^\d{4}-\d{2}-\d{2}$/.test(a.iso || '') ? a.iso : undefined,
-      isos: Array.isArray(a.isos) ? a.isos.filter(iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '')).slice(0, MAX_RANGE_DAYS) : undefined,
-      query: ['libre','patrimonio','cobro','deudas','ahorro','mayor','resumen','vacaciones','falta_meta','pagar_primero','categoria','meta','deuda','sueldo'].includes(a.query) ? a.query : undefined,
-      amount: Number.isFinite(Number(a.amount)) ? Math.abs(Number(a.amount)) : undefined,
-      cuota: Number.isFinite(Number(a.cuota)) ? Math.abs(Number(a.cuota)) : 0,
-      delta: Number.isFinite(Number(a.delta)) ? Number(a.delta) : undefined
-    })).filter(a => a.type !== 'calendar_mark' || (a.iso && a.tag));
-  }
-  async function askAi(text) {
-    const cfg = loadAiConfig();
-    if (!cfg.apiKey) return null;
+  /* ---------- Gemini automático con la clave de Ajustes ----------
+     Misma clave (customization.geminiApiKey) y mismo endpoint/modelo
+     que Nóminas; Julian no tiene que pegar nada en el asistente. */
+  const geminiApiKey = () => {
+    try { return typeof customization !== 'undefined' ? String(customization?.geminiApiKey || '').trim() : ''; }
+    catch (_) { return ''; }
+  };
+  const geminiModel = () => {
+    try { return typeof GEMINI_MODEL !== 'undefined' && GEMINI_MODEL ? GEMINI_MODEL : 'gemini-3.5-flash-lite'; }
+    catch (_) { return 'gemini-3.5-flash-lite'; }
+  };
+  async function askGemini(text, last) {
+    const apiKey = geminiApiKey();
+    if (!apiKey) return null;
     const names = {
-      categorias: (financeState?.categories || []).map(c => c.name),
-      metas: (savingsGoals || []).map(g => g.name),
-      deudas: (debts || []).map(d => d.name),
-      etiquetas: (calendarState?.tags || []).map(t => t.name)
+      categorias: (financeState?.categories || []).map(c => c.name).filter(Boolean),
+      metas: (savingsGoals || []).map(g => g.name).filter(Boolean),
+      deudas: (debts || []).map(d => d.name).filter(Boolean),
+      etiquetas: (calendarState?.tags || []).map(t => t.name).filter(Boolean)
     };
-    const today = new Date().toISOString().slice(0, 10);
-    const resp = await fetch(cfg.endpoint || 'https://api.openai.com/v1/chat/completions', {
+    const prompt = buildGeminiPrompt(text, names, isoOf(new Date()), last);
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel()}:generateContent?key=${encodeURIComponent(apiKey)}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}` },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: cfg.model || 'gpt-4o-mini', temperature: 0,
-        messages: [
-          { role: 'system', content: `Convertí la orden en español a JSON {"actions":[...]} usando solo estos tipos: ${ALLOWED_AI_TYPES.join(', ')}. Campos: name, amount, cuota, delta, category, tag, iso (YYYY-MM-DD) o isos (lista YYYY-MM-DD, máximo 62, para rangos de calendar_mark), query (libre|patrimonio|cobro|deudas|ahorro|mayor|resumen|vacaciones|falta_meta|pagar_primero). Hoy es ${today}. Nombres existentes: ${JSON.stringify(names)}. No inventes importes: si falta un dato, devolvé {"actions":[]}. Solo JSON.` },
-          { role: 'user', content: text }
-        ]
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0 }
       })
     });
-    if (!resp.ok) throw new Error(`IA ${resp.status}`);
-    const data = await resp.json();
-    const content = data?.choices?.[0]?.message?.content || '';
-    const json = JSON.parse(content.replace(/^```(?:json)?|```$/g, '').trim());
-    return validateAiActions(json.actions);
+    if (!resp.ok) {
+      const errData = await resp.json().catch(() => ({}));
+      throw new Error(errData?.error?.message || `Gemini ${resp.status}`);
+    }
+    return parseGeminiResponse(await resp.json());
   }
 
   /* Sugerencias según datos, sin repetir lo ya visible en Inicio. */
@@ -1518,7 +1607,7 @@
     overlay.innerHTML = `
       <div style="background:var(--bg-card);color:var(--text-main);border:1px solid var(--border);border-radius:var(--radius-lg,16px);width:min(540px,100%);max-height:82vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-md)">
         <div style="display:flex;justify-content:space-between;align-items:center;padding:.8rem .9rem;border-bottom:1px solid var(--border)">
-          <strong>✨ Asistente</strong> <small style="color:var(--text-muted);font-weight:400">v137</small>
+          <strong>✨ Asistente</strong> <small style="color:var(--text-muted);font-weight:400">v139</small>
           <button type="button" class="btn btn-ghost" id="v117-close">Cerrar</button>
         </div>
         <div id="v117-log" style="overflow-y:auto;padding:.8rem .9rem;display:grid;gap:.55rem;font-size:.92rem">
@@ -1533,20 +1622,7 @@
             <p style="margin:.5rem 0 .25rem"><strong>${label}</strong></p>
             <div style="display:flex;flex-wrap:wrap;gap:.35rem">${HELP_EXAMPLES[key].map(e => `<button type="button" class="btn btn-ghost" data-v117-example="${escHtml(e)}" style="font-size:.78rem;padding:.3rem .55rem">${escHtml(e)}</button>`).join('')}</div>`).join('')}
         </details>
-        <details style="padding:.2rem .9rem .5rem;font-size:.8rem;color:var(--text-muted)">
-          <summary style="cursor:pointer">🤖 IA real (opcional, con tu clave)</summary>
-          <p style="margin:.45rem 0">Sin clave, el asistente entiende órdenes en español sin enviar nada a ningún servidor. Si pegás tu clave de OpenAI (compatible), queda guardada <strong>solo en este dispositivo</strong> y se usa únicamente cuando el asistente local no entiende tu orden: en ese caso se envía tu mensaje y los nombres de tus categorías, metas, deudas y etiquetas (sin importes) al proveedor que configures, que puede cobrarte por uso. Las acciones que proponga pasan por la misma confirmación Sí/No antes de modificar.</p>
-          <div style="display:grid;gap:.4rem">
-            <input id="v120-ai-key" class="input" type="password" autocomplete="off" placeholder="Clave de API (sk-…)" aria-label="Clave de API" />
-            <input id="v120-ai-model" class="input" type="text" autocomplete="off" placeholder="Modelo (gpt-4o-mini)" aria-label="Modelo de IA" />
-            <input id="v120-ai-endpoint" class="input" type="url" autocomplete="off" placeholder="Endpoint (https://api.openai.com/v1/chat/completions)" aria-label="Endpoint de IA" />
-            <div style="display:flex;gap:.45rem">
-              <button type="button" class="btn btn-ghost" id="v120-ai-save">Guardar clave</button>
-              <button type="button" class="btn btn-ghost" id="v120-ai-clear">Borrar clave</button>
-              <span id="v120-ai-status" aria-live="polite"></span>
-            </div>
-          </div>
-        </details>
+        <p id="v139-gemini-note" style="margin:0;padding:.2rem .9rem .5rem;font-size:.8rem;color:var(--text-muted)"></p>
         <div style="display:flex;gap:.5rem;padding:.7rem .9rem;border-top:1px solid var(--border)">
           <input id="v117-input" class="input" type="text" autocomplete="off" enterkeyhint="send"
             placeholder="Ej.: agregá Comida 300" aria-label="Orden para el asistente" style="flex:1;min-width:0" />
@@ -1660,37 +1736,32 @@
       const ctx = { categories: financeState?.categories || [], goals: savingsGoals || [], debts: debts || [], tags: calendarState?.tags || [],
         last: sessionLast, fx };
       const cmds = parseAssistantCommands(text, new Date(), ctx);
-      if (cmds.length && !cmds.every(c => c.type === 'clarify' && c.understood === 'No entendí la orden.')) { runCommands(cmds); input.focus(); return; }
-      if (loadAiConfig().apiKey) {
-        addMsg('No lo entendí en local; se lo pregunto a tu IA…');
+      if (shouldUseGemini(text, cmds) && geminiApiKey()) {
+        const understoodLocally = cmds.length && !cmds.some(c => c.type === 'unknown'
+          || (c.type === 'clarify' && /no entendi/i.test(norm(c.understood || c.message || ''))));
+        addMsg(understoodLocally
+          ? 'Es una frase compleja; se la pregunto a Gemini con tu clave de Ajustes…'
+          : 'No lo entendí en local; se lo pregunto a Gemini con tu clave de Ajustes…');
         try {
-          const actions = await askAi(text);
-          if (actions && actions.length) { runCommands(actions); input.focus(); return; }
-          addMsg('Tu IA tampoco pudo convertirlo en una acción segura. Probá con un ejemplo.');
-        } catch (_) { addMsg('No pude usar tu IA (clave, modelo o conexión). Revisá los ajustes de IA de abajo.'); }
+          const result = await askGemini(text, sessionLast);
+          if (result?.actions?.length) { runCommands(result.actions); input.focus(); return; }
+          if (result?.message) { addMsg(result.message); input.focus(); return; }
+          addMsg('Gemini tampoco pudo convertirlo en una acción segura.');
+        } catch (_) {
+          addMsg('No pude usar Gemini (clave de Ajustes o conexión).');
+        }
+        /* Si el parser local sí había entendido algo seguro, se ofrece
+           ese camino; si no, queda la aclaración local con botones. */
+        runCommands(cmds.length ? cmds : [{ type: 'unknown' }]);
         input.focus(); return;
       }
       runCommands(cmds.length ? cmds : [{ type: 'unknown' }]);
       input.focus();
     };
-    const aiCfg = loadAiConfig();
-    const aiStatus = overlay.querySelector('#v120-ai-status');
-    if (aiCfg.apiKey) aiStatus.textContent = 'Clave guardada en este dispositivo.';
-    overlay.querySelector('#v120-ai-model').value = aiCfg.model || '';
-    overlay.querySelector('#v120-ai-endpoint').value = aiCfg.endpoint || '';
-    overlay.querySelector('#v120-ai-save').onclick = () => {
-      const key = overlay.querySelector('#v120-ai-key').value.trim();
-      if (!key) { aiStatus.textContent = 'Pegá una clave primero.'; return; }
-      saveAiConfig({ apiKey: key,
-        model: overlay.querySelector('#v120-ai-model').value.trim() || 'gpt-4o-mini',
-        endpoint: overlay.querySelector('#v120-ai-endpoint').value.trim() || 'https://api.openai.com/v1/chat/completions' });
-      overlay.querySelector('#v120-ai-key').value = '';
-      aiStatus.textContent = 'Clave guardada solo en este dispositivo.';
-    };
-    overlay.querySelector('#v120-ai-clear').onclick = () => {
-      try { localStorage.removeItem(AI_KEY); } catch (_) {}
-      aiStatus.textContent = 'Clave borrada.';
-    };
+    const geminiNote = overlay.querySelector('#v139-gemini-note');
+    geminiNote.textContent = geminiApiKey()
+      ? `🤖 Usa automáticamente tu clave de Google de Ajustes (${geminiModel()}) solo si no entiendo en local o la frase es compleja. Envío tu mensaje y los nombres de categorías, metas, deudas y etiquetas, sin importes de tus datos. Antes de modificar, te pido confirmación.`
+      : 'Sin clave de Google en Ajustes, uso solo reglas locales y no envío nada. Si cargás tu clave en Ajustes, la uso automáticamente cuando no entienda o la frase sea compleja.';
     sendRef = send;
     overlay.querySelector('#v117-send').onclick = send;
     input.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
