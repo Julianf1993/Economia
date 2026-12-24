@@ -283,7 +283,26 @@ function openCustomizationSheet() {
         <button class="btn btn-ghost btn-block" id="btn-reset-customization" style="color:var(--rose)">Restablecer apariencia original</button>
       `;
     } else if (customSheetTab === 'TABS') {
+      const hhPointer = (!cloudState.householdCode && cloudState.user && typeof readHouseholdPointer === 'function')
+        ? readHouseholdPointer(cloudState.user.uid) : null;
+      const hhSharedLabels = cloudState.householdCode
+        ? SHAREABLE_SECTIONS.filter(sec => normalizeSharedSections(cloudState.sharedSections)[sec.key]).map(sec => sec.label)
+        : [];
       bodyHtml = `
+        <div class="field-group">
+          <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Hogar compartido</div>
+          <div style="font-size:0.82rem;color:var(--text-muted);line-height:1.45">
+            ${!cloudState.user
+              ? 'Estás como invitado: el hogar compartido necesita iniciar sesión con Google.'
+              : cloudState.householdCode
+                ? `<strong style="color:var(--text-main)">Hogar activo · ${esc(cloudState.householdCode)}</strong><br>Secciones compartidas: ${esc(hhSharedLabels.join(', ') || 'ninguna (todo individual)')}. Las secciones no compartidas se ven con tus propios datos.`
+                : hhPointer
+                  ? `<strong style="color:var(--text-main)">Sos miembro del hogar ${esc(hhPointer.code)}</strong>, pero esta sesión quedó en modo individual. Tocá el botón para reparar el acceso.`
+                  : 'Modo individual: todavía no estás en ningún hogar compartido.'}
+          </div>
+          <button type="button" class="btn btn-tonal" id="btn-tabs-household" style="min-height:48px">${hhPointer ? 'Reparar acceso al hogar' : 'Abrir Hogar compartido'}</button>
+        </div>
+
         <div class="field-group">
           <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Pestaña al abrir la app</div>
           <div style="font-size:0.78rem;color:var(--text-muted)">Elige en qué pantalla quieres entrar directamente tras iniciar sesión o entrar como invitado.</div>
@@ -628,6 +647,8 @@ function openCustomizationSheet() {
         });
       };
     } else if (customSheetTab === 'TABS') {
+      const hhBtn = document.getElementById('btn-tabs-household');
+      if (hhBtn) hhBtn.onclick = () => { if (typeof openHouseholdModal === 'function') openHouseholdModal(); };
       document.querySelectorAll('[data-startup-tab]').forEach(b => b.onclick = () => {
         uiPrefs.startupTab = b.dataset.startupTab;
         uiPrefs.homeTabMigrated = true;
@@ -638,6 +659,12 @@ function openCustomizationSheet() {
 
       document.querySelectorAll('[data-toggle-tab]').forEach(b => b.onclick = () => {
         const key = b.dataset.toggleTab;
+        // Guarda anti doble-toque/clic fantasma: un segundo clic sintético
+        // sobre el mismo interruptor lo apagaba al instante.
+        const nowMs = Date.now();
+        if (window.__lastTabToggle && window.__lastTabToggle.key === key &&
+            nowMs - window.__lastTabToggle.at < 350) return;
+        window.__lastTabToggle = { key, at: nowMs };
         if (!uiPrefs.hiddenTabs || typeof uiPrefs.hiddenTabs !== 'object') uiPrefs.hiddenTabs = {};
         const currentlyHidden = Boolean(uiPrefs.hiddenTabs[key]);
         if (!currentlyHidden && getVisibleTabs().length <= 1) {
@@ -646,10 +673,16 @@ function openCustomizationSheet() {
         }
         if (currentlyHidden) delete uiPrefs.hiddenTabs[key];
         else uiPrefs.hiddenTabs[key] = true;
-        uiPrefs.hiddenTabsUpdatedAt = Date.now();
+        uiPrefs.hiddenTabsUpdatedAt = nowMs;
+        // v168: registro local autoritativo de este dispositivo; ningún
+        // snapshot de otra sesión puede volver a apagarlo.
+        if (typeof rememberLocalHiddenTabs === 'function') rememberLocalHiddenTabs();
         applyTabVisibility();
         saveUiPrefs();
+        if (typeof scheduleAppearanceCloudSave === 'function') scheduleAppearanceCloudSave(true);
         drawSheet();
+        const tabLabel = (ALL_TABS.find(t => t.key === key) || {}).label || key;
+        showToast(currentlyHidden ? `${tabLabel} visible en este dispositivo` : `${tabLabel} oculta en este dispositivo`);
       });
     } else {
       document.getElementById('btn-sheet-toggle-key-vis').onclick = () => {

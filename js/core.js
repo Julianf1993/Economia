@@ -14,6 +14,7 @@ const KEYS = {
   UI_PREFS: 'finanzas_ui_prefs_v2',
   APPEARANCE_PENDING: 'finanzas_appearance_pending_v1',
   HOUSEHOLD_POINTER: 'finanzas_household_pointer_v1',
+  HIDDEN_TABS_LOCAL: 'finanzas_hidden_tabs_local_v1',
   SIMULATOR: 'finanzas_simulator_v1',
   DEBTS: 'finanzas_debts_v1',
   SAVINGS: 'finanzas_savings_v1',

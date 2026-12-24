@@ -866,6 +866,8 @@ document.addEventListener('DOMContentLoaded', () => {
     dropdown.classList.add('hidden');
     openHouseholdModal();
   };
+  const householdChip = document.getElementById('btn-household-chip');
+  if (householdChip) householdChip.onclick = () => openHouseholdModal();
   const privacyBtn = document.getElementById('btn-privacy-toggle');
   if (privacyBtn) {
     privacyBtn.onclick = () => {

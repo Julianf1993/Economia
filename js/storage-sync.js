@@ -5,6 +5,52 @@ function getUserStorageKey(baseKey, uid) {
   return `${baseKey}_u_${uid}`;
 }
 
+/* v168: las pestañas visibles son una preferencia DE ESTE DISPOSITIVO.
+   Antes vivían solo dentro de uiPrefs sincronizado: otra sesión de la
+   misma cuenta (app instalada + navegador, o una sesión con código en
+   caché) podía escribir una foto vieja de apariencia en la nube y el
+   snapshot apagaba el interruptor que la persona acababa de encender.
+   Ahora el cambio se guarda en un registro local propio y ningún
+   snapshot de la nube puede pisarlo en este dispositivo. */
+function sanitizeHiddenTabsMap(raw) {
+  const out = {};
+  if (raw && typeof raw === 'object') {
+    ALL_TABS.forEach(t => { if (raw[t.key]) out[t.key] = true; });
+    if (Object.keys(out).length >= ALL_TABS.length) delete out[ALL_TABS[0].key];
+  }
+  return out;
+}
+function hiddenTabsLocalKey(uidOverride = null) {
+  const uid = uidOverride || (cloudState.user && cloudState.user.uid);
+  return uid ? getUserStorageKey(KEYS.HIDDEN_TABS_LOCAL, uid) : KEYS.HIDDEN_TABS_LOCAL;
+}
+function readLocalHiddenTabs(uidOverride = null) {
+  try {
+    let parsed = JSON.parse(localStorage.getItem(hiddenTabsLocalKey(uidOverride)) || 'null');
+    if (!parsed && hiddenTabsLocalKey(uidOverride) !== KEYS.HIDDEN_TABS_LOCAL) {
+      // Migración: tocó las pestañas como invitada y después entró con Google.
+      parsed = JSON.parse(localStorage.getItem(KEYS.HIDDEN_TABS_LOCAL) || 'null');
+    }
+    if (!parsed || typeof parsed !== 'object' || !parsed.hiddenTabs) return null;
+    return { hiddenTabs: sanitizeHiddenTabsMap(parsed.hiddenTabs), at: Math.max(0, Number(parsed.at) || 0) };
+  } catch (_) { return null; }
+}
+function rememberLocalHiddenTabs() {
+  try {
+    localStorage.setItem(hiddenTabsLocalKey(), JSON.stringify({
+      hiddenTabs: sanitizeHiddenTabsMap(uiPrefs.hiddenTabs),
+      at: Math.max(0, Number(uiPrefs.hiddenTabsUpdatedAt) || Date.now())
+    }));
+  } catch (_) {}
+}
+function applyLocalHiddenTabs(uidOverride = null) {
+  const rec = readLocalHiddenTabs(uidOverride);
+  if (!rec) return false;
+  uiPrefs.hiddenTabs = { ...rec.hiddenTabs };
+  uiPrefs.hiddenTabsUpdatedAt = Math.max(rec.at, Math.max(0, Number(uiPrefs.hiddenTabsUpdatedAt) || 0));
+  return true;
+}
+
 function getFinanceScopeKey(userId, householdCode, sectionKey = 'finance', sharedOverride = null) {
   const hasValidCode = Boolean(householdCode && isValidHouseholdCode(householdCode));
   return (hasValidCode && isSectionShared(sectionKey, sharedOverride))
@@ -1154,6 +1200,7 @@ function saveCustomization(skipCloud = false) {
 }
 
 function saveUiPrefs(skipCloud = false) {
+  if (!skipCloud) rememberLocalHiddenTabs();
   try {
     const serialized = JSON.stringify(uiPrefs);
     if (cloudState.user && cloudState.user.uid) {
@@ -1250,6 +1297,7 @@ function loadPreferencesFromStorage(uidOverride = null) {
       }
     }
   } catch (_) { uiPrefs = defaultUiPrefs(); }
+  applyLocalHiddenTabs(activeUid);
 }
 
 function loadGuestSessionData(forceReset = false) {
@@ -1649,6 +1697,7 @@ function isValidHouseholdCode(code) {
    verificar la membresía y reparar settings sin depender del snapshot. */
 let householdRecoveryInFlight = false;
 let householdRecoveryAttemptedKey = '';
+let householdRecoveryAttemptedAt = 0;
 let profileListenerRetryCount = 0;
 let profileListenerRetryTimer = null;
 
@@ -1676,14 +1725,16 @@ function clearHouseholdPointer(userId) {
   try { localStorage.removeItem(getUserStorageKey(KEYS.HOUSEHOLD_POINTER, userId)); } catch (_) {}
 }
 
-async function recoverHouseholdMembershipIfNeeded(user) {
+async function recoverHouseholdMembershipIfNeeded(user, force = false) {
   if (!fb.ready || !fb.db || !user || householdRecoveryInFlight) return false;
   if (cloudState.householdCode) return false;
   const pointer = readHouseholdPointer(user.uid);
   if (!pointer) return false;
   const attemptKey = `${user.uid}:${pointer.code}`;
-  if (householdRecoveryAttemptedKey === attemptKey) return false;
+  if (!force && householdRecoveryAttemptedKey === attemptKey &&
+      Date.now() - householdRecoveryAttemptedAt < 30000) return false;
   householdRecoveryAttemptedKey = attemptKey;
+  householdRecoveryAttemptedAt = Date.now();
   householdRecoveryInFlight = true;
   try {
     const fns = fb.fns;
@@ -1735,7 +1786,32 @@ function getCloudScopeSegments(userId, householdCode, sectionKey = 'finance', sh
   return getSectionScopeSegments(userId, householdCode, sectionKey, sharedOverride);
 }
 
+function renderHouseholdChip() {
+  const chip = document.getElementById('btn-household-chip');
+  const lbl = document.getElementById('household-chip-label');
+  if (!chip || !lbl) return;
+  const pointer = cloudState.user ? readHouseholdPointer(cloudState.user.uid) : null;
+  chip.classList.remove('is-active', 'is-detected');
+  if (!cloudState.user) {
+    lbl.textContent = 'Hogar · sin sesión';
+    chip.title = 'Hogar compartido: inicia sesión con Google para entrar';
+  } else if (cloudState.householdCode) {
+    const n = countSharedSections(cloudState.sharedSections);
+    chip.classList.add('is-active');
+    lbl.textContent = `Hogar activo · ${n}/${SHAREABLE_SECTIONS.length}`;
+    chip.title = `Espacio Compartido activo (${cloudState.householdCode}, ${n}/${SHAREABLE_SECTIONS.length} secciones compartidas) · Pulsa para gestionar`;
+  } else if (pointer) {
+    chip.classList.add('is-detected');
+    lbl.textContent = 'Hogar detectado';
+    chip.title = `Sos miembro del hogar ${pointer.code} pero esta sesión todavía no entró · Pulsa para reparar el acceso`;
+  } else {
+    lbl.textContent = 'Hogar · individual';
+    chip.title = 'Modo individual: pulsa para crear o unirte a un Hogar compartido';
+  }
+}
+
 function renderAuthAndSyncUI() {
+  renderHouseholdChip();
   const pill = document.getElementById('cloud-sync-pill');
   const label = document.getElementById('cloud-sync-label');
   const slot = document.getElementById('auth-bar-slot');
@@ -1990,6 +2066,7 @@ function openHouseholdModal() {
   }
 
   const activeCode = cloudState.householdCode || '';
+  const detectedPointer = !activeCode && cloudState.user ? readHouseholdPointer(cloudState.user.uid) : null;
   const initialShared = normalizeSharedSections(cloudState.sharedSections);
   const draftShared = { ...initialShared };
   const initialSig = getSharedSectionsSignature(initialShared);
@@ -2020,7 +2097,9 @@ function openHouseholdModal() {
         <div class="alert-box ${activeCode ? 'alert-info' : ''}" style="${activeCode ? '' : 'background:var(--bg-subtle);border:1px solid var(--border);color:var(--text-main)'}">
           <div style="flex:1;min-width:0">
             <div style="font-size:0.74rem;font-weight:700;opacity:0.8">${activeCode ? 'ESPACIO COMPARTIDO ACTIVO' : 'MODO ACTUAL'}</div>
-            <div style="font-size:0.94rem;font-weight:800;margin-top:2px">${activeCode ? esc(activeCode) : 'Individual (solo tu cuenta)'}</div>
+            <div style="font-size:0.94rem;font-weight:800;margin-top:2px">${activeCode ? esc(activeCode) : (detectedPointer ? `Miembro de ${esc(detectedPointer.code)} (sin entrar en esta sesión)` : 'Individual (solo tu cuenta)')}</div>
+            ${activeCode ? `<div style="font-size:0.78rem;margin-top:3px;opacity:0.85">Secciones compartidas: ${esc(SHAREABLE_SECTIONS.filter(sec => initialShared[sec.key]).map(sec => sec.label).join(', ') || 'ninguna (todo individual)')}</div>` : ''}
+            ${detectedPointer ? `<div style="font-size:0.78rem;margin-top:3px;opacity:0.85">Tu cuenta ya forma parte de este hogar, pero esta sesión quedó en modo individual. Repará el acceso para ver las secciones compartidas.</div>` : ''}
           </div>
           ${activeCode ? `<button class="btn btn-tonal" id="btn-copy-household" type="button" style="min-height:48px;padding:0.35rem 0.75rem;font-size:0.76rem">Copiar código</button>` : ''}
         </div>
@@ -2032,6 +2111,7 @@ function openHouseholdModal() {
           </button>
         ` : ''}
 
+        ${detectedPointer ? `<button class="btn btn-primary btn-block" id="btn-repair-household" type="button" style="min-height:48px">Reparar acceso al hogar ${esc(detectedPointer.code)}</button>` : ''}
         ${activeCode ? `<div id="hh-access-panel"></div>` : ''}
 
         ${(!activeCode || typeof isCurrentUserHouseholdOwner !== 'function' || isCurrentUserHouseholdOwner()) ? `
@@ -2169,6 +2249,21 @@ function openHouseholdModal() {
       syncShareUi();
     };
   }
+
+  const repairBtn = document.getElementById('btn-repair-household');
+  if (repairBtn) repairBtn.onclick = async () => {
+    repairBtn.disabled = true;
+    repairBtn.textContent = 'Reparando...';
+    const ok = await recoverHouseholdMembershipIfNeeded(cloudState.user, true);
+    if (ok || cloudState.householdCode) {
+      showToast('Hogar activo: ya estás en el espacio compartido');
+      openHouseholdModal();
+    } else {
+      repairBtn.disabled = false;
+      repairBtn.textContent = 'Reintentar reparar acceso al hogar';
+      showModalErr('No se pudo reparar todavía. Revisá tu conexión y que estés con la misma cuenta Google que aceptó la invitación.');
+    }
+  };
 
   const genBtn = document.getElementById('btn-gen-household');
   if (genBtn && codeInput) {
@@ -3568,6 +3663,17 @@ function attachCloudListeners(user) {
     const nextSig = getSharedSectionsSignature(nextShared);
     const nextScope = nextCode ? `households:${nextCode}|${nextSig}` : `users:${userId}`;
 
+    if (!nextCode && cloudState.householdCode) {
+      const pointer = readHouseholdPointer(userId);
+      if (pointer && pointer.code === cloudState.householdCode) {
+        // Settings vino vacío pero la membresía existe y ya estamos en el
+        // hogar: no salir a modo individual, reparar el puntero en la nube.
+        saveUserHouseholdCode(pointer.code, cloudState.sharedSections).catch(err =>
+          console.warn('No se pudo reparar profile/settings del hogar:', err));
+        renderAuthAndSyncUI();
+        return;
+      }
+    }
     if (!cloudState.profileLoaded || cloudState.activeScope !== nextScope) {
       const prevCode = cloudState.householdCode;
       const transitionMode = cloudState.profileLoaded
@@ -3661,12 +3767,13 @@ function attachCloudListeners(user) {
           const keepStartupTab = uiPrefs.startupTab;
           const keepHomeMigrated = Boolean(uiPrefs.homeTabMigrated);
           const cleanPrefs = sanitizeCloudUiPrefs(data.uiPrefs);
-          const localHiddenTabsNewer = keepHiddenTabsUpdatedAt > (cleanPrefs.hiddenTabsUpdatedAt || 0);
+          const localTabsRec = readLocalHiddenTabs();
+          const localHiddenTabsNewer = Boolean(localTabsRec) || keepHiddenTabsUpdatedAt > (cleanPrefs.hiddenTabsUpdatedAt || 0);
           uiPrefs = {
             ...defaultUiPrefs(),
             ...cleanPrefs,
-            hiddenTabs: localHiddenTabsNewer ? keepHiddenTabs : cleanPrefs.hiddenTabs,
-            hiddenTabsUpdatedAt: Math.max(keepHiddenTabsUpdatedAt, cleanPrefs.hiddenTabsUpdatedAt || 0),
+            hiddenTabs: localTabsRec ? { ...localTabsRec.hiddenTabs } : (localHiddenTabsNewer ? keepHiddenTabs : cleanPrefs.hiddenTabs),
+            hiddenTabsUpdatedAt: Math.max(keepHiddenTabsUpdatedAt, localTabsRec ? localTabsRec.at : 0, cleanPrefs.hiddenTabsUpdatedAt || 0),
             startupTab: cleanPrefs.homeTabMigrated ? cleanPrefs.startupTab : keepStartupTab,
             homeTabMigrated: cleanPrefs.homeTabMigrated || keepHomeMigrated,
             activeTab: keepActiveTab,
@@ -3689,8 +3796,10 @@ function attachCloudListeners(user) {
         }
         saveCustomization(true);
         saveUiPrefs(true);
-        if (data.uiPrefs && Math.max(0, Number(uiPrefs.hiddenTabsUpdatedAt) || 0) >
-            Math.max(0, Number(data.uiPrefs.hiddenTabsUpdatedAt) || 0)) {
+        if (data.uiPrefs && (Math.max(0, Number(uiPrefs.hiddenTabsUpdatedAt) || 0) >
+            Math.max(0, Number(data.uiPrefs.hiddenTabsUpdatedAt) || 0) ||
+            JSON.stringify(sanitizeHiddenTabsMap(uiPrefs.hiddenTabs)) !==
+            JSON.stringify(sanitizeHiddenTabsMap(data.uiPrefs.hiddenTabs)))) {
           scheduleAppearanceCloudSave(false);
         }
         applyCustomizationStyles();
