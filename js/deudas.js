@@ -879,6 +879,10 @@ function openAddDebtModal() {
           <span>Empezar el descuento automático el próximo mes (no restar hoy)</span>
         </label>
         <div class="field-group">
+          <label class="field-label" for="new-debt-interest">Interés anual (%) · opcional</label>
+          <input class="input tabular" id="new-debt-interest" type="number" step="0.01" min="0" max="100" placeholder="Ej. 7,5" />
+        </div>
+        <div class="field-group">
           <label class="field-label" for="new-debt-notes">Notas (opcional)</label>
           <input class="input" id="new-debt-notes" type="text" maxlength="500" placeholder="Ej. Luego puedes desglosarla en sub-deudas dentro" />
         </div>
@@ -916,6 +920,7 @@ function openAddDebtModal() {
     const payDay = Math.round(clamp(Number(document.getElementById('new-debt-day').value) || 1, 1, 28));
     const skipMonth = document.getElementById('new-debt-skip-month').checked;
     const notes = (document.getElementById('new-debt-notes').value || '').trim().slice(0, 500);
+    const interestRate = clamp(round2(Number(document.getElementById('new-debt-interest')?.value) || 0), 0, 100);
 
     if (!name) {
       showToast('Escribe un nombre para la deuda');
@@ -938,6 +943,7 @@ function openAddDebtModal() {
       payDay,
       lastAppliedMonth: (selectedFreq === 'monthly' && skipMonth) ? getCurrentMonthKey() : '',
       notes,
+      interestRate,
       subDebts: [],
       createdAtMillis: Date.now(),
       updatedAtMillis: Date.now()
@@ -1176,6 +1182,10 @@ function openEditDebtModal(debtId) {
           </div>
         `}
         <div class="field-group">
+          <label class="field-label" for="edit-debt-interest">Interés anual (%) · opcional</label>
+          <input class="input tabular" id="edit-debt-interest" type="number" step="0.01" min="0" max="100" value="${Number(debt.interestRate) || 0}" />
+        </div>
+        <div class="field-group">
           <label class="field-label" for="edit-debt-notes">Notas (opcional)</label>
           <input class="input" id="edit-debt-notes" type="text" maxlength="500" value="${esc(debt.notes)}" placeholder="Notas opcionales de la deuda general..." />
         </div>
@@ -1236,6 +1246,7 @@ function openEditDebtModal(debtId) {
     }
     debt.name = name;
     debt.notes = (document.getElementById('edit-debt-notes').value || '').trim().slice(0, 500);
+    debt.interestRate = clamp(round2(Number(document.getElementById('edit-debt-interest')?.value) || 0), 0, 100);
     if (!hasSubs) {
       const remaining = clamp(round2(Number(document.getElementById('edit-debt-remaining').value) || 0), 0, 1e7);
       const rawOrig = Number(document.getElementById('edit-debt-original').value);
