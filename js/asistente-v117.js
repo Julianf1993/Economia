@@ -1,4 +1,4 @@
-/* Asistente interno v117: órdenes en español sobre los datos reales de la app.
+/* Asistente interno v119 (v117 + coincidencia exacta v119): órdenes en español sobre los datos reales de la app.
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
    No inventa importes: si falta un dato, lo pide con ejemplos. */
 (() => {
@@ -99,8 +99,31 @@
     return { type: 'unknown' };
   }
 
+
+  /* Coincidencia por nombre: exacta normalizada primero. Parcial solo si el
+     nombre pedido es prefijo claro (>=3 letras) de UNA sola candidata.
+     Nunca al revés: pedir «PruebaMeta» no coincide con «Prueba». */
+  function resolveByName(list, name) {
+    const items = (list || []).filter(x => x && x.name);
+    const q = norm(name);
+    if (!q) return { item: null, candidates: [], ambiguous: false };
+    const exact = items.filter(x => norm(x.name) === q);
+    if (exact.length === 1) return { item: exact[0], candidates: exact, ambiguous: false, exact: true };
+    if (exact.length > 1) return { item: null, candidates: exact, ambiguous: true, exact: true };
+    const prefix = q.length >= 3 ? items.filter(x => norm(x.name).startsWith(q)) : [];
+    if (prefix.length === 1) return { item: prefix[0], candidates: prefix, ambiguous: false };
+    if (prefix.length > 1) return { item: null, candidates: prefix, ambiguous: true };
+    const similar = items.filter(x => { const n = norm(x.name); return n.includes(q) || q.includes(n); });
+    return { item: null, candidates: similar, ambiguous: false };
+  }
+  const exactByName = (list, name) => {
+    const q = norm(name);
+    return (list || []).find(x => x && norm(x.name) === q) || null;
+  };
+  const findByName = (list, name) => resolveByName(list, name).item;
+
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { parseAssistantCommand, parseAmountToken };
+    module.exports = { parseAssistantCommand, parseAmountToken, resolveByName, exactByName, findByName };
     return;
   }
 
@@ -108,11 +131,10 @@
   const eur = v => (typeof formatEuro === 'function' ? formatEuro(v) : `${Number(v || 0).toFixed(2)} €`);
   const escHtml = s => (typeof esc === 'function' ? esc(s) : String(s ?? ''));
   const readOnly = key => typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly(key);
-  const findByName = (list, name) => {
-    const q = norm(name);
-    return (list || []).find(x => norm(x.name) === q)
-      || (list || []).find(x => norm(x.name).includes(q) || q.includes(norm(x.name)));
-  };
+  const ambiguousMsg = (what, name, candidates) =>
+    `Encontré varias ${what} parecidas a «${name}»: ${candidates.map(c => `«${c.name}»`).join(', ')}. Decime el nombre completo y lo hago.`;
+  const notFoundMsg = (what, name, candidates, hint) =>
+    `No encontré ${what} «${name}»${candidates && candidates.length ? ` (parecida: ${candidates.map(c => `«${c.name}»`).join(', ')}, pero no es la misma)` : ''}.${hint ? ' ' + hint : ''}`;
   const monthsLen = () => Math.max(1, financeState?.months?.length || 1);
   const allMonths = amount => new Array(monthsLen()).fill(amount);
 
@@ -134,7 +156,7 @@
       case 'budget_add': {
         if (readOnly('finance')) return { message: 'Presupuesto está en modo solo ver: no puedo modificarlo.' };
         if (!cmd.name || cmd.amount === null) return { message: 'Decime nombre e importe, por ejemplo: «agregá Comida 300».' };
-        const existing = findByName(financeState.categories, cmd.name);
+        const existing = exactByName(financeState.categories, cmd.name);
         if (existing) {
           if (Array.isArray(existing.subItems) && existing.subItems.length) {
             return { message: `«${existing.name}» ya existe y tiene subítems: cambialo desde su editor o agregá un subítem.` };
@@ -150,8 +172,10 @@
       }
       case 'budget_set': {
         if (readOnly('finance')) return { message: 'Presupuesto está en modo solo ver: no puedo modificarlo.' };
-        const cat = findByName(financeState.categories, cmd.name);
-        if (!cat) return { message: `No encontré «${cmd.name}» en Presupuesto. Si querés crearlo: «agregá ${cmd.name} ${cmd.amount ?? ''}».` };
+        const found = resolveByName(financeState.categories, cmd.name);
+        if (found.ambiguous) return { message: ambiguousMsg('categorías', cmd.name, found.candidates) };
+        const cat = found.item;
+        if (!cat) return { message: notFoundMsg('la categoría', cmd.name, found.candidates, `Si querés crearla: «agregá ${cmd.name} ${cmd.amount ?? ''}».`) };
         if (Array.isArray(cat.subItems) && cat.subItems.length) {
           return { message: `«${cat.name}» se compone de subítems: modificá un subítem, por ejemplo «agregá subítem Luz 80 en ${cat.name}».` };
         }
@@ -161,8 +185,10 @@
       }
       case 'budget_subitem_add': {
         if (readOnly('finance')) return { message: 'Presupuesto está en modo solo ver: no puedo modificarlo.' };
-        const cat = findByName(financeState.categories, cmd.category);
-        if (!cat) return { message: `No encontré la categoría «${cmd.category}». Creala primero: «agregá ${cmd.category} ${cmd.amount}».` };
+        const foundCat = resolveByName(financeState.categories, cmd.category);
+        if (foundCat.ambiguous) return { message: ambiguousMsg('categorías', cmd.category, foundCat.candidates) };
+        const cat = foundCat.item;
+        if (!cat) return { message: notFoundMsg('la categoría', cmd.category, foundCat.candidates, `Creala primero: «agregá ${cmd.category} ${cmd.amount}».`) };
         budgetSnapshot();
         if (!Array.isArray(cat.subItems)) cat.subItems = [];
         let note = '';
@@ -170,7 +196,7 @@
           cat.subItems.push({ id: uid('sub'), name: 'General', values: (cat.values || []).slice(0, monthsLen()) });
           note = ' Conservé el importe anterior como subítem «General».';
         }
-        const sub = findByName(cat.subItems, cmd.name);
+        const sub = exactByName(cat.subItems, cmd.name);
         if (sub) sub.values = allMonths(cmd.amount);
         else {
           if (cat.subItems.length >= 40) return { message: `«${cat.name}» llegó al máximo de 40 subítems.` };
@@ -181,8 +207,10 @@
       }
       case 'budget_delete': {
         if (readOnly('finance')) return { message: 'Presupuesto está en modo solo ver: no puedo modificarlo.' };
-        const cat = findByName(financeState.categories, cmd.name);
-        if (!cat) return { message: `No encontré «${cmd.name}» en Presupuesto.` };
+        const found = resolveByName(financeState.categories, cmd.name);
+        if (found.ambiguous) return { message: ambiguousMsg('categorías', cmd.name, found.candidates) };
+        const cat = found.item;
+        if (!cat) return { message: notFoundMsg('la categoría', cmd.name, found.candidates) };
         return { confirm: `¿Eliminar «${cat.name}» de Presupuesto?`, run: () => {
           budgetSnapshot();
           financeState.categories = financeState.categories.filter(c => c.id !== cat.id);
@@ -191,7 +219,8 @@
       }
       case 'goal_create': {
         if (readOnly('savings')) return { message: 'Ahorros está en modo solo ver: no puedo modificarlo.' };
-        if (findByName(savingsGoals, cmd.name)) return { message: `Ya existe una meta llamada «${cmd.name}».` };
+        const existingGoal = exactByName(savingsGoals, cmd.name);
+        if (existingGoal) return { message: `Ya existe una meta llamada «${existingGoal.name}».` };
         const record = normalizeSavingsGoal({ id: uid('sav'), name: cmd.name, targetAmount: cmd.amount, currentAmount: 0, createdAtMillis: Date.now(), updatedAtMillis: Date.now() });
         savingsGoals.unshift(record);
         saveSavingsGoals();
@@ -201,8 +230,10 @@
       }
       case 'goal_add': {
         if (readOnly('savings')) return { message: 'Ahorros está en modo solo ver: no puedo modificarlo.' };
-        const goal = findByName(savingsGoals, cmd.name);
-        if (!goal) return { message: `No encontré la meta «${cmd.name}». Creala con: «creá meta ${cmd.name} 1000».` };
+        const found = resolveByName(savingsGoals, cmd.name);
+        if (found.ambiguous) return { message: ambiguousMsg('metas', cmd.name, found.candidates) };
+        const goal = found.item;
+        if (!goal) return { message: notFoundMsg('la meta', cmd.name, found.candidates, `Creala con: «creá meta ${cmd.name} 1000».`) };
         if (typeof applySavingsMovement === 'function') applySavingsMovement(goal.id, cmd.amount);
         const updated = savingsGoals.find(g => g.id === goal.id);
         return { message: `Listo: sumé ${eur(cmd.amount)} a «${goal.name}» (ahora ${eur(updated?.currentAmount ?? 0)}).`,
@@ -210,8 +241,10 @@
       }
       case 'goal_delete': {
         if (readOnly('savings')) return { message: 'Ahorros está en modo solo ver: no puedo modificarlo.' };
-        const goal = findByName(savingsGoals, cmd.name);
-        if (!goal) return { message: `No encontré la meta «${cmd.name}».` };
+        const found = resolveByName(savingsGoals, cmd.name);
+        if (found.ambiguous) return { message: ambiguousMsg('metas', cmd.name, found.candidates) };
+        const goal = found.item;
+        if (!goal) return { message: notFoundMsg('la meta', cmd.name, found.candidates) };
         return { confirm: `¿Eliminar la meta «${goal.name}» (${eur(goal.currentAmount)} acumulados)?`, run: () => {
           const snapshot = JSON.parse(JSON.stringify(goal));
           deleteGoal(goal.id);
@@ -220,7 +253,8 @@
       }
       case 'debt_add': {
         if (readOnly('debts')) return { message: 'Deudas está en modo solo ver: no puedo modificarlo.' };
-        if (findByName(debts, cmd.name)) return { message: `Ya existe una deuda llamada «${cmd.name}».` };
+        const existingDebt = exactByName(debts, cmd.name);
+        if (existingDebt) return { message: `Ya existe una deuda llamada «${existingDebt.name}».` };
         const record = normalizeDebt({
           id: uid('debt'), name: cmd.name, remainingAmount: cmd.amount, originalAmount: cmd.amount,
           reductionAmount: cmd.cuota || 0, frequency: cmd.cuota > 0 ? 'monthly' : 'manual', payDay: 1,
@@ -237,8 +271,10 @@
       }
       case 'debt_delete': {
         if (readOnly('debts')) return { message: 'Deudas está en modo solo ver: no puedo modificarlo.' };
-        const debt = findByName(debts, cmd.name);
-        if (!debt) return { message: `No encontré la deuda «${cmd.name}».` };
+        const found = resolveByName(debts, cmd.name);
+        if (found.ambiguous) return { message: ambiguousMsg('deudas', cmd.name, found.candidates) };
+        const debt = found.item;
+        if (!debt) return { message: notFoundMsg('la deuda', cmd.name, found.candidates) };
         return { confirm: `¿Eliminar la deuda «${debt.name}» (${eur(debt.remainingAmount)} pendientes)?`, run: () => {
           const snapshot = JSON.parse(JSON.stringify(debt));
           deleteDebt(debt.id);
@@ -246,8 +282,9 @@
         } };
       }
       case 'calendar_mark': {
-        const tag = findByName(calendarState?.tags, cmd.tag)
-          || (calendarState?.tags || []).find(t => norm(t.name).startsWith(norm(cmd.tag)));
+        const foundTag = resolveByName(calendarState?.tags, cmd.tag);
+        if (foundTag.ambiguous) return { message: ambiguousMsg('etiquetas', cmd.tag, foundTag.candidates) };
+        const tag = foundTag.item;
         if (!tag) return { message: `No tenés una etiqueta «${cmd.tag}». Las tuyas: ${(calendarState?.tags || []).map(t => t.name).join(', ')}.` };
         if (!calendarState.days) calendarState.days = {};
         const prev = calendarState.days[cmd.iso] ? JSON.parse(JSON.stringify(calendarState.days[cmd.iso])) : null;
