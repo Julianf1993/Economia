@@ -14727,3 +14727,23 @@ html.is-oled .ai-chat-day-sep span { background:#0a0a0a; }
 .budget-salary-assoc-label{font-size:.8rem;font-weight:700;color:var(--text-muted);white-space:nowrap}
 .budget-salary-assoc-select{flex:1 1 180px;min-width:0;min-height:44px}
 .budget-salary-assoc-net{font-size:.9rem;font-weight:800;color:var(--text-main);white-space:nowrap}
+
+/* v154 · Encabezados de sección sin fijar: «Presupuesto Conjunto» y el
+   resto de encabezados de tarjeta se desplazan con la página y ya no
+   tapan el contenido al bajar. Anula la regla global sticky de
+   .card > .card-header:first-child y la específica de Presupuesto.
+   Se conservan la barra superior de la app, la navegación, la columna
+   lateral de escritorio (.sticky-col, en su propia columna) y la
+   columna CONCEPTO de la tabla (desplazamiento horizontal). */
+.card > .card-header:first-child,
+.card.allow-popover-overflow > .card-header:first-child,
+#tab-presupuesto .card.primary-surface > .card-header:first-child {
+  position: static !important;
+  top: auto !important;
+  z-index: auto !important;
+}
+#tab-presupuesto .card.primary-surface > .card-header:first-child {
+  background: var(--bg-subtle) !important;
+  border-top-left-radius: var(--radius-lg);
+  border-top-right-radius: var(--radius-lg);
+}
