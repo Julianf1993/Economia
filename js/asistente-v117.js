@@ -1,4 +1,4 @@
-/* Asistente interno v120: órdenes en español sobre los datos reales de la app, parser local mejorado e IA opcional con clave propia.
+/* Asistente interno v121: órdenes en español sobre los datos reales de la app, parser local mejorado e IA opcional con clave propia.
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
    No inventa importes: si falta un dato, lo pide con ejemplos. */
 (() => {
@@ -47,9 +47,9 @@
     }
     return out.join(' ');
   }
-  const V_ADD = '(?:agrega|agregar|anade|anadir|crea|crear|mete|meter|pone|poner|pon|nuevo|nueva)';
-  const V_DEL = '(?:elimina|eliminar|borra|borrar|quita|quitar|saca|sacar|suprime)';
-  const V_SET = '(?:cambia|cambiar|modifica|modificar|actualiza|actualizar|pone|poner|pon|deja|sube|subir|baja|bajar|pasa|pasar)';
+  const V_ADD = '(?:agrega|agregar|agregale|agregame|anade|anadir|anadile|crea|crear|creame|creale|mete|meter|metele|meteme|pone|poner|pon|ponele|poneme|nuevo|nueva)';
+  const V_DEL = '(?:elimina|eliminar|borra|borrar|borrame|quita|quitar|quitale|saca|sacar|sacale|suprime)';
+  const V_SET = '(?:cambia|cambiar|cambiale|modifica|modificar|actualiza|actualizar|pone|poner|pon|ponele|deja|sube|subi|subir|subile|baja|bajar|bajale|pasa|pasar)';
 
   function parseAssistantCommand(raw, now = new Date()) {
     const text = wordsToNumbers(norm(raw).replace(/[¿?¡!]/g, '').replace(/\.$/, ''));
@@ -63,7 +63,7 @@
     if (/(cuanto|cuanta).*(ahorr|guardado)/.test(text)) return { type: 'query', query: 'ahorro' };
     let qm = text.match(/(?:cuanto|cuanta) falta para (?:la )?(?:meta |objetivo )?(.+)$/);
     if (qm && !/cobrar|nomina/.test(text)) return { type: 'query', query: 'falta_meta', name: cleanName(qm[1]) };
-    if (/(categoria|concepto|gasto).*(mayor|mas grande|mas caro)|que es lo que mas/.test(text)) return { type: 'query', query: 'mayor' };
+    if (/(categoria|concepto|gasto).*(mayor|mas grande|mas caro|mas alta)|que es lo que mas|en que (mas )?gasto/.test(text)) return { type: 'query', query: 'mayor' };
     if (/resumen( del mes| mensual)?$|como voy|como estoy este mes/.test(text)) return { type: 'query', query: 'resumen' };
     if (/(cuando|cuanto falta).*(vacaciones)/.test(text)) return { type: 'query', query: 'vacaciones' };
     if (/^(ayuda|que podes hacer|que puedes hacer|ejemplos?)$/.test(text)) return { type: 'help' };
@@ -109,7 +109,7 @@
     // Ahorro: crear meta / sumar / eliminar meta
     m = text.match(new RegExp(`^${V_ADD}\\s+(?:una\\s+)?(?:meta|objetivo)(?:\\s+de\\s+ahorro)?\\s+(.+?)\\s+${AMT}$`));
     if (m) return { type: 'goal_create', name: cleanName(m[1]), amount: parseAmountToken(m[2]) };
-    m = text.match(new RegExp(`^(?:suma|sumar|aporta|aportar|agrega|anade|mete|pone|pon)\\s+${AMT}\\s+(?:a|en)\\s+(?:la\\s+)?(?:meta\\s+)?(.+)$`));
+    m = text.match(new RegExp(`^(?:suma|sumar|sumale|aporta|aportar|aportale|agrega|anade|mete|metele|pone|pon)\\s+${AMT}\\s+(?:a|en)\\s+(?:la\\s+)?(?:meta\\s+)?(.+)$`));
     if (m && !/^(presupuesto|deuda)/.test(m[2])) return { type: 'goal_add', amount: parseAmountToken(m[1]), name: cleanName(m[2]) };
 
     // Deudas: «agregá deuda Tarjeta 500 cuota 50»
@@ -129,7 +129,7 @@
     if (m) return { type: 'budget_set', name: cleanName(m[1]), amount: parseAmountToken(m[2]) };
 
     // Subir/bajar en un importe: «subí Comida 50», «bajá Gimnasio 10»
-    m = text.match(new RegExp(`^(sube|subir|baja|bajar)\\s+(?:el\\s+|la\\s+)?(.+?)\\s+${AMT}$`));
+    m = text.match(new RegExp(`^(sube|subi|subir|subile|baja|bajar|bajale)\\s+(?:el\\s+|la\\s+)?(.+?)\\s+${AMT}$`));
     if (m) return { type: 'budget_delta', name: cleanName(m[2]), delta: (m[1].startsWith('sub') ? 1 : -1) * (parseAmountToken(m[3]) || 0) };
 
     // Agregar concepto: «agregá Comida 300»
@@ -142,7 +142,7 @@
 
   /* Varias órdenes: separadas por ; , «y», «luego», «después» si lo que sigue
      empieza con un verbo o consulta conocida. */
-  const CMD_START = /^(agrega|agregar|anade|anadir|crea|crear|mete|meter|pone|poner|pon|elimina|eliminar|borra|borrar|quita|quitar|saca|cambia|cambiar|modifica|sube|subir|baja|bajar|pasa|suma|sumar|aporta|marca|marcar|cuanto|cuanta|cuando|resumen|ayuda)\b/;
+  const CMD_START = /^(agrega|agregar|agregale|anade|anadir|crea|crear|creame|mete|meter|metele|pone|poner|pon|elimina|eliminar|borra|borrar|quita|quitar|saca|cambia|cambiar|modifica|sube|subi|subir|baja|bajar|pasa|suma|sumar|sumale|aporta|marca|marcar|cuanto|cuanta|cuando|que|cual|resumen|ayuda)\b/;
   function splitCommands(raw) {
     const parts = String(raw || '').split(/\s*;\s*/).flatMap(chunk =>
       chunk.split(/\s*,\s+|\s+y\s+|\s+luego\s+|\s+despues\s+/i).reduce((acc, seg) => {
@@ -544,7 +544,7 @@
     overlay.innerHTML = `
       <div style="background:var(--bg-card);color:var(--text-main);border:1px solid var(--border);border-radius:var(--radius-lg,16px);width:min(540px,100%);max-height:82vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-md)">
         <div style="display:flex;justify-content:space-between;align-items:center;padding:.8rem .9rem;border-bottom:1px solid var(--border)">
-          <strong>✨ Asistente</strong>
+          <strong>✨ Asistente</strong> <small style="color:var(--text-muted);font-weight:400">v121</small>
           <button type="button" class="btn btn-ghost" id="v117-close">Cerrar</button>
         </div>
         <div id="v117-log" style="overflow-y:auto;padding:.8rem .9rem;display:grid;gap:.55rem;font-size:.92rem">

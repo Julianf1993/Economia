@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-24-asistente-ia-v120';
+const SW_ASSET_VERSION = '2026-12-24-asistente-fix-v121';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
@@ -220,6 +220,27 @@ self.addEventListener('fetch', event => {
           const cache = await caches.open(activeName);
           return (await cache.match('./manifest.webmanifest')) || (await caches.match('./manifest.webmanifest'));
         })
+    );
+    return;
+  }
+
+  if (url.pathname.endsWith('/js/asistente-v117.js')) {
+    event.respondWith(
+      fetch(req, { cache: 'no-store' })
+        .then(resp => {
+          if (resp && resp.ok && resp.type === 'basic') {
+            const copy = resp.clone();
+            event.waitUntil((async () => {
+              try {
+                const activeName = await getActiveCacheName();
+                const cache = await caches.open(activeName);
+                await cache.put(req, copy);
+              } catch (_) {}
+            })());
+          }
+          return resp;
+        })
+        .catch(async () => (await caches.match(req)) || (await caches.match('./js/asistente-v117.js')))
     );
     return;
   }
