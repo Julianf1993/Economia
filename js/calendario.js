@@ -875,6 +875,13 @@ function renderCalendarTab() {
     calendarUiState.filterTagId = null;
   }
   const monthUsedTags = tags.filter(tag => monthUsedTagIds.has(tag.id) && (stats.monthCounts.get(tag.id) || 0) > 0);
+  const { workedIds: monthLegendWorkedIds, holidayIds: monthLegendHolidayIds } = getWorkedAndHolidayTagIds(tags);
+  const monthTagHours = new Map(monthUsedTags.map(tag => {
+    const taggedDays = Object.entries(calendarState.days || {}).filter(([iso, day]) =>
+      iso.startsWith(stats.monthPrefix) && Array.isArray(day?.tagIds) && day.tagIds.includes(tag.id)
+    );
+    return [tag.id, computeHoursBucket(taggedDays, monthLegendWorkedIds, monthLegendHolidayIds, { active: false, start: '', end: '' }).hours];
+  }));
   const monthHeatmapHtml = (() => {
     const blanks = Array.from({ length: startOffset }, () => '<i class="is-empty" aria-hidden="true"></i>').join('');
     const days = Array.from({ length: daysInMonth }, (_, index) => {
@@ -1151,7 +1158,7 @@ function renderCalendarTab() {
         ${inspectedDayPanelHtml}
         ${monthUsedTags.length ? `
           <div class="cal-type-legend" aria-label="Etiquetas utilizadas en este mes">
-            ${monthUsedTags.map(tag => `<button type="button" class="cal-type-legend-chip cal-tag-legend-chip ${calendarUiState.filterTagId === tag.id ? 'active' : ''}" data-cal-filter-tag="${esc(tag.id)}" data-day-count="${stats.monthCounts.get(tag.id) || 0}" aria-pressed="${calendarUiState.filterTagId === tag.id ? 'true' : 'false'}" style="--tag-color:${esc(tag.color || '#64748B')}" title="Resaltar días: ${esc(tag.name)}">${getCalendarTagIconSvg(tag, 13, tag.color || '#64748B')}<span>${esc(tag.name)}</span><small class="cal-type-legend-count">${stats.monthCounts.get(tag.id) || 0}</small></button>`).join('')}
+            ${monthUsedTags.map(tag => `<button type="button" class="cal-type-legend-chip cal-tag-legend-chip ${calendarUiState.filterTagId === tag.id ? 'active' : ''}" data-cal-filter-tag="${esc(tag.id)}" data-day-count="${stats.monthCounts.get(tag.id) || 0}" aria-pressed="${calendarUiState.filterTagId === tag.id ? 'true' : 'false'}" style="--tag-color:${esc(tag.color || '#64748B')}" title="Resaltar días: ${esc(tag.name)}">${getCalendarTagIconSvg(tag, 13, tag.color || '#64748B')}<span>${esc(tag.name)}</span><small class="cal-type-legend-count">${stats.monthCounts.get(tag.id) || 0}</small><small class="cal-type-legend-hours" title="Horas registradas en días con esta etiqueta">${(monthTagHours.get(tag.id) || 0).toLocaleString('es-ES', { maximumFractionDigits: 2 })} h</small></button>`).join('')}
           </div>
         ` : ''}
 
