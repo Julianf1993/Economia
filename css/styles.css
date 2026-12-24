@@ -10404,8 +10404,8 @@ body.nav-more-open .fab-root {
 }
 
 .fab-main-btn {
-  width: 56px;
-  height: 56px;
+  width: 48px;
+  height: 48px;
   border-radius: 999px;
   border: none;
   background: var(--primary);
@@ -10429,8 +10429,8 @@ body.nav-more-open .fab-root {
 }
 
 .fab-plus-ico {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -14278,8 +14278,8 @@ details.salary-earnings-mini[open] > summary::after { transform:rotate(180deg); 
   overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
 }
 .assistant-floating-btn {
-  position:fixed; left:16px; bottom:24px; z-index:910;
-  width:58px; height:58px; padding:0; border:2px solid var(--bg-card);
+  position:fixed; right:18px; bottom:calc(24px + 48px + 10px); z-index:890;
+  width:48px; height:48px; padding:0; border:2px solid var(--bg-card);
   border-radius:999px; overflow:visible; cursor:pointer; background:transparent;
   box-shadow:0 14px 30px -10px rgba(124,58,237,.65), 0 3px 8px rgba(15,23,42,.25);
   transition:transform .18s ease, opacity .18s ease;
@@ -14288,7 +14288,7 @@ details.salary-earnings-mini[open] > summary::after { transform:rotate(180deg); 
   display:block; width:100%; height:100%; border-radius:999px;
 }
 .assistant-floating-spark {
-  position:absolute; right:-3px; top:-3px; width:20px; height:20px;
+  position:absolute; right:-3px; top:-3px; width:17px; height:17px;
   display:flex; align-items:center; justify-content:center;
   border-radius:999px; background:var(--primary); color:#fff;
   border:2px solid var(--bg-card); font-size:.72rem; line-height:1;
@@ -14304,8 +14304,8 @@ body.app-gated .assistant-floating-btn,
 body.nav-more-open .assistant-floating-btn { display:none !important; }
 @media (max-width:720px) {
   .assistant-floating-btn {
-    left:16px; bottom:calc(84px + env(safe-area-inset-bottom, 0px));
-    width:56px; height:56px;
+    right:16px; bottom:calc(84px + env(safe-area-inset-bottom, 0px) + 48px + 10px);
+    width:48px; height:48px;
   }
   .home-assistant-order { margin-bottom:.7rem; }
 }
@@ -14435,28 +14435,10 @@ body.nav-more-open .assistant-floating-btn { display:none !important; }
   box-shadow:0 10px 22px -14px rgba(124,58,237,.8);
 }
 .ai-chat-action.is-danger { border-color:transparent; background:var(--rose); color:#fff; }
-.ai-chat-suggestions {
-  display:flex; gap:.4rem; padding:.35rem .9rem .15rem;
-  overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch;
-}
-.ai-chat-suggestions::-webkit-scrollbar { display:none; }
-.ai-chat-suggestions.is-wrap { flex-wrap:wrap; overflow:visible; padding:.1rem 0 .3rem; }
-.ai-chat-pill {
-  flex:0 0 auto; padding:.42rem .75rem; border-radius:999px; cursor:pointer;
-  border:1px solid var(--primary-border); background:var(--primary-tint); color:var(--text-main);
-  font:inherit; font-size:.8rem; font-weight:600; white-space:nowrap;
-  transition:transform .15s ease, background .15s ease;
-}
-.ai-chat-pill:hover { background:color-mix(in srgb, var(--primary) 20%, var(--bg-card)); }
-.ai-chat-pill:active { transform:scale(.96); }
-.ai-chat-examples { padding:.25rem .9rem .35rem; font-size:.82rem; color:var(--text-muted); }
-.ai-chat-examples summary { cursor:pointer; font-weight:650; padding:.25rem 0; }
-.ai-chat-examples-label { margin:.45rem 0 .2rem; color:var(--text-main); }
-.ai-chat-note { margin:0; padding:.15rem .9rem .45rem; font-size:.76rem; line-height:1.4; color:var(--text-muted); }
 .ai-chat-composer {
   display:flex; align-items:center; gap:.5rem;
   margin:.1rem .75rem calc(.75rem + env(safe-area-inset-bottom, 0px));
-  padding:.38rem .38rem .38rem .95rem;
+  padding:.38rem;
   background:var(--bg-subtle); border:1.5px solid var(--border); border-radius:999px;
   transition:border-color .18s ease, box-shadow .18s ease;
 }
@@ -14469,6 +14451,19 @@ body.nav-more-open .assistant-floating-btn { display:none !important; }
   color:var(--text-main); font:inherit; font-size:.96rem; padding:.5rem 0;
 }
 .ai-chat-composer input::placeholder { color:var(--text-muted); }
+.ai-chat-attach {
+  flex:0 0 auto; width:44px; height:44px; border:0; border-radius:999px; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center;
+  background:transparent; color:var(--text-muted);
+  transition:transform .15s ease, color .15s ease, background .15s ease;
+}
+.ai-chat-attach svg { width:21px; height:21px; }
+.ai-chat-attach:hover { color:var(--primary); background:var(--primary-tint); }
+.ai-chat-attach:active { transform:scale(.94); }
+.ai-chat-attach:disabled { opacity:.45; cursor:default; transform:none; }
+.ai-chat-attach:focus-visible {
+  outline:3px solid color-mix(in srgb, var(--primary) 55%, transparent); outline-offset:2px;
+}
 .ai-chat-send {
   flex:0 0 auto; width:44px; height:44px; border:0; border-radius:999px; cursor:pointer;
   display:inline-flex; align-items:center; justify-content:center;
@@ -14482,7 +14477,7 @@ body.nav-more-open .assistant-floating-btn { display:none !important; }
 .ai-chat-send:active { transform:scale(.94); }
 .ai-chat-send:disabled { opacity:.45; cursor:default; transform:none; }
 .ai-chat-avatar-btn:focus-visible, .ai-chat-close:focus-visible, .ai-avatar-option:focus-visible,
-.ai-chat-pill:focus-visible, .ai-chat-action:focus-visible, .ai-chat-send:focus-visible {
+.ai-chat-action:focus-visible, .ai-chat-send:focus-visible {
   outline:3px solid color-mix(in srgb, var(--primary) 55%, transparent); outline-offset:2px;
 }
 html.is-oled .ai-chat-sheet { background:#050505; border-color:#262626; }
@@ -14502,7 +14497,7 @@ html.is-oled .ai-avatar-picker { background:#090909; }
   .ai-thinking-dots span, .ai-chat-overlay.is-thinking .ai-chat-status-dot { animation:none; }
   .ai-chat-log { scroll-behavior:auto; }
   .ai-chat-avatar-btn, .ai-chat-close, .ai-avatar-option, .ai-chat-pill,
-  .ai-chat-action, .ai-chat-send, .ai-chat-composer { transition:none; }
+  .ai-chat-action, .ai-chat-send, .ai-chat-attach, .ai-chat-composer { transition:none; }
 }
 
 /* v143: editor completo de avatar de la IA */
@@ -14589,4 +14584,21 @@ html.is-oled .ai-avatar-chip, html.is-oled .ai-avatar-toggle, html.is-oled .ai-a
 @media (prefers-reduced-motion:reduce) {
   .ai-avatar-chip, .ai-avatar-swatch, .ai-avatar-toggle i, .ai-avatar-toggle i::after,
   .ai-avatar-save, .ai-avatar-reset { transition:none; }
+}
+
+/* v144: avatar flotante a la derecha, arriba del + (ambos 48px).
+   Si el + se oculta al hacer scroll, el avatar baja a su lugar. */
+.assistant-floating-btn { transition:transform .18s ease, opacity .18s ease, bottom .22s cubic-bezier(.22,1,.36,1); }
+body:has(.fab-root.is-hidden) .assistant-floating-btn,
+body:has(.fab-root.is-collision-hidden) .assistant-floating-btn,
+body:has(.fab-root.is-unavailable) .assistant-floating-btn { bottom:24px; }
+@media (max-width:720px) {
+  body:has(.fab-root.is-hidden) .assistant-floating-btn,
+  body:has(.fab-root.is-collision-hidden) .assistant-floating-btn,
+  body:has(.fab-root.is-unavailable) .assistant-floating-btn {
+    bottom:calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .assistant-floating-btn { transition:none; }
 }

@@ -1,4 +1,4 @@
-/* Asistente interno v142 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v139/v137/v124): órdenes en español sobre los datos reales de la app.
+/* Asistente interno v144 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v139/v137/v124): órdenes en español sobre los datos reales de la app.
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
    No inventa importes: si falta un dato, lo pide con ejemplos. */
 (() => {
@@ -1582,26 +1582,6 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     return parseGeminiResponse(await resp.json());
   }
 
-  /* Sugerencias según datos, sin repetir lo ya visible en Inicio. */
-  function buildSuggestions() {
-    const bySection = { presupuesto: null, ahorro: null, deudas: null, calendario: null };
-    try {
-      const data = typeof computeHomeSummaryData === 'function' ? computeHomeSummaryData() : null;
-      const goals = (savingsGoals || []).filter(g => (Number(g.targetAmount) || 0) > (Number(g.currentAmount) || 0));
-      if (goals.length) {
-        const g = goals.sort((a, b) => ((b.currentAmount || 0) / b.targetAmount) - ((a.currentAmount || 0) / a.targetAmount))[0];
-        bySection.ahorro = `¿Cuánto falta para la meta ${g.name}?`;
-      }
-      if ((debts || []).some(d => (Number(d.remainingAmount) || 0) > 0.005)) bySection.deudas = '¿Qué me conviene pagar primero?';
-      if (data?.slices?.length > 1) bySection.presupuesto = '¿Qué categoría es mayor?';
-      bySection.calendario = '¿Cuándo son las vacaciones?';
-      if (data && data.free < 0) bySection.presupuesto = 'Resumen del mes';
-    } catch (_) {}
-    const out = [bySection.presupuesto, bySection.ahorro, bySection.deudas, bySection.calendario].filter(Boolean);
-    return [...new Set(out.length ? out : ['¿Cuánto tengo libre?', '¿Cuándo cobro?'])].slice(0, 4);
-  }
-
-
   /* ---------- Avatar editable (v143) ----------
      Seis bases rápidas y editor completo en SVG propio, sin imágenes
      externas. Se guarda solo en este dispositivo y se aplica al botón
@@ -1841,9 +1821,6 @@ Orden: ${JSON.stringify(String(text || ''))}`;
   }
 
   /* ---------- Panel ---------- */
-  const EXAMPLES = ['Agregá Comida 300', 'Marcá del 30 al 2 como Vacaciones', 'Marcá el próximo lunes como Festivo',
-    'Cambiá Alquiler a 700', 'Creá meta Viaje 2000', 'Sumá 100 a Viaje',
-    'Agregá Tarjeta 500 cuota 50', 'Pagá 100 de Tarjeta', '¿Cuánto tengo libre?'];
   let lastUndo = null;
 
   function openAssistant(initialOrder = '') {
@@ -1863,7 +1840,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <span class="ai-chat-status-dot" aria-hidden="true"></span>
           </span>
           <div class="ai-chat-title">
-            <strong>Asistente IA <small>v143</small></strong>
+            <strong>Asistente IA <small>v144</small></strong>
             <p id="v142-chat-status" aria-live="polite"></p>
           </div>
           <button type="button" class="ai-chat-avatar-btn" id="v142-avatar-toggle"
@@ -1895,20 +1872,14 @@ Orden: ${JSON.stringify(String(text || ''))}`;
         <div id="v117-log" class="ai-chat-log">
           <div class="ai-chat-row is-assistant">
             <span class="ai-chat-msg-avatar" data-assistant-avatar-slot="welcome">${assistantAvatarSvg('welcome')}</span>
-            <p class="ai-chat-bubble">Decime qué querés en tus palabras. Antes de modificar algo te muestro qué entendí y te pido confirmación con Sí/No; si no entiendo, te pido aclaración con botones y no toco nada. Las consultas responden directo.</p>
+            <p class="ai-chat-bubble">Decime qué querés hacer. Si querés subir una nómina, adjuntala con el clip.</p>
           </div>
         </div>
-        <div class="ai-chat-suggestions" aria-label="Sugerencias">
-          ${buildSuggestions().map(e => `<button type="button" class="ai-chat-pill" data-v117-example="${escHtml(e)}">${escHtml(e)}</button>`).join('')}
-        </div>
-        <details class="ai-chat-examples">
-          <summary>Ejemplos por sección</summary>
-          ${[['Presupuesto','presupuesto'],['Ahorro','ahorro'],['Deudas','deudas'],['Calendario','calendario'],['Consultas','consultas']].map(([label,key]) => `
-            <p class="ai-chat-examples-label"><strong>${label}</strong></p>
-            <div class="ai-chat-suggestions is-wrap">${HELP_EXAMPLES[key].map(e => `<button type="button" class="ai-chat-pill" data-v117-example="${escHtml(e)}">${escHtml(e)}</button>`).join('')}</div>`).join('')}
-        </details>
-        <p id="v142-gemini-note" class="ai-chat-note"></p>
         <div class="ai-chat-composer">
+          <button type="button" class="ai-chat-attach" id="v144-attach" aria-label="Adjuntar nómina en PDF o imagen" title="Adjuntar nómina (PDF o imagen)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <input type="file" id="v144-file" accept="application/pdf,image/*" multiple hidden aria-hidden="true" tabindex="-1" />
           <input id="v117-input" type="text" autocomplete="off" enterkeyhint="send"
             placeholder="Pedime algo…" aria-label="Orden para el asistente" />
           <button type="button" class="ai-chat-send" id="v117-send" aria-label="Enviar orden" title="Enviar">
@@ -2062,7 +2033,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
          pasan por la misma confirmación Sí/No y deshacer de siempre. */
       if (shouldUseGeminiFirst(geminiApiKey())) {
         sending = true;
-        if (sendBtn) sendBtn.disabled = true;
+        setComposerBusy(true);
         setChatStatus(true);
         const thinking = addThinking();
         try {
@@ -2088,7 +2059,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
         } finally {
           sending = false;
           setChatStatus(false);
-          if (sendBtn) sendBtn.disabled = false;
+          setComposerBusy(false);
           input.focus();
         }
         return;
@@ -2096,10 +2067,6 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       runLocal(text);
       input.focus();
     };
-    const geminiNote = overlay.querySelector('#v142-gemini-note');
-    geminiNote.textContent = geminiApiKey()
-      ? `🤖 Cada orden va directo a Gemini con tu clave de Google de Ajustes (${geminiModel()}). Envío tu mensaje y los nombres de categorías, metas, deudas y etiquetas, sin importes de tus datos salvo los que escribas. Antes de modificar, te pido confirmación.`
-      : 'Sin clave de Google en Ajustes, uso solo reglas locales y no envío nada. Si cargás tu clave en Ajustes, cada orden va directo a Gemini.';
     const avatarToggle = overlay.querySelector('#v142-avatar-toggle');
     const avatarPicker = overlay.querySelector('#v142-avatar-picker');
     avatarToggle.onclick = () => {
@@ -2173,12 +2140,105 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       avatarDraft = { ...AVATAR_PRESETS[avatarDraft.base] };
       renderAvatarEditor();
     };
+    /* v144: adjuntar nómina (PDF/imagen). Va a Gemini con la clave de
+       Ajustes reutilizando la extracción de Nóminas, que no guarda nada:
+       se propone la carga con Sí/No y recién al confirmar se guarda.
+       El archivo en sí nunca se guarda. */
+    const attachBtn = overlay.querySelector('#v144-attach');
+    const fileInput = overlay.querySelector('#v144-file');
+    const setComposerBusy = busy => {
+      if (sendBtn) sendBtn.disabled = busy;
+      if (attachBtn) attachBtn.disabled = busy;
+    };
+    const confirmPayslipLoad = candidate => new Promise(resolve => {
+      const r = candidate.record;
+      const items = candidate.breakdown?.items?.length || 0;
+      const duplicate = (typeof payslips !== 'undefined' ? payslips : [])
+        .some(item => norm(item.periodLabel) === norm(r.periodLabel));
+      addMsg([
+        `Leí la nómina de ${r.periodLabel} (${r.fileName}).`,
+        `• Bruto: ${eur(r.grossSalary)} · Neto: ${eur(r.netSalary)}`,
+        `• IRPF: ${String(r.irpfRateApplied).replace('.', ',')} % (${eur(r.irpfWithheldAmount)}) · Seg. Social: ${eur(r.socialSecurityAmount)}`,
+        items ? `• ${items} conceptos detectados.` : null,
+        duplicate ? `⚠️ Ya tenés una nómina de ${r.periodLabel}; si la cargás, quedará duplicada.` : null,
+        '¿La cargo en Nóminas? El archivo no se guarda, solo los datos extraídos.'
+      ].filter(Boolean).join('\n'));
+      addActions([
+        { label: 'Sí', onClick: () => resolve(true) },
+        { label: 'No', onClick: () => resolve(false) }
+      ]);
+    });
+    const handleAttachedFiles = async files => {
+      if (sending || !files.length) return;
+      if (!geminiApiKey()) {
+        addMsg('Para leer una nómina necesito tu clave de Google cargada en Ajustes y personalización (menú ⋮). Sin clave no puedo adjuntar archivos.');
+        return;
+      }
+      if (readOnly('payslips')) {
+        addMsg('Nóminas está en modo solo ver: no puedo cargar una nómina nueva.');
+        return;
+      }
+      if (typeof extractPayslipFileWithGemini !== 'function' || typeof commitExtractedPayslip !== 'function') {
+        addMsg('La extracción de nóminas no está disponible ahora; no toqué nada.');
+        return;
+      }
+      sending = true;
+      setComposerBusy(true);
+      setChatStatus(true);
+      try {
+        for (const file of files) {
+          const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+          const isImage = String(file.type || '').startsWith('image/');
+          if (!isPdf && !isImage) {
+            addMsg(`«${file.name}» no es un PDF ni una imagen, así que no lo mandé a Gemini.`);
+            continue;
+          }
+          addMsg(`📎 ${file.name}`, true);
+          const thinking = addThinking();
+          let candidate = null;
+          try {
+            candidate = await extractPayslipFileWithGemini(file, geminiApiKey());
+          } catch (err) {
+            thinking.remove();
+            addMsg(err?.message || 'No pude leer esa nómina; no guardé nada.');
+            continue;
+          }
+          thinking.remove();
+          if (await confirmPayslipLoad(candidate)) {
+            const undo = commitExtractedPayslip(candidate);
+            if (typeof renderPayslipsTab === 'function') renderPayslipsTab();
+            addMsg(`Listo: nómina de ${candidate.record.periodLabel} cargada en Nóminas.`);
+            addActions([{ label: '↺ Deshacer', onClick: () => {
+              try { undo(); } catch (_) {}
+              addMsg('Deshecho: la nómina se eliminó.');
+            } }]);
+          } else {
+            addMsg('Cancelado, no guardé la nómina ni el archivo.');
+          }
+        }
+      } finally {
+        sending = false;
+        setChatStatus(false);
+        setComposerBusy(false);
+        input.focus();
+      }
+    };
+    attachBtn.onclick = () => {
+      if (sending) return;
+      if (!geminiApiKey()) {
+        addMsg('Para leer una nómina necesito tu clave de Google cargada en Ajustes y personalización (menú ⋮). Sin clave no puedo adjuntar archivos.');
+        return;
+      }
+      fileInput.click();
+    };
+    fileInput.addEventListener('change', () => {
+      const files = Array.from(fileInput.files || []);
+      fileInput.value = '';
+      handleAttachedFiles(files);
+    });
     sendRef = send;
     overlay.querySelector('#v117-send').onclick = send;
     input.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
-    overlay.querySelectorAll('[data-v117-example]').forEach(b => {
-      b.onclick = () => { input.value = b.dataset.v117Example; send(); };
-    });
     overlay.querySelector('#v117-close').onclick = close;
     overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
     overlay.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });

@@ -1884,36 +1884,22 @@ function openManualPayslipModal(editIdx = null) {
   setTimeout(() => document.getElementById(isEdit ? 'manual-pay-gross' : 'manual-pay-period')?.focus(), 40);
 }
 
-async function analyzePayslipFilesWithGemini(fileList) {
-  const apiKey = (customization.geminiApiKey || '').trim();
-  if (!apiKey) {
-    payslipAnalysisState = {
-      status: 'error',
-      completed: 0,
-      total: 0,
-      error: 'Configura tu API Key gratuita de Google AI Studio en Ajustes y personalización (menú ⋮) para analizar PDF o fotos.'
-    };
-    renderPayslipsTab();
-    return;
+/* Extrae una nómina con Gemini SIN guardarla: devuelve el candidato
+   (registro + desglose + auditoría) para que quien llama decida. El chat
+   de la IA lo usa para proponer la carga con confirmación Sí/No; el
+   archivo en sí nunca se guarda, solo viaja a Gemini para leerlo. */
+async function extractPayslipFileWithGemini(file, apiKey) {
+  if (file.size > 15 * 1024 * 1024) {
+    throw new Error(`El archivo «${file.name}» supera el límite de 15 MB.`);
   }
-  const files = Array.from(fileList);
-  payslipAnalysisState = { status: 'analyzing', completed: 0, total: files.length, error: '' };
-  renderPayslipsTab();
-
-  try {
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      if (file.size > 15 * 1024 * 1024) {
-        throw new Error(`El archivo «${file.name}» supera el límite de 15 MB.`);
-      }
-      const base64 = await new Promise((res, rej) => {
-        const r = new FileReader();
-        r.onload = () => res(String(r.result).split(',')[1]);
-        r.onerror = () => rej(new Error(`No se pudo leer «${file.name}».`));
-        r.readAsDataURL(file);
-      });
-      const mimeType = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
-      const prompt = `Analiza detalladamente este documento o imagen de nómina española.
+  const base64 = await new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(',')[1]);
+    r.onerror = () => rej(new Error(`No se pudo leer «${file.name}».`));
+    r.readAsDataURL(file);
+  });
+  const mimeType = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+  const prompt = `Analiza detalladamente este documento o imagen de nómina española.
 Usa los tramos generales vigentes del IRPF en España (${taxRules.taxYear}, pagadores: ${uiPrefs.payersMode === 'MULTIPLE_PAYERS' ? '2 o más pagadores' : '1 pagador'}).
 Devuelve EXCLUSIVAMENTE un objeto JSON válido con estos campos exactos:
 - isPayslip (boolean)
@@ -1944,134 +1930,174 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con estos campos exactos:
 - actionRecommendation (string consejo concreto a solicitar a la empresa)
 - notes (string resumen breve de los conceptos detectados)`;
 
-      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { inlineData: { mimeType, data: base64 } },
-              { text: prompt }
-            ]
-          }],
-          generationConfig: { responseMimeType: 'application/json' }
-        })
-      });
+  const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{
+        parts: [
+          { inlineData: { mimeType, data: base64 } },
+          { text: prompt }
+        ]
+      }],
+      generationConfig: { responseMimeType: 'application/json' }
+    })
+  });
 
-      if (!resp.ok) {
-        const errData = await resp.json().catch(() => ({}));
-        throw new Error(errData?.error?.message || `Error HTTP ${resp.status} al analizar con Gemini.`);
-      }
+  if (!resp.ok) {
+    const errData = await resp.json().catch(() => ({}));
+    throw new Error(errData?.error?.message || `Error HTTP ${resp.status} al analizar con Gemini.`);
+  }
 
-      const data = await resp.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      const parsed = JSON.parse(rawText);
-      if (parsed.isPayslip === false) {
-        throw new Error(`El archivo «${file.name}» no parece ser una nómina válida.`);
-      }
+  const data = await resp.json();
+  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const parsed = JSON.parse(rawText);
+  if (parsed.isPayslip === false) {
+    throw new Error(`El archivo «${file.name}» no parece ser una nómina válida.`);
+  }
 
-      const gross = clamp(Number(parsed.grossSalary) || 0, 0, 1e6);
-      let irpfPct = clamp(Number(parsed.irpfRateApplied) || 0, 0, 100);
-      let irpfAmt = clamp(Number(parsed.irpfWithheldAmount) || 0, 0, 1e6);
-      if (irpfAmt === 0 && irpfPct > 0 && gross > 0) irpfAmt = round2(gross * (irpfPct / 100));
-      else if (irpfPct === 0 && irpfAmt > 0 && gross > 0) irpfPct = round2((irpfAmt / gross) * 100);
+  const gross = clamp(Number(parsed.grossSalary) || 0, 0, 1e6);
+  let irpfPct = clamp(Number(parsed.irpfRateApplied) || 0, 0, 100);
+  let irpfAmt = clamp(Number(parsed.irpfWithheldAmount) || 0, 0, 1e6);
+  if (irpfAmt === 0 && irpfPct > 0 && gross > 0) irpfAmt = round2(gross * (irpfPct / 100));
+  else if (irpfPct === 0 && irpfAmt > 0 && gross > 0) irpfPct = round2((irpfAmt / gross) * 100);
 
-      const recId = uid('pay');
-      const periods = Math.round(clamp(Number(parsed.payPeriodsPerYear) || 12, 1, 24));
-      const newRec = {
-        id: recId,
-        fileName: file.name.slice(0, 160),
-        periodLabel: String(parsed.periodLabel || 'Nómina').slice(0, 80),
-        grossSalary: gross,
-        irpfRateApplied: irpfPct,
-        irpfWithheldAmount: irpfAmt,
-        socialSecurityAmount: clamp(Number(parsed.socialSecurityAmount) || 0, 0, 1e6),
-        netSalary: clamp(Number(parsed.netSalary) || 0, 0, 1e6),
-        payPeriodsPerYear: periods,
-        notes: String(parsed.notes || '').slice(0, 500),
-        createdAtMillis: Date.now()
-      };
+  const recId = uid('pay');
+  const periods = Math.round(clamp(Number(parsed.payPeriodsPerYear) || 12, 1, 24));
+  const newRec = {
+    id: recId,
+    fileName: file.name.slice(0, 160),
+    periodLabel: String(parsed.periodLabel || 'Nómina').slice(0, 80),
+    grossSalary: gross,
+    irpfRateApplied: irpfPct,
+    irpfWithheldAmount: irpfAmt,
+    socialSecurityAmount: clamp(Number(parsed.socialSecurityAmount) || 0, 0, 1e6),
+    netSalary: clamp(Number(parsed.netSalary) || 0, 0, 1e6),
+    payPeriodsPerYear: periods,
+    notes: String(parsed.notes || '').slice(0, 500),
+    createdAtMillis: Date.now()
+  };
 
-      const diasNoct = clamp(round2(Number(parsed.diasNocturnidad) || 0), 0, 365);
-      let valNoct = clamp(round2(Number(parsed.valorNocturnidad) || 0), 0, 1e5);
-      let totNoct = clamp(round2(Number(parsed.totalNocturnidad) || 0), 0, 1e6);
-      if (totNoct <= 0 && diasNoct > 0 && valNoct > 0) totNoct = round2(diasNoct * valNoct);
-      else if (valNoct <= 0 && diasNoct > 0 && totNoct > 0) valNoct = round2(totNoct / diasNoct);
+  const diasNoct = clamp(round2(Number(parsed.diasNocturnidad) || 0), 0, 365);
+  let valNoct = clamp(round2(Number(parsed.valorNocturnidad) || 0), 0, 1e5);
+  let totNoct = clamp(round2(Number(parsed.totalNocturnidad) || 0), 0, 1e6);
+  if (totNoct <= 0 && diasNoct > 0 && valNoct > 0) totNoct = round2(diasNoct * valNoct);
+  else if (valNoct <= 0 && diasNoct > 0 && totNoct > 0) valNoct = round2(totNoct / diasNoct);
 
-      const diasFest = clamp(round2(Number(parsed.diasFestivos) || 0), 0, 365);
-      let valFest = clamp(round2(Number(parsed.valorFestivos) || 0), 0, 1e5);
-      let totFest = clamp(round2(Number(parsed.totalFestivos) || 0), 0, 1e6);
-      if (totFest <= 0 && diasFest > 0 && valFest > 0) totFest = round2(diasFest * valFest);
-      else if (valFest <= 0 && diasFest > 0 && totFest > 0) valFest = round2(totFest / diasFest);
+  const diasFest = clamp(round2(Number(parsed.diasFestivos) || 0), 0, 365);
+  let valFest = clamp(round2(Number(parsed.valorFestivos) || 0), 0, 1e5);
+  let totFest = clamp(round2(Number(parsed.totalFestivos) || 0), 0, 1e6);
+  if (totFest <= 0 && diasFest > 0 && valFest > 0) totFest = round2(diasFest * valFest);
+  else if (valFest <= 0 && diasFest > 0 && totFest > 0) valFest = round2(totFest / diasFest);
 
-      const rawItems = Array.isArray(parsed.items)
-        ? parsed.items.map(normalizePayslipLineItem).filter(Boolean)
-        : [];
-      const baremoGeneralVal = clamp(round4(Number(parsed.baremoGeneral) || 0), 0, 1e6);
+  const rawItems = Array.isArray(parsed.items)
+    ? parsed.items.map(normalizePayslipLineItem).filter(Boolean)
+    : [];
+  const baremoGeneralVal = clamp(round4(Number(parsed.baremoGeneral) || 0), 0, 1e6);
 
-      let parsedSalarioBase = clamp(round2(Number(parsed.salarioBase) || 0), 0, 1e6);
-      let parsedComplementos = clamp(round2(Number(parsed.complementos) || 0), 0, 1e6);
-      let parsedIncentivos = clamp(round2(Number(parsed.incentivos) || 0), 0, 1e6);
+  let parsedSalarioBase = clamp(round2(Number(parsed.salarioBase) || 0), 0, 1e6);
+  let parsedComplementos = clamp(round2(Number(parsed.complementos) || 0), 0, 1e6);
+  let parsedIncentivos = clamp(round2(Number(parsed.incentivos) || 0), 0, 1e6);
 
-      if (rawItems.length > 0 && parsedSalarioBase <= 0) {
-        const baseItem = rawItems.find(it => it.kind === 'fixed' && inferSimItemRoleByName(it.name) === 'anticipo');
-        if (baseItem) parsedSalarioBase = baseItem.amount;
-      }
-      if (rawItems.length > 0 && parsedComplementos <= 0) {
-        const compSum = rawItems
-          .filter(it => it.kind === 'fixed' && inferSimItemRoleByName(it.name) === 'complemento')
-          .reduce((s, it) => s + it.amount, 0);
-        if (compSum > 0) parsedComplementos = round2(compSum);
-      }
-      if (rawItems.length > 0 && parsedIncentivos <= 0) {
-        const incSum = rawItems
-          .filter(it => it.kind === 'variable' && !/nocturn|festiv/i.test(it.name))
-          .reduce((s, it) => s + it.amount, 0);
-        if (incSum > 0) parsedIncentivos = round2(incSum);
-      }
+  if (rawItems.length > 0 && parsedSalarioBase <= 0) {
+    const baseItem = rawItems.find(it => it.kind === 'fixed' && inferSimItemRoleByName(it.name) === 'anticipo');
+    if (baseItem) parsedSalarioBase = baseItem.amount;
+  }
+  if (rawItems.length > 0 && parsedComplementos <= 0) {
+    const compSum = rawItems
+      .filter(it => it.kind === 'fixed' && inferSimItemRoleByName(it.name) === 'complemento')
+      .reduce((s, it) => s + it.amount, 0);
+    if (compSum > 0) parsedComplementos = round2(compSum);
+  }
+  if (rawItems.length > 0 && parsedIncentivos <= 0) {
+    const incSum = rawItems
+      .filter(it => it.kind === 'variable' && !/nocturn|festiv/i.test(it.name))
+      .reduce((s, it) => s + it.amount, 0);
+    if (incSum > 0) parsedIncentivos = round2(incSum);
+  }
 
-      const breakdown = {
-        salarioBase: parsedSalarioBase,
-        complementos: parsedComplementos,
-        diasNocturnidad: diasNoct,
-        valorNocturnidad: valNoct,
-        totalNocturnidad: totNoct,
-        diasFestivos: diasFest,
-        valorFestivos: valFest,
-        totalFestivos: totFest,
-        incentivos: parsedIncentivos,
-        baseCotizacion: clamp(round2(Number(parsed.baseCotizacion) || 0), 0, 1e6),
-        baremoGeneral: baremoGeneralVal,
-        items: rawItems
-      };
+  const breakdown = {
+    salarioBase: parsedSalarioBase,
+    complementos: parsedComplementos,
+    diasNocturnidad: diasNoct,
+    valorNocturnidad: valNoct,
+    totalNocturnidad: totNoct,
+    diasFestivos: diasFest,
+    valorFestivos: valFest,
+    totalFestivos: totFest,
+    incentivos: parsedIncentivos,
+    baseCotizacion: clamp(round2(Number(parsed.baseCotizacion) || 0), 0, 1e6),
+    baremoGeneral: baremoGeneralVal,
+    items: rawItems
+  };
 
-      payslips.unshift(newRec);
-      payslipBreakdowns[recId] = breakdown;
-      aiLastExtraction = { ...newRec, ...breakdown };
+  const projectedAnnualGross = round2(gross * periods);
+  const recRate = clamp(round2(Number(parsed.recommendedIrpfRate) || irpfPct), 0, 75);
+  const statusClean = ['BAJA', 'OPTIMA', 'EXCESIVA'].includes(String(parsed.auditStatus || '').toUpperCase())
+    ? String(parsed.auditStatus).toUpperCase()
+    : (irpfPct + 0.5 < recRate ? 'BAJA' : (irpfPct - 0.8 > recRate ? 'EXCESIVA' : 'OPTIMA'));
 
-      const projectedAnnualGross = round2(gross * periods);
-      const recRate = clamp(round2(Number(parsed.recommendedIrpfRate) || irpfPct), 0, 75);
-      const statusClean = ['BAJA', 'OPTIMA', 'EXCESIVA'].includes(String(parsed.auditStatus || '').toUpperCase())
-        ? String(parsed.auditStatus).toUpperCase()
-        : (irpfPct + 0.5 < recRate ? 'BAJA' : (irpfPct - 0.8 > recRate ? 'EXCESIVA' : 'OPTIMA'));
+  const auditReport = {
+    auditStatus: statusClean,
+    recommendedIrpfRate: recRate,
+    currentAverageIrpfRate: irpfPct,
+    projectedAnnualGross,
+    auditSummary: String(parsed.auditSummary || ''),
+    bracketExplanation: String(parsed.bracketExplanation || ''),
+    actionRecommendation: String(parsed.actionRecommendation || '')
+  };
+  return { record: newRec, breakdown, auditReport };
+}
 
-      aiAuditState = {
-        status: 'done',
-        error: '',
-        report: {
-          auditStatus: statusClean,
-          recommendedIrpfRate: recRate,
-          currentAverageIrpfRate: irpfPct,
-          projectedAnnualGross,
-          auditSummary: String(parsed.auditSummary || ''),
-          bracketExplanation: String(parsed.bracketExplanation || ''),
-          actionRecommendation: String(parsed.actionRecommendation || '')
-        }
-      };
-      saveAiAuditReport(aiAuditState.report);
-      savePayslips();
-      savePayslipBreakdowns();
-      savePayslipToCloud(newRec);
+/* Guarda una nómina ya extraída y devuelve una función para deshacerlo. */
+function commitExtractedPayslip(candidate) {
+  const { record, breakdown, auditReport } = candidate;
+  const previousExtraction = aiLastExtraction;
+  const previousAuditState = aiAuditState;
+  payslips.unshift(record);
+  payslipBreakdowns[record.id] = breakdown;
+  aiLastExtraction = { ...record, ...breakdown };
+  aiAuditState = { status: 'done', error: '', report: auditReport };
+  saveAiAuditReport(aiAuditState.report);
+  savePayslips();
+  savePayslipBreakdowns();
+  savePayslipToCloud(record);
+  return () => {
+    const idx = payslips.findIndex(item => item.id === record.id);
+    if (idx >= 0) payslips.splice(idx, 1);
+    delete payslipBreakdowns[record.id];
+    if (aiLastExtraction && aiLastExtraction.id === record.id) aiLastExtraction = previousExtraction;
+    if (aiAuditState && aiAuditState.report === auditReport) {
+      aiAuditState = previousAuditState;
+      saveAiAuditReport(aiAuditState.report || null);
+    }
+    savePayslips();
+    savePayslipBreakdowns();
+    deletePayslipFromCloud(record.id);
+    renderPayslipsTab();
+  };
+}
+
+async function analyzePayslipFilesWithGemini(fileList) {
+  const apiKey = (customization.geminiApiKey || '').trim();
+  if (!apiKey) {
+    payslipAnalysisState = {
+      status: 'error',
+      completed: 0,
+      total: 0,
+      error: 'Configura tu API Key gratuita de Google AI Studio en Ajustes y personalización (menú ⋮) para analizar PDF o fotos.'
+    };
+    renderPayslipsTab();
+    return;
+  }
+  const files = Array.from(fileList);
+  payslipAnalysisState = { status: 'analyzing', completed: 0, total: files.length, error: '' };
+  renderPayslipsTab();
+
+  try {
+    for (let i = 0; i < files.length; i++) {
+      const candidate = await extractPayslipFileWithGemini(files[i], apiKey);
+      commitExtractedPayslip(candidate);
       payslipAnalysisState.completed = i + 1;
       renderPayslipsTab();
     }
