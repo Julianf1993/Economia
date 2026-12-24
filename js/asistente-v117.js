@@ -1,4 +1,4 @@
-/* Asistente interno v140 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v139/v137/v124): órdenes en español sobre los datos reales de la app.
+/* Asistente interno v141 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v139/v137/v124): órdenes en español sobre los datos reales de la app.
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
    No inventa importes: si falta un dato, lo pide con ejemplos. */
 (() => {
@@ -1607,7 +1607,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     'Agregá Tarjeta 500 cuota 50', 'Pagá 100 de Tarjeta', '¿Cuánto tengo libre?'];
   let lastUndo = null;
 
-  function openAssistant() {
+  function openAssistant(initialOrder = '') {
     document.getElementById('v117-assistant-overlay')?.remove();
     const overlay = document.createElement('div');
     overlay.id = 'v117-assistant-overlay';
@@ -1618,7 +1618,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     overlay.innerHTML = `
       <div style="background:var(--bg-card);color:var(--text-main);border:1px solid var(--border);border-radius:var(--radius-lg,16px);width:min(540px,100%);max-height:82vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-md)">
         <div style="display:flex;justify-content:space-between;align-items:center;padding:.8rem .9rem;border-bottom:1px solid var(--border)">
-          <strong>✨ Asistente</strong> <small style="color:var(--text-muted);font-weight:400">v140</small>
+          <strong>✨ Asistente</strong> <small style="color:var(--text-muted);font-weight:400">v141</small>
           <button type="button" class="btn btn-ghost" id="v117-close">Cerrar</button>
         </div>
         <div id="v117-log" style="overflow-y:auto;padding:.8rem .9rem;display:grid;gap:.55rem;font-size:.92rem">
@@ -1633,7 +1633,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <p style="margin:.5rem 0 .25rem"><strong>${label}</strong></p>
             <div style="display:flex;flex-wrap:wrap;gap:.35rem">${HELP_EXAMPLES[key].map(e => `<button type="button" class="btn btn-ghost" data-v117-example="${escHtml(e)}" style="font-size:.78rem;padding:.3rem .55rem">${escHtml(e)}</button>`).join('')}</div>`).join('')}
         </details>
-        <p id="v140-gemini-note" style="margin:0;padding:.2rem .9rem .5rem;font-size:.8rem;color:var(--text-muted)"></p>
+        <p id="v141-gemini-note" style="margin:0;padding:.2rem .9rem .5rem;font-size:.8rem;color:var(--text-muted)"></p>
         <div style="display:flex;gap:.5rem;padding:.7rem .9rem;border-top:1px solid var(--border)">
           <input id="v117-input" class="input" type="text" autocomplete="off" enterkeyhint="send"
             placeholder="Ej.: agregá Comida 300" aria-label="Orden para el asistente" style="flex:1;min-width:0" />
@@ -1793,7 +1793,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       runLocal(text);
       input.focus();
     };
-    const geminiNote = overlay.querySelector('#v140-gemini-note');
+    const geminiNote = overlay.querySelector('#v141-gemini-note');
     geminiNote.textContent = geminiApiKey()
       ? `🤖 Cada orden va directo a Gemini con tu clave de Google de Ajustes (${geminiModel()}). Envío tu mensaje y los nombres de categorías, metas, deudas y etiquetas, sin importes de tus datos salvo los que escribas. Antes de modificar, te pido confirmación.`
       : 'Sin clave de Google en Ajustes, uso solo reglas locales y no envío nada. Si cargás tu clave en Ajustes, cada orden va directo a Gemini.';
@@ -1806,9 +1806,36 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     overlay.querySelector('#v117-close').onclick = close;
     overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
     overlay.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-    setTimeout(() => input.focus(), 30);
+    const initial = String(initialOrder || '').trim();
+    if (initial) {
+      input.value = initial;
+      /* La orden escrita en Inicio se procesa al abrir: Gemini primero
+         si hay clave, y cualquier modificación sigue pidiendo Sí/No. */
+      setTimeout(() => send(), 30);
+    } else {
+      setTimeout(() => input.focus(), 30);
+    }
   }
 
+  /* Avatar propio dibujado en SVG (sin imagen externa): pelo largo
+     pelirrojo, pecas, aro en la nariz y remera negra, como Popi. */
+  const assistantAvatarSvg = id => `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <defs><linearGradient id="popiBg-${id}" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#312e81"/><stop offset=".55" stop-color="#7c3aed"/><stop offset="1" stop-color="#ec4899"/>
+    </linearGradient></defs>
+    <rect width="64" height="64" rx="32" fill="url(#popiBg-${id})"/>
+    <path d="M17 57c1-13 3-24 7-31 3-5 8-8 14-7 8 1 12 8 13 17 .6 6 0 13-2 21H17z" fill="#b45309"/>
+    <path d="M20 58c2-8 6-12 12-12s10 4 12 12z" fill="#111827"/>
+    <ellipse cx="32" cy="31" rx="11" ry="13" fill="#f6c9a0"/>
+    <path d="M21 29c0-9 5-15 12-15 6 0 10 5 10 12-4-4-8-6-12-5-4 1-7 4-10 8z" fill="#d97706"/>
+    <circle cx="27.5" cy="31" r="1.35" fill="#1f2937"/><circle cx="36.5" cy="31" r="1.35" fill="#1f2937"/>
+    <path d="M32 32v4" stroke="#d99a68" stroke-width="1.4" stroke-linecap="round"/>
+    <circle cx="29.7" cy="37" r="2" fill="none" stroke="#e5e7eb" stroke-width="1.25"/>
+    <path d="M28 40.5c2.4 1.8 5.6 1.8 8 0" fill="none" stroke="#9a3412" stroke-width="1.7" stroke-linecap="round"/>
+    <g fill="#c2703d"><circle cx="25" cy="35" r=".75"/><circle cx="27" cy="36.2" r=".65"/><circle cx="39" cy="35" r=".75"/><circle cx="37" cy="36.2" r=".65"/></g>
+    <path d="M49 10l.9 2.6L52.5 13.5l-2.6.9L49 17l-.9-2.6-2.6-.9 2.6-.9z" fill="#fff"/>
+  </svg>`;
+  let homeAssistantDraft = '';
   let scheduled = false;
   function ensureButton() {
     const actions = document.querySelector('.toolbar-actions');
@@ -1821,13 +1848,62 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     btn.setAttribute('aria-label', 'Abrir asistente');
     btn.style.cssText = 'font-size:1rem;line-height:1';
     btn.textContent = '✨';
-    btn.onclick = openAssistant;
+    btn.onclick = () => openAssistant();
     actions.insertBefore(btn, document.getElementById('btn-global-search') || document.getElementById('btn-more-menu') || null);
+  }
+  function ensureFloatingButton() {
+    if (!document.body || document.getElementById('btn-assistant-floating')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'btn-assistant-floating';
+    btn.className = 'assistant-floating-btn';
+    btn.title = 'Hablar con la IA';
+    btn.setAttribute('aria-label', 'Abrir asistente IA');
+    btn.innerHTML = `${assistantAvatarSvg('floating')}<span class="assistant-floating-spark" aria-hidden="true">✦</span>`;
+    btn.onclick = () => openAssistant();
+    document.body.appendChild(btn);
+  }
+  function ensureHomeOrderRow() {
+    const head = document.querySelector('#tab-resumen .home-head');
+    if (!head || head.querySelector('#home-assistant-order')) return;
+    const form = document.createElement('form');
+    form.id = 'home-assistant-order';
+    form.className = 'home-assistant-order';
+    form.setAttribute('role', 'search');
+    form.innerHTML = `
+      <button type="button" class="home-assistant-avatar" aria-label="Abrir asistente IA" title="Abrir asistente IA">${assistantAvatarSvg('home')}</button>
+      <label class="sr-only" for="home-assistant-input">Orden para el asistente</label>
+      <input id="home-assistant-input" type="text" autocomplete="off" enterkeyhint="send"
+        placeholder="Pedime algo… ej.: agregá Comida 300" />
+      <button type="submit" class="home-assistant-send" aria-label="Enviar orden al asistente" title="Enviar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>`;
+    const input = form.querySelector('#home-assistant-input');
+    input.value = homeAssistantDraft;
+    input.addEventListener('input', () => { homeAssistantDraft = input.value; });
+    form.querySelector('.home-assistant-avatar').onclick = () => openAssistant();
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const order = input.value.trim();
+      if (!order) { openAssistant(); return; }
+      homeAssistantDraft = '';
+      input.value = '';
+      openAssistant(order);
+    });
+    /* Apenas ingresa: después del saludo y antes del título/resumen,
+       sin repetir ningún dato financiero. */
+    const titleRow = head.querySelector('.home-head-title-row');
+    head.insertBefore(form, titleRow || null);
   }
   function decorate() {
     if (scheduled) return;
     scheduled = true;
-    requestAnimationFrame(() => { scheduled = false; try { ensureButton(); } catch (_) {} });
+    requestAnimationFrame(() => {
+      scheduled = false;
+      try { ensureButton(); } catch (_) {}
+      try { ensureFloatingButton(); } catch (_) {}
+      try { ensureHomeOrderRow(); } catch (_) {}
+    });
   }
   const start = () => {
     new MutationObserver(decorate).observe(document.body, { subtree: true, childList: true });
