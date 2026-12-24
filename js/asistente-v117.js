@@ -1,4 +1,4 @@
-/* Asistente interno v141 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v139/v137/v124): órdenes en español sobre los datos reales de la app.
+/* Asistente interno v142 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v139/v137/v124): órdenes en español sobre los datos reales de la app.
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
    No inventa importes: si falta un dato, lo pide con ejemplos. */
 (() => {
@@ -1601,6 +1601,120 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     return [...new Set(out.length ? out : ['¿Cuánto tengo libre?', '¿Cuándo cobro?'])].slice(0, 4);
   }
 
+
+  /* ---------- Avatar personalizable (v142) ----------
+     Seis opciones dibujadas en SVG propio, sin imágenes externas.
+     La elección se guarda solo en este dispositivo y se aplica al
+     botón flotante, al renglón de Inicio y a todo el chat. */
+  const ASSISTANT_AVATARS = [
+    { id: 'popi', name: 'Popi' },
+    { id: 'robot', name: 'Robot' },
+    { id: 'orbe', name: 'Orbe' },
+    { id: 'gato', name: 'Gato' },
+    { id: 'buho', name: 'Búho' },
+    { id: 'astronauta', name: 'Astronauta' }
+  ];
+  const AVATAR_STORAGE_KEY = 'economia-assistant-avatar-v142';
+  function getAssistantAvatar() {
+    try {
+      const saved = localStorage.getItem(AVATAR_STORAGE_KEY);
+      if (ASSISTANT_AVATARS.some(a => a.id === saved)) return saved;
+    } catch (_) {}
+    return 'popi';
+  }
+  function setAssistantAvatar(id) {
+    if (!ASSISTANT_AVATARS.some(a => a.id === id)) return getAssistantAvatar();
+    try { localStorage.setItem(AVATAR_STORAGE_KEY, id); } catch (_) {}
+    return id;
+  }
+  let avatarInstance = 0;
+  function assistantAvatarSvg(suffix, avatarId = getAssistantAvatar()) {
+    const uid = `${avatarId}-${String(suffix || 'x').replace(/[^a-z0-9-]/gi, '')}-${++avatarInstance}`;
+    const open = `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">`;
+    if (avatarId === 'robot') return `${open}
+      <defs><linearGradient id="av-${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f766e"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs>
+      <rect width="64" height="64" rx="32" fill="url(#av-${uid})"/>
+      <path d="M32 8v8" stroke="#bae6fd" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="7" r="3.4" fill="#fde68a"/>
+      <rect x="12" y="27" width="6" height="12" rx="3" fill="#93c5fd"/><rect x="46" y="27" width="6" height="12" rx="3" fill="#93c5fd"/>
+      <rect x="17" y="16" width="30" height="34" rx="11" fill="#f8fafc"/>
+      <rect x="21" y="22" width="22" height="19" rx="8" fill="#0f172a"/>
+      <circle cx="27" cy="30" r="2.6" fill="#22d3ee"/><circle cx="37" cy="30" r="2.6" fill="#22d3ee"/>
+      <path d="M27 36.5c3 2.4 7 2.4 10 0" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round"/>
+      <path d="M25 54h14" stroke="#93c5fd" stroke-width="3" stroke-linecap="round"/></svg>`;
+    if (avatarId === 'orbe') return `${open}
+      <defs><radialGradient id="av-${uid}" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fef9c3"/><stop offset=".35" stop-color="#f472b6"/><stop offset=".72" stop-color="#8b5cf6"/><stop offset="1" stop-color="#1e1b4b"/></radialGradient></defs>
+      <rect width="64" height="64" rx="32" fill="#111827"/>
+      <g fill="#fff"><circle cx="13" cy="15" r="1.3"/><circle cx="51" cy="12" r="1"/><circle cx="55" cy="45" r="1.2"/><circle cx="10" cy="48" r=".9"/></g>
+      <ellipse cx="32" cy="34" rx="25" ry="9" fill="none" stroke="#67e8f9" stroke-width="2.4" transform="rotate(-14 32 34)" opacity=".9"/>
+      <circle cx="32" cy="32" r="17" fill="url(#av-${uid})"/>
+      <ellipse cx="25" cy="24" rx="6" ry="3.6" fill="#fff" opacity=".55" transform="rotate(-24 25 24)"/>
+      <path d="M49 20l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4-2.4-.8 2.4-.8z" fill="#fff"/></svg>`;
+    if (avatarId === 'gato') return `${open}
+      <defs><linearGradient id="av-${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14532d"/><stop offset="1" stop-color="#0f766e"/></linearGradient></defs>
+      <rect width="64" height="64" rx="32" fill="url(#av-${uid})"/>
+      <path d="M17 25l-3-13 13 7zM47 25l3-13-13 7z" fill="#f59e0b"/>
+      <path d="M18.5 22l-1.6-6.5 6.8 3.8zM45.5 22l1.6-6.5-6.8 3.8z" fill="#fbcfe8"/>
+      <ellipse cx="32" cy="36" rx="19" ry="17" fill="#fbbf24"/>
+      <path d="M25 21v6M32 19.5V26M39 21v6" stroke="#d97706" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="25" cy="35" r="2.5" fill="#1f2937"/><circle cx="39" cy="35" r="2.5" fill="#1f2937"/>
+      <path d="M29.5 41h5l-2.5 3z" fill="#db2777"/>
+      <path d="M32 44c-1.5 2.4-4.5 2.8-6.5 1M32 44c1.5 2.4 4.5 2.8 6.5 1" fill="none" stroke="#92400e" stroke-width="1.7" stroke-linecap="round"/>
+      <g stroke="#fef3c7" stroke-width="1.5" stroke-linecap="round"><path d="M8 39l10 2M9 46l9-1M56 39l-10 2M55 46l-9-1"/></g></svg>`;
+    if (avatarId === 'buho') return `${open}
+      <defs><linearGradient id="av-${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#312e81"/><stop offset="1" stop-color="#0e7490"/></linearGradient></defs>
+      <rect width="64" height="64" rx="32" fill="url(#av-${uid})"/>
+      <path d="M18 18l7 5M46 18l-7 5" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+      <ellipse cx="32" cy="36" rx="19" ry="21" fill="#0d9488"/>
+      <ellipse cx="32" cy="45" rx="11" ry="10" fill="#ccfbf1"/>
+      <circle cx="24.5" cy="30" r="8" fill="#f8fafc"/><circle cx="39.5" cy="30" r="8" fill="#f8fafc"/>
+      <circle cx="24.5" cy="30" r="3.6" fill="#1f2937"/><circle cx="39.5" cy="30" r="3.6" fill="#1f2937"/>
+      <circle cx="25.8" cy="28.7" r="1.1" fill="#fff"/><circle cx="40.8" cy="28.7" r="1.1" fill="#fff"/>
+      <path d="M28.5 37h7L32 42z" fill="#f59e0b"/>
+      <path d="M25 48c2 1.8 4.5 1.8 7 0 2.5 1.8 5 1.8 7 0" fill="none" stroke="#0f766e" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+    if (avatarId === 'astronauta') return `${open}
+      <defs><linearGradient id="av-${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#020617"/><stop offset="1" stop-color="#334155"/></linearGradient>
+      <linearGradient id="avv-${uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#164e63"/><stop offset=".55" stop-color="#312e81"/><stop offset="1" stop-color="#701a3d"/></linearGradient></defs>
+      <rect width="64" height="64" rx="32" fill="url(#av-${uid})"/>
+      <g fill="#fff"><circle cx="11" cy="13" r="1.2"/><circle cx="54" cy="17" r="1"/><circle cx="49" cy="52" r="1.1"/></g>
+      <path d="M18 58c2-8 7-12 14-12s12 4 14 12z" fill="#e2e8f0"/>
+      <rect x="27" y="50" width="10" height="6" rx="2" fill="#38bdf8"/>
+      <circle cx="32" cy="30" r="19" fill="#f8fafc"/>
+      <ellipse cx="32" cy="31" rx="14.5" ry="13" fill="url(#avv-${uid})"/>
+      <path d="M22 25c3-4 8-6 13-5" fill="none" stroke="#bae6fd" stroke-width="2.6" stroke-linecap="round" opacity=".9"/>
+      <circle cx="38" cy="35" r="1.4" fill="#fff"/><circle cx="27" cy="38" r="1" fill="#fde68a"/>
+      <circle cx="47" cy="42" r="3" fill="#f472b6" stroke="#f8fafc" stroke-width="1.6"/></svg>`;
+    return `${open}
+      <defs><linearGradient id="av-${uid}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#312e81"/><stop offset=".55" stop-color="#7c3aed"/><stop offset="1" stop-color="#ec4899"/>
+      </linearGradient></defs>
+      <rect width="64" height="64" rx="32" fill="url(#av-${uid})"/>
+      <path d="M17 57c1-13 3-24 7-31 3-5 8-8 14-7 8 1 12 8 13 17 .6 6 0 13-2 21H17z" fill="#b45309"/>
+      <path d="M20 58c2-8 6-12 12-12s10 4 12 12z" fill="#111827"/>
+      <ellipse cx="32" cy="31" rx="11" ry="13" fill="#f6c9a0"/>
+      <path d="M21 29c0-9 5-15 12-15 6 0 10 5 10 12-4-4-8-6-12-5-4 1-7 4-10 8z" fill="#d97706"/>
+      <circle cx="27.5" cy="31" r="1.35" fill="#1f2937"/><circle cx="36.5" cy="31" r="1.35" fill="#1f2937"/>
+      <path d="M32 32v4" stroke="#d99a68" stroke-width="1.4" stroke-linecap="round"/>
+      <circle cx="29.7" cy="37" r="2" fill="none" stroke="#e5e7eb" stroke-width="1.25"/>
+      <path d="M28 40.5c2.4 1.8 5.6 1.8 8 0" fill="none" stroke="#9a3412" stroke-width="1.7" stroke-linecap="round"/>
+      <g fill="#c2703d"><circle cx="25" cy="35" r=".75"/><circle cx="27" cy="36.2" r=".65"/><circle cx="39" cy="35" r=".75"/><circle cx="37" cy="36.2" r=".65"/></g>
+      <path d="M49 10l.9 2.6L52.5 13.5l-2.6.9L49 17l-.9-2.6-2.6-.9 2.6-.9z" fill="#fff"/>
+    </svg>`;
+  }
+  function refreshAssistantAvatars() {
+    const current = getAssistantAvatar();
+    const floating = document.getElementById('btn-assistant-floating');
+    if (floating) floating.innerHTML = `${assistantAvatarSvg('floating', current)}<span class="assistant-floating-spark" aria-hidden="true">✦</span>`;
+    document.querySelectorAll('.home-assistant-avatar').forEach(el => { el.innerHTML = assistantAvatarSvg('home', current); });
+    document.querySelectorAll('[data-assistant-avatar-slot]').forEach(el => {
+      el.innerHTML = assistantAvatarSvg(el.dataset.assistantAvatarSlot || 'chat', current);
+    });
+    document.querySelectorAll('[data-assistant-avatar-option]').forEach(el => {
+      const selected = el.dataset.assistantAvatarOption === current;
+      el.classList.toggle('is-selected', selected);
+      el.setAttribute('aria-checked', selected ? 'true' : 'false');
+    });
+  }
+
   /* ---------- Panel ---------- */
   const EXAMPLES = ['Agregá Comida 300', 'Marcá del 30 al 2 como Vacaciones', 'Marcá el próximo lunes como Festivo',
     'Cambiá Alquiler a 700', 'Creá meta Viaje 2000', 'Sumá 100 a Viaje',
@@ -1614,30 +1728,66 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-label', 'Asistente');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:1250;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:1rem';
+    overlay.className = 'ai-chat-overlay';
     overlay.innerHTML = `
-      <div style="background:var(--bg-card);color:var(--text-main);border:1px solid var(--border);border-radius:var(--radius-lg,16px);width:min(540px,100%);max-height:82vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow-md)">
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:.8rem .9rem;border-bottom:1px solid var(--border)">
-          <strong>✨ Asistente</strong> <small style="color:var(--text-muted);font-weight:400">v141</small>
-          <button type="button" class="btn btn-ghost" id="v117-close">Cerrar</button>
+      <div class="ai-chat-sheet">
+        <div class="ai-chat-grabber" aria-hidden="true"></div>
+        <div class="ai-chat-header">
+          <span class="ai-chat-header-avatar">
+            <span data-assistant-avatar-slot="header">${assistantAvatarSvg('header')}</span>
+            <span class="ai-chat-status-dot" aria-hidden="true"></span>
+          </span>
+          <div class="ai-chat-title">
+            <strong>Asistente IA <small>v142</small></strong>
+            <p id="v142-chat-status" aria-live="polite"></p>
+          </div>
+          <button type="button" class="ai-chat-avatar-btn" id="v142-avatar-toggle"
+            aria-expanded="false" aria-controls="v142-avatar-picker" title="Cambiar avatar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="10" r="1.6" fill="currentColor"/><circle cx="12" cy="7.5" r="1.6" fill="currentColor"/><circle cx="15.5" cy="10" r="1.6" fill="currentColor"/><path d="M12 21c4 0 7-2.2 7-5 0-1.7-1.6-2.5-3.2-2.5H14c-1.2 0-2 .8-2 1.8 0 .8-.5 1.4-1.3 1.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span>Avatar</span>
+          </button>
+          <button type="button" class="ai-chat-close" id="v117-close" aria-label="Cerrar asistente" title="Cerrar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </button>
         </div>
-        <div id="v117-log" style="overflow-y:auto;padding:.8rem .9rem;display:grid;gap:.55rem;font-size:.92rem">
-          <p style="margin:0;color:var(--text-muted)">Decime qué querés en tus palabras. Antes de modificar algo te muestro qué entendí y te pido confirmación con Sí/No; si no entiendo, te pido aclaración con botones y no toco nada. Las consultas responden directo.</p>
+        <section class="ai-avatar-picker" id="v142-avatar-picker" hidden aria-label="Elegir avatar del asistente">
+          <div class="ai-avatar-picker-head">
+            <strong>Elegí tu avatar</strong>
+            <span>Se guarda en este dispositivo</span>
+          </div>
+          <div class="ai-avatar-grid" role="radiogroup" aria-label="Avatar del asistente">
+            ${ASSISTANT_AVATARS.map(a => `
+              <button type="button" class="ai-avatar-option${a.id === getAssistantAvatar() ? ' is-selected' : ''}"
+                role="radio" aria-checked="${a.id === getAssistantAvatar() ? 'true' : 'false'}"
+                data-assistant-avatar-option="${a.id}" aria-label="Avatar ${a.name}">
+                <span class="ai-avatar-option-img">${assistantAvatarSvg(`option-${a.id}`, a.id)}</span>
+                <span>${a.name}</span>
+                <span class="ai-avatar-check" aria-hidden="true">✓</span>
+              </button>`).join('')}
+          </div>
+        </section>
+        <div id="v117-log" class="ai-chat-log">
+          <div class="ai-chat-row is-assistant">
+            <span class="ai-chat-msg-avatar" data-assistant-avatar-slot="welcome">${assistantAvatarSvg('welcome')}</span>
+            <p class="ai-chat-bubble">Decime qué querés en tus palabras. Antes de modificar algo te muestro qué entendí y te pido confirmación con Sí/No; si no entiendo, te pido aclaración con botones y no toco nada. Las consultas responden directo.</p>
+          </div>
         </div>
-        <div style="padding:.4rem .9rem;display:flex;flex-wrap:wrap;gap:.35rem">
-          ${buildSuggestions().map(e => `<button type="button" class="btn btn-ghost" data-v117-example="${escHtml(e)}" style="font-size:.78rem;padding:.3rem .55rem">${escHtml(e)}</button>`).join('')}
+        <div class="ai-chat-suggestions" aria-label="Sugerencias">
+          ${buildSuggestions().map(e => `<button type="button" class="ai-chat-pill" data-v117-example="${escHtml(e)}">${escHtml(e)}</button>`).join('')}
         </div>
-        <details style="padding:.2rem .9rem .5rem;font-size:.82rem;color:var(--text-muted)">
-          <summary style="cursor:pointer">Ejemplos por sección</summary>
+        <details class="ai-chat-examples">
+          <summary>Ejemplos por sección</summary>
           ${[['Presupuesto','presupuesto'],['Ahorro','ahorro'],['Deudas','deudas'],['Calendario','calendario'],['Consultas','consultas']].map(([label,key]) => `
-            <p style="margin:.5rem 0 .25rem"><strong>${label}</strong></p>
-            <div style="display:flex;flex-wrap:wrap;gap:.35rem">${HELP_EXAMPLES[key].map(e => `<button type="button" class="btn btn-ghost" data-v117-example="${escHtml(e)}" style="font-size:.78rem;padding:.3rem .55rem">${escHtml(e)}</button>`).join('')}</div>`).join('')}
+            <p class="ai-chat-examples-label"><strong>${label}</strong></p>
+            <div class="ai-chat-suggestions is-wrap">${HELP_EXAMPLES[key].map(e => `<button type="button" class="ai-chat-pill" data-v117-example="${escHtml(e)}">${escHtml(e)}</button>`).join('')}</div>`).join('')}
         </details>
-        <p id="v141-gemini-note" style="margin:0;padding:.2rem .9rem .5rem;font-size:.8rem;color:var(--text-muted)"></p>
-        <div style="display:flex;gap:.5rem;padding:.7rem .9rem;border-top:1px solid var(--border)">
-          <input id="v117-input" class="input" type="text" autocomplete="off" enterkeyhint="send"
-            placeholder="Ej.: agregá Comida 300" aria-label="Orden para el asistente" style="flex:1;min-width:0" />
-          <button type="button" class="btn btn-primary" id="v117-send">Enviar</button>
+        <p id="v142-gemini-note" class="ai-chat-note"></p>
+        <div class="ai-chat-composer">
+          <input id="v117-input" type="text" autocomplete="off" enterkeyhint="send"
+            placeholder="Pedime algo…" aria-label="Orden para el asistente" />
+          <button type="button" class="ai-chat-send" id="v117-send" aria-label="Enviar orden" title="Enviar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
         </div>
       </div>`;
     document.body.appendChild(overlay);
@@ -1657,25 +1807,51 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     const log = overlay.querySelector('#v117-log');
     const input = overlay.querySelector('#v117-input');
     const close = () => overlay.remove();
+    const statusEl = overlay.querySelector('#v142-chat-status');
+    const setChatStatus = thinking => {
+      if (!statusEl) return;
+      statusEl.textContent = thinking ? 'Pensando…' : (geminiApiKey() ? 'En línea · Gemini' : 'Modo local');
+      overlay.classList.toggle('is-thinking', !!thinking);
+    };
+    setChatStatus(false);
     const addMsg = (text, mine = false) => {
-      const p = document.createElement('p');
-      p.style.cssText = `margin:0;padding:.55rem .7rem;border-radius:12px;max-width:92%;${mine
-        ? 'justify-self:end;background:var(--primary);color:#fff'
-        : 'justify-self:start;background:var(--bg-subtle);border:1px solid var(--border)'}`;
-      p.textContent = text;
-      log.appendChild(p);
+      const row = document.createElement('div');
+      row.className = `ai-chat-row ${mine ? 'is-mine' : 'is-assistant'}`;
+      if (!mine) {
+        const av = document.createElement('span');
+        av.className = 'ai-chat-msg-avatar';
+        av.dataset.assistantAvatarSlot = 'msg';
+        av.innerHTML = assistantAvatarSvg('msg');
+        row.appendChild(av);
+      }
+      const bubble = document.createElement('p');
+      bubble.className = 'ai-chat-bubble';
+      bubble.textContent = text;
+      row.appendChild(bubble);
+      log.appendChild(row);
       log.scrollTop = log.scrollHeight;
-      return p;
+      return row;
+    };
+    const addThinking = () => {
+      const row = addMsg('Pensando');
+      row.classList.add('is-thinking-msg');
+      row.setAttribute('aria-live', 'polite');
+      const dots = document.createElement('span');
+      dots.className = 'ai-thinking-dots';
+      dots.setAttribute('aria-hidden', 'true');
+      dots.innerHTML = '<span></span><span></span><span></span>';
+      row.querySelector('.ai-chat-bubble').appendChild(dots);
+      return row;
     };
     const addActions = (buttons) => {
       const row = document.createElement('div');
-      row.style.cssText = 'display:flex;gap:.45rem;justify-self:start;flex-wrap:wrap';
+      row.className = 'ai-chat-actions';
       buttons.forEach(({ label, danger, onClick }) => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = danger ? 'btn btn-primary' : 'btn btn-ghost';
-        if (danger) b.style.background = 'var(--rose)';
-        b.textContent = label;
+        b.className = 'ai-chat-action' + (danger ? ' is-danger' : (label === 'Sí' ? ' is-primary' : ''));
+        b.textContent = label === 'Sí' ? '✓ Sí' : (label === 'No' ? '✕ No' : label);
+        b.setAttribute('aria-label', label);
         b.onclick = () => { row.remove(); onClick(); };
         row.appendChild(b);
       });
@@ -1761,8 +1937,8 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       if (shouldUseGeminiFirst(geminiApiKey())) {
         sending = true;
         if (sendBtn) sendBtn.disabled = true;
-        const thinking = addMsg('Pensando…');
-        thinking.setAttribute('aria-live', 'polite');
+        setChatStatus(true);
+        const thinking = addThinking();
         try {
           const result = await askGemini(text, sessionLast);
           thinking.remove();
@@ -1785,6 +1961,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
           runLocal(text);
         } finally {
           sending = false;
+          setChatStatus(false);
           if (sendBtn) sendBtn.disabled = false;
           input.focus();
         }
@@ -1793,10 +1970,28 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       runLocal(text);
       input.focus();
     };
-    const geminiNote = overlay.querySelector('#v141-gemini-note');
+    const geminiNote = overlay.querySelector('#v142-gemini-note');
     geminiNote.textContent = geminiApiKey()
       ? `🤖 Cada orden va directo a Gemini con tu clave de Google de Ajustes (${geminiModel()}). Envío tu mensaje y los nombres de categorías, metas, deudas y etiquetas, sin importes de tus datos salvo los que escribas. Antes de modificar, te pido confirmación.`
       : 'Sin clave de Google en Ajustes, uso solo reglas locales y no envío nada. Si cargás tu clave en Ajustes, cada orden va directo a Gemini.';
+    const avatarToggle = overlay.querySelector('#v142-avatar-toggle');
+    const avatarPicker = overlay.querySelector('#v142-avatar-picker');
+    avatarToggle.onclick = () => {
+      const open = avatarPicker.hidden;
+      avatarPicker.hidden = !open;
+      avatarToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) avatarPicker.querySelector('.ai-avatar-option.is-selected')?.focus();
+    };
+    overlay.querySelectorAll('[data-assistant-avatar-option]').forEach(option => {
+      option.onclick = () => {
+        const id = option.dataset.assistantAvatarOption;
+        if (id === getAssistantAvatar()) return;
+        setAssistantAvatar(id);
+        refreshAssistantAvatars();
+        const chosen = ASSISTANT_AVATARS.find(a => a.id === id);
+        addMsg(`Avatar cambiado a ${chosen ? chosen.name : id}.`);
+      };
+    });
     sendRef = send;
     overlay.querySelector('#v117-send').onclick = send;
     input.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
@@ -1817,24 +2012,6 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     }
   }
 
-  /* Avatar propio dibujado en SVG (sin imagen externa): pelo largo
-     pelirrojo, pecas, aro en la nariz y remera negra, como Popi. */
-  const assistantAvatarSvg = id => `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-    <defs><linearGradient id="popiBg-${id}" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#312e81"/><stop offset=".55" stop-color="#7c3aed"/><stop offset="1" stop-color="#ec4899"/>
-    </linearGradient></defs>
-    <rect width="64" height="64" rx="32" fill="url(#popiBg-${id})"/>
-    <path d="M17 57c1-13 3-24 7-31 3-5 8-8 14-7 8 1 12 8 13 17 .6 6 0 13-2 21H17z" fill="#b45309"/>
-    <path d="M20 58c2-8 6-12 12-12s10 4 12 12z" fill="#111827"/>
-    <ellipse cx="32" cy="31" rx="11" ry="13" fill="#f6c9a0"/>
-    <path d="M21 29c0-9 5-15 12-15 6 0 10 5 10 12-4-4-8-6-12-5-4 1-7 4-10 8z" fill="#d97706"/>
-    <circle cx="27.5" cy="31" r="1.35" fill="#1f2937"/><circle cx="36.5" cy="31" r="1.35" fill="#1f2937"/>
-    <path d="M32 32v4" stroke="#d99a68" stroke-width="1.4" stroke-linecap="round"/>
-    <circle cx="29.7" cy="37" r="2" fill="none" stroke="#e5e7eb" stroke-width="1.25"/>
-    <path d="M28 40.5c2.4 1.8 5.6 1.8 8 0" fill="none" stroke="#9a3412" stroke-width="1.7" stroke-linecap="round"/>
-    <g fill="#c2703d"><circle cx="25" cy="35" r=".75"/><circle cx="27" cy="36.2" r=".65"/><circle cx="39" cy="35" r=".75"/><circle cx="37" cy="36.2" r=".65"/></g>
-    <path d="M49 10l.9 2.6L52.5 13.5l-2.6.9L49 17l-.9-2.6-2.6-.9 2.6-.9z" fill="#fff"/>
-  </svg>`;
   let homeAssistantDraft = '';
   let scheduled = false;
   function ensureButton() {
