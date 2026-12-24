@@ -859,6 +859,8 @@ function sanitizeCloudUiPrefs(raw) {
     hiddenTabs,
     homeCardLayout: (() => { const allowed=['hero','kpis','charts','bottom']; const raw=Array.isArray(src.homeCardLayout)?src.homeCardLayout:[]; return [...new Set(raw.filter(k=>allowed.includes(k))), ...allowed.filter(k=>!raw.includes(k))]; })(),
     homeCardVisibility: (() => { const out={}; ['hero','kpis','charts','bottom'].forEach(k=>{ if(src.homeCardVisibility && src.homeCardVisibility[k] === false) out[k]=false; }); return out; })(),
+    homeWidgetLayout: (() => { const allowed=['calendar','fx','hero','debts','savings','upcoming','chart-donut','chart-income-budget','chart-net-history','chart-free-months','chart-category-compare','chart-savings-goals','chart-debts-compare','chart-payslip-gross-net','chart-budget-months']; const raw=Array.isArray(src.homeWidgetLayout)?src.homeWidgetLayout:[]; return [...new Set(raw.filter(k=>allowed.includes(k)))].slice(0, allowed.length); })(),
+    homeWidgetVisibility: (() => { const out={}; ['calendar','fx','hero','debts','savings','upcoming','chart-donut','chart-income-budget','chart-net-history','chart-free-months','chart-category-compare','chart-savings-goals','chart-debts-compare','chart-payslip-gross-net','chart-budget-months'].forEach(k=>{ if(src.homeWidgetVisibility && k in src.homeWidgetVisibility) out[k]=src.homeWidgetVisibility[k] !== false; }); return out; })(),
     privacyMode: Boolean(src.privacyMode),
     payersMode: src.payersMode === 'MULTIPLE_PAYERS' ? 'MULTIPLE_PAYERS' : 'ONE_PAYER',
     annualPeriodsOverride,
@@ -3553,6 +3555,8 @@ function attachCloudListeners(user) {
           const keepCalSyncEnd = uiPrefs.calSyncEnd || '';
           const keepCalSyncExpanded = Boolean(uiPrefs.calSyncExpanded);
           const keepBudgetSort = Boolean(uiPrefs.budgetSortByAmount);
+          const keepHomeWidgetLayout = Array.isArray(uiPrefs.homeWidgetLayout) ? uiPrefs.homeWidgetLayout.slice() : [];
+          const keepHomeWidgetVisibility = (uiPrefs.homeWidgetVisibility && typeof uiPrefs.homeWidgetVisibility === 'object') ? { ...uiPrefs.homeWidgetVisibility } : {};
           const keepHomeSavings = Boolean(uiPrefs.homeSavingsExpanded);
           const keepHomeUpcoming = Boolean(uiPrefs.homeUpcomingExpanded);
           const hasCloudCalSync = Object.prototype.hasOwnProperty.call(data.uiPrefs, 'calSyncEnabled')
@@ -3579,7 +3583,9 @@ function attachCloudListeners(user) {
             calSyncExpanded: keepCalSyncExpanded,
             budgetSortByAmount: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'budgetSortByAmount') ? cleanPrefs.budgetSortByAmount : keepBudgetSort,
             homeSavingsExpanded: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeSavingsExpanded') ? cleanPrefs.homeSavingsExpanded : keepHomeSavings,
-            homeUpcomingExpanded: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeUpcomingExpanded') ? cleanPrefs.homeUpcomingExpanded : keepHomeUpcoming
+            homeUpcomingExpanded: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeUpcomingExpanded') ? cleanPrefs.homeUpcomingExpanded : keepHomeUpcoming,
+            homeWidgetLayout: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeWidgetLayout') ? cleanPrefs.homeWidgetLayout : keepHomeWidgetLayout,
+            homeWidgetVisibility: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeWidgetVisibility') ? cleanPrefs.homeWidgetVisibility : keepHomeWidgetVisibility
           };
         }
         saveCustomization(true);

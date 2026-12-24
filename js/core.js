@@ -548,6 +548,8 @@ function defaultUiPrefs() {
     summaryStripCollapsed: false,
     homeCardLayout: ['hero','kpis','charts','bottom'],
     homeCardVisibility: {},
+    homeWidgetLayout: [],
+    homeWidgetVisibility: {},
     simCurAdvExpanded: false,
     simOffAdvExpanded: false,
     simCurBreakdownExpanded: false,

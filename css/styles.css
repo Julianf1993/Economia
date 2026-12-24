@@ -14671,3 +14671,52 @@ html.is-oled .ai-chat-day-sep span { background:#0a0a0a; }
   .salary-net-figure.is-total { padding-left:.75rem; }
   .salary-net-figures .salary-net-highlight-amount { font-size:1.15rem; }
 }
+
+/* v152 · Inicio personalizable: widgets y gráficos comparativos */
+#tab-resumen .home-wrap > [data-home-widget].home-card.flat-section {
+  background: var(--bg-card) !important;
+  border: 1px solid color-mix(in srgb, var(--border) 62%, transparent) !important;
+  border-radius: var(--radius-card) !important;
+  box-shadow: var(--shadow-sm) !important;
+  padding: var(--card-pad) !important;
+}
+#tab-resumen .home-wrap > [data-home-widget="savings"].home-card.flat-section > .card-header,
+#tab-resumen .home-wrap > [data-home-widget="upcoming"].home-card.flat-section > .card-header {
+  background: var(--bg-subtle) !important;
+  border: 1px solid color-mix(in srgb, var(--border) 42%, transparent) !important;
+  border-radius: var(--radius-lg) !important;
+  padding: 0.85rem 0.95rem !important;
+}
+#tab-resumen .home-wrap > [data-home-widget] { min-width: 0; }
+.home-compare-rows { display: flex; flex-direction: column; gap: .8rem; }
+.home-compare-row-head { display: flex; justify-content: space-between; gap: .6rem; margin-bottom: .3rem; }
+.home-compare-name { font-size: .8rem; font-weight: 700; color: var(--text-main); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-compare-vals { font-size: .72rem; color: var(--text-muted); white-space: nowrap; }
+.home-compare-track { height: 8px; border-radius: 5px; background: var(--bg-subtle); overflow: hidden; margin-top: 3px; }
+.home-compare-track i { display: block; height: 100%; min-width: 0; border-radius: 5px; }
+.home-compare-track i.is-a { background: var(--secondary); }
+.home-compare-track i.is-b { background: var(--primary); }
+.home-free-months { display: flex; align-items: stretch; gap: .55rem; }
+.home-free-month { flex: 1 0 42px; min-width: 42px; display: flex; flex-direction: column; align-items: center; gap: .15rem; }
+.home-free-month-value { font-size: .55rem; color: var(--text-muted); white-space: nowrap; }
+.home-free-month-value.is-negative { color: var(--rose, #e11d48); font-weight: 700; }
+.home-free-month-plot { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 64px; border-radius: 5px; background: var(--bg-subtle); overflow: hidden; }
+.home-free-month-plot i { display: block; width: 65%; min-height: 3px; border-radius: 5px 5px 0 0; }
+.home-free-month-plot i.is-positive { background: var(--secondary); }
+.home-free-month-plot i.is-negative { background: var(--rose, #e11d48); }
+.home-free-month-label { max-width: 100%; font-size: .58rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-free-month.is-focus .home-free-month-label { color: var(--text-main); font-weight: 800; }
+.home-cards-group { margin: .9rem 0 .3rem; font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+.home-cards-group:first-child { margin-top: .2rem; }
+.home-card-sort-move { display: flex; gap: .3rem; flex-shrink: 0; }
+.home-card-move-btn { width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-card); color: var(--text-main); font: inherit; cursor: pointer; }
+.home-card-move-btn:disabled { opacity: .35; cursor: default; }
+.home-cards-modal { max-height: min(86dvh, 760px); overflow-y: auto; }
+@media (min-width: 900px) {
+  #tab-resumen .home-wrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  #tab-resumen .home-wrap > .home-head,
+  #tab-resumen .home-wrap > [data-home-widget="calendar"],
+  #tab-resumen .home-wrap > [data-home-widget="fx"],
+  #tab-resumen .home-wrap > [data-home-widget="hero"],
+  #tab-resumen .home-wrap > .home-widgets-empty { grid-column: 1 / -1; }
+}
