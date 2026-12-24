@@ -897,7 +897,6 @@ function renderCalendarTab() {
   })();
 
   const cellsHtml = [];
-  const todayIso = todayIsoLocal();
   const { workedIds: nextWorkedTagIds } = getWorkedAndHolidayTagIds(tags);
   const nextWorkedIso = Object.entries(calendarState.days || {}).filter(([iso, day]) => iso >= todayIso && Array.isArray(day?.tagIds) && day.tagIds.some(id => nextWorkedTagIds.has(id))).sort((a, b) => a[0].localeCompare(b[0]))[0]?.[0] || null;
   const paydayTagIds = new Set(tags.filter(tag => getCalendarSemanticType(tag) === 'type-payday').map(tag => tag.id));
