@@ -1,4 +1,4 @@
-/* Mejoras v123: simulador de pago extra en deudas, historial de baremo,
+/* Mejoras v123: simulador de pago extra en deudas,
    recordatorio de copia de seguridad y calculadora rápida.
    Capa aditiva: no modifica cálculos, totales ni datos existentes.
    Todo el detalle vive a un toque (tarjetas plegadas / botón en barra);
@@ -92,12 +92,11 @@
   }
 
   const eur = v => (typeof formatEuro === 'function' ? formatEuro(v) : `${Number(v || 0).toFixed(2)} €`);
-  const escHtml = s => (typeof esc === 'function' ? esc(s) : String(s ?? ''));
   const lsGet = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
   const DAY = 86400000;
   let scheduled = false;
-  let debtSimOpen = false, baremoOpen = false, debtExtra = 50;
+  let debtSimOpen = false, debtExtra = 50;
 
   const cardStyle = 'margin-top:.7rem;padding:.75rem .9rem;border:1px solid var(--border);border-radius:var(--radius-lg,16px);background:var(--bg-card);color:var(--text-main)';
   const toggleBtn = (id, label, right, open) => `
@@ -173,69 +172,7 @@
     }
   }
 
-  /* ---------- 2. Historial de baremo en Sueldo ---------- */
-  const BAREMO_KEY = 'v123_baremo_history';
-  let baremoPending = null, baremoTimer = null;
-  function baremoHistory() {
-    try { const h = JSON.parse(lsGet(BAREMO_KEY) || '[]'); return Array.isArray(h) ? h : []; } catch (_) { return []; }
-  }
-  function observeBaremo() {
-    /* Como invitado no se registra: los datos de prueba no ensucian el historial real. */
-    if (typeof guestSessionActive !== 'undefined' && guestSessionActive) return;
-    const value = Number(typeof financeState !== 'undefined' ? financeState?.baremoGeneral : 0) || 0;
-    if (value <= 0) return;
-    const history = baremoHistory();
-    const last = history[history.length - 1];
-    if (last && Math.abs(last.value - value) < 0.00005) { baremoPending = null; return; }
-    if (baremoPending === value) return; /* ya esperando a que se asiente */
-    baremoPending = value;
-    clearTimeout(baremoTimer);
-    /* Debounce: escribir 1,34 pasa por 1 y 1,3; solo se guarda el valor final. */
-    baremoTimer = setTimeout(() => {
-      const settled = Number(financeState?.baremoGeneral) || 0;
-      baremoPending = null;
-      if (settled <= 0 || (typeof guestSessionActive !== 'undefined' && guestSessionActive)) return;
-      const h = baremoHistory();
-      const prev = h[h.length - 1];
-      if (prev && Math.abs(prev.value - settled) < 0.00005) return;
-      h.push({ at: new Date().toISOString(), value: Math.round(settled * 10000) / 10000, seed: !prev });
-      lsSet(BAREMO_KEY, JSON.stringify(h.slice(-24)));
-      decorate();
-    }, 4000);
-  }
-
-  function ensureBaremoHistory() {
-    observeBaremo();
-    const host = document.getElementById('tab-sueldo');
-    if (!host) return;
-    const history = baremoHistory();
-    const current = Number(typeof financeState !== 'undefined' ? financeState?.baremoGeneral : 0) || 0;
-    let card = host.querySelector('#v123-baremo-history');
-    if (!history.length || (current <= 0 && history.length < 2)) { card?.remove(); return; }
-    const fmt = v => (typeof formatBaremo === 'function' ? formatBaremo(v) : String(v));
-    const sig = `${JSON.stringify(history)}|${current}|${baremoOpen ? 1 : 0}`;
-    if (card?.dataset.sig === sig) return;
-    if (!card) { card = document.createElement('section'); card.id = 'v123-baremo-history'; card.className = 'flat-section'; }
-    (host.querySelector('.stack') || host).appendChild(card);
-    card.dataset.sig = sig;
-    card.style.cssText = cardStyle;
-    const rows = [...history].reverse().map((entry, idx, arr) => {
-      const prev = arr[idx + 1];
-      const delta = prev && prev.value > 0 ? ((entry.value - prev.value) / prev.value) * 100 : null;
-      const date = new Date(entry.at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
-      return `<div style="display:flex;justify-content:space-between;gap:.7rem;border-bottom:1px solid var(--border);padding:.35rem 0">
-        <span>${escHtml(date)}${entry.seed ? ' <small style="color:var(--text-muted)">(primer registro)</small>' : ''}</span>
-        <span class="tabular"><strong>${escHtml(fmt(entry.value))}</strong>${delta != null && Math.abs(delta) >= 0.005 ? ` <small style="color:${delta > 0 ? 'var(--emerald, #10b981)' : 'var(--rose)'}">${delta > 0 ? '+' : ''}${delta.toLocaleString('es-ES', { maximumFractionDigits: 2 })}%</small>` : ''}</span>
-      </div>`;
-    }).join('');
-    card.innerHTML = toggleBtn('v123-baremo-toggle', '📈 Historial de baremo', current > 0 ? fmt(current) : '', baremoOpen) + (baremoOpen ? `
-      <div style="margin-top:.5rem;font-size:.88rem">${rows}
-        <p style="margin:.5rem 0 0;color:var(--text-muted);font-size:.82rem">Se registra solo, en este dispositivo, cada vez que tu baremo general cambia. No se puede reconstruir el pasado anterior a hoy.</p>
-      </div>` : '');
-    card.querySelector('#v123-baremo-toggle').onclick = () => { baremoOpen = !baremoOpen; card.dataset.sig = ''; decorate(); };
-  }
-
-  /* ---------- 3. Recordatorio de copia de seguridad ---------- */
+  /* ---------- 2. Recordatorio de copia de seguridad ---------- */
   const BACKUP_LAST = 'v123_backup_last', BACKUP_SNOOZE = 'v123_backup_snooze', FIRST_SEEN = 'v123_first_seen';
   if (!lsGet(FIRST_SEEN)) lsSet(FIRST_SEEN, String(Date.now()));
   document.addEventListener('click', e => {
@@ -277,7 +214,7 @@
     };
   }
 
-  /* ---------- 4. Calculadora rápida (botón en la barra) ---------- */
+  /* ---------- 3. Calculadora rápida (botón en la barra) ---------- */
   function openCalculator() {
     document.getElementById('v123-calc-overlay')?.remove();
     const overlay = document.createElement('div');
@@ -354,7 +291,6 @@
       try { ensureCalcButton(); } catch (_) {}
       try { ensureBackupReminder(); } catch (_) {}
       try { ensureDebtSim(); } catch (_) {}
-      try { ensureBaremoHistory(); } catch (_) {}
     });
   }
 
