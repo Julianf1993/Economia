@@ -122,7 +122,7 @@ function noteHouseholdFirstLoad(part, fromError = false) {
 }
 function noteHouseholdFirstLoadError(part, user, membershipCode) {
   noteHouseholdFirstLoad(part, true);
-  scheduleHouseholdListenerRetry(user, membershipCode);
+  lastDataAttachErrorAt = Date.now(); scheduleHouseholdListenerRetry(user, membershipCode);
 }
 // v179: un snapshot repinta sin mover el scroll de la pestaña.
 function withScrollPreserved(fn) {
@@ -135,11 +135,61 @@ function withScrollPreserved(fn) {
   }
   return out;
 }
+/* v210: cortacircuitos de cuota Firestore. resource-exhausted es la
+   cuota diaria agotada: reintentar listeners/descubrimiento solo
+   quema más lecturas y dejaba la sesión en individual aunque el
+   puntero local probaba la membresía. Con cuota agotada se entra
+   al hogar desde el puntero + caché local, sin lecturas, y no se
+   reintenta hasta que pase el enfriamiento. */
+let firestoreQuotaCooldownUntil = 0;
+function firestoreQuotaKey(userId) { return `economia_firestore_quota_until_${userId || 'anon'}`; }
+function noteFirestoreQuotaError(err, userId = null) {
+  const code = String(err?.code || err?.message || err || '');
+  if (!code.includes('resource-exhausted')) return false;
+  const uid = userId || cloudState.user?.uid || '';
+  firestoreQuotaCooldownUntil = Date.now() + 60 * 60 * 1000;
+  try { localStorage.setItem(firestoreQuotaKey(uid), String(firestoreQuotaCooldownUntil)); } catch (_) {}
+  return true;
+}
+function firestoreQuotaCoolingDown(userId = null) {
+  const uid = userId || cloudState.user?.uid || '';
+  if (!firestoreQuotaCooldownUntil) {
+    try { firestoreQuotaCooldownUntil = Number(localStorage.getItem(firestoreQuotaKey(uid))) || 0; } catch (_) {}
+  }
+  return Date.now() < firestoreQuotaCooldownUntil;
+}
+function enterHouseholdFromPointerLocally(user) {
+  if (!user) return false;
+  const pointer = readHouseholdPointer(user.uid);
+  if (!pointer || isHouseholdOptedOut(user.uid, pointer.code)) return false;
+  const levels = normalizeShareLevels(pointer.shareLevels, pointer.sections);
+  cloudState.profileLoaded = true;
+  cloudState.membershipHouseholdCode = pointer.code;
+  cloudState.membershipShareLevels = levels;
+  cloudState.membershipSharedSections = shareLevelsToSections(levels);
+  cloudState.householdShareLevels = levels;
+  cloudState.dataView = readStoredDataView(user.uid, pointer.code);
+  applyEffectiveDataScope();
+  if (cloudState.dataView !== 'own') {
+    try { restoreScopeState('shared', pointer.code); } catch (_) {}
+  }
+  cloudState.activeScope = `households:${pointer.code}|${getShareLevelsSignature(levels)}|${cloudState.dataView}`;
+  cloudState.status = 'error';
+  cloudState.error = 'Cuota diaria de la nube agotada: estás en tu hogar con los datos guardados en este dispositivo. Se sincroniza solo cuando la cuota se renueve.';
+  householdDiag = { code: pointer.code, source: 'puntero local', status: 'miembro activo (cuota de nube agotada)',
+    sections: shareLevelsToSections(levels), levels, role: cloudState.householdRole || '',
+    error: 'resource-exhausted', at: Date.now() };
+  renderAuthAndSyncUI();
+  if (typeof renderHouseholdChip === 'function') renderHouseholdChip();
+  if (typeof renderActiveTab === 'function') withScrollPreserved(() => renderActiveTab());
+  return true;
+}
 function scheduleHouseholdListenerRetry(user, membershipCode) {
-  if (!user || householdListenerRetryCount >= 6) return;
+  if (!user || householdListenerRetryCount >= 2) return;
+  if (firestoreQuotaCoolingDown(user.uid)) return;
   householdListenerRetryCount += 1;
   clearTimeout(householdListenerRetryTimer);
-  const delay = Math.min(30000, 2000 * Math.pow(2, householdListenerRetryCount - 1));
+  const delay = Math.min(120000, 15000 * Math.pow(3, householdListenerRetryCount - 1));
   householdListenerRetryTimer = setTimeout(() => {
     householdListenerRetryTimer = null;
     if (cloudState.user && cloudState.user.uid === user.uid
@@ -2848,6 +2898,8 @@ let householdSummary = null;
 let householdSummaryPublishTimer = null;
 let householdSummaryPublishInFlight = false;
 let householdSummaryPublishQueued = false;
+let householdSummaryLastPublishedSig = '';
+let householdSummaryNeedCache = { at: 0, code: '', tabs: null };
 
 function buildHouseholdSummary() {
   const sm = computeSalaryMetrics(financeState);
@@ -2939,6 +2991,7 @@ function filteredFinanceState(state, salaryLevel, budgetLevel) {
 
 function canPublishHouseholdSummary() {
   if (!fb.ready || !fb.db || !cloudState.user) return false;
+  if (firestoreQuotaCoolingDown()) return false;
   const code = getMembershipHouseholdCode();
   if (!code || cloudState.dataView === 'own') return false;
   // v179: nada de publicar desde estado no cargado de este alcance.
@@ -2958,7 +3011,7 @@ function scheduleHouseholdSummaryPublish(immediate = false) {
     householdSummaryPublishTimer = null;
     publishHouseholdSummaryAndViews().catch(err =>
       console.warn('No se pudo publicar el resumen del hogar:', err?.code || err));
-  }, immediate ? 60 : 700);
+  }, immediate ? 800 : 2500);
 }
 
 async function publishHouseholdSummaryAndViews() {
@@ -2983,6 +3036,11 @@ async function publishHouseholdSummaryAndViews() {
       batch.delete(fns.doc(fb.db, 'households', code, 'summaries', 'simulator'));
     }
     const sharedLevels = normalizeShareLevels(cloudState.householdShareLevels);
+    // v210: no republicar (ni releer miembros/invitaciones) si el
+    // contenido no cambió desde la última publicación de la sesión.
+    const publishSig = stableCollectionJson({ code, isOwner, myLevels, sharedLevels, summary,
+      finance: (isOwner || (myLevels.salary === 'detail' && myLevels.budget === 'detail')) ? financeState : null });
+    if (publishSig === householdSummaryLastPublishedSig) return true;
     // v179: pestaña global en «no compartir» no publica su total y
     // el resumen viejo se borra al bajar, salvo que una persona o
     // invitación personalizada siga en «solo total» en esa pestaña.
@@ -2992,6 +3050,12 @@ async function publishHouseholdSummaryAndViews() {
         && typeof listHouseholdMembers === 'function'
         && typeof listOwnerInvites === 'function') {
       try {
+        if (householdSummaryNeedCache.code === code
+            && Date.now() - householdSummaryNeedCache.at < 15 * 60 * 1000
+            && householdSummaryNeedCache.tabs) {
+          neededSummaryTabs = new Set(householdSummaryNeedCache.tabs);
+          throw { cachedNeed: true };
+        }
         const [members, invites] = await Promise.all([
           listHouseholdMembers(code), listOwnerInvites(code)
         ]);
@@ -3005,10 +3069,13 @@ async function publishHouseholdSummaryAndViews() {
           return inv.status === 'active' && (!expMs || expMs > Date.now())
             && (Number(inv.usedCount) || 0) < (Number(inv.maxUses) || 1);
         }).forEach(noteSummaryNeed);
-      } catch (_) {
+        householdSummaryNeedCache = { at: Date.now(), code, tabs: [...neededSummaryTabs] };
+      } catch (needErr) {
+        if (!needErr?.cachedNeed) {
         // Sin poder listar no se publica ni se borra lo que está en
         // none; el resto sigue y la próxima publicación reintenta.
         summaryNeedCheckFailed = true;
+        }
       }
     }
     SHAREABLE_TABS.forEach(t => {
@@ -3044,6 +3111,7 @@ async function publishHouseholdSummaryAndViews() {
       }));
     }
     await batch.commit();
+    householdSummaryLastPublishedSig = publishSig;
     return true;
   } finally {
     householdSummaryPublishInFlight = false;
@@ -3075,13 +3143,14 @@ let profileListenerRetryTimer = null;
 let cloudListenerRetryCount = 0;
 let cloudListenerRetryTimer = null;
 function scheduleCloudListenerRetry(user) {
-  if (!user || cloudListenerRetryCount >= 6) return;
+  if (!user || cloudListenerRetryCount >= 2) return;
+  if (firestoreQuotaCoolingDown(user.uid)) return;
   cloudListenerRetryCount += 1;
   clearTimeout(cloudListenerRetryTimer);
   cloudListenerRetryTimer = setTimeout(() => {
     cloudListenerRetryTimer = null;
     if (cloudState.user && cloudState.user.uid === user.uid) attachCloudListeners(user);
-  }, Math.min(30000, 2000 * Math.pow(2, cloudListenerRetryCount - 1)));
+  }, Math.min(120000, 15000 * Math.pow(3, cloudListenerRetryCount - 1)));
 }
 
 function householdOptOutKey(userId) { return `economia_household_optout_${userId}`; }
@@ -3157,8 +3226,13 @@ function clearHouseholdPointer(userId) {
    userId == uid (requiere la regla nueva de firestore.rules). */
 let householdDiag = { code: '', source: '', status: 'sin comprobar', sections: null, role: '', error: '', at: 0 };
 
+let householdIndexWrittenSig = '';
 async function writeHouseholdIndex(userId, code, sections, levels = null) {
   if (!fb.ready || !fb.db || !userId) return;
+  if (firestoreQuotaCoolingDown(userId)) return;
+  const sig = `${userId}|${code || ''}|${getShareLevelsSignature(normalizeShareLevels(levels, sections))}`;
+  if (sig === householdIndexWrittenSig) return;
+  householdIndexWrittenSig = sig;
   try {
     const fns = fb.fns;
     const ref = fns.doc(fb.db, 'householdMemberships', userId);
@@ -3181,6 +3255,18 @@ async function writeHouseholdIndex(userId, code, sections, levels = null) {
 async function discoverHouseholdMembership(user, includeOptOut = false) {
   const diag = { code: '', source: '', status: 'sin membresía detectada', sections: null, role: '', error: '', at: Date.now() };
   if (!fb.ready || !fb.db || !user) { householdDiag = diag; return diag; }
+  if (firestoreQuotaCoolingDown(user.uid)) {
+    const pointer = readHouseholdPointer(user.uid);
+    if (pointer) {
+      diag.code = pointer.code; diag.source = 'puntero local';
+      diag.status = 'miembro activo (cuota de nube agotada)';
+      diag.sections = pointer.sections;
+      diag.levels = normalizeShareLevels(pointer.shareLevels, pointer.sections);
+    }
+    diag.error = 'resource-exhausted';
+    householdDiag = diag;
+    return diag;
+  }
   const fns = fb.fns;
   const pointer = readHouseholdPointer(user.uid);
   const candidates = [];
@@ -3198,7 +3284,9 @@ async function discoverHouseholdMembership(user, includeOptOut = false) {
   if (pointer && !candidates.some(c => c.code === pointer.code)) {
     candidates.push({ code: pointer.code, source: 'puntero local', sections: pointer.sections });
   }
-  try {
+  // v210: con sesión/puntero ya hay candidato: el índice es una
+  // lectura extra por cada apertura del modal, se salta.
+  if (!candidates.length) try {
     const idxSnap = await fns.getDoc(fns.doc(fb.db, 'householdMemberships', user.uid));
     if (idxSnap.exists()) {
       const d = idxSnap.data() || {};
@@ -3207,7 +3295,7 @@ async function discoverHouseholdMembership(user, includeOptOut = false) {
         candidates.push({ code, source: 'índice de cuenta', sections: normalizeSharedSections(d.sharedSections) });
       }
     }
-  } catch (err) { softError = `índice: ${err?.code || 'error'}`; }
+  } catch (err) { noteFirestoreQuotaError(err, user.uid); softError = `índice: ${err?.code || 'error'}`; }
   const collectFromCloud = async () => {
     try {
       const q = fns.query(fns.collectionGroup(fb.db, 'members'), fns.where('userId', '==', user.uid));
@@ -3222,6 +3310,7 @@ async function discoverHouseholdMembership(user, includeOptOut = false) {
         }
       });
     } catch (err) {
+      noteFirestoreQuotaError(err, user.uid);
       softError = softError || `búsqueda de membresía: ${err?.code || 'error'}`;
     }
   };
@@ -3229,6 +3318,7 @@ async function discoverHouseholdMembership(user, includeOptOut = false) {
   const optOutCodes = includeOptOut ? [] : readHouseholdOptOuts(user.uid);
   const checked = new Set();
   const activeResults = [];
+  let checkHadError = false;
   const checkCandidates = async () => {
   for (const cand of candidates) {
     if (checked.has(cand.code)) continue;
@@ -3252,6 +3342,8 @@ async function discoverHouseholdMembership(user, includeOptOut = false) {
         diag.status = `membresía ${md.status || 'inactiva'}`;
       }
     } catch (err) {
+      checkHadError = true;
+      noteFirestoreQuotaError(err, user.uid);
       diag.code = cand.code; diag.source = cand.source;
       diag.status = 'no se pudo comprobar';
       diag.error = err?.code || String(err?.message || err);
@@ -3285,7 +3377,11 @@ async function discoverHouseholdMembership(user, includeOptOut = false) {
   };
   // v178: si el puntero/índice apuntan a un hogar revocado o borrado,
   // seguir buscando en la nube otro hogar activo.
-  if (!(await checkCandidates()) && typeof fns.collectionGroup === 'function') {
+  // v210: collectionGroup es la búsqueda más cara; solo si el
+  // candidato conocido resultó inactivo/inexistente, nunca tras un
+  // error (cuota/red), donde repetirla quema lecturas sin resolver.
+  if (!(await checkCandidates()) && !checkHadError && !firestoreQuotaCoolingDown(user.uid)
+      && typeof fns.collectionGroup === 'function') {
     await collectFromCloud();
     await checkCandidates();
   }
@@ -3297,13 +3393,14 @@ async function discoverHouseholdMembership(user, includeOptOut = false) {
   return diag;
 }
 
-async function recoverHouseholdMembershipIfNeeded(user, force = false) {
+async function recoverHouseholdMembershipIfNeeded(user, force = false, verifiedDiag = null) {
   // v177 + lote B: salir de un hogar es una decisión por código; el
   // descubrimiento automático no vuelve a meter en ESE hogar, pero
   // tampoco bloquea recuperar otro. Solo el botón manual (force)
   // re-entra a un hogar con opt-out.
   if (!fb.ready || !fb.db || !user || householdRecoveryInFlight) return false;
   if (getMembershipHouseholdCode()) return false;
+  if (firestoreQuotaCoolingDown(user.uid)) return enterHouseholdFromPointerLocally(user);
   let pointer = readHouseholdPointer(user.uid);
   if (pointer && !force && isHouseholdOptedOut(user.uid, pointer.code)) return false;
   if (!pointer && force) {
@@ -3337,7 +3434,13 @@ async function recoverHouseholdMembershipIfNeeded(user, force = false) {
   try {
     const fns = fb.fns;
     const [memberSnap, metaSnap] = await Promise.all([
-      fns.getDoc(fns.doc(fb.db, 'households', pointer.code, 'members', user.uid)),
+      // v210: si el descubrimiento acaba de verificar la membresía,
+      // no releer el mismo documento de miembro.
+      (verifiedDiag && verifiedDiag.code === pointer.code && verifiedDiag.status === 'miembro activo')
+        ? Promise.resolve({ exists: () => true, data: () => ({
+            status: 'active', role: verifiedDiag.role || '',
+            sections: verifiedDiag.sections, shareLevels: verifiedDiag.levels }) })
+        : fns.getDoc(fns.doc(fb.db, 'households', pointer.code, 'members', user.uid)),
       fns.getDoc(fns.doc(fb.db, 'households', pointer.code, 'meta', 'config'))
         .catch(() => ({ exists: () => false, data: () => ({}) }))
     ]);
@@ -3375,6 +3478,7 @@ async function recoverHouseholdMembershipIfNeeded(user, force = false) {
     return true;
   } catch (err) {
     console.warn('No se pudo recuperar la membresía del hogar:', err);
+    if (noteFirestoreQuotaError(err, user.uid)) return enterHouseholdFromPointerLocally(user);
     return false;
   } finally {
     householdRecoveryInFlight = false;
@@ -4189,14 +4293,23 @@ function openHouseholdModal() {
       (!diag.code ? '<br>Si el titular te ve como miembro pero acá no aparece, casi seguro estás con otra cuenta Google distinta de la que aceptó la invitación: compará el correo de arriba con el que ve el titular en «Personas con acceso».' : '');
   };
   if (diagBody && typeof discoverHouseholdMembership === 'function') {
-    discoverHouseholdMembership(cloudState.user, true).then(paintDiag).catch(() => paintDiag(householdDiag));
+    // v210: abrir el modal no dispara lecturas si el hogar ya está
+    // activo o el diagnóstico es reciente.
+    if (activeCode || (householdDiag.at && Date.now() - householdDiag.at < 5 * 60 * 1000)) {
+      paintDiag(householdDiag);
+    } else {
+      discoverHouseholdMembership(cloudState.user, true).then(paintDiag).catch(() => paintDiag(householdDiag));
+    }
   }
 
   const repairBtn = document.getElementById('btn-repair-household');
   if (repairBtn) repairBtn.onclick = async () => {
     repairBtn.disabled = true;
     repairBtn.textContent = 'Buscando y reparando...';
-    const diag = await discoverHouseholdMembership(cloudState.user, true);
+    const diag = (householdDiag.at && Date.now() - householdDiag.at < 60 * 1000
+        && householdDiag.status === 'miembro activo')
+      ? householdDiag
+      : await discoverHouseholdMembership(cloudState.user, true);
     paintDiag(diag);
     if (diag.code && diag.status === 'miembro activo') {
       rememberHouseholdPointer(cloudState.user.uid, diag.code, diag.sections);
@@ -4205,7 +4318,7 @@ function openHouseholdModal() {
     if (getMembershipHouseholdCode() && cloudState.dataView === 'own') {
       await setDataView('shared');
     }
-    const ok = await recoverHouseholdMembershipIfNeeded(cloudState.user, true);
+    const ok = await recoverHouseholdMembershipIfNeeded(cloudState.user, true, diag);
     if (ok || getMembershipHouseholdCode()) {
       showToast('Hogar activo: ya estás en el espacio compartido');
       openHouseholdModal();
@@ -5323,9 +5436,20 @@ function clearCloudListeners() {
   clearDataListeners();
 }
 
+let lastDataAttachKey = '';
+let lastDataAttachAt = 0;
+let lastDataAttachErrorAt = 0;
 async function attachDataListeners(user, householdCode, transitionMode = 'initial', sharedSectionsInput = null) {
+  // v210: reenganchar el mismo alcance en segundos relee todas las
+  // colecciones (cada documento cuenta). Solo se repite si hubo error.
+  const attachKey = user ? `${user.uid}|${getMembershipHouseholdCode() || householdCode || ''}|${cloudState.dataView}|${getShareLevelsSignature(getMembershipShareLevels())}` : '';
+  if (attachKey && attachKey === lastDataAttachKey && cloudUnsubs.length
+      && Date.now() - lastDataAttachAt < 15000 && lastDataAttachErrorAt < lastDataAttachAt) return;
+  lastDataAttachKey = attachKey;
+  lastDataAttachAt = Date.now();
   clearDataListeners();
   if (!fb.ready || !fb.db || !user) return;
+  if (firestoreQuotaCoolingDown(user.uid) && getMembershipHouseholdCode()) return;
   const gen = scopeAttachGen;
   const fns = fb.fns;
   const userId = user.uid;
@@ -5424,11 +5548,13 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
     } catch (err) {
       if (gen !== scopeAttachGen) return;
       console.warn('No se pudo precargar meta/membresía del hogar:', err);
+      lastDataAttachErrorAt = Date.now();
+      if (noteFirestoreQuotaError(err, userId)) { enterHouseholdFromPointerLocally(user); return; }
       // v179 fail-closed hasta reintentar: solo ver, sin sembrar.
       cloudState.householdMetaExists = false;
       cloudState.householdOwnerUid = '';
       cloudState.householdRole = 'viewer';
-      scheduleHouseholdListenerRetry(user, membershipCode);
+      lastDataAttachErrorAt = Date.now(); scheduleHouseholdListenerRetry(user, membershipCode);
     }
   }
   const financeSegs = getSectionScopeSegments(userId, householdCode, 'finance', activeShared);
@@ -5549,8 +5675,8 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       renderAuthAndSyncUI();
     }, err => {
       if (gen !== scopeAttachGen) return;
-      console.warn('Listener meta del hogar error:', err?.code || err);
-      scheduleHouseholdListenerRetry(user, membershipCode);
+      console.warn('Listener meta del hogar error:', err?.code || err); noteFirestoreQuotaError(err, userId);
+      lastDataAttachErrorAt = Date.now(); scheduleHouseholdListenerRetry(user, membershipCode);
     }));
 
     const myMemberRef = fns.doc(fb.db, 'households', membershipCode, 'members', userId);
@@ -5623,8 +5749,8 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       }
     }, err => {
       if (gen !== scopeAttachGen) return;
-      console.warn('Listener membresía del hogar error:', err?.code || err);
-      scheduleHouseholdListenerRetry(user, membershipCode);
+      console.warn('Listener membresía del hogar error:', err?.code || err); noteFirestoreQuotaError(err, userId);
+      lastDataAttachErrorAt = Date.now(); scheduleHouseholdListenerRetry(user, membershipCode);
     }));
   } else {
     cloudState.householdMetaExists = false;
@@ -5849,7 +5975,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
   }, err => {
     if (gen !== scopeAttachGen) return;
     console.warn('Snapshot base error:', err);
-    scheduleHouseholdListenerRetry(user, membershipCode);
+    lastDataAttachErrorAt = Date.now(); scheduleHouseholdListenerRetry(user, membershipCode);
   }));
 
   const payslipsQuery = fns.query(
@@ -6066,8 +6192,8 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         }
       }, err => {
         if (gen !== scopeAttachGen) return;
-        console.warn('Snapshot resumen hogar error:', err?.code || err);
-        scheduleHouseholdListenerRetry(user, membershipCode);
+        console.warn('Snapshot resumen hogar error:', err?.code || err); noteFirestoreQuotaError(err, userId);
+        lastDataAttachErrorAt = Date.now(); scheduleHouseholdListenerRetry(user, membershipCode);
       }));
     });
     // v179: el titular siempre escucha el calendario del hogar
@@ -6111,7 +6237,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         }
       }, err => {
         if (gen !== scopeAttachGen) return;
-        console.warn('Snapshot calendario hogar error:', err?.code || err);
+        console.warn('Snapshot calendario hogar error:', err?.code || err); noteFirestoreQuotaError(err, userId);
         noteHouseholdFirstLoadError('hhCalendar', user, membershipCode);
       }));
     }
@@ -6170,7 +6296,14 @@ function attachCloudListeners(user) {
         return;
       }
     }
-    if (!cloudState.profileLoaded || cloudState.activeScope !== nextScope) {
+    // v210: titular: activeScope lleva firma detalle y settings la
+    // firma de lo compartido; compararlas reenganchaba todo (relectura
+    // de colecciones) en cada snapshot de settings.
+    const scopeAlreadyActive = Boolean(nextCode && cloudState.profileLoaded
+      && getMembershipHouseholdCode() === nextCode
+      && cloudState.dataView === nextView);
+    if (scopeAlreadyActive) cloudState.activeScope = nextScope;
+    if (!cloudState.profileLoaded || (cloudState.activeScope !== nextScope && !scopeAlreadyActive)) {
       const prevMembership = getMembershipHouseholdCode();
       const firstProfileLoad = !cloudState.profileLoaded;
       const membershipChanged = prevMembership !== nextCode;
@@ -6236,6 +6369,16 @@ function attachCloudListeners(user) {
     else recoverHouseholdMembershipIfNeeded(user);
   }, err => {
     console.warn('Snapshot profile/settings error (usando modo individual):', err);
+    if (noteFirestoreQuotaError(err, userId)) {
+      // Cuota agotada: entrar al hogar desde puntero/caché, sin
+      // descubrimiento ni reintentos que quemen más lecturas.
+      if (!enterHouseholdFromPointerLocally(user) && !cloudState.profileLoaded) {
+        cloudState.profileLoaded = true;
+        cloudState.activeScope = `users:${userId}`;
+        renderAuthAndSyncUI();
+      }
+      return;
+    }
     if (!cloudState.profileLoaded) {
       cloudState.profileLoaded = true;
       cloudState.membershipHouseholdCode = '';
@@ -6251,12 +6394,12 @@ function attachCloudListeners(user) {
     recoverHouseholdMembershipIfNeeded(user);
     // Un error del listener lo termina: sin reintento, la app queda en
     // modo individual para siempre aunque la membresía exista.
-    if (profileListenerRetryCount < 6 && cloudState.user && cloudState.user.uid === userId) {
+    if (profileListenerRetryCount < 2 && cloudState.user && cloudState.user.uid === userId) {
       profileListenerRetryCount += 1;
       clearTimeout(profileListenerRetryTimer);
       profileListenerRetryTimer = setTimeout(() => {
         if (cloudState.user && cloudState.user.uid === userId) attachCloudListeners(user);
-      }, 5000 * profileListenerRetryCount);
+      }, 30000 * profileListenerRetryCount);
     }
   });
 
@@ -6373,7 +6516,7 @@ function attachCloudListeners(user) {
     firstAppearance = false;
     cloudListenerRetryCount = 0;
   }, err => {
-    console.warn('Snapshot profile/appearance error:', err);
+    console.warn('Snapshot profile/appearance error:', err); noteFirestoreQuotaError(err, userId);
     scheduleCloudListenerRetry(user);
   });
 
@@ -6426,7 +6569,7 @@ function attachCloudListeners(user) {
     cloudListenerRetryCount = 0;
     noteHouseholdFirstLoad('calendarOwn');
   }, err => {
-    console.warn('Snapshot calendar/main error:', err);
+    console.warn('Snapshot calendar/main error:', err); noteFirestoreQuotaError(err, userId);
     // Lote B: el error cuenta como primera carga y reintenta por attach.
     calendarFirstLoadDone = true;
     noteHouseholdFirstLoad('calendarOwn', true);
@@ -6601,7 +6744,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v209 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v210 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
