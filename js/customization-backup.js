@@ -1146,13 +1146,7 @@ async function applyValidatedBackup(v) {
   if (writable('finance') && v.normalizedFinance
       && typeof saveSalaryProfilesLocal === 'function' && typeof normalizeSalaryProfile === 'function'
       && Array.isArray(parsed.salaryProfiles) && parsed.salaryProfiles.length > 0) {
-    const importedSalaryProfiles = parsed.salaryProfiles.map((p, i) => normalizeSalaryProfile(p, i)).filter(Boolean);
-    // v207: restaurar una copia es reemplazo explícito; lo que no viene
-    // en el archivo no debe resucitar desde la bóveda de recuperación.
-    if (typeof markSalaryProfilesReplaced === 'function') {
-      markSalaryProfilesReplaced(importedSalaryProfiles);
-    }
-    salaryProfiles = importedSalaryProfiles;
+    salaryProfiles = parsed.salaryProfiles.map((p, i) => normalizeSalaryProfile(p, i)).filter(Boolean);
     activeSalaryProfileId = null;
     ensureSalaryProfilesInitialized();
     syncPrimarySalaryProfileFromFinanceState(true);

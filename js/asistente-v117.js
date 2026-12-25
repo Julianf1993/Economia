@@ -1,4 +1,4 @@
-/* Asistente interno v214 (sin tamaños de widgets; base v207 recuperación de sueldos; base v203 Gemini directo; base v202 widgets compactos; (sin carruseles; base v160 modo papel; base v159 calendario con clima; base v158 burbuja IA arrastrable que se pega al borde; base v157 historial visual de cambios; base v156 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
+/* Asistente interno v196 (sin carruseles; base v160 modo papel; base v159 calendario con clima; base v158 burbuja IA arrastrable que se pega al borde; base v157 historial visual de cambios; base v156 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
    v146: chat a pantalla completa, degradado según avatar, hora y separador de día, avatar animado al pensar, burbujas con acento, confirmación en tarjeta, indicador con avatar y avatar estilo imagen 3D.
    v145: dictado por voz, historial local persistente y «deshacé lo último».
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
@@ -1105,7 +1105,7 @@
       if (AI_TABS[a.tab]) { out.tab = a.tab; out.label = AI_TABS[a.tab]; }
       if (['USD', 'ARS'].includes(a.currency)) out.currency = a.currency;
       if (['presupuesto', 'ahorro', 'deudas', 'calendario', 'consultas'].includes(a.section)) out.section = a.section;
-      if (a.type === 'message') out.message = String(a.message || '').trim().slice(0, 2000);
+      if (a.type === 'message') out.message = String(a.message || '').trim().slice(0, 600);
       const hasName = !!out.name, hasAmount = out.amount !== undefined && Math.abs(out.amount) <= 1000000;
       switch (out.type) {
         case 'budget_add': case 'budget_set': case 'goal_set': case 'debt_set':
@@ -1169,35 +1169,14 @@
 Campos según el tipo: name, amount, cuota, delta, category, tag, iso (YYYY-MM-DD), isos (lista YYYY-MM-DD, máximo 62, para rangos de calendar_mark), query (${AI_QUERIES.join('|')}), tab (${Object.keys(AI_TABS).join('|')}), currency (USD|ARS, solo para convert; omití amount si se refiere al importe anterior), section (presupuesto|ahorro|deudas|calendario|consultas, solo para help), message.
 Hoy es ${today}.${lastText}
 Nombres existentes (solo nombres, sin importes): ${JSON.stringify(safeNames)}.
-Reglas: no inventes importes, fechas, nombres ni secciones; usá un nombre existente solo si la orden lo menciona o es inequívoco; si falta un dato o es ambiguo, devolvé {"actions":[],"message":"pregunta breve de aclaración en español"}; si es una pregunta general o pide consejo/explicación, respondela directamente en message con actions=[]; message también sirve para explicar o preguntar, nunca afirmes que ya ejecutaste un cambio ni des cifras de la app que no estén en la orden; máximo 5 acciones; solo JSON válido, sin markdown.
+Reglas: no inventes importes, fechas, nombres ni secciones; usá un nombre existente solo si la orden lo menciona o es inequívoco; si falta un dato o es ambiguo, devolvé {"actions":[],"message":"pregunta breve de aclaración en español"}; message solo sirve para explicar o preguntar, nunca afirmes que ya ejecutaste un cambio ni des cifras financieras que no estén en la orden; máximo 5 acciones; solo JSON válido, sin markdown.
 Orden: ${JSON.stringify(String(text || ''))}`;
   }
   function parseGeminiResponse(data) {
-    const blockReason = data?.promptFeedback?.blockReason;
-    if (blockReason) throw new Error(`Gemini bloqueó la solicitud (${blockReason}).`);
-    const candidate = data?.candidates?.[0];
-    const content = candidate?.content?.parts
-      ?.filter(part => !part?.thought)
-      .map(part => part?.text || '').join('') || '';
-    if (!content.trim()) {
-      const finish = candidate?.finishReason ? ` Motivo: ${candidate.finishReason}.` : '';
-      throw new Error(`Gemini respondió sin texto.${finish}`);
-    }
-    const cleaned = content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/g, '').trim();
-    let json;
-    try { json = JSON.parse(cleaned); }
-    catch (_) {
-      const start = cleaned.indexOf('{'), end = cleaned.lastIndexOf('}');
-      if (start < 0 || end <= start) throw new Error('Gemini respondió, pero no en el formato JSON esperado.');
-      try { json = JSON.parse(cleaned.slice(start, end + 1)); }
-      catch (_) { throw new Error('Gemini respondió, pero su JSON no se pudo leer.'); }
-    }
-    const result = { actions: validateAiActions(json.actions),
-      message: String(json.message || '').trim().slice(0, 2000) };
-    if (!result.actions.length && !result.message) {
-      throw new Error('Gemini respondió sin una acción segura ni una explicación.');
-    }
-    return result;
+    const content = data?.candidates?.[0]?.content?.parts?.map(part => part?.text || '').join('') || '';
+    const json = JSON.parse(content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/g, '').trim());
+    return { actions: validateAiActions(json.actions),
+      message: String(json.message || '').trim().slice(0, 600) };
   }
 
   if (typeof module !== 'undefined' && module.exports) {
@@ -1671,29 +1650,8 @@ Orden: ${JSON.stringify(String(text || ''))}`;
      Misma clave (customization.geminiApiKey) y mismo endpoint/modelo
      que Nóminas; Julian no tiene que pegar nada en el asistente. */
   const geminiApiKey = () => {
-    try {
-      const current = typeof customization !== 'undefined' ? String(customization?.geminiApiKey || '').trim() : '';
-      if (current) return current;
-      /* v203: si la apariencia se recargó sin la clave en memoria,
-         recuperarla del almacenamiento local de esta cuenta antes de
-         caer al chatbot local. La clave nunca sale del dispositivo
-         salvo hacia la API de Gemini. */
-      const uid = typeof cloudState !== 'undefined' ? cloudState?.user?.uid : null;
-      const keys = [];
-      if (uid && typeof getUserStorageKey === 'function' && typeof KEYS !== 'undefined') {
-        keys.push(getUserStorageKey(KEYS.CUSTOMIZATION, uid));
-      }
-      if (typeof KEYS !== 'undefined') keys.push(KEYS.CUSTOMIZATION);
-      for (const storageKey of keys) {
-        const parsed = JSON.parse(localStorage.getItem(storageKey) || 'null');
-        const stored = String(parsed?.geminiApiKey || '').trim();
-        if (stored) {
-          if (typeof customization !== 'undefined') customization.geminiApiKey = stored;
-          return stored;
-        }
-      }
-    } catch (_) {}
-    return '';
+    try { return typeof customization !== 'undefined' ? String(customization?.geminiApiKey || '').trim() : ''; }
+    catch (_) { return ''; }
   };
   const geminiModel = () => {
     try { return typeof GEMINI_MODEL !== 'undefined' && GEMINI_MODEL ? GEMINI_MODEL : 'gemini-3.5-flash-lite'; }
@@ -1709,24 +1667,17 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       etiquetas: (calendarState?.tags || []).map(t => t.name).filter(Boolean)
     };
     const prompt = buildGeminiPrompt(text, names, isoOf(new Date()), last);
-    let resp;
-    try {
-      resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel()}:generateContent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: 'application/json' }
-        })
-      });
-    } catch (err) {
-      throw new Error(`No se pudo conectar con Gemini: ${err?.message || 'error de red'}`);
-    }
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel()}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0 }
+      })
+    });
     if (!resp.ok) {
       const errData = await resp.json().catch(() => ({}));
-      const detail = errData?.error?.message || resp.statusText || 'sin detalle';
-      const status = errData?.error?.status ? ` · ${errData.error.status}` : '';
-      throw new Error(`Gemini rechazó la solicitud (HTTP ${resp.status}${status}): ${detail}`);
+      throw new Error(errData?.error?.message || `Gemini ${resp.status}`);
     }
     return parseGeminiResponse(await resp.json());
   }
@@ -1812,8 +1763,8 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     try {
       localStorage.setItem(AVATAR_CUSTOM_STORAGE_KEY, JSON.stringify(cfg));
       localStorage.setItem(AVATAR_STORAGE_KEY, cfg.base);
-      if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('assistant');
     } catch (_) {}
+    if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('assistant');
     return cfg;
   }
   function getAssistantAvatar() { return getAssistantAvatarConfig().base; }
@@ -2079,7 +2030,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <span class="ai-chat-status-dot" aria-hidden="true"></span>
           </span>
           <div class="ai-chat-title">
-            <strong>Asistente IA <small>v214</small></strong>
+            <strong>Asistente IA <small>v218</small></strong>
             <p id="v142-chat-status" aria-live="polite"></p>
           </div>
           <button type="button" class="ai-chat-avatar-btn" id="v142-avatar-toggle"
@@ -2174,7 +2125,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     const setChatStatus = thinking => {
       if (!statusEl) return;
       statusEl.textContent = listening ? 'Escuchando… hablá ahora'
-        : thinking ? 'Consultando a Gemini…' : (geminiApiKey() ? 'Gemini directo · clave detectada' : 'Sin clave · modo local');
+        : thinking ? 'Pensando…' : (geminiApiKey() ? 'En línea · Gemini' : 'Modo local');
       overlay.classList.toggle('is-thinking', !!thinking);
       overlay.classList.toggle('is-listening', !!listening);
     };
@@ -2507,21 +2458,18 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       const cmds = parseAssistantCommands(text, new Date(), ctx);
       runCommands(cmds.length ? cmds : [{ type: 'unknown' }]);
     };
-    let localModeNoticeShown = false;
-    const send = async (providedText = '', opts = {}) => {
+    const send = async () => {
       if (sending) return;
-      const text = (typeof providedText === 'string' && providedText ? providedText : input.value).trim();
+      const text = input.value.trim();
       if (!text) return;
       if (listening) stopListening(true);
-      if (opts.echo !== false) addMsg(text, true);
+      addMsg(text, true);
       input.value = '';
       /* v145: «deshacé lo último» se resuelve en local, nunca va a Gemini. */
       if (isUndoLastCommand(text)) { performUndoLast(); input.focus(); return; }
-      /* v203: con clave de Google en Ajustes, la orden va directo a
-         Gemini, sin pasar por el parser local. Si Gemini falla se
-         muestra el error y no se cae en silencio al chatbot local;
-         el modo local solo actúa sin clave o si Julian lo elige.
-         Las acciones que
+      /* v140: con clave de Google en Ajustes, la orden va directo a
+         Gemini, sin pasar por el parser local. El parser local solo
+         actúa si no hay clave o si Gemini falla. Las acciones que
          devuelve Gemini ya vienen validadas contra la lista blanca y
          pasan por la misma confirmación Sí/No y deshacer de siempre. */
       if (shouldUseGeminiFirst(geminiApiKey())) {
@@ -2543,17 +2491,12 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             runCommands(actions); return;
           }
           if (result?.message) { addMsg(result.message); return; }
-          throw new Error('Gemini respondió sin una acción segura ni una explicación.');
-        } catch (err) {
+          addMsg('Gemini no pudo convertirlo en una acción segura; lo pruebo en local.');
+          runLocal(text);
+        } catch (_) {
           thinking.remove();
-          /* v203: con clave no hay caída silenciosa al chatbot local.
-             Se muestra el error real y el modo local queda como
-             elección explícita de Julian. */
-          addMsg(`No llegó a Gemini o Gemini no pudo responder. ${err?.message || 'Error desconocido.'} No lo procesé con el chatbot local.`);
-          addActions([
-            { label: 'Reintentar con Gemini', onClick: () => send(text, { echo: false }) },
-            { label: 'Usar modo local', onClick: () => runLocal(text) }
-          ]);
+          addMsg('No pude usar Gemini (clave de Ajustes o conexión); lo pruebo en local.');
+          runLocal(text);
         } finally {
           sending = false;
           setChatStatus(false);
@@ -2561,10 +2504,6 @@ Orden: ${JSON.stringify(String(text || ''))}`;
           input.focus();
         }
         return;
-      }
-      if (!localModeNoticeShown) {
-        localModeNoticeShown = true;
-        addMsg('Estoy en modo local porque no detecté una clave de Gemini guardada en Ajustes. Esta pregunta no va a Gemini.');
       }
       runLocal(text);
       input.focus();

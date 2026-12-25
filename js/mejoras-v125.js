@@ -1,12 +1,13 @@
 /* Mejoras v125: plantillas de Presupuesto (guardar el mes enfocado con
    nombre en localStorage y aplicarla a otro mes con vista previa y
-   deshacer existente) y vista anual plegada (total por categoría en los
-   meses cargados, sin repetir importes fuera del desplegable). Capa
-   aditiva: no modifica cálculos ni totales existentes; nada se aplica
-   sin confirmar la vista previa. Presupuesto planeado: sin registro de
+   deshacer existente), vista anual plegada (total por categoría en los
+   meses cargados, sin repetir importes fuera del desplegable) y patrón
+   de turnos repetible en Calendario (ej. 4 trabajados / 2 libres desde
+   una fecha, N semanas, con confirmación y deshacer). Capa aditiva:
+   no modifica cálculos ni totales existentes; nada se aplica sin
+   confirmar la vista previa. Presupuesto planeado: sin registro de
    gastos. Las plantillas viven solo en este dispositivo (localStorage),
-   no se sincronizan ni entran en la copia de seguridad de la app.
-   v201: patrón de turnos eliminado a pedido de Julian. */
+   no se sincronizan ni entran en la copia de seguridad de la app. */
 (() => {
   'use strict';
 
@@ -127,10 +128,34 @@
     }).filter(r => r.total > 0.005).sort((a, b) => b.total - a.total);
   }
 
+  /* Patrón de turnos: ciclos de (worked + off) días desde startIso,
+     durante `weeks` semanas exactas. Devuelve [{iso, kind}]. */
+  function planShiftPattern({ startIso, workedDays, offDays, weeks } = {}) {
+    const m = String(startIso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const worked = Math.trunc(Number(workedDays));
+    const off = Math.trunc(Number(offDays));
+    const wks = Math.trunc(Number(weeks));
+    if (!m || !(worked >= 1 && worked <= 14) || !(off >= 0 && off <= 14) || !(wks >= 1 && wks <= 26))
+      return { error: 'Revisá los datos: trabajados 1–14, libres 0–14 y semanas 1–26.' };
+    const start = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    if (start.getDate() !== Number(m[3])) return { error: 'Esa fecha de inicio no existe.' };
+    const cycle = worked + off;
+    const days = [];
+    for (let i = 0; i < wks * 7; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      days.push({
+        iso: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+        kind: (i % cycle) < worked ? 'worked' : 'off'
+      });
+    }
+    return { days, workedCount: days.filter(d => d.kind === 'worked').length,
+      offCount: days.filter(d => d.kind === 'off').length };
+  }
+
   if (typeof document === 'undefined') {
     if (typeof module !== 'undefined')
       module.exports = { snapshotTemplate, sanitizeTemplates, planTemplateApply,
-        annualCategoryTotals, MAX_TEMPLATES };
+        annualCategoryTotals, planShiftPattern, MAX_TEMPLATES };
     return;
   }
 
@@ -147,6 +172,7 @@
   };
   let scheduled = false;
   let annualOpen = false;
+  let lastShiftUndo = null;
 
   const overlayShell = (id, label, inner) => {
     document.getElementById(id)?.remove();
@@ -388,6 +414,165 @@
     };
   }
 
+  /* ---------- 3. Patrón de turnos en Calendario ---------- */
+  const findTag = (id, re) => (calendarState?.tags || []).find(t => t.id === id)
+    || (calendarState?.tags || []).find(t => re.test(normName(t.name))) || null;
+  const fmtIsoDay = iso => new Date(`${iso}T12:00:00`)
+    .toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+
+  function openShiftPattern() {
+    const workedTag = findTag('tag_worked', /trabajad|trabajo/);
+    const offTag = findTag('tag_off', /libre|descanso/);
+    if (!workedTag) {
+      if (typeof showToast === 'function') showToast('No tenés una etiqueta de trabajado para el patrón');
+      return;
+    }
+    const today = new Date();
+    const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const tagOptions = selected => (calendarState.tags || []).map(t =>
+      `<option value="${escHtml(t.id)}" ${selected && t.id === selected.id ? 'selected' : ''}>${escHtml(t.name)}</option>`).join('');
+    const overlay = overlayShell('v125-shift-overlay', 'Patrón de turnos', `
+      <strong>🔁 Patrón de turnos</strong>
+      <p style="margin:.45rem 0;color:var(--text-muted);font-size:.86rem">Repite un ciclo de días trabajados y libres desde una fecha. Antes de aplicar ves el resumen; las notas y otras etiquetas de cada día se conservan.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.55rem;font-size:.88rem">
+        <label>Desde<br><input id="v125-shift-start" class="input" type="date" value="${todayIso}" style="width:100%"></label>
+        <label>Semanas<br><input id="v125-shift-weeks" class="input" type="number" min="1" max="26" value="4" style="width:100%"></label>
+        <label>Días trabajados<br><input id="v125-shift-worked" class="input" type="number" min="1" max="14" value="4" style="width:100%"></label>
+        <label>Días libres<br><input id="v125-shift-off" class="input" type="number" min="0" max="14" value="2" style="width:100%"></label>
+        <label>Etiqueta trabajado<br><select id="v125-shift-worked-tag" class="input" style="width:100%">${tagOptions(workedTag)}</select></label>
+        <label>Etiqueta libre<br><select id="v125-shift-off-tag" class="input" style="width:100%">${tagOptions(offTag)}</select></label>
+      </div>
+      <label style="display:flex;gap:.45rem;align-items:center;margin-top:.6rem;font-size:.88rem">
+        <input id="v125-shift-mark-off" type="checkbox" ${offTag ? 'checked' : ''} ${offTag ? '' : 'disabled'}>
+        Marcar también los días libres
+      </label>
+      <div id="v125-shift-preview" style="font-size:.9rem;margin-top:.6rem"></div>
+      <div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:.8rem">
+        <button type="button" class="btn btn-ghost" id="v125-shift-close">Cerrar</button>
+        <button type="button" class="btn btn-primary" id="v125-shift-review">Ver resumen</button>
+      </div>`);
+    const previewEl = overlay.querySelector('#v125-shift-preview');
+    overlay.querySelector('#v125-shift-close').onclick = () => overlay.remove();
+
+    const readPlan = () => {
+      const plan = planShiftPattern({
+        startIso: overlay.querySelector('#v125-shift-start').value,
+        workedDays: overlay.querySelector('#v125-shift-worked').value,
+        offDays: overlay.querySelector('#v125-shift-off').value,
+        weeks: overlay.querySelector('#v125-shift-weeks').value
+      });
+      const worked = (calendarState.tags || []).find(t => t.id === overlay.querySelector('#v125-shift-worked-tag').value);
+      const off = (calendarState.tags || []).find(t => t.id === overlay.querySelector('#v125-shift-off-tag').value);
+      const markOff = overlay.querySelector('#v125-shift-mark-off').checked && off;
+      if (plan.error) return { error: plan.error };
+      if (!worked) return { error: 'Elegí la etiqueta de trabajado.' };
+      if (markOff && worked.id === off.id) return { error: 'Trabajado y libre no pueden ser la misma etiqueta.' };
+      const days = plan.days.filter(d => d.kind === 'worked' || markOff);
+      let already = 0; let replaces = 0; let keepsOther = 0;
+      days.forEach(d => {
+        const tagIds = calendarState.days?.[d.iso]?.tagIds || [];
+        const mine = d.kind === 'worked' ? worked.id : off.id;
+        const opposite = d.kind === 'worked' ? off?.id : worked.id;
+        if (tagIds.includes(mine)) already++;
+        if (opposite && tagIds.includes(opposite)) replaces++;
+        if (tagIds.some(id => id !== mine && id !== opposite)) keepsOther++;
+      });
+      return { plan, days, worked, off, markOff, already, replaces, keepsOther };
+    };
+
+    overlay.querySelector('#v125-shift-review').onclick = () => {
+      const ctx = readPlan();
+      if (ctx.error) { previewEl.innerHTML = `<p style="margin:0">${escHtml(ctx.error)}</p>`; return; }
+      const first = ctx.days[0]; const last = ctx.days[ctx.days.length - 1];
+      previewEl.innerHTML = `
+        <div style="border-top:1px solid var(--border);padding-top:.6rem">
+          <p style="margin:0 0 .4rem">Del <strong>${escHtml(fmtIsoDay(first.iso))}</strong> al <strong>${escHtml(fmtIsoDay(last.iso))}</strong>:
+            <strong>${ctx.plan.workedCount}</strong> días «${escHtml(ctx.worked.name)}»${ctx.markOff ? ` y <strong>${ctx.plan.offCount}</strong> días «${escHtml(ctx.off.name)}»` : ` (los ${ctx.plan.offCount} libres no se marcan)`}.</p>
+          <p style="margin:0;color:var(--text-muted);font-size:.86rem">
+            ${ctx.already ? `${ctx.already} ya están marcados así. ` : ''}
+            ${ctx.replaces ? `${ctx.replaces} tienen la marca contraria y se reemplaza. ` : ''}
+            ${ctx.keepsOther ? `${ctx.keepsOther} tienen otras etiquetas o notas, que se conservan. ` : ''}
+            Podés deshacerlo después.</p>
+          <div id="v125-shift-actions" style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:.7rem">
+            <button type="button" class="btn btn-ghost" id="v125-shift-cancel">Cancelar</button>
+            <button type="button" class="btn btn-primary" id="v125-shift-apply">Aplicar patrón</button>
+          </div>
+        </div>`;
+      previewEl.querySelector('#v125-shift-cancel').onclick = () => { previewEl.innerHTML = ''; };
+      previewEl.querySelector('#v125-shift-apply').onclick = () => {
+        if (!calendarState.days) calendarState.days = {};
+        const undo = ctx.days.map(d => ({ iso: d.iso,
+          prev: calendarState.days[d.iso] ? JSON.parse(JSON.stringify(calendarState.days[d.iso])) : null }));
+        ctx.days.forEach(d => {
+          const mine = d.kind === 'worked' ? ctx.worked.id : ctx.off.id;
+          const opposite = d.kind === 'worked' ? ctx.off?.id : ctx.worked.id;
+          const day = calendarState.days[d.iso] || { tagIds: [] };
+          if (!Array.isArray(day.tagIds)) day.tagIds = [];
+          if (opposite) day.tagIds = day.tagIds.filter(id => id !== opposite);
+          if (!day.tagIds.includes(mine)) day.tagIds.push(mine);
+          calendarState.days[d.iso] = day;
+        });
+        lastShiftUndo = undo;
+        if (typeof saveCalendarState === 'function') saveCalendarState(true);
+        if (typeof renderCalendarTab === 'function') renderCalendarTab();
+        const actions = previewEl.querySelector('#v125-shift-actions');
+        actions.innerHTML = `
+          <span style="flex:1;font-size:.88rem;align-self:center">Listo: patrón aplicado en ${ctx.days.length} días.</span>
+          <button type="button" class="btn btn-ghost" id="v125-shift-undo">↺ Deshacer</button>
+          <button type="button" class="btn btn-primary" id="v125-shift-done">Cerrar</button>`;
+        actions.querySelector('#v125-shift-done').onclick = () => overlay.remove();
+        actions.querySelector('#v125-shift-undo').onclick = () => {
+          undoShiftPattern();
+          overlay.remove();
+        };
+      };
+    };
+  }
+
+  function undoShiftPattern() {
+    if (!Array.isArray(lastShiftUndo) || !lastShiftUndo.length) return;
+    lastShiftUndo.forEach(({ iso, prev }) => {
+      if (prev) calendarState.days[iso] = prev;
+      else delete calendarState.days[iso];
+    });
+    lastShiftUndo = null;
+    if (typeof saveCalendarState === 'function') saveCalendarState(true);
+    if (typeof renderCalendarTab === 'function') renderCalendarTab();
+    if (typeof showToast === 'function') showToast('Patrón de turnos deshecho');
+  }
+
+  function ensureShiftButton() {
+    const host = document.getElementById('tab-calendario');
+    const copyBtn = host?.querySelector('#btn-cal-copy-prev-week');
+    if (!host || !copyBtn || typeof calendarState === 'undefined') return;
+    let btn = host.querySelector('#v125-shift-btn');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'v125-shift-btn';
+      btn.className = 'btn btn-tonal';
+      btn.style.cssText = 'min-height:38px;padding:0.3rem 0.8rem;font-size:0.8rem';
+      btn.textContent = '🔁 Patrón de turnos';
+      btn.title = 'Repetir un ciclo de días trabajados y libres (ej. 4/2) durante varias semanas, con resumen previo';
+      btn.setAttribute('aria-label', btn.title);
+      btn.onclick = openShiftPattern;
+      copyBtn.parentElement.appendChild(btn);
+    }
+    let undoBtn = host.querySelector('#v125-shift-undo-btn');
+    if (lastShiftUndo?.length && !undoBtn) {
+      undoBtn = document.createElement('button');
+      undoBtn.type = 'button';
+      undoBtn.id = 'v125-shift-undo-btn';
+      undoBtn.className = 'btn btn-ghost';
+      undoBtn.style.cssText = 'min-height:38px;padding:0.3rem 0.7rem;font-size:0.8rem';
+      undoBtn.textContent = '↺ Deshacer patrón';
+      undoBtn.onclick = undoShiftPattern;
+      copyBtn.parentElement.appendChild(undoBtn);
+    } else if (!lastShiftUndo?.length && undoBtn) {
+      undoBtn.remove();
+    }
+  }
+
   function decorate() {
     if (scheduled) return;
     scheduled = true;
@@ -395,6 +580,7 @@
       scheduled = false;
       try { ensureTemplatesButton(); } catch (_) {}
       try { ensureAnnualView(); } catch (_) {}
+      try { ensureShiftButton(); } catch (_) {}
     });
   }
 

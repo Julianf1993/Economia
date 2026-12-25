@@ -122,7 +122,7 @@ function noteHouseholdFirstLoad(part, fromError = false) {
 }
 function noteHouseholdFirstLoadError(part, user, membershipCode) {
   noteHouseholdFirstLoad(part, true);
-  lastDataAttachErrorAt = Date.now(); scheduleHouseholdListenerRetry(user, membershipCode);
+  scheduleHouseholdListenerRetry(user, membershipCode);
 }
 // v179: un snapshot repinta sin mover el scroll de la pestaña.
 function withScrollPreserved(fn) {
@@ -135,142 +135,39 @@ function withScrollPreserved(fn) {
   }
   return out;
 }
-/* v210: cortacircuitos de cuota Firestore. resource-exhausted es la
-   cuota diaria agotada: reintentar listeners/descubrimiento solo
-   quema más lecturas y dejaba la sesión en individual aunque el
-   puntero local probaba la membresía. Con cuota agotada se entra
-   al hogar desde el puntero + caché local, sin lecturas, y no se
-   reintenta hasta que pase el enfriamiento. */
-let firestoreQuotaCooldownUntil = 0;
-function firestoreQuotaKey(userId) { return `economia_firestore_quota_until_${userId || 'anon'}`; }
-function noteFirestoreQuotaError(err, userId = null) {
-  const code = String(err?.code || err?.message || err || '');
-  if (!code.includes('resource-exhausted')) return false;
-  const uid = userId || cloudState.user?.uid || '';
-  firestoreQuotaCooldownUntil = Date.now() + 60 * 60 * 1000;
-  try { localStorage.setItem(firestoreQuotaKey(uid), String(firestoreQuotaCooldownUntil)); } catch (_) {}
-  return true;
+function scheduleHouseholdListenerRetry(user, membershipCode) {
+  if (!user || householdListenerRetryCount >= 6) return;
+  householdListenerRetryCount += 1;
+  clearTimeout(householdListenerRetryTimer);
+  const delay = Math.min(30000, 2000 * Math.pow(2, householdListenerRetryCount - 1));
+  householdListenerRetryTimer = setTimeout(() => {
+    householdListenerRetryTimer = null;
+    if (cloudState.user && cloudState.user.uid === user.uid
+        && getMembershipHouseholdCode() === (membershipCode || '')) {
+      attachDataListeners(user, cloudState.householdCode,
+        'update_shared_sections', cloudState.sharedSections);
+    }
+  }, delay);
 }
-function firestoreQuotaCoolingDown(userId = null) {
-  const uid = userId || cloudState.user?.uid || '';
-  if (!firestoreQuotaCooldownUntil) {
-    try { firestoreQuotaCooldownUntil = Number(localStorage.getItem(firestoreQuotaKey(uid))) || 0; } catch (_) {}
-  }
-  return Date.now() < firestoreQuotaCooldownUntil;
+/* Lote B: marcador de siembra por cuenta+alcance+sección. La siembra
+   inicial solo crea si nunca se vio ese alcance en la nube; si el
+   documento/colección existió y hoy está vacío/borrado, no resucita
+   desde el estado local viejo. */
+function seedMarkerStorageKey(userId, scopeKey, section) {
+  return `${getUserStorageKey(KEYS.SEED_MARKER_LOCAL, userId)}_${String(scopeKey).replace(/[^A-Za-z0-9_-]/g, '_')}_${section}`;
 }
-function pointerProvesOwnership(user, pointer) {
-  if (!user || !pointer) return false;
-  if (pointer.ownerUid === user.uid || pointer.role === 'owner') return true;
-  if (pointer.ownerUid && pointer.ownerUid !== user.uid) return false;
-  if (pointer.role === 'viewer' || pointer.role === 'editor') return false;
-  // v214: puntero viejo (anterior a v211) sin rol/titular. La prueba
-  // v213 (caché con detalle en TODAS las pestañas) no aplicó: al
-  // arrancar sin meta, membershipShareLevels quedaba en lo compartido
-  // y cacheCurrentScopeState reescribía cache.levels con esos niveles,
-  // borrando la prueba. Prueba segura por CONTENIDO: una pestaña que
-  // se comparte en «solo total» (summary) pero cuya caché compartida
-  // guarda el detalle (ítems de sueldo, nóminas, deudas, metas,
-  // categorías o días de calendario). Un invitado en solo-total solo
-  // recibe el total filtrado y sus listas se limpian: nunca cachea
-  // ese detalle. No se usa «none»: ahí la caché puede traer lo propio.
-  try {
-    const cache = readScopeCache('shared', pointer.code);
-    if (!cache) return false;
-    const shared = normalizeShareLevels(pointer.sharedLevels || pointer.shareLevels, pointer.sections);
-    const cached = cache.levels ? normalizeShareLevels(cache.levels) : null;
-    if (cached && SHAREABLE_TABS.some(t => shared[t.key] === 'summary' && cached[t.key] === 'detail')) return true;
-    const fin = cache.financeState || {};
-    const detailedSalary = (Array.isArray(fin.earnings)
-        && fin.earnings.some(e => e && e.id !== 'earn_total'))
-      || (Array.isArray(fin.deductions) && fin.deductions.length > 0)
-      || Number(fin.baremoGeneral) > 0
-      || (Array.isArray(fin.partnerSalaries) && fin.partnerSalaries.length > 0);
-    if (shared.salary === 'summary' && detailedSalary) return true;
-    const detailedBudget = (Array.isArray(fin.categories)
-        && fin.categories.some(c => c && c.id !== 'cat_total' && c.id !== 'cat_none'))
-      || (Array.isArray(fin.monthNotes) && fin.monthNotes.some(n => String(n || '').trim()))
-      || (Array.isArray(fin.monthSalaryProfileIds) && fin.monthSalaryProfileIds.some(Boolean));
-    if (shared.budget === 'summary' && detailedBudget) return true;
-    if (shared.payslips === 'summary'
-        && ((Array.isArray(cache.payslips) && cache.payslips.length > 0)
-          || (cache.payslipBreakdowns && Object.keys(cache.payslipBreakdowns).length > 0))) return true;
-    if (shared.debts === 'summary' && Array.isArray(cache.debts) && cache.debts.length > 0) return true;
-    if (shared.savings === 'summary' && Array.isArray(cache.savingsGoals) && cache.savingsGoals.length > 0) return true;
-    if (shared.calendar === 'summary' && cache.calendarState
-        && ((cache.calendarState.days && Object.keys(cache.calendarState.days).length > 0)
-          || (Array.isArray(cache.calendarState.tags) && cache.calendarState.tags.length > 0))) return true;
-    return false;
-  } catch (_) { return false; }
+function hasSeedMarker(userId, scopeKey, section) {
+  try { return Boolean(localStorage.getItem(seedMarkerStorageKey(userId, scopeKey, section))); }
+  catch (_) { return false; }
 }
-function restoreOwnerFromPointer(user, code) {
-  if (!user || !code) return false;
-  const pointer = readHouseholdPointer(user.uid);
-  if (!pointer || pointer.code !== code) return false;
-  if (!pointerProvesOwnership(user, pointer)) return false;
-  // Persistir la titularidad inferida: el próximo arranque ya no
-  // depende de la caché de alcance.
-  if (pointer.role !== 'owner' || pointer.ownerUid !== user.uid) {
-    rememberHouseholdPointer(user.uid, pointer.code, pointer.sections,
-      pointer.shareLevels, { role: 'owner', ownerUid: user.uid,
-        sharedLevels: pointer.sharedLevels || pointer.shareLevels });
-  }
-  cloudState.householdOwnerUid = user.uid;
-  cloudState.householdRole = 'owner';
-  cloudState.householdOwnerFromPointer = true;
-  cloudState.householdShareLevels = normalizeShareLevels(
-    pointer.sharedLevels || pointer.shareLevels, pointer.sections);
-  // v214: si este hogar ya es la membresía en pantalla, el titular
-  // trabaja en detalle (no en los niveles que comparte).
-  if (getMembershipHouseholdCode() === code) {
-    cloudState.membershipShareLevels = detailShareLevels();
-    cloudState.membershipSharedSections = shareLevelsToSections(cloudState.membershipShareLevels);
-    cloudState.dataView = 'shared';
-    applyEffectiveDataScope();
-  }
-  return true;
-}
-function enterHouseholdFromPointerLocally(user) {
-  if (!user) return false;
-  const pointer = readHouseholdPointer(user.uid);
-  if (!pointer || isHouseholdOptedOut(user.uid, pointer.code)) return false;
-  const levels = normalizeShareLevels(pointer.shareLevels, pointer.sections);
-  // v211: titular verificado antes y guardado en el puntero: con cuota
-  // agotada no queda en solo-ver (no podía agregar sueldos).
-  const pointerIsOwner = pointerProvesOwnership(user, pointer);
-  if (pointerIsOwner) {
-    cloudState.householdOwnerUid = user.uid;
-    cloudState.householdRole = 'owner';
-    cloudState.householdOwnerFromPointer = true;
-    cloudState.householdShareLevels = normalizeShareLevels(pointer.sharedLevels || pointer.shareLevels, pointer.sections);
-  }
-  cloudState.profileLoaded = true;
-  cloudState.membershipHouseholdCode = pointer.code;
-  cloudState.membershipShareLevels = pointerIsOwner ? detailShareLevels() : levels;
-  cloudState.membershipSharedSections = shareLevelsToSections(cloudState.membershipShareLevels);
-  if (pointerIsOwner && (pointer.role !== 'owner' || pointer.ownerUid !== user.uid)) {
-    rememberHouseholdPointer(user.uid, pointer.code, pointer.sections,
-      pointer.shareLevels, { role: 'owner', ownerUid: user.uid, sharedLevels: levels });
-  }
-  cloudState.householdShareLevels = levels;
-  cloudState.dataView = pointerIsOwner ? 'shared' : readStoredDataView(user.uid, pointer.code);
-  applyEffectiveDataScope();
-  if (cloudState.dataView !== 'own') {
-    try { restoreScopeState('shared', pointer.code); } catch (_) {}
-  }
-  cloudState.activeScope = `households:${pointer.code}|${getShareLevelsSignature(levels)}|${cloudState.dataView}`;
-  cloudState.status = 'quota';
-  cloudState.error = 'Cuota diaria de la nube agotada: estás en tu hogar con los datos guardados en este dispositivo. Se sincroniza solo cuando la cuota se renueve.';
-  householdDiag = { code: pointer.code, source: 'puntero local', status: 'miembro activo (cuota de nube agotada)',
-    sections: shareLevelsToSections(levels), levels, role: cloudState.householdRole || '',
-    error: 'resource-exhausted', at: Date.now() };
-  renderAuthAndSyncUI();
-  if (typeof renderHouseholdChip === 'function') renderHouseholdChip();
-  if (typeof renderActiveTab === 'function') withScrollPreserved(() => renderActiveTab());
-  return true;
+function markSeeded(userId, scopeKey, section) {
+  try { localStorage.setItem(seedMarkerStorageKey(userId, scopeKey, section), String(Date.now())); }
+  catch (_) {}
 }
 
+
 /* =========================================================
-   v211 · TODO en la nube.
+   v218 · TODO en la nube (sobre v196).
    Antes solo viajaban finance/nóminas/deudas/ahorro/calendario/
    apariencia/ajustes: los sueldos secundarios, simuladores,
    suscripciones, plantillas, avatar/chat del asistente, conversor,
@@ -310,6 +207,45 @@ function accountHash(str) {
 }
 function adGet(key) { try { return localStorage.getItem(key); } catch (_) { return null; } }
 function adSet(key, val) { try { if (val === null || val === undefined || val === '') localStorage.removeItem(key); else localStorage.setItem(key, String(val)); } catch (_) {} }
+
+/* v218: tombstones de sueldos borrados (antes bóveda v207, no está en v196). */
+function salaryDeletedKey(uid) { return `economia_salary_deleted_v218:${uid || ''}`; }
+function readSalaryDeletedTombstones(uid) {
+  try { const p = JSON.parse(localStorage.getItem(salaryDeletedKey(uid)) || '{}'); return p && typeof p === 'object' ? p : {}; }
+  catch (_) { return {}; }
+}
+function writeSalaryDeletedTombstones(uid, deleted) {
+  try { localStorage.setItem(salaryDeletedKey(uid), JSON.stringify(deleted || {})); } catch (_) {}
+}
+/* v218: fusión de perfiles por id, nunca truncar; gana updatedAt mayor. */
+function mergeRecoveredSalaryProfiles(base, lists, uid) {
+  const deleted = readSalaryDeletedTombstones(uid);
+  const byId = new Map();
+  const add = list => (Array.isArray(list) ? list : []).forEach(raw => {
+    const p = normalizeSalaryProfile(raw, byId.size);
+    if (!p || deleted[p.id]) return;
+    const prev = byId.get(p.id);
+    if (!prev || (Number(p.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) byId.set(p.id, p);
+  });
+  add(base);
+  (lists || []).forEach(add);
+  const merged = [...byId.values()];
+  const primaries = merged.filter(p => p.isPrimary);
+  if (primaries.length > 1) {
+    primaries.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+    primaries.slice(1).forEach(p => { p.isPrimary = false; });
+  }
+  return merged;
+}
+/* v218: cortacircuitos de cuota SOLO para accountData/sueldos hogar,
+   para no quemar lecturas reintentando (sin tocar el resto v196). */
+let accountDataQuotaCooldownUntil = 0;
+function firestoreQuotaCoolingDown() { return Date.now() < accountDataQuotaCooldownUntil; }
+function noteFirestoreQuotaError(err) {
+  if (err && (err.code === 'resource-exhausted' || /resource-exhausted/.test(String(err.message || err)))) {
+    accountDataQuotaCooldownUntil = Date.now() + 3600000;
+  }
+}
 function ownSalaryScopeActive() {
   const membership = getMembershipHouseholdCode();
   if (!membership) return true;
@@ -342,7 +278,7 @@ function collectAccountSections(uid) {
   if (ownSalaryScopeActive()) {
     out.salaryProfiles = JSON.stringify({ profiles: salaryProfiles || [],
       activeId: activeSalaryProfileId || '',
-      deleted: readSalaryRecoveryVault(uid).deleted || {} });
+      deleted: readSalaryDeletedTombstones(uid) });
   }
   out.simulator = adGet(getUserStorageKey(KEYS.SIMULATOR, uid)) || adGet(KEYS.SIMULATOR) || '';
   out.tools = adGet(`economia-tools-v187:${uid}`) || '';
@@ -380,11 +316,7 @@ function mergeSalarySection(localJson, cloudJson, uid) {
   Object.keys(deleted).forEach(id => {
     deleted[id] = Math.max(Number(local.deleted?.[id]) || 0, Number(cloud.deleted?.[id]) || 0);
   });
-  // Tombstones fusionados a la bóveda antes de mergear perfiles.
-  try {
-    const vault = readSalaryRecoveryVault(uid);
-    persistSalaryRecoveryVault(vault.profiles || [], deleted, uid);
-  } catch (_) {}
+  writeSalaryDeletedTombstones(uid, deleted);
   const base = Array.isArray(local.profiles) && local.profiles.length ? local.profiles : (cloud.profiles || []);
   const merged = mergeRecoveredSalaryProfiles(base, [cloud.profiles || [], local.profiles || []], uid);
   return { profiles: merged, activeId: local.activeId || cloud.activeId || '', deleted };
@@ -397,7 +329,7 @@ function applyAccountSection(section, json, uid) {
       case 'salaryProfiles': {
         if (!ownSalaryScopeActive()) return;
         const localJson = JSON.stringify({ profiles: salaryProfiles || [],
-          activeId: activeSalaryProfileId || '', deleted: readSalaryRecoveryVault(uid).deleted || {} });
+          activeId: activeSalaryProfileId || '', deleted: readSalaryDeletedTombstones(uid) });
         const merged = mergeSalarySection(localJson, json, uid);
         if (merged.profiles.length) {
           salaryProfiles = merged.profiles;
@@ -516,7 +448,7 @@ async function flushAccountDataSync() {
     });
     writeAccountDataMeta(uid, meta2);
   } catch (err) {
-    // Cuota o reglas v211 sin desplegar: queda pendiente local, sin tormenta.
+    // Cuota o reglas v218 sin desplegar: queda pendiente local, sin tormenta.
     noteFirestoreQuotaError(err, uid);
     console.warn('accountData sync pendiente:', err?.code || err);
     clearTimeout(accountDataTimer);
@@ -526,9 +458,6 @@ async function flushAccountDataSync() {
 function attachAccountDataListener(user) {
   if (accountDataUnsub) { try { accountDataUnsub(); } catch (_) {} accountDataUnsub = null; }
   if (!fb.ready || !fb.db || !user) return;
-  // v212: con cuota agotada ni escuchar (cada intento cuenta y el
-  // error dejaba la pastilla en «Error nube»).
-  if (firestoreQuotaCoolingDown(user.uid)) return;
   const fns = fb.fns, uid = user.uid;
   accountDataUnsub = fns.onSnapshot(fns.doc(fb.db, 'users', uid, 'profile', 'accountData'), snap => {
     if (!cloudState.user || cloudState.user.uid !== uid) return;
@@ -584,7 +513,7 @@ async function flushHouseholdSalarySync() {
     return;
   }
   const dataJson = JSON.stringify({ profiles: salaryProfiles || [],
-    deleted: readSalaryRecoveryVault(user.uid).deleted || {} });
+    deleted: readSalaryDeletedTombstones(user.uid) });
   const sig = `${code}|${accountHash(dataJson)}`;
   if (sig === householdSalaryLastSig) return;
   try {
@@ -605,7 +534,6 @@ function attachHouseholdSalaryListener(user, membershipCode) {
   const canRead = isHouseholdOwnerKnown()
     || getMembershipShareLevels().salary === 'detail';
   if (!canRead || cloudState.dataView === 'own') return; // solo-total: ni leer
-  if (firestoreQuotaCoolingDown(user.uid)) return; // v212: cuota agotada
   const fns = fb.fns, uid = user.uid;
   householdSalaryUnsub = fns.onSnapshot(
     fns.doc(fb.db, 'households', membershipCode, 'salaryProfiles', 'main'), snap => {
@@ -617,7 +545,7 @@ function attachHouseholdSalaryListener(user, membershipCode) {
       if (!cloudJson) return;
       const localJson = JSON.stringify({ profiles: salaryProfiles || [],
         activeId: activeSalaryProfileId || '',
-        deleted: readSalaryRecoveryVault(uid).deleted || {} });
+        deleted: readSalaryDeletedTombstones(uid) });
       const merged = mergeSalarySection(localJson, cloudJson, uid);
       const before = accountHash(JSON.stringify(salaryProfiles || []));
       if (merged.profiles.length) {
@@ -640,36 +568,6 @@ function attachHouseholdSalaryListener(user, membershipCode) {
     });
 }
 
-function scheduleHouseholdListenerRetry(user, membershipCode) {
-  if (!user || householdListenerRetryCount >= 2) return;
-  if (firestoreQuotaCoolingDown(user.uid)) return;
-  householdListenerRetryCount += 1;
-  clearTimeout(householdListenerRetryTimer);
-  const delay = Math.min(120000, 15000 * Math.pow(3, householdListenerRetryCount - 1));
-  householdListenerRetryTimer = setTimeout(() => {
-    householdListenerRetryTimer = null;
-    if (cloudState.user && cloudState.user.uid === user.uid
-        && getMembershipHouseholdCode() === (membershipCode || '')) {
-      attachDataListeners(user, cloudState.householdCode,
-        'update_shared_sections', cloudState.sharedSections);
-    }
-  }, delay);
-}
-/* Lote B: marcador de siembra por cuenta+alcance+sección. La siembra
-   inicial solo crea si nunca se vio ese alcance en la nube; si el
-   documento/colección existió y hoy está vacío/borrado, no resucita
-   desde el estado local viejo. */
-function seedMarkerStorageKey(userId, scopeKey, section) {
-  return `${getUserStorageKey(KEYS.SEED_MARKER_LOCAL, userId)}_${String(scopeKey).replace(/[^A-Za-z0-9_-]/g, '_')}_${section}`;
-}
-function hasSeedMarker(userId, scopeKey, section) {
-  try { return Boolean(localStorage.getItem(seedMarkerStorageKey(userId, scopeKey, section))); }
-  catch (_) { return false; }
-}
-function markSeeded(userId, scopeKey, section) {
-  try { localStorage.setItem(seedMarkerStorageKey(userId, scopeKey, section), String(Date.now())); }
-  catch (_) {}
-}
 
 function readStoredDataView(userId, membershipCode) {
   if (!userId || !membershipCode) return 'shared';
@@ -689,7 +587,7 @@ function rememberDataView(userId, view, membershipCode) {
       localStorage.removeItem(getUserStorageKey(KEYS.DATA_VIEW_LOCAL, userId));
     }
   } catch (_) {}
-  scheduleAccountDataSync('dataView');
+  if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('dataView');
 }
 function applyEffectiveDataScope() {
   const membership = getMembershipHouseholdCode();
@@ -730,7 +628,6 @@ function shareLevelsFromSignature(sig) {
   return out;
 }
 function clearScopeCaches(userId, membershipCode) {
-  harvestSalaryProfilesToRecoveryVault(userId);
   // Lote B: salir/revocar borra solo la caché compartida de ese hogar;
   // la Propio (única por cuenta) se conserva siempre.
   if (!userId) return;
@@ -753,26 +650,12 @@ function cacheCurrentScopeState(view, membershipCode) {
   if (!userId || !membershipCode) return false;
   try {
     const primary = (salaryProfiles || []).find(x => x.isPrimary) || null;
-    const scopeKey = scopeCacheStorageKey(userId, view, membershipCode);
-    let previousScopeProfiles = [];
-    try {
-      const previousScope = JSON.parse(localStorage.getItem(scopeKey) || 'null');
-      if (previousScope && Array.isArray(previousScope.salaryProfiles)) {
-        previousScopeProfiles = previousScope.salaryProfiles;
-      }
-    } catch (_) {}
-    // v207: una caché de alcance nunca debe pisar una copia con más
-    // sueldos secundarios por otra truncada.
-    const cachedSalaryProfiles = mergeRecoveredSalaryProfiles(salaryProfiles || [], [
-      previousScopeProfiles,
-      ...collectLocalSalaryProfileCopies(userId)
-    ]);
-    localStorage.setItem(scopeKey, JSON.stringify({
+    localStorage.setItem(scopeCacheStorageKey(userId, view, membershipCode), JSON.stringify({
       at: Date.now(),
       // Lote B: niveles con los que se escribió + perfiles secundarios
       // de sueldo de ESTE alcance (antes viajaban entre alcances).
       levels: view === 'own' ? detailShareLevels() : getMembershipShareLevels(),
-      salaryProfiles: clone(cachedSalaryProfiles),
+      salaryProfiles: clone(salaryProfiles || []),
       financeState: clone(financeState),
       baseRaw: localStorage.getItem(KEYS.BASE) || null,
       primarySalary: primary ? clone(primary) : null,
@@ -802,7 +685,6 @@ function cacheOwnScopeBeforeEnter(membershipCode) {
 }
 function pruneOldSharedScopeCaches(userId, membershipCode) {
   if (!userId || !membershipCode) return;
-  harvestSalaryProfilesToRecoveryVault(userId);
   try {
     // Lote B: conservar clave estable compartida + Propio; podar las
     // legadas con firma de niveles de este hogar (ya migradas al leer).
@@ -876,195 +758,11 @@ function applyFinanceHalf(state, source, half) {
   }
   return state;
 }
-/* v205/v207: los sueldos secundarios son perfiles locales de la
-   cuenta y NO viajan en financeConfigs. Una restauración con una
-   copia truncada (solo el principal) podía sobrescribir después el
-   almacenamiento principal y las cachés de alcance, borrando en
-   cascada sueldos como «Enero». Nunca truncar: antes de guardar se
-   fusionan todas las copias locales de la cuenta (principal, bóveda
-   de recuperación y cachés de alcance propias/compartidas/legadas).
-   Solo un borrado explícito o restaurar una copia deja tombstone. */
-function salaryRecoveryStorageKey(userIdOverride = null) {
-  const uid = userIdOverride || (cloudState && cloudState.user && cloudState.user.uid);
-  return uid
-    ? `${getUserStorageKey(KEYS.SALARY_PROFILES, uid)}_recovery_v207`
-    : `${KEYS.GUEST_SALARY_PROFILES}_recovery_v207`;
-}
-function readSalaryRecoveryVault(userIdOverride = null) {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(salaryRecoveryStorageKey(userIdOverride)) || 'null');
-    if (!parsed || typeof parsed !== 'object') return { profiles: [], deleted: {} };
-    return {
-      profiles: Array.isArray(parsed.profiles) ? parsed.profiles : [],
-      deleted: parsed.deleted && typeof parsed.deleted === 'object' ? parsed.deleted : {}
-    };
-  } catch (_) { return { profiles: [], deleted: {} }; }
-}
-function salaryProfileDeletedAt(id, userIdOverride = null) {
-  return Number(readSalaryRecoveryVault(userIdOverride).deleted?.[id]) || 0;
-}
-function readPersistedSalaryProfiles() {
-  try {
-    const raw = localStorage.getItem(getSalaryProfilesStorageKey());
-    const arr = raw ? JSON.parse(raw) : [];
-    return Array.isArray(arr)
-      ? arr.map((p, i) => normalizeSalaryProfile(p, i)).filter(Boolean) : [];
-  } catch (_) { return []; }
-}
-function collectLocalSalaryProfileCopies(userIdOverride = null) {
-  const sources = [];
-  const uid = userIdOverride || (cloudState && cloudState.user && cloudState.user.uid);
-  try {
-    sources.push(readSalaryRecoveryVault(uid).profiles);
-    if (!uid || uid === (cloudState && cloudState.user && cloudState.user.uid)) {
-      sources.push(readPersistedSalaryProfiles());
-    } else {
-      const raw = localStorage.getItem(getUserStorageKey(KEYS.SALARY_PROFILES, uid));
-      const arr = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(arr)) sources.push(arr);
-    }
-    if (uid) {
-      const prefix = getUserStorageKey(KEYS.SCOPE_CACHE_LOCAL, uid);
-      Object.keys(localStorage).filter(k => k.startsWith(prefix)).forEach(k => {
-        try {
-          const parsed = JSON.parse(localStorage.getItem(k) || 'null');
-          if (parsed && Array.isArray(parsed.salaryProfiles)) sources.push(parsed.salaryProfiles);
-          if (parsed && parsed.primarySalary) sources.push([parsed.primarySalary]);
-        } catch (_) {}
-      });
-    }
-    // v209: escaneo profundo. «Enero» existía a las 07:45 y a las
-    // 08:05 ya no: la copia que quedara podía estar bajo otra clave
-    // (invitado, otro uid en este dispositivo, legada o bóveda) que
-    // v207 no miraba. Se revisa toda clave de sueldos/alcance del
-    // dispositivo y se rescatan perfiles por id; el merge descarta
-    // duplicados, tombstones y el principal vigente.
-    try {
-      Object.keys(localStorage)
-        .filter(k => /salary_profiles|scope_cache/.test(k))
-        .forEach(k => {
-          try {
-            const parsed = JSON.parse(localStorage.getItem(k) || 'null');
-            if (Array.isArray(parsed)) sources.push(parsed);
-            else if (parsed && typeof parsed === 'object') {
-              if (Array.isArray(parsed.salaryProfiles)) sources.push(parsed.salaryProfiles);
-              if (Array.isArray(parsed.profiles)) sources.push(parsed.profiles);
-              if (parsed.primarySalary) sources.push([parsed.primarySalary]);
-            }
-          } catch (_) {}
-        });
-    } catch (_) {}
-  } catch (_) {}
-  return sources;
-}
-function mergeRecoveredSalaryProfiles(baseProfiles, extraSources, userIdOverride = null) {
-  const deleted = readSalaryRecoveryVault(userIdOverride).deleted;
-  const alive = p => p && p.id && !(Number(deleted[p.id]) >= (Number(p.updatedAt) || 0)
-    && Number(deleted[p.id]) > 0);
-  const base = (Array.isArray(baseProfiles) ? baseProfiles : [])
-    .map((p, i) => normalizeSalaryProfile(p, i)).filter(Boolean)
-    .filter(p => p.isPrimary || alive(p));
-  const primary = base.find(p => p.isPrimary) || base[0] || null;
-  const byId = new Map();
-  base.forEach(p => { if (!p.isPrimary && p.id) byId.set(p.id, p); });
-  (extraSources || []).forEach(source => {
-    (Array.isArray(source) ? source : []).forEach((raw, i) => {
-      const p = normalizeSalaryProfile(raw, i);
-      if (!p || !p.id || !alive(p)) return;
-      if (primary && p.id === primary.id) return;
-      // v209: una copia donde el secundario quedó marcado principal
-      // (p. ej. primarySalary de una caché) ya no se descarta: si su
-      // id y nombre difieren del principal vigente, vuelve como
-      // secundario. Copias viejas del propio principal se descartan.
-      if (p.isPrimary && primary && p.name === primary.name) return;
-      const prev = byId.get(p.id);
-      if (!prev || (Number(p.updatedAt) || 0) > (Number(prev.updatedAt) || 0)) {
-        byId.set(p.id, { ...p, isPrimary: false });
-      }
-    });
-  });
-  const secondaries = [...byId.values()]
-    .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))
-    .slice(0, 23);
-  return primary ? [{ ...primary, isPrimary: true }, ...secondaries] : secondaries;
-}
-function persistSalaryRecoveryVault(profiles, deletedOverride = null, userIdOverride = null) {
-  try {
-    const uid = userIdOverride || (cloudState && cloudState.user && cloudState.user.uid);
-    const vault = readSalaryRecoveryVault(uid);
-    const deleted = deletedOverride || vault.deleted;
-    const merged = mergeRecoveredSalaryProfiles(profiles || [], [vault.profiles], uid)
-      .filter(p => !p.isPrimary);
-    // mergeRecovered lee tombstones del disco; si vienen nuevos en
-    // deletedOverride, aplicarlos también antes de escribir.
-    const alive = merged.filter(p => !(Number(deleted[p.id]) > 0
-      && Number(deleted[p.id]) >= (Number(p.updatedAt) || 0)));
-    localStorage.setItem(salaryRecoveryStorageKey(uid), JSON.stringify({
-      at: Date.now(), profiles: alive, deleted
-    }));
-    return true;
-  } catch (_) { return false; }
-}
-function harvestSalaryProfilesToRecoveryVault(userIdOverride = null) {
-  try {
-    const uid = userIdOverride || (cloudState && cloudState.user && cloudState.user.uid);
-    const sources = collectLocalSalaryProfileCopies(uid);
-    const current = uid && uid !== (cloudState && cloudState.user && cloudState.user.uid)
-      ? [] : (salaryProfiles || []);
-    const merged = mergeRecoveredSalaryProfiles(current, sources, uid);
-    persistSalaryRecoveryVault(merged, null, uid);
-    return merged;
-  } catch (_) { return []; }
-}
-function canMergeRecoveredSalaryProfiles() {
-  try {
-    const membership = typeof getMembershipHouseholdCode === 'function'
-      ? getMembershipHouseholdCode() : '';
-    if (!membership) return true;
-    if (cloudState.dataView === 'own') return true;
-    return typeof isHouseholdOwnerKnown === 'function' && isHouseholdOwnerKnown();
-  } catch (_) { return true; }
-}
-function markSalaryProfilesDeleted(ids) {
-  const clean = (Array.isArray(ids) ? ids : [ids]).filter(Boolean);
-  if (!clean.length) return;
-  const vault = readSalaryRecoveryVault();
-  const deleted = { ...vault.deleted };
-  clean.forEach(id => { deleted[id] = Date.now(); });
-  persistSalaryRecoveryVault(salaryProfiles || [], deleted);
-}
-function markSalaryProfilesReplaced(nextProfiles) {
-  const nextIds = new Set((nextProfiles || []).map(p => p && p.id).filter(Boolean));
-  const known = mergeRecoveredSalaryProfiles(salaryProfiles || [],
-    collectLocalSalaryProfileCopies());
-  const removed = known.filter(p => !p.isPrimary && !nextIds.has(p.id)).map(p => p.id);
-  if (removed.length) markSalaryProfilesDeleted(removed);
-  // Lo que sí viene en la copia vuelve aunque hubiera tombstone viejo.
-  const vault = readSalaryRecoveryVault();
-  const deleted = { ...vault.deleted };
-  let cleared = false;
-  nextIds.forEach(id => { if (deleted[id]) { delete deleted[id]; cleared = true; } });
-  if (cleared) persistSalaryRecoveryVault(nextProfiles || [], deleted);
-}
-function restoreSalaryProfilesFromCache(cache, salaryDetailScope, membershipCode = '') {
+function restoreSalaryProfilesFromCache(cache, salaryDetailScope) {
   ensureSalaryProfilesInitialized();
-  const inMemory = [...salaryProfiles];
-  if (salaryDetailScope) {
-    const cached = cache && Array.isArray(cache.salaryProfiles) && cache.salaryProfiles.length
-      ? cache.salaryProfiles.map((x, i) => normalizeSalaryProfile(x, i)).filter(Boolean)
-      : [];
-    const ownCache = membershipCode ? readScopeCache('own', membershipCode) : null;
-    const base = cached.length ? cached : inMemory;
-    salaryProfiles = mergeRecoveredSalaryProfiles(base, [
-      inMemory,
-      ownCache && Array.isArray(ownCache.salaryProfiles) ? ownCache.salaryProfiles : [],
-      ...collectLocalSalaryProfileCopies()
-    ]);
-    if (cache && cache.primarySalary && !cached.length) {
-      const restored = normalizeSalaryProfile({ ...cache.primarySalary, isPrimary: true }, 0);
-      const primaryIdx = salaryProfiles.findIndex(x => x.isPrimary);
-      if (restored && primaryIdx >= 0) salaryProfiles[primaryIdx] = restored;
-    }
+  if (salaryDetailScope && cache && Array.isArray(cache.salaryProfiles) && cache.salaryProfiles.length) {
+    // Perfiles secundarios de este alcance.
+    salaryProfiles = cache.salaryProfiles.map((x, i) => normalizeSalaryProfile(x, i)).filter(Boolean);
     ensureSalaryProfilesInitialized();
   } else {
     const primaryIdx = salaryProfiles.findIndex(x => x.isPrimary);
@@ -1079,8 +777,12 @@ function restoreSalaryProfilesFromCache(cache, salaryDetailScope, membershipCode
         updatedAt: Date.now()
       };
     }
-    // v207: en solo-total/sin compartir no se truncan los secundarios
-    // propios ni se sobrescribe su copia local con la vista ajena.
+    if (salaryDetailScope) {
+      // Sin secundarios en la caché de este alcance, los de memoria son
+      // del alcance anterior: no viajan.
+      const primary = salaryProfiles.find(x => x.isPrimary) || salaryProfiles[0];
+      salaryProfiles = primary ? [primary] : salaryProfiles;
+    }
     ensureSalaryProfilesInitialized();
   }
   const primary = salaryProfiles.find(x => x.isPrimary);
@@ -1142,7 +844,7 @@ function restoreScopeState(view, membershipCode) {
       else if (!cache || financeMiss) localStorage.removeItem(KEYS.BASE);
     } catch (_) {}
     restoreSalaryProfilesFromCache(cache,
-      view === 'own' || targetLv.salary === 'detail', membershipCode);
+      view === 'own' || targetLv.salary === 'detail');
     saveLocalFinanceState();
     const userId = cloudState.user.uid;
     const pendingCurrent = readPendingFinanceSync(userId, view === 'own' ? '' : membershipCode,
@@ -1221,7 +923,7 @@ function resetDroppedSharedSections(prevLevels, nextLevels, membershipCode) {
       if (own && own.baseRaw) localStorage.setItem(KEYS.BASE, own.baseRaw);
       else localStorage.removeItem(KEYS.BASE);
     } catch (_) {}
-    restoreSalaryProfilesFromCache(own, true, membershipCode);
+    restoreSalaryProfilesFromCache(own, true);
     saveLocalFinanceState();
     financeCacheMissScope = own && own.financeState ? '' : financeScopeKeyForView('own', membershipCode);
   } else if (financeWasShared && financeNowShared
@@ -1617,27 +1319,11 @@ function normalizeSalaryProfile(raw, idx = 0) {
   };
 }
 
-function saveSalaryProfilesLocal(options = {}) {
+function saveSalaryProfilesLocal() {
   try {
     const key = getSalaryProfilesStorageKey();
-    const allowShrink = Boolean(options && options.allowShrink);
-    const recoverable = collectLocalSalaryProfileCopies();
-    const knownSecondaries = mergeRecoveredSalaryProfiles([], recoverable)
-      .filter(p => !p.isPrimary);
-    const currentIds = new Set((salaryProfiles || []).map(p => p && p.id).filter(Boolean));
-    const wouldLose = knownSecondaries.some(p => !currentIds.has(p.id));
-    if (!allowShrink && wouldLose && canMergeRecoveredSalaryProfiles()) {
-      // v207: guardar nunca borra secundarios por una lista truncada.
-      salaryProfiles = mergeRecoveredSalaryProfiles(salaryProfiles || [], recoverable);
-    }
-    persistSalaryRecoveryVault(salaryProfiles || []);
-    if (!allowShrink && wouldLose && !canMergeRecoveredSalaryProfiles()) {
-      // Vista compartida ajena: conservar intacta la copia propia en
-      // vez de pisarla con el principal/vista de otro alcance.
-      return true;
-    }
     localStorage.setItem(key, JSON.stringify(salaryProfiles));
-    if (!applyingAccountData) {
+    if (!applyingAccountData && typeof scheduleAccountDataSync === 'function') {
       if (ownSalaryScopeActive()) scheduleAccountDataSync('salaryProfiles');
       scheduleHouseholdSalarySync();
     }
@@ -1692,10 +1378,7 @@ function syncPrimarySalaryProfileFromFinanceState(save = false) {
 function loadSalaryProfilesFromStorage(reset = false) {
   const key = getSalaryProfilesStorageKey();
   if (reset) {
-    try {
-      localStorage.removeItem(key);
-      localStorage.removeItem(salaryRecoveryStorageKey());
-    } catch (_) {}
+    try { localStorage.removeItem(key); } catch (_) {}
     salaryProfiles = [];
     activeSalaryProfileId = null;
   } else {
@@ -1710,34 +1393,6 @@ function loadSalaryProfilesFromStorage(reset = false) {
     } catch (_) {
       salaryProfiles = [];
     }
-  }
-  if (!reset) {
-    // v207: si la copia principal quedó truncada, recuperar secundarios
-    // de la bóveda o de cualquier caché de alcance de esta cuenta.
-    salaryProfiles = mergeRecoveredSalaryProfiles(salaryProfiles,
-      collectLocalSalaryProfileCopies());
-    // v209: si un mes del presupuesto sigue asociado a un sueldo que
-    // ya no está en ninguna copia local, se recrea la entrada con ese
-    // id y el nombre del mes, vacía (sin inventar importes), para que
-    // la asociación y el acceso rápido no queden colgando y Julian
-    // pueda recargarlo. Si la copia real aparece, manda la real.
-    try {
-      const ids = Array.isArray(financeState?.monthSalaryProfileIds)
-        ? financeState.monthSalaryProfileIds : [];
-      const months = Array.isArray(financeState?.months) ? financeState.months : [];
-      ids.forEach((id, idx) => {
-        const cleanId = String(id || '').trim();
-        if (!cleanId || salaryProfiles.some(p => p.id === cleanId)) return;
-        if (salaryProfileDeletedAt(cleanId) > 0) return;
-        salaryProfiles.push({
-          id: cleanId,
-          name: `${String(months[idx] || 'Sueldo').trim()} (recuperado)`.slice(0, 48),
-          isPrimary: false,
-          updatedAt: Date.now(),
-          ...createEmptySalarySlice()
-        });
-      });
-    } catch (_) {}
   }
   ensureSalaryProfilesInitialized();
   syncPrimarySalaryProfileFromFinanceState(true);
@@ -1877,8 +1532,12 @@ function deleteSalaryProfile(profileId) {
   const idx = salaryProfiles.findIndex(p => p.id === profileId);
   if (idx === -1) return false;
   const removed = salaryProfiles[idx];
-  markSalaryProfilesDeleted([removed.id]);
   salaryProfiles.splice(idx, 1);
+  if (cloudState.user && cloudState.user.uid) {
+    const deleted = readSalaryDeletedTombstones(cloudState.user.uid);
+    deleted[removed.id] = Date.now();
+    writeSalaryDeletedTombstones(cloudState.user.uid, deleted);
+  }
   if (removed.isPrimary) {
     const nextPrimary = salaryProfiles[0];
     nextPrimary.isPrimary = true;
@@ -1894,7 +1553,7 @@ function deleteSalaryProfile(profileId) {
       const primary = salaryProfiles.find(p => p.isPrimary) || salaryProfiles[0];
       activeSalaryProfileId = primary.id;
     }
-    saveSalaryProfilesLocal({ allowShrink: true });
+    saveSalaryProfilesLocal();
   }
   return true;
 }
@@ -2339,7 +1998,6 @@ function savePayslipBreakdowns(options = {}) {
     } else {
       localStorage.setItem(KEYS.GUEST_PAYSLIP_BREAKDOWNS, serialized);
     }
-    if (!options.fromCloud) scheduleAccountDataSync('payslipBreakdowns');
     // El desglose viaja dentro del documento de la nómina: cambiarlo
     // encola el upsert de esa nómina hasta confirmación de nube.
     if (!options.fromCloud && cloudState.user && cloudState.user.uid
@@ -2352,6 +2010,7 @@ function savePayslipBreakdowns(options = {}) {
         }
       });
     }
+    if (!options.fromCloud && typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('payslipBreakdowns');
     return true;
   } catch (err) {
     console.error('Error guardando desgloses de nómina localmente:', err);
@@ -2372,12 +2031,12 @@ function saveAiAuditReport(report) {
       if (cloudState.user) localStorage.removeItem(KEYS.AI_AUDIT);
     }
   } catch (_) {}
-  scheduleAccountDataSync('aiAudit');
+  if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('aiAudit');
 }
 
 function saveTaxRules() {
   try { localStorage.setItem(KEYS.IRPF_RULES, JSON.stringify(taxRules)); } catch (_) {}
-  scheduleAccountDataSync('taxRules');
+  if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('taxRules');
 }
 
 const CLOUD_CUSTOMIZATION_COLOR_KEYS = [
@@ -2871,6 +2530,10 @@ function saveCustomization(skipCloud = false) {
     appearanceCloudErrorAt = 0;
     scheduleAppearanceCloudSave(false);
   }
+  if (!skipCloud && typeof scheduleAccountDataSync === 'function') {
+    scheduleAccountDataSync('uiSession');
+    scheduleAccountDataSync('hiddenTabs');
+  }
 }
 
 function saveUiPrefs(skipCloud = false) {
@@ -2885,8 +2548,6 @@ function saveUiPrefs(skipCloud = false) {
   if (!skipCloud && cloudState.user && cloudState.user.uid) {
     appearanceCloudErrorAt = 0;
     scheduleAppearanceCloudSave(false);
-    scheduleAccountDataSync('uiSession');
-    scheduleAccountDataSync('hiddenTabs');
   }
 }
 
@@ -2977,16 +2638,10 @@ function loadPreferencesFromStorage(uidOverride = null) {
       const parsedUi = JSON.parse(rawUi);
       const alreadyMigrated = Boolean(parsedUi && parsedUi.homeTabMigrated);
       uiPrefs = { ...defaultUiPrefs(), ...parsedUi };
-      // v209: tamaños de widgets dados de baja; purgar lo guardado.
-      const hadHomeWidgetSizes = Boolean(parsedUi && ('homeWidgetSizes' in parsedUi || 'homeWidgetSizesUpdatedAt' in parsedUi));
-      delete uiPrefs.homeWidgetSizes;
-      delete uiPrefs.homeWidgetSizesUpdatedAt;
       if (!alreadyMigrated) {
         uiPrefs.startupTab = 'RESUMEN';
         uiPrefs.activeTab = 'RESUMEN';
         uiPrefs.homeTabMigrated = true;
-        saveUiPrefs(true);
-      } else if (hadHomeWidgetSizes) {
         saveUiPrefs(true);
       }
     }
@@ -3006,7 +2661,6 @@ function loadGuestSessionData(forceReset = false) {
       localStorage.removeItem(KEYS.GUEST_AI_AUDIT);
       localStorage.removeItem(KEYS.GUEST_CALENDAR);
       localStorage.removeItem(KEYS.GUEST_SALARY_PROFILES);
-      localStorage.removeItem(`${KEYS.GUEST_SALARY_PROFILES}_recovery_v207`);
     } catch (_) {}
   }
 
@@ -3364,8 +3018,6 @@ let householdSummary = null;
 let householdSummaryPublishTimer = null;
 let householdSummaryPublishInFlight = false;
 let householdSummaryPublishQueued = false;
-let householdSummaryLastPublishedSig = '';
-let householdSummaryNeedCache = { at: 0, code: '', tabs: null };
 
 function buildHouseholdSummary() {
   const sm = computeSalaryMetrics(financeState);
@@ -3457,7 +3109,6 @@ function filteredFinanceState(state, salaryLevel, budgetLevel) {
 
 function canPublishHouseholdSummary() {
   if (!fb.ready || !fb.db || !cloudState.user) return false;
-  if (firestoreQuotaCoolingDown()) return false;
   const code = getMembershipHouseholdCode();
   if (!code || cloudState.dataView === 'own') return false;
   // v179: nada de publicar desde estado no cargado de este alcance.
@@ -3477,7 +3128,7 @@ function scheduleHouseholdSummaryPublish(immediate = false) {
     householdSummaryPublishTimer = null;
     publishHouseholdSummaryAndViews().catch(err =>
       console.warn('No se pudo publicar el resumen del hogar:', err?.code || err));
-  }, immediate ? 800 : 2500);
+  }, immediate ? 60 : 700);
 }
 
 async function publishHouseholdSummaryAndViews() {
@@ -3502,11 +3153,6 @@ async function publishHouseholdSummaryAndViews() {
       batch.delete(fns.doc(fb.db, 'households', code, 'summaries', 'simulator'));
     }
     const sharedLevels = normalizeShareLevels(cloudState.householdShareLevels);
-    // v210: no republicar (ni releer miembros/invitaciones) si el
-    // contenido no cambió desde la última publicación de la sesión.
-    const publishSig = stableCollectionJson({ code, isOwner, myLevels, sharedLevels, summary,
-      finance: (isOwner || (myLevels.salary === 'detail' && myLevels.budget === 'detail')) ? financeState : null });
-    if (publishSig === householdSummaryLastPublishedSig) return true;
     // v179: pestaña global en «no compartir» no publica su total y
     // el resumen viejo se borra al bajar, salvo que una persona o
     // invitación personalizada siga en «solo total» en esa pestaña.
@@ -3516,12 +3162,6 @@ async function publishHouseholdSummaryAndViews() {
         && typeof listHouseholdMembers === 'function'
         && typeof listOwnerInvites === 'function') {
       try {
-        if (householdSummaryNeedCache.code === code
-            && Date.now() - householdSummaryNeedCache.at < 15 * 60 * 1000
-            && householdSummaryNeedCache.tabs) {
-          neededSummaryTabs = new Set(householdSummaryNeedCache.tabs);
-          throw { cachedNeed: true };
-        }
         const [members, invites] = await Promise.all([
           listHouseholdMembers(code), listOwnerInvites(code)
         ]);
@@ -3535,13 +3175,10 @@ async function publishHouseholdSummaryAndViews() {
           return inv.status === 'active' && (!expMs || expMs > Date.now())
             && (Number(inv.usedCount) || 0) < (Number(inv.maxUses) || 1);
         }).forEach(noteSummaryNeed);
-        householdSummaryNeedCache = { at: Date.now(), code, tabs: [...neededSummaryTabs] };
-      } catch (needErr) {
-        if (!needErr?.cachedNeed) {
+      } catch (_) {
         // Sin poder listar no se publica ni se borra lo que está en
         // none; el resto sigue y la próxima publicación reintenta.
         summaryNeedCheckFailed = true;
-        }
       }
     }
     SHAREABLE_TABS.forEach(t => {
@@ -3577,7 +3214,6 @@ async function publishHouseholdSummaryAndViews() {
       }));
     }
     await batch.commit();
-    householdSummaryLastPublishedSig = publishSig;
     return true;
   } finally {
     householdSummaryPublishInFlight = false;
@@ -3609,14 +3245,13 @@ let profileListenerRetryTimer = null;
 let cloudListenerRetryCount = 0;
 let cloudListenerRetryTimer = null;
 function scheduleCloudListenerRetry(user) {
-  if (!user || cloudListenerRetryCount >= 2) return;
-  if (firestoreQuotaCoolingDown(user.uid)) return;
+  if (!user || cloudListenerRetryCount >= 6) return;
   cloudListenerRetryCount += 1;
   clearTimeout(cloudListenerRetryTimer);
   cloudListenerRetryTimer = setTimeout(() => {
     cloudListenerRetryTimer = null;
     if (cloudState.user && cloudState.user.uid === user.uid) attachCloudListeners(user);
-  }, Math.min(120000, 15000 * Math.pow(3, cloudListenerRetryCount - 1)));
+  }, Math.min(30000, 2000 * Math.pow(2, cloudListenerRetryCount - 1)));
 }
 
 function householdOptOutKey(userId) { return `economia_household_optout_${userId}`; }
@@ -3649,7 +3284,7 @@ function writeHouseholdOptOuts(userId, codes) {
     if (clean.length) localStorage.setItem(householdOptOutKey(userId), JSON.stringify(clean));
     else localStorage.removeItem(householdOptOutKey(userId));
   } catch (_) {}
-  scheduleAccountDataSync('householdOptOuts');
+  if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('householdOptOuts');
 }
 function setHouseholdOptOut(userId, code) {
   if (!code) { writeHouseholdOptOuts(userId, []); return; }
@@ -3660,18 +3295,11 @@ function clearHouseholdOptOut(userId, code) {
   writeHouseholdOptOuts(userId,
     readHouseholdOptOuts(userId).filter(c => c !== normalizeHouseholdCode(code)));
 }
-function rememberHouseholdPointer(userId, code, sections, levels = null, extra = null) {
+function rememberHouseholdPointer(userId, code, sections, levels = null) {
   if (!userId || !isValidHouseholdCode(code)) return;
   try {
-    const prev = readHouseholdPointer(userId);
-    const same = prev && prev.code === code ? prev : {};
     localStorage.setItem(getUserStorageKey(KEYS.HOUSEHOLD_POINTER, userId),
-      JSON.stringify({ code, sections: normalizeSharedSections(sections),
-        shareLevels: levels ? normalizeShareLevels(levels, sections) : same.shareLevels,
-        role: extra?.role || same.role || '',
-        ownerUid: extra?.ownerUid || same.ownerUid || '',
-        sharedLevels: extra?.sharedLevels ? normalizeShareLevels(extra.sharedLevels) : same.sharedLevels,
-        at: Date.now() }));
+      JSON.stringify({ code, sections: normalizeSharedSections(sections), shareLevels: levels ? normalizeShareLevels(levels, sections) : undefined, at: Date.now() }));
   } catch (_) {}
 }
 
@@ -3681,10 +3309,7 @@ function readHouseholdPointer(userId) {
     const parsed = JSON.parse(localStorage.getItem(getUserStorageKey(KEYS.HOUSEHOLD_POINTER, userId)) || 'null');
     const code = normalizeHouseholdCode(parsed?.code);
     return isValidHouseholdCode(code)
-      ? { code, sections: normalizeSharedSections(parsed.sections),
-          shareLevels: normalizeShareLevels(parsed.shareLevels, parsed.sections),
-          role: String(parsed.role || ''), ownerUid: String(parsed.ownerUid || ''),
-          sharedLevels: parsed.sharedLevels ? normalizeShareLevels(parsed.sharedLevels) : null }
+      ? { code, sections: normalizeSharedSections(parsed.sections), shareLevels: normalizeShareLevels(parsed.shareLevels, parsed.sections) }
       : null;
   } catch (_) { return null; }
 }
@@ -3703,13 +3328,8 @@ function clearHouseholdPointer(userId) {
    userId == uid (requiere la regla nueva de firestore.rules). */
 let householdDiag = { code: '', source: '', status: 'sin comprobar', sections: null, role: '', error: '', at: 0 };
 
-let householdIndexWrittenSig = '';
 async function writeHouseholdIndex(userId, code, sections, levels = null) {
   if (!fb.ready || !fb.db || !userId) return;
-  if (firestoreQuotaCoolingDown(userId)) return;
-  const sig = `${userId}|${code || ''}|${getShareLevelsSignature(normalizeShareLevels(levels, sections))}`;
-  if (sig === householdIndexWrittenSig) return;
-  householdIndexWrittenSig = sig;
   try {
     const fns = fb.fns;
     const ref = fns.doc(fb.db, 'householdMemberships', userId);
@@ -3732,18 +3352,6 @@ async function writeHouseholdIndex(userId, code, sections, levels = null) {
 async function discoverHouseholdMembership(user, includeOptOut = false) {
   const diag = { code: '', source: '', status: 'sin membresía detectada', sections: null, role: '', error: '', at: Date.now() };
   if (!fb.ready || !fb.db || !user) { householdDiag = diag; return diag; }
-  if (firestoreQuotaCoolingDown(user.uid)) {
-    const pointer = readHouseholdPointer(user.uid);
-    if (pointer) {
-      diag.code = pointer.code; diag.source = 'puntero local';
-      diag.status = 'miembro activo (cuota de nube agotada)';
-      diag.sections = pointer.sections;
-      diag.levels = normalizeShareLevels(pointer.shareLevels, pointer.sections);
-    }
-    diag.error = 'resource-exhausted';
-    householdDiag = diag;
-    return diag;
-  }
   const fns = fb.fns;
   const pointer = readHouseholdPointer(user.uid);
   const candidates = [];
@@ -3761,9 +3369,7 @@ async function discoverHouseholdMembership(user, includeOptOut = false) {
   if (pointer && !candidates.some(c => c.code === pointer.code)) {
     candidates.push({ code: pointer.code, source: 'puntero local', sections: pointer.sections });
   }
-  // v210: con sesión/puntero ya hay candidato: el índice es una
-  // lectura extra por cada apertura del modal, se salta.
-  if (!candidates.length) try {
+  try {
     const idxSnap = await fns.getDoc(fns.doc(fb.db, 'householdMemberships', user.uid));
     if (idxSnap.exists()) {
       const d = idxSnap.data() || {};
@@ -3772,7 +3378,7 @@ async function discoverHouseholdMembership(user, includeOptOut = false) {
         candidates.push({ code, source: 'índice de cuenta', sections: normalizeSharedSections(d.sharedSections) });
       }
     }
-  } catch (err) { noteFirestoreQuotaError(err, user.uid); softError = `índice: ${err?.code || 'error'}`; }
+  } catch (err) { softError = `índice: ${err?.code || 'error'}`; }
   const collectFromCloud = async () => {
     try {
       const q = fns.query(fns.collectionGroup(fb.db, 'members'), fns.where('userId', '==', user.uid));
@@ -3787,7 +3393,6 @@ async function discoverHouseholdMembership(user, includeOptOut = false) {
         }
       });
     } catch (err) {
-      noteFirestoreQuotaError(err, user.uid);
       softError = softError || `búsqueda de membresía: ${err?.code || 'error'}`;
     }
   };
@@ -3795,7 +3400,6 @@ async function discoverHouseholdMembership(user, includeOptOut = false) {
   const optOutCodes = includeOptOut ? [] : readHouseholdOptOuts(user.uid);
   const checked = new Set();
   const activeResults = [];
-  let checkHadError = false;
   const checkCandidates = async () => {
   for (const cand of candidates) {
     if (checked.has(cand.code)) continue;
@@ -3819,8 +3423,6 @@ async function discoverHouseholdMembership(user, includeOptOut = false) {
         diag.status = `membresía ${md.status || 'inactiva'}`;
       }
     } catch (err) {
-      checkHadError = true;
-      noteFirestoreQuotaError(err, user.uid);
       diag.code = cand.code; diag.source = cand.source;
       diag.status = 'no se pudo comprobar';
       diag.error = err?.code || String(err?.message || err);
@@ -3854,11 +3456,7 @@ async function discoverHouseholdMembership(user, includeOptOut = false) {
   };
   // v178: si el puntero/índice apuntan a un hogar revocado o borrado,
   // seguir buscando en la nube otro hogar activo.
-  // v210: collectionGroup es la búsqueda más cara; solo si el
-  // candidato conocido resultó inactivo/inexistente, nunca tras un
-  // error (cuota/red), donde repetirla quema lecturas sin resolver.
-  if (!(await checkCandidates()) && !checkHadError && !firestoreQuotaCoolingDown(user.uid)
-      && typeof fns.collectionGroup === 'function') {
+  if (!(await checkCandidates()) && typeof fns.collectionGroup === 'function') {
     await collectFromCloud();
     await checkCandidates();
   }
@@ -3870,14 +3468,13 @@ async function discoverHouseholdMembership(user, includeOptOut = false) {
   return diag;
 }
 
-async function recoverHouseholdMembershipIfNeeded(user, force = false, verifiedDiag = null) {
+async function recoverHouseholdMembershipIfNeeded(user, force = false) {
   // v177 + lote B: salir de un hogar es una decisión por código; el
   // descubrimiento automático no vuelve a meter en ESE hogar, pero
   // tampoco bloquea recuperar otro. Solo el botón manual (force)
   // re-entra a un hogar con opt-out.
   if (!fb.ready || !fb.db || !user || householdRecoveryInFlight) return false;
   if (getMembershipHouseholdCode()) return false;
-  if (firestoreQuotaCoolingDown(user.uid)) return enterHouseholdFromPointerLocally(user);
   let pointer = readHouseholdPointer(user.uid);
   if (pointer && !force && isHouseholdOptedOut(user.uid, pointer.code)) return false;
   if (!pointer && force) {
@@ -3911,13 +3508,7 @@ async function recoverHouseholdMembershipIfNeeded(user, force = false, verifiedD
   try {
     const fns = fb.fns;
     const [memberSnap, metaSnap] = await Promise.all([
-      // v210: si el descubrimiento acaba de verificar la membresía,
-      // no releer el mismo documento de miembro.
-      (verifiedDiag && verifiedDiag.code === pointer.code && verifiedDiag.status === 'miembro activo')
-        ? Promise.resolve({ exists: () => true, data: () => ({
-            status: 'active', role: verifiedDiag.role || '',
-            sections: verifiedDiag.sections, shareLevels: verifiedDiag.levels }) })
-        : fns.getDoc(fns.doc(fb.db, 'households', pointer.code, 'members', user.uid)),
+      fns.getDoc(fns.doc(fb.db, 'households', pointer.code, 'members', user.uid)),
       fns.getDoc(fns.doc(fb.db, 'households', pointer.code, 'meta', 'config'))
         .catch(() => ({ exists: () => false, data: () => ({}) }))
     ]);
@@ -3955,7 +3546,6 @@ async function recoverHouseholdMembershipIfNeeded(user, force = false, verifiedD
     return true;
   } catch (err) {
     console.warn('No se pudo recuperar la membresía del hogar:', err);
-    if (noteFirestoreQuotaError(err, user.uid)) return enterHouseholdFromPointerLocally(user);
     return false;
   } finally {
     householdRecoveryInFlight = false;
@@ -4095,9 +3685,6 @@ function renderAuthAndSyncUI() {
       pill.title = isShared
         ? `Sincronizando con Espacio Compartido (${membershipCode})...`
         : `Sincronizando tus datos propios (${accountLabel})...`;
-    } else if (cloudState.status === 'quota') {
-      label.textContent = 'Cuota nube';
-      pill.title = cloudState.error || 'Cuota diaria de la nube agotada; se sincroniza sola al renovarse.';
     } else if (cloudState.status === 'error') {
       pill.classList.add('error');
       label.textContent = 'Error nube';
@@ -4507,15 +4094,7 @@ function openHouseholdModal() {
   const ownView = Boolean(activeCode && typeof isOwnDataView === 'function' && isOwnDataView());
   const detectedPointer = !activeCode && cloudState.user ? readHouseholdPointer(cloudState.user.uid) : null;
   const initialShared = getMembershipSharedSections();
-  // v212: la UI de compartir NO se esconde si la titularidad aún no
-  // se pudo comprobar (meta sin cargar por cuota agotada / puntero
-  // viejo sin ownerUid): eso dejaba al titular sin poder editar qué
-  // comparte. Solo se esconde si consta otro titular. Guardar sigue
-  // verificado en servidor (ensureHouseholdMetaAndOwner + reglas):
-  // un invitado solo-ver no puede aplicar cambios.
-  const knownNonOwner = Boolean(activeCode && cloudState.householdMetaExists
-    && cloudState.householdOwnerUid && cloudState.householdOwnerUid !== cloudState.user.uid);
-  const iAmModalOwner = !knownNonOwner;
+  const iAmModalOwner = !activeCode || typeof isCurrentUserHouseholdOwner !== 'function' || isCurrentUserHouseholdOwner();
   // v177: el titular edita lo que COMPARTE (meta del hogar), no su propio
   // acceso, que siempre es detalle completo.
   const initialLevels = activeCode && iAmModalOwner
@@ -4579,7 +4158,7 @@ function openHouseholdModal() {
           </div>
         </div>` : ''}
 
-        ${activeCode && iAmModalOwner ? `
+        ${activeCode && (typeof isCurrentUserHouseholdOwner !== 'function' || isCurrentUserHouseholdOwner()) ? `
           <button class="btn btn-primary btn-block" id="btn-open-invite-modal" type="button" style="min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px">
             <svg class="ico" style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3M14 20h6"/></svg>
             <span>Invitar con enlace y QR</span>
@@ -4595,7 +4174,7 @@ function openHouseholdModal() {
         <button class="btn ${detectedPointer ? 'btn-primary' : 'btn-tonal'} btn-block" id="btn-repair-household" type="button" style="min-height:48px">${detectedPointer ? `Reparar acceso al hogar ${esc(detectedPointer.code)}` : 'Buscar mi hogar y reparar acceso'}</button>
         ${activeCode ? `<div id="hh-access-panel"></div>` : ''}
 
-        ${iAmModalOwner ? `
+        ${(!activeCode || typeof isCurrentUserHouseholdOwner !== 'function' || isCurrentUserHouseholdOwner()) ? `
         <div class="field-group">
           <label class="field-label" style="color:var(--text-main)">Código de Hogar (para crear un espacio)</label>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -4625,7 +4204,6 @@ function openHouseholdModal() {
             <strong>«Solo total» es privado de verdad:</strong> a la otra cuenta le llega únicamente un resumen con totales; los ítems nunca salen de tu cuenta.
             <strong>Siempre privados:</strong> apariencia y preferencias, clave API de Gemini, borrador del Simulador de salario y tablas de IRPF locales.
             ${activeCode ? '<strong>Editar en vivo:</strong> al guardar, el cambio se aplica a las personas del hogar al instante, sin cerrar el hogar ni volver a invitar.' : ''}
-            ${activeCode && !cloudState.householdMetaExists && !cloudState.householdOwnerFromPointer ? '<strong>Titularidad sin comprobar todavía</strong> (la nube no respondió): podés elegir igual; al guardar se verifica que seas la persona titular.' : ''}
           </div>
         </div>
         ` : ''}
@@ -4658,7 +4236,7 @@ function openHouseholdModal() {
     errBox.classList.remove('hidden');
   };
 
-  const isOwnerView = iAmModalOwner;
+  const isOwnerView = !activeCode || typeof isCurrentUserHouseholdOwner !== 'function' || isCurrentUserHouseholdOwner();
   const getPrimaryLabel = () => {
     if (!activeCode) return 'Activar Hogar';
     const typed = codeInput ? normalizeHouseholdCode(codeInput.value) : activeCode;
@@ -4688,13 +4266,12 @@ function openHouseholdModal() {
         getShareLevelsSignature(draftLevels) !== initialSig || typed !== activeCode;
     }
     if (activateBtn && isOwnerView) {
-      // v212: sin meta cargada el botón queda habilitado; al guardar,
-      // ensureHouseholdMetaAndOwner comprueba la titularidad en la
-      // nube (y si la cuota está agotada, el error se muestra ahí).
-      activateBtn.disabled = Boolean(householdModalLiveState?.invalidated);
-      activateBtn.textContent = householdModalLiveState?.invalidated
-        ? 'El hogar cambió en vivo' : getPrimaryLabel();
-      activateBtn.title = '';
+      const metaPending = Boolean(activeCode && !cloudState.householdMetaExists);
+      activateBtn.disabled = metaPending || Boolean(householdModalLiveState?.invalidated);
+      activateBtn.textContent = metaPending ? 'Cargando hogar…'
+        : (householdModalLiveState?.invalidated ? 'El hogar cambió en vivo' : getPrimaryLabel());
+      activateBtn.title = metaPending
+        ? 'Esperando la configuración del hogar para poder guardar' : '';
     }
   };
 
@@ -4783,23 +4360,14 @@ function openHouseholdModal() {
       (!diag.code ? '<br>Si el titular te ve como miembro pero acá no aparece, casi seguro estás con otra cuenta Google distinta de la que aceptó la invitación: compará el correo de arriba con el que ve el titular en «Personas con acceso».' : '');
   };
   if (diagBody && typeof discoverHouseholdMembership === 'function') {
-    // v210: abrir el modal no dispara lecturas si el hogar ya está
-    // activo o el diagnóstico es reciente.
-    if (activeCode || (householdDiag.at && Date.now() - householdDiag.at < 5 * 60 * 1000)) {
-      paintDiag(householdDiag);
-    } else {
-      discoverHouseholdMembership(cloudState.user, true).then(paintDiag).catch(() => paintDiag(householdDiag));
-    }
+    discoverHouseholdMembership(cloudState.user, true).then(paintDiag).catch(() => paintDiag(householdDiag));
   }
 
   const repairBtn = document.getElementById('btn-repair-household');
   if (repairBtn) repairBtn.onclick = async () => {
     repairBtn.disabled = true;
     repairBtn.textContent = 'Buscando y reparando...';
-    const diag = (householdDiag.at && Date.now() - householdDiag.at < 60 * 1000
-        && householdDiag.status === 'miembro activo')
-      ? householdDiag
-      : await discoverHouseholdMembership(cloudState.user, true);
+    const diag = await discoverHouseholdMembership(cloudState.user, true);
     paintDiag(diag);
     if (diag.code && diag.status === 'miembro activo') {
       rememberHouseholdPointer(cloudState.user.uid, diag.code, diag.sections);
@@ -4808,7 +4376,7 @@ function openHouseholdModal() {
     if (getMembershipHouseholdCode() && cloudState.dataView === 'own') {
       await setDataView('shared');
     }
-    const ok = await recoverHouseholdMembershipIfNeeded(cloudState.user, true, diag);
+    const ok = await recoverHouseholdMembershipIfNeeded(cloudState.user, true);
     if (ok || getMembershipHouseholdCode()) {
       showToast('Hogar activo: ya estás en el espacio compartido');
       openHouseholdModal();
@@ -4846,6 +4414,10 @@ function openHouseholdModal() {
 
   if (activateBtn && isOwnerView && codeInput) {
     activateBtn.onclick = async () => {
+      if (activeCode && !cloudState.householdMetaExists) {
+        showModalErr('Todavía se está cargando la configuración del hogar. Esperá unos segundos.');
+        return;
+      }
       if (householdModalLiveState?.invalidated) {
         showModalErr('El acceso del hogar cambió mientras editabas. Cerrá y volvé a abrir el Hogar.');
         return;
@@ -5901,6 +5473,14 @@ function clearDataListeners() {
 }
 
 function clearCloudListeners() {
+  if (typeof accountDataUnsub !== 'undefined' && accountDataUnsub) {
+    try { accountDataUnsub(); } catch (_) {}
+    accountDataUnsub = null;
+  }
+  if (typeof householdSalaryUnsub !== 'undefined' && householdSalaryUnsub) {
+    try { householdSalaryUnsub(); } catch (_) {}
+    householdSalaryUnsub = null;
+  }
   if (profileUnsub) {
     try { profileUnsub(); } catch (_) {}
     profileUnsub = null;
@@ -5919,30 +5499,12 @@ function clearCloudListeners() {
   clearTimeout(calendarCloudTimer);
   calendarCloudTimer = null;
   calendarCloudExists = false;
-  if (accountDataUnsub) { try { accountDataUnsub(); } catch (_) {} accountDataUnsub = null; }
-  if (householdSalaryUnsub) { try { householdSalaryUnsub(); } catch (_) {} householdSalaryUnsub = null; }
   clearDataListeners();
 }
 
-let lastDataAttachKey = '';
-let lastDataAttachAt = 0;
-let lastDataAttachErrorAt = 0;
 async function attachDataListeners(user, householdCode, transitionMode = 'initial', sharedSectionsInput = null) {
-  // v210: reenganchar el mismo alcance en segundos relee todas las
-  // colecciones (cada documento cuenta). Solo se repite si hubo error.
-  const attachKey = user ? `${user.uid}|${getMembershipHouseholdCode() || householdCode || ''}|${cloudState.dataView}|${getShareLevelsSignature(getMembershipShareLevels())}` : '';
-  if (attachKey && attachKey === lastDataAttachKey && cloudUnsubs.length
-      && Date.now() - lastDataAttachAt < 15000 && lastDataAttachErrorAt < lastDataAttachAt) return;
-  lastDataAttachKey = attachKey;
-  lastDataAttachAt = Date.now();
   clearDataListeners();
   if (!fb.ready || !fb.db || !user) return;
-  if (firestoreQuotaCoolingDown(user.uid) && getMembershipHouseholdCode()) {
-    // v214: con enfriamiento se salía antes de restaurar al titular
-    // y quedaba solo-ver. Restaurar desde puntero/caché, sin lecturas.
-    restoreOwnerFromPointer(user, getMembershipHouseholdCode());
-    return;
-  }
   const gen = scopeAttachGen;
   const fns = fb.fns;
   const userId = user.uid;
@@ -5950,7 +5512,6 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
   // v175: householdCode/activeShared son el alcance efectivo; la
   // membresía se sigue escuchando aunque la vista sea Propio.
   const membershipCode = getMembershipHouseholdCode() || householdCode || '';
-  if (membershipCode) restoreOwnerFromPointer(user, membershipCode);
   // v174: resolver meta + membresía ANTES de escuchar los datos. Sin
   // esto, un miembro «solo ver» arrancaba como editor (rol por defecto
   // 'owner', meta sin cargar), intentaba sembrar finance en el hogar,
@@ -5963,14 +5524,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       // le deniega y eso no debe impedir salir limpio.
       const deniedSnap = { exists: () => false, data: () => ({}) };
       const [metaSnap, memberSnap] = await Promise.all([
-        // v212: permission-denied se trata como sin meta, pero cuota
-        // agotada se propaga (antes se enmascaraba y el hogar caía a
-        // individual/solo-ver con error de sincronización).
-        fns.getDoc(fns.doc(fb.db, 'households', membershipCode, 'meta', 'config'))
-          .catch(err => {
-            if (String(err?.code || err?.message || '').includes('resource-exhausted')) throw err;
-            return deniedSnap;
-          }),
+        fns.getDoc(fns.doc(fb.db, 'households', membershipCode, 'meta', 'config')).catch(() => deniedSnap),
         fns.getDoc(fns.doc(fb.db, 'households', membershipCode, 'members', userId))
       ]);
       if (gen !== scopeAttachGen) return;
@@ -5978,12 +5532,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         const md = metaSnap.data() || {};
         cloudState.householdMetaExists = true;
         cloudState.householdOwnerUid = md.ownerUid || '';
-        cloudState.householdOwnerFromPointer = false;
         cloudState.householdShareLevels = normalizeShareLevels(md.shareLevels, md.sections);
-        rememberHouseholdPointer(userId, membershipCode, getMembershipSharedSections(),
-          getMembershipShareLevels(), { ownerUid: md.ownerUid || '',
-            role: md.ownerUid === userId ? 'owner' : cloudState.householdRole,
-            sharedLevels: cloudState.householdShareLevels });
         if (md.ownerUid === userId) {
           cloudState.householdRole = 'owner';
           if (cloudState.dataView === 'own') {
@@ -6054,17 +5603,11 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
     } catch (err) {
       if (gen !== scopeAttachGen) return;
       console.warn('No se pudo precargar meta/membresía del hogar:', err);
-      lastDataAttachErrorAt = Date.now();
-      if (noteFirestoreQuotaError(err, userId)) { enterHouseholdFromPointerLocally(user); return; }
       // v179 fail-closed hasta reintentar: solo ver, sin sembrar.
-      // v213: salvo titularidad ya probada por puntero/caché, que un
-      // error transitorio no debe degradar a solo-ver.
       cloudState.householdMetaExists = false;
-      if (!cloudState.householdOwnerFromPointer) {
-        cloudState.householdOwnerUid = '';
-        cloudState.householdRole = 'viewer';
-      }
-      lastDataAttachErrorAt = Date.now(); scheduleHouseholdListenerRetry(user, membershipCode);
+      cloudState.householdOwnerUid = '';
+      cloudState.householdRole = 'viewer';
+      scheduleHouseholdListenerRetry(user, membershipCode);
     }
   }
   attachHouseholdSalaryListener(user, membershipCode);
@@ -6127,11 +5670,6 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       householdListenerRetryCount = 0;
       if (metaSnap.exists()) {
         const md = metaSnap.data() || {};
-        // v199: sin meta la UI arranca solo-ver (fail-closed); al
-        // llegar la meta hay que repintar, si no Inicio queda sin
-        // formulario de acceso rápido hasta reseleccionar el ítem.
-        const metaJustResolved = !cloudState.householdMetaExists
-          || cloudState.householdOwnerUid !== (md.ownerUid || '');
         cloudState.householdMetaExists = true;
         cloudState.householdOwnerUid = md.ownerUid || '';
         cloudState.householdShareLevels = normalizeShareLevels(md.shareLevels, md.sections);
@@ -6156,9 +5694,6 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
             }
             return;
           }
-        }
-        if (metaJustResolved && typeof renderActiveTab === 'function') {
-          withScrollPreserved(() => renderActiveTab());
         }
       } else {
         // v179: meta borrada en vivo. Receptor: salir (antes quedaba
@@ -6186,8 +5721,8 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       renderAuthAndSyncUI();
     }, err => {
       if (gen !== scopeAttachGen) return;
-      console.warn('Listener meta del hogar error:', err?.code || err); noteFirestoreQuotaError(err, userId);
-      lastDataAttachErrorAt = Date.now(); scheduleHouseholdListenerRetry(user, membershipCode);
+      console.warn('Listener meta del hogar error:', err?.code || err);
+      scheduleHouseholdListenerRetry(user, membershipCode);
     }));
 
     const myMemberRef = fns.doc(fb.db, 'households', membershipCode, 'members', userId);
@@ -6216,15 +5751,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       if (cloudState.dataView !== 'own' && cloudState.householdOwnerUid !== userId) {
         cacheCurrentScopeState('shared', membershipCode);
       }
-      // v213: snapshot de miembro antes que la meta: rol owner en el
-      // propio documento (o titularidad del puntero) no se degrada a
-      // viewer esperando la meta.
-      const iAmOwnerNow = cloudState.householdOwnerUid === userId
-        || cloudState.householdOwnerFromPointer || md.role === 'owner';
-      if (iAmOwnerNow && md.role === 'owner') {
-        cloudState.householdOwnerUid = userId;
-        cloudState.householdOwnerFromPointer = true;
-      }
+      const iAmOwnerNow = cloudState.householdOwnerUid === userId;
       if (md.status === 'active' && !iAmOwnerNow) {
         cloudState.membershipShareLevels = normalizeShareLevels(md.shareLevels, md.sections);
         cloudState.membershipSharedSections = shareLevelsToSections(cloudState.membershipShareLevels);
@@ -6268,8 +5795,8 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       }
     }, err => {
       if (gen !== scopeAttachGen) return;
-      console.warn('Listener membresía del hogar error:', err?.code || err); noteFirestoreQuotaError(err, userId);
-      lastDataAttachErrorAt = Date.now(); scheduleHouseholdListenerRetry(user, membershipCode);
+      console.warn('Listener membresía del hogar error:', err?.code || err);
+      scheduleHouseholdListenerRetry(user, membershipCode);
     }));
   } else {
     cloudState.householdMetaExists = false;
@@ -6436,17 +5963,6 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
     if (gen !== scopeAttachGen) return;
     const code = String(err?.code || '');
     console.error('Snapshot current error:', code, err);
-    if (noteFirestoreQuotaError(err, userId)) {
-      // v212: cuota agotada no es error de sincronización ni se
-      // reintenta quemando lecturas: hogar desde caché local.
-      if (!enterHouseholdFromPointerLocally(user)) {
-        cloudState.status = 'quota';
-        cloudState.error = 'Cuota diaria de la nube agotada: datos guardados en este dispositivo; se sincroniza solo cuando la cuota se renueve.';
-        renderAuthAndSyncUI();
-      }
-      noteHouseholdFirstLoadError('finance', user, membershipCode);
-      return;
-    }
     cloudState.status = 'error';
     cloudState.error = code ? `lectura · ${code}: ${err?.message || 'Error de lectura en Firestore'}` : (err?.message || 'Error de lectura en Firestore');
     noteHouseholdFirstLoadError('finance', user, membershipCode);
@@ -6505,7 +6021,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
   }, err => {
     if (gen !== scopeAttachGen) return;
     console.warn('Snapshot base error:', err);
-    lastDataAttachErrorAt = Date.now(); scheduleHouseholdListenerRetry(user, membershipCode);
+    scheduleHouseholdListenerRetry(user, membershipCode);
   }));
 
   const payslipsQuery = fns.query(
@@ -6722,8 +6238,8 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         }
       }, err => {
         if (gen !== scopeAttachGen) return;
-        console.warn('Snapshot resumen hogar error:', err?.code || err); noteFirestoreQuotaError(err, userId);
-        lastDataAttachErrorAt = Date.now(); scheduleHouseholdListenerRetry(user, membershipCode);
+        console.warn('Snapshot resumen hogar error:', err?.code || err);
+        scheduleHouseholdListenerRetry(user, membershipCode);
       }));
     });
     // v179: el titular siempre escucha el calendario del hogar
@@ -6767,7 +6283,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         }
       }, err => {
         if (gen !== scopeAttachGen) return;
-        console.warn('Snapshot calendario hogar error:', err?.code || err); noteFirestoreQuotaError(err, userId);
+        console.warn('Snapshot calendario hogar error:', err?.code || err);
         noteHouseholdFirstLoadError('hhCalendar', user, membershipCode);
       }));
     }
@@ -6811,8 +6327,7 @@ function attachCloudListeners(user) {
       renderAuthAndSyncUI();
       return;
     }
-    let restoredOwnerFromPointer = false;
-    if (nextCode) { sessionHadHouseholdCode = true; restoredOwnerFromPointer = restoreOwnerFromPointer(user, nextCode); }
+    if (nextCode) sessionHadHouseholdCode = true;
     else householdLeaveSavePendingCode = '';
     if (!nextCode && getMembershipHouseholdCode()) {
       const pointer = readHouseholdPointer(userId);
@@ -6828,14 +6343,7 @@ function attachCloudListeners(user) {
         return;
       }
     }
-    // v210: titular: activeScope lleva firma detalle y settings la
-    // firma de lo compartido; compararlas reenganchaba todo (relectura
-    // de colecciones) en cada snapshot de settings.
-    const scopeAlreadyActive = Boolean(nextCode && cloudState.profileLoaded
-      && getMembershipHouseholdCode() === nextCode
-      && cloudState.dataView === nextView);
-    if (scopeAlreadyActive) cloudState.activeScope = nextScope;
-    if (!cloudState.profileLoaded || (cloudState.activeScope !== nextScope && !scopeAlreadyActive)) {
+    if (!cloudState.profileLoaded || cloudState.activeScope !== nextScope) {
       const prevMembership = getMembershipHouseholdCode();
       const firstProfileLoad = !cloudState.profileLoaded;
       const membershipChanged = prevMembership !== nextCode;
@@ -6871,13 +6379,6 @@ function attachCloudListeners(user) {
       cloudState.membershipShareLevels = nextLevels;
       cloudState.membershipSharedSections = nextShared;
       cloudState.dataView = nextView;
-      if (restoredOwnerFromPointer) {
-        // v214: settings trae lo que el titular COMPARTE; su acceso
-        // es detalle en todo. Sin esto volvía a solo-ver al arrancar.
-        cloudState.membershipShareLevels = detailShareLevels();
-        cloudState.membershipSharedSections = shareLevelsToSections(cloudState.membershipShareLevels);
-        cloudState.dataView = 'shared';
-      }
       applyEffectiveDataScope();
       // Al abrir (o cambiar de hogar) con vista Propio, lo local puede ser
       // lo compartido de la sesión anterior: restaurar la caché propia o
@@ -6908,16 +6409,6 @@ function attachCloudListeners(user) {
     else recoverHouseholdMembershipIfNeeded(user);
   }, err => {
     console.warn('Snapshot profile/settings error (usando modo individual):', err);
-    if (noteFirestoreQuotaError(err, userId)) {
-      // Cuota agotada: entrar al hogar desde puntero/caché, sin
-      // descubrimiento ni reintentos que quemen más lecturas.
-      if (!enterHouseholdFromPointerLocally(user) && !cloudState.profileLoaded) {
-        cloudState.profileLoaded = true;
-        cloudState.activeScope = `users:${userId}`;
-        renderAuthAndSyncUI();
-      }
-      return;
-    }
     if (!cloudState.profileLoaded) {
       cloudState.profileLoaded = true;
       cloudState.membershipHouseholdCode = '';
@@ -6933,12 +6424,12 @@ function attachCloudListeners(user) {
     recoverHouseholdMembershipIfNeeded(user);
     // Un error del listener lo termina: sin reintento, la app queda en
     // modo individual para siempre aunque la membresía exista.
-    if (profileListenerRetryCount < 2 && cloudState.user && cloudState.user.uid === userId) {
+    if (profileListenerRetryCount < 6 && cloudState.user && cloudState.user.uid === userId) {
       profileListenerRetryCount += 1;
       clearTimeout(profileListenerRetryTimer);
       profileListenerRetryTimer = setTimeout(() => {
         if (cloudState.user && cloudState.user.uid === userId) attachCloudListeners(user);
-      }, 30000 * profileListenerRetryCount);
+      }, 5000 * profileListenerRetryCount);
     }
   });
 
@@ -7018,12 +6509,7 @@ function attachCloudListeners(user) {
             homeUpcomingExpanded: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeUpcomingExpanded') ? cleanPrefs.homeUpcomingExpanded : keepHomeUpcoming,
             homeWidgetLayout: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeWidgetLayout') ? cleanPrefs.homeWidgetLayout : keepHomeWidgetLayout,
             homeWidgetVisibility: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeWidgetVisibility') ? cleanPrefs.homeWidgetVisibility : keepHomeWidgetVisibility,
-            // v199: la elección de acceso rápido local manda sobre una
-            // foto de la nube anterior a elegirla; reemplazar el mapa
-            // entero la borraba al reabrir (y se persistía local).
-            homeQuickEditByScope: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeQuickEditByScope')
-              ? { ...cleanPrefs.homeQuickEditByScope, ...keepHomeQuickEdit }
-              : keepHomeQuickEdit
+            homeQuickEditByScope: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeQuickEditByScope') ? cleanPrefs.homeQuickEditByScope : keepHomeQuickEdit
           };
         }
         saveCustomization(true);
@@ -7031,11 +6517,7 @@ function attachCloudListeners(user) {
         if (data.uiPrefs && (Math.max(0, Number(uiPrefs.hiddenTabsUpdatedAt) || 0) >
             Math.max(0, Number(data.uiPrefs.hiddenTabsUpdatedAt) || 0) ||
             JSON.stringify(sanitizeHiddenTabsMap(uiPrefs.hiddenTabs)) !==
-            JSON.stringify(sanitizeHiddenTabsMap(data.uiPrefs.hiddenTabs)) ||
-            // v199: si la elección local de acceso rápido no estaba en
-            // la foto de la nube, subirla para que la nube se ponga al día.
-            JSON.stringify(uiPrefs.homeQuickEditByScope || {}) !==
-            JSON.stringify(sanitizeCloudUiPrefs(data.uiPrefs).homeQuickEditByScope || {}))) {
+            JSON.stringify(sanitizeHiddenTabsMap(data.uiPrefs.hiddenTabs)))) {
           scheduleAppearanceCloudSave(false);
         }
         applyCustomizationStyles();
@@ -7055,7 +6537,7 @@ function attachCloudListeners(user) {
     firstAppearance = false;
     cloudListenerRetryCount = 0;
   }, err => {
-    console.warn('Snapshot profile/appearance error:', err); noteFirestoreQuotaError(err, userId);
+    console.warn('Snapshot profile/appearance error:', err);
     scheduleCloudListenerRetry(user);
   });
 
@@ -7108,7 +6590,7 @@ function attachCloudListeners(user) {
     cloudListenerRetryCount = 0;
     noteHouseholdFirstLoad('calendarOwn');
   }, err => {
-    console.warn('Snapshot calendar/main error:', err); noteFirestoreQuotaError(err, userId);
+    console.warn('Snapshot calendar/main error:', err);
     // Lote B: el error cuenta como primera carga y reintenta por attach.
     calendarFirstLoadDone = true;
     noteHouseholdFirstLoad('calendarOwn', true);
@@ -7283,7 +6765,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v214 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v218 (v196 + todo nube) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la

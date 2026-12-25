@@ -591,6 +591,7 @@ const HOME_WIDGETS = [
   { key:'chart-budget-months', label:'Presupuesto por mes', group:'Gráficos comparativos', def:false }
 ];
 const HOME_WIDGET_KEYS = HOME_WIDGETS.map(w => w.key);
+
 function getHomeWidgetOrder() {
   const raw = Array.isArray(uiPrefs.homeWidgetLayout) ? uiPrefs.homeWidgetLayout.filter(k => HOME_WIDGET_KEYS.includes(k)) : [];
   const order = [...new Set(raw)];
@@ -717,7 +718,7 @@ function openHomeCardsCustomizer() {
 
   root.innerHTML = `<div class="modal-backdrop" id="home-cards-backdrop"><div class="modal-card home-cards-modal" role="dialog" aria-modal="true" aria-label="Personalizar Inicio">
     <div class="modal-title">Personalizar Inicio</div>
-    <p class="modal-sub">Marcá qué tarjetas y gráficos se ven y ordenalos con las flechas. Los gráficos comparativos vienen apagados: activalos si los querés.</p>
+    <p class="modal-sub">Marcá qué tarjetas y gráficos se ven, y ordenalos con las flechas. Los gráficos comparativos vienen apagados: activalos si los querés.</p>
     <div class="home-card-sort-row home-mosaic-toggle-row">
       <label><input type="checkbox" id="home-mosaic-toggle" ${mosaic ? 'checked' : ''} /> Inicio en mosaico <small>tipo galería, tamaños según importancia</small></label>
     </div>
@@ -759,7 +760,7 @@ function openHomeCardsCustomizer() {
 
   const backdrop = document.getElementById('home-cards-backdrop');
   backdrop.onclick = e => { if (e.target === backdrop) closeModal(); };
-  document.getElementById('home-cards-cancel').onclick = () => closeModal();
+  document.getElementById('home-cards-cancel').onclick = closeModal;
   const mosaicToggle = document.getElementById('home-mosaic-toggle');
   if (mosaicToggle) mosaicToggle.onchange = () => { mosaic = mosaicToggle.checked; };
   document.getElementById('home-cards-reset').onclick = () => {
@@ -818,7 +819,10 @@ function buildHomeCalendarPreviewHtml() {
     const isToday = iso === todayIso;
     return `<button type="button" class="home-calendar-day ${marked ? 'is-marked' : ''} ${isToday ? 'is-today' : ''}" data-home-jump="CALENDARIO" ${isToday ? 'aria-current="date"' : ''} style="--home-day-color:${esc(color || 'var(--primary)')}" title="${esc(title)}${dayTags.length ? ' · ' + esc(dayTags.map(tag => tag.name).join(', ')) : ''}"><span>${esc(weekday)}</span><strong class="tabular">${date.getDate()}</strong><i aria-hidden="true"></i></button>`;
   }).join('');
-  return `<div class="home-calendar-preview" data-home-widget="calendar"><div class="home-calendar-preview-head"><strong>Esta semana</strong><span class="home-calendar-worked-pill" title="Días con etiqueta de trabajo en el mes actual">${workedDaysThisMonth} trabajados este mes</span><button type="button" class="home-next-worked-pill" data-home-jump="CALENDARIO" title="Abrir calendario en el próximo día marcado como trabajado">Próximo día marcado · ${esc(nextWorkedLabel)}</button><button type="button" data-home-jump="CALENDARIO">Ver calendario →</button></div><div class="home-calendar-preview-days">${previewDays}</div></div>`;
+  const todayDay = days[todayIso] || {};
+  const todayTags = Array.isArray(todayDay.tagIds) ? todayDay.tagIds.map(id => tagsById.get(id)).filter(Boolean) : [];
+  const todayMark = todayTags.map(tag => tag.name).join(' · ') || String(todayDay.note || '').trim();
+  return `<div class="home-calendar-preview" data-home-widget="calendar"><div class="home-calendar-preview-head"><strong>Esta semana</strong>${todayMark ? `<span class="home-calendar-today-mark">Hoy · ${esc(todayMark)}</span>` : ''}<span class="home-calendar-worked-pill" title="Días con etiqueta de trabajo en el mes actual">${workedDaysThisMonth} trabajados este mes</span><button type="button" class="home-next-worked-pill" data-home-jump="CALENDARIO" title="Abrir calendario en el próximo día marcado como trabajado">Próximo día marcado · ${esc(nextWorkedLabel)}</button><button type="button" data-home-jump="CALENDARIO">Ver calendario →</button></div><div class="home-calendar-preview-days">${previewDays}</div></div>`;
 }
 
 // v114 · Conversor EUR -> ARS/USD (tipo editable, guardado local; API pública sin clave)
@@ -969,6 +973,7 @@ function renderResumenTab() {
     ? 'Carga tu sueldo y tu presupuesto planeado para ver cuánto te queda libre.'
     : `${isFreePositive ? `Te quedan ${formatEuro(data.free)} libres.` : `El presupuesto supera tus ingresos en ${formatEuro(Math.abs(data.free))}.`} ${paydayClosingText}`;
 
+  const barFocusSeries = data.barSeries.find(item => item.isFocus) || data.barSeries[data.barSeries.length - 1] || null;
   const savExpanded = Boolean(uiPrefs.homeSavingsExpanded);
   const upExpanded = Boolean(uiPrefs.homeUpcomingExpanded);
 
@@ -1673,10 +1678,7 @@ async function fetchInflation(force) {
       const hidden = card.classList.contains('home-custom-hidden');
       card.outerHTML = buildInflationHtml();
       const fresh = document.querySelector('[data-home-widget="inflation"]');
-      if (fresh) {
-        fresh.style.order = order;
-        fresh.classList.toggle('home-custom-hidden', hidden);
-      }
+      if (fresh) { fresh.style.order = order; fresh.classList.toggle('home-custom-hidden', hidden); }
       bindInflationWidget(true);
     }
   } catch (_) {
@@ -1766,99 +1768,17 @@ function homeQuickEditFind(list, id, prefix) {
 }
 function homeQuickEditScopeKey() {
   const uid = cloudState?.user?.uid || (guestSessionActive ? 'guest' : 'anon');
-  let membership = typeof getMembershipHouseholdCode === 'function' ? getMembershipHouseholdCode() : '';
+  const membership = typeof getMembershipHouseholdCode === 'function' ? getMembershipHouseholdCode() : '';
   const own = typeof isOwnDataView === 'function' && isOwnDataView();
-  // v199: al reabrir, la membresía todavía no cargó (profile/settings
-  // llega async) y el alcance caía a own:<uid>: la elección guardada
-  // bajo hh:<código> no se encontraba y la tarjeta quedaba sin
-  // formulario hasta reseleccionar. El puntero local del hogar (el
-  // mismo que usa la recuperación de membresía) da un alcance estable
-  // desde el primer render. Si la vista guardada es Propio, manda
-  // Propio; un hogar del que se salió (opt-out) no se resucita.
-  if (!membership && !own && cloudState?.user?.uid
-      && typeof readHouseholdPointer === 'function') {
-    const pointer = readHouseholdPointer(uid);
-    const optedOut = pointer && typeof isHouseholdOptedOut === 'function'
-      && isHouseholdOptedOut(uid, pointer.code);
-    const storedOwn = pointer && typeof readStoredDataView === 'function'
-      && readStoredDataView(uid, pointer.code) === 'own';
-    if (pointer && !optedOut && !storedOwn) membership = pointer.code;
-  }
   // Propio e individual comparten alcance; lo compartido va por hogar.
   // Así un id repetido (cat_0, earn_0…) nunca edita el ítem equivocado
   // al cambiar entre Propio y Compartido.
   return membership && !own ? `hh:${membership}` : `own:${uid}`;
 }
-// v199: respaldo local dedicado de la última elección. uiPrefs puede
-// ser pisado por una foto de apariencia de la nube anterior a la
-// elección (cierre antes de que suba, otra sesión), y esa foto se
-// persistía localmente: la selección se perdía al reabrir. Este
-// respaldo vive fuera de uiPrefs y solo lo escribe elegir un ítem.
-const HOME_QUICK_EDIT_LOCAL_KEY = 'economia_home_quick_edit_v199';
-function rememberHomeQuickEditLocal(scope, config) {
-  try {
-    if (!config) { localStorage.removeItem(HOME_QUICK_EDIT_LOCAL_KEY); return; }
-    const uid = cloudState?.user?.uid || (guestSessionActive ? 'guest' : 'anon');
-    localStorage.setItem(HOME_QUICK_EDIT_LOCAL_KEY,
-      JSON.stringify({ uid, scope, config, at: Date.now() }));
-  } catch (_) {}
-  if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('quickEdit');
-}
-function readHomeQuickEditLocal() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(HOME_QUICK_EDIT_LOCAL_KEY) || 'null');
-    if (!parsed || typeof parsed !== 'object') return null;
-    const config = normalizeHomeQuickEditConfig(parsed.config);
-    if (!config) return null;
-    const uid = cloudState?.user?.uid || (guestSessionActive ? 'guest' : 'anon');
-    const savedUid = String(parsed.uid || '');
-    // Otra cuenta real en el mismo dispositivo: no heredar su elección.
-    const provisional = v => v === 'anon' || v === 'guest' || !v;
-    if (!provisional(savedUid) && !provisional(uid) && savedUid !== uid) return null;
-    return { scope: String(parsed.scope || ''), config };
-  } catch (_) { return null; }
-}
 function getHomeQuickEditConfig() {
-  if (!uiPrefs.homeQuickEditByScope || typeof uiPrefs.homeQuickEditByScope !== 'object') {
-    uiPrefs.homeQuickEditByScope = {};
-  }
   const map = uiPrefs.homeQuickEditByScope;
-  const key = homeQuickEditScopeKey();
-  const exact = normalizeHomeQuickEditConfig(map[key]);
-  if (exact) return exact;
-  // v199: migración de alcances provisorios. La elección pudo quedar
-  // guardada bajo own:<uid>/own:anon si se eligió antes de que la
-  // membresía resolviera, o bajo hh:<código> si al reabrir el perfil
-  // todavía no cargó o falló y la app arrancó en individual. Se
-  // adopta en el alcance actual y se persiste, para que el
-  // formulario de edición esté desde el primer render al reabrir.
-  // No se adopta entre Propio y Compartido ya resueltos: son
-  // selecciones separadas a propósito.
-  const uid = cloudState?.user?.uid || (guestSessionActive ? 'guest' : 'anon');
-  const membership = typeof getMembershipHouseholdCode === 'function' ? getMembershipHouseholdCode() : '';
-  const ownView = typeof isOwnDataView === 'function' && isOwnDataView();
-  const candidates = [];
-  const backup = readHomeQuickEditLocal();
-  if (backup) candidates.push(backup);
-  Object.entries(map).forEach(([scope, cfg]) => {
-    const config = normalizeHomeQuickEditConfig(cfg);
-    if (config) candidates.push({ scope, config });
-  });
-  const adoptable = candidates.find(({ scope }) => {
-    if (scope === key) return true;
-    if (key.startsWith('hh:')) {
-      return scope === `own:${uid}` || scope === 'own:anon' || scope === 'own:guest';
-    }
-    // Alcance propio/individual: solo si no hay una vista Propio
-    // resuelta dentro de un hogar (ahí la elección es otra).
-    if (ownView && membership) return false;
-    return scope.startsWith('hh:');
-  });
-  if (!adoptable) return null;
-  map[key] = adoptable.config;
-  rememberHomeQuickEditLocal(key, adoptable.config);
-  saveUiPrefs();
-  return adoptable.config;
+  if (!map || typeof map !== 'object') return null;
+  return normalizeHomeQuickEditConfig(map[homeQuickEditScopeKey()]);
 }
 function setHomeQuickEditConfig(config) {
   if (!uiPrefs.homeQuickEditByScope || typeof uiPrefs.homeQuickEditByScope !== 'object') {
@@ -1868,8 +1788,6 @@ function setHomeQuickEditConfig(config) {
   const clean = normalizeHomeQuickEditConfig(config);
   if (clean) uiPrefs.homeQuickEditByScope[key] = clean;
   else delete uiPrefs.homeQuickEditByScope[key];
-  // v199: respaldo local inmediato, fuera de uiPrefs (ver arriba).
-  rememberHomeQuickEditLocal(key, clean);
   // Acotar alcances guardados (cuenta/hogares viejos).
   const keys = Object.keys(uiPrefs.homeQuickEditByScope);
   if (keys.length > 12) {
@@ -1891,35 +1809,6 @@ function homeQuickEditSalaryProfiles() {
       : (Array.isArray(salaryProfiles) ? salaryProfiles : []);
   } catch (_) { profiles = Array.isArray(salaryProfiles) ? salaryProfiles : []; }
   profiles = (Array.isArray(profiles) ? profiles : []).filter(Boolean);
-  // v204: si una restauración de alcance dejó en memoria solo el
-  // principal, recuperar los secundarios que sigan guardados en el
-  // dispositivo (almacenamiento de perfiles o caché Propio del hogar)
-  // y reincorporarlos a la lista global, para que el selector los
-  // muestre y guardar un ítem suyo persista en su perfil. En solo
-  // ver/solo total de un hogar ajeno no se recupera nada propio.
-  try {
-    const membership = typeof getMembershipHouseholdCode === 'function'
-      ? getMembershipHouseholdCode() : '';
-    const ownView = typeof isOwnDataView === 'function' && isOwnDataView();
-    const ownerKnown = typeof isHouseholdOwnerKnown === 'function' && isHouseholdOwnerKnown();
-    const canRecover = !membership || ownView || ownerKnown || !homeQuickEditReadOnly();
-    if (canRecover && typeof mergeRecoveredSalaryProfiles === 'function') {
-      const ownCache = membership && typeof readScopeCache === 'function'
-        ? readScopeCache('own', membership) : null;
-      const merged = mergeRecoveredSalaryProfiles(profiles, [
-        ownCache && Array.isArray(ownCache.salaryProfiles) ? ownCache.salaryProfiles : [],
-        ...(typeof collectLocalSalaryProfileCopies === 'function'
-          ? collectLocalSalaryProfileCopies() : [])
-      ]);
-      if (merged.length > profiles.length) {
-        profiles = merged;
-        if (Array.isArray(salaryProfiles)) {
-          salaryProfiles = merged;
-          if (typeof saveSalaryProfilesLocal === 'function') saveSalaryProfilesLocal();
-        }
-      }
-    }
-  } catch (_) {}
   if (!profiles.length) {
     profiles = [{ id: '', name: 'Sueldo actual', isPrimary: true,
       baremoGeneral: financeState?.baremoGeneral,

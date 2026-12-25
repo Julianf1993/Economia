@@ -720,7 +720,7 @@ service cloud.firestore {
     }
 
 
-    // v211: todo lo de cuenta en un documento privado por secciones JSON.
+    // v218: todo lo de cuenta en un documento privado por secciones JSON.
     function isValidAccountData(data, userId) {
       return data.keys().hasOnly(['userId', 'sections', 'sectionUpdatedAt', 'createdAt', 'updatedAt']) &&
              (!('userId' in data) || data.userId == userId) &&
@@ -1682,7 +1682,7 @@ service cloud.firestore {
       allow delete: if isHouseholdOwner(householdId);
     }
 
-    // v211: sueldos secundarios del hogar. Solo sueldo en DETALLE lee;
+    // v218: sueldos secundarios del hogar. Solo sueldo en DETALLE lee;
     // con solo-total o no-compartir ni siquiera se puede leer el doc.
     match /households/{householdId}/salaryProfiles/{docId} {
       allow get: if docId == 'main' && canAccessHouseholdSection(householdId, 'salary', false);
