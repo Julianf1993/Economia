@@ -14981,3 +14981,11 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 .fiscal-actions{display:flex;gap:.55rem;margin-top:.8rem;flex-wrap:wrap}
 .fiscal-actions .btn{min-height:44px}
 @media (max-width:560px){.fiscal-actions .btn{flex:1}.fiscal-head-badge{display:none}}
+
+/* v189 · Simulador de despido */
+.despido-compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.6rem}
+.despido-compare>div{padding:.75rem;border:1px solid var(--border);border-radius:14px;display:grid;gap:.2rem}
+.despido-compare>div.is-selected{border-color:var(--primary)}
+.despido-compare span{color:var(--text-muted);font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.despido-compare small{color:var(--text-muted)}
+@media (max-width:560px){.sim-inner-tabs{gap:.2rem;padding:.25rem}.sim-inner-tabs button{font-size:.82rem;padding:0 .2rem}}

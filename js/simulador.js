@@ -445,10 +445,11 @@ function renderSimulatorTab() {
 
   const curHasBd = Boolean(simulatorState.currentUseBreakdown);
   const offHasBd = Boolean(simulatorState.offerUseBreakdown);
-  // v188: pestañas internas Sueldo | Paro | Alquiler.
+  // v189: pestañas internas Sueldo | Paro | Alquiler | Despido.
   const simTab = loadToolsState().simTab;
   if (simTab === 'paro') { renderParoTab(container); return; }
   if (simTab === 'rent') { renderRentTab(container); return; }
+  if (simTab === 'despido') { renderDespidoTab(container); return; }
   container.innerHTML = `${buildSimulatorInnerTabs('salary')}
     <div class="salary-grid">
       <div class="stack">
@@ -1436,13 +1437,14 @@ function buildSimulatorInnerTabs(active) {
     <button type="button" role="tab" aria-selected="${active === 'salary'}" class="${active === 'salary' ? 'active' : ''}" data-sim-inner-tab="salary">Sueldo</button>
     <button type="button" role="tab" aria-selected="${active === 'paro'}" class="${active === 'paro' ? 'active' : ''}" data-sim-inner-tab="paro">Paro</button>
     <button type="button" role="tab" aria-selected="${active === 'rent'}" class="${active === 'rent' ? 'active' : ''}" data-sim-inner-tab="rent">Alquiler</button>
+    <button type="button" role="tab" aria-selected="${active === 'despido'}" class="${active === 'despido' ? 'active' : ''}" data-sim-inner-tab="despido">Despido</button>
   </div>`;
 }
 function bindSimulatorInnerTabs() {
   document.querySelectorAll('[data-sim-inner-tab]').forEach(btn => {
     btn.onclick = () => {
       const s = loadToolsState();
-      s.simTab = ['paro','rent'].includes(btn.dataset.simInnerTab) ? btn.dataset.simInnerTab : 'salary';
+      s.simTab = ['paro','rent','despido'].includes(btn.dataset.simInnerTab) ? btn.dataset.simInnerTab : 'salary';
       saveToolsState(s); renderSimulatorTab();
     };
   });
@@ -1657,3 +1659,119 @@ function renderRentTab(container) {
     else showToast('No hay un neto cargado en Sueldo');
   };
 }
+
+// v189 · Simulador de despido e indemnización por años (pestaña interna).
+// Estimación local por cuenta/invitado: no se suma a ningún total, no se
+// sincroniza ni se comparte con el hogar. Reglas generales en España para
+// contratos desde el 12-02-2012: improcedente 33 días/año (máx. 720 días),
+// objetivo 20 días/año (máx. 12 mensualidades), fin de temporal 12 días/año.
+const DESPIDO_TYPES = {
+  improcedente: { label:'Despido improcedente', daysPerYear:33, capDays:720, capLabel:'720 días de salario' },
+  objetivo: { label:'Despido objetivo / ERE', daysPerYear:20, capDays:0, capMonths:12, capLabel:'12 mensualidades' },
+  temporal: { label:'Fin de contrato temporal', daysPerYear:12, capDays:0, capLabel:'sin tope general' },
+  procedente: { label:'Procedente / baja voluntaria', daysPerYear:0, capDays:0, capLabel:'sin indemnización' }
+};
+function computeDespidoEstimate(despido, typeKey) {
+  const type = DESPIDO_TYPES[typeKey] || DESPIDO_TYPES[despido?.type] || DESPIDO_TYPES.improcedente;
+  const annualGross = Math.max(0, Number(despido?.annualGross) || 0);
+  const years = Math.min(60, Math.max(0, Math.floor(Number(despido?.years) || 0)));
+  const months = Math.min(11, Math.max(0, Math.floor(Number(despido?.months) || 0)));
+  const seniorityMonths = years * 12 + months;
+  const seniorityYears = seniorityMonths / 12;
+  const dailySalary = annualGross > 0 ? annualGross / 365 : 0;
+  const rawDays = type.daysPerYear * seniorityYears;
+  let cappedDays = type.capDays > 0 ? Math.min(rawDays, type.capDays) : rawDays;
+  let amount = dailySalary * cappedDays;
+  let capApplied = type.capDays > 0 && rawDays > type.capDays;
+  if (type.capMonths > 0) {
+    const capAmount = annualGross * type.capMonths / 12;
+    if (amount > capAmount) { amount = capAmount; capApplied = true; cappedDays = dailySalary > 0 ? amount / dailySalary : cappedDays; }
+  }
+  amount = round2(amount);
+  return {
+    type, annualGross: round2(annualGross), years, months, seniorityMonths,
+    seniorityYears: round2(seniorityYears), dailySalary: round2(dailySalary),
+    rawDays: round2(rawDays), days: round2(cappedDays), amount, capApplied,
+    equivalentMonths: annualGross > 0 ? round2(amount / (annualGross / 12)) : 0
+  };
+}
+function buildDespidoResultsHtml(despido) {
+  const r = computeDespidoEstimate(despido);
+  if (r.annualGross <= 0) return `<div class="paro-empty">Escribe tu salario bruto anual o cárgalo desde Sueldo para estimar la indemnización.</div>`;
+  if (r.seniorityMonths <= 0) return `<div class="paro-empty">Indica tu antigüedad en años y meses para estimar la indemnización.</div>`;
+  const compare = ['improcedente','objetivo','temporal'].map(key => {
+    const x = computeDespidoEstimate(despido, key);
+    return `<div class="${key === despido.type ? 'is-selected' : ''}"><span>${esc(x.type.label)}</span><strong class="tabular">${formatEuro(x.amount)}</strong><small>${formatPercent(x.days)} días</small></div>`;
+  }).join('');
+  return `<div class="paro-results despido-results">
+    <div class="paro-result-main despido-result-main"><span>${esc(r.type.label)} · indemnización estimada</span><strong class="tabular">${formatEuro(r.amount)}</strong><small>${formatPercent(r.days)} días de salario · equivale a ${formatPercent(r.equivalentMonths)} meses de sueldo bruto${r.capApplied ? ` · tope aplicado (${esc(r.type.capLabel)})` : ''}</small></div>
+    <div class="paro-result-grid">
+      <div><span>Salario diario</span><strong class="tabular">${formatEuro(r.dailySalary)}/día</strong></div>
+      <div><span>Antigüedad</span><strong>${r.years} años${r.months ? ` y ${r.months} ${r.months === 1 ? 'mes' : 'meses'}` : ''}</strong></div>
+      <div><span>Días por año</span><strong>${r.type.daysPerYear} días</strong></div>
+      <div><span>Tope</span><strong>${esc(r.type.capLabel)}</strong></div>
+    </div>
+    <div class="despido-compare" aria-label="Comparación de tipos de extinción">${compare}</div>
+  </div>`;
+}
+function renderDespidoTab(container) {
+  const state = loadToolsState();
+  const despido = state.despido;
+  if (!(Number(despido.annualGross) > 0)) {
+    const fromSimulator = Number(simulatorState.currentGrossAnnual) || 0;
+    const fromSalary = (typeof computeSalaryMetrics === 'function') ? (computeSalaryMetrics(financeState).totalBruto || 0) * 12 : 0;
+    despido.annualGross = round2(fromSimulator > 0 ? fromSimulator : fromSalary);
+  }
+  const typeOptions = Object.entries(DESPIDO_TYPES).map(([key, x]) =>
+    `<option value="${key}" ${despido.type === key ? 'selected' : ''}>${esc(x.label)} · ${x.daysPerYear} días/año</option>`).join('');
+  container.innerHTML = `${buildSimulatorInnerTabs('despido')}
+    <div class="card flat-section paro-card despido-card">
+      <div class="card-header"><div><div class="card-header-title">Simulador de despido</div>
+      <div class="subtle-meta-text">Indemnización estimada según antigüedad</div></div>
+      <button class="btn btn-ghost" id="btn-despido-load-salary" type="button" style="min-height:44px">Cargar de Sueldo</button></div>
+      <div class="card-body">
+        <div class="paro-fields">
+          <div class="field-group"><label class="field-label" for="despido-annual-gross">Salario bruto anual (€)</label>
+            <input class="input" id="despido-annual-gross" type="number" min="0" step="0.01" inputmode="decimal" value="${despido.annualGross || ''}">
+            <small class="paro-hint">Todo lo salarial del año, con pagas extra y variables habituales. El salario diario sale de dividir entre 365.</small></div>
+          <div class="field-group"><label class="field-label" for="despido-type">Tipo de extinción</label>
+            <select class="input" id="despido-type">${typeOptions}</select></div>
+          <div class="field-group"><label class="field-label" for="despido-years">Antigüedad · años</label>
+            <input class="input" id="despido-years" type="number" min="0" max="60" step="1" inputmode="numeric" value="${despido.years}"></div>
+          <div class="field-group"><label class="field-label" for="despido-months">Antigüedad · meses extra</label>
+            <input class="input" id="despido-months" type="number" min="0" max="11" step="1" inputmode="numeric" value="${despido.months}">
+            <small class="paro-hint">La fracción de año se prorratea por meses.</small></div>
+        </div>
+        <div id="despido-results">${buildDespidoResultsHtml(despido)}</div>
+        <p class="subs-note">Estimación general para contratos desde el 12-02-2012. No incluye finiquito, vacaciones no disfrutadas ni salarios de tramitación, y puede variar por convenio, mejora pactada o antigüedad anterior a esa fecha (tramo de 45 días). La indemnización obligatoria suele estar exenta de IRPF hasta el límite legal.</p>
+      </div>
+    </div>`;
+  bindSimulatorInnerTabs();
+  const refresh = () => {
+    const s = loadToolsState();
+    s.despido = {
+      annualGross: round2(Math.max(0, parseNum(document.getElementById('despido-annual-gross')?.value))),
+      years: Math.min(60, Math.max(0, Math.floor(parseNum(document.getElementById('despido-years')?.value)))),
+      months: Math.min(11, Math.max(0, Math.floor(parseNum(document.getElementById('despido-months')?.value)))),
+      type: DESPIDO_TYPES[document.getElementById('despido-type')?.value] ? document.getElementById('despido-type').value : 'improcedente'
+    };
+    saveToolsState(s);
+    const box = document.getElementById('despido-results');
+    if (box) box.innerHTML = buildDespidoResultsHtml(s.despido);
+  };
+  ['despido-annual-gross','despido-years','despido-months'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.oninput = refresh;
+  });
+  const typeEl = document.getElementById('despido-type');
+  if (typeEl) typeEl.onchange = refresh;
+  const loadBtn = document.getElementById('btn-despido-load-salary');
+  if (loadBtn) loadBtn.onclick = () => {
+    const gross = (Number(simulatorState.currentGrossAnnual) || 0) > 0
+      ? Number(simulatorState.currentGrossAnnual)
+      : computeSalaryMetrics(financeState).totalBruto * 12;
+    const input = document.getElementById('despido-annual-gross');
+    if (input && gross > 0) { input.value = round2(gross); refresh(); }
+    else showToast('No hay un bruto cargado en Sueldo');
+  };
+}
+
