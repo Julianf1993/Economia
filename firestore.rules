@@ -694,7 +694,10 @@ service cloud.firestore {
                        (isHouseholdOwner(householdId) || isOwner(memberUid));
     }
 
-    // v172: índice inverso propio para descubrir el hogar sin puntero local
+    // v172/v173: índice inverso propio para descubrir el hogar sin puntero
+    // local. El get del documento propio (exista o no) debe permitirse:
+    // si esta regla falta en la base desplegada, el cliente recibe
+    // permission-denied aunque el hogar esté activo.
     match /householdMemberships/{memberUid} {
       allow get: if isOwner(memberUid);
       allow list: if false;
@@ -707,9 +710,16 @@ service cloud.firestore {
       allow delete: if isOwner(memberUid);
     }
 
-    // v172: collectionGroup members where userId == uid (solo los propios)
+    // v172/v173: collectionGroup('members') where('userId','==',uid).
+    // La regla debe apoyarse en resource.data.userId, que es el campo de
+    // la consulta: con el comodín de ruta (memberUid) Firestore no puede
+    // probar que la consulta solo devuelve documentos propios y deniega
+    // toda la consulta con permission-denied. Además la consulta necesita
+    // el índice de grupo de colecciones de firestore.indexes.json.
+    // Es solo un último recurso: el camino principal es
+    // householdMemberships/{uid} y el cliente tolera que esto falle.
     match /{path=**}/members/{memberUid} {
-      allow list: if isOwner(memberUid);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
     }
 
     // Secure invite links (never listed by outsiders, never exposing householdCode in URLs)

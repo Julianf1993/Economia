@@ -1725,7 +1725,7 @@ function clearHouseholdPointer(userId) {
   try { localStorage.removeItem(getUserStorageKey(KEYS.HOUSEHOLD_POINTER, userId)); } catch (_) {}
 }
 
-/* v172: la recuperación v167/v168 dependía del puntero LOCAL. Si ella
+/* v172/v173: la recuperación v167/v168 dependía del puntero LOCAL. Si ella
    aceptó en otro navegador/dispositivo, borró datos, o settings fue
    pisado por otra sesión, no había forma de descubrir su membresía:
    el único índice era profile/settings.householdCode. Ahora se busca
@@ -1760,7 +1760,20 @@ async function discoverHouseholdMembership(user) {
   const fns = fb.fns;
   const pointer = readHouseholdPointer(user.uid);
   const candidates = [];
-  if (pointer) candidates.push({ code: pointer.code, source: 'puntero local', sections: pointer.sections });
+  // v173: errores del índice/collectionGroup son suaves. Si el hogar ya
+  // está activo en esta sesión (o se verifica miembro activo por otra vía),
+  // no se muestran: el índice es solo un atajo de descubrimiento y su
+  // permission-denied (reglas sin desplegar en esta base) no es un fallo
+  // del hogar.
+  let softError = '';
+  const sessionCode = (cloudState.user && cloudState.user.uid === user.uid)
+    ? normalizeHouseholdCode(cloudState.householdCode) : '';
+  if (isValidHouseholdCode(sessionCode)) {
+    candidates.push({ code: sessionCode, source: 'esta sesión', sections: normalizeSharedSections(cloudState.sharedSections) });
+  }
+  if (pointer && !candidates.some(c => c.code === pointer.code)) {
+    candidates.push({ code: pointer.code, source: 'puntero local', sections: pointer.sections });
+  }
   try {
     const idxSnap = await fns.getDoc(fns.doc(fb.db, 'householdMemberships', user.uid));
     if (idxSnap.exists()) {
@@ -1770,7 +1783,7 @@ async function discoverHouseholdMembership(user) {
         candidates.push({ code, source: 'índice de cuenta', sections: normalizeSharedSections(d.sharedSections) });
       }
     }
-  } catch (err) { diag.error = `índice: ${err?.code || 'error'}`; }
+  } catch (err) { softError = `índice: ${err?.code || 'error'}`; }
   if (!candidates.length && typeof fns.collectionGroup === 'function') {
     try {
       const q = fns.query(fns.collectionGroup(fb.db, 'members'), fns.where('userId', '==', user.uid));
@@ -1784,7 +1797,12 @@ async function discoverHouseholdMembership(user) {
           candidates.push({ code, source: 'membresía en la nube', sections: normalizeSharedSections(md.sections), role: md.role || '' });
         }
       });
-    } catch (err) { diag.error = `búsqueda de membresía: ${err?.code || 'error'} (¿reglas sin desplegar?)`; }
+    } catch (err) {
+      // Último recurso opcional: si las reglas/índice de collectionGroup
+      // no están desplegados, se ignora y manda el índice de cuenta,
+      // el puntero local o aceptar una invitación / meter el código.
+      softError = softError || `búsqueda de membresía: ${err?.code || 'error'}`;
+    }
   }
   for (const cand of candidates) {
     try {
@@ -1795,13 +1813,26 @@ async function discoverHouseholdMembership(user) {
       diag.role = md.role || cand.role || '';
       diag.sections = normalizeSharedSections(md.sections || cand.sections);
       diag.status = md.status === 'active' ? 'miembro activo' : `membresía ${md.status || 'inactiva'}`;
-      if (md.status === 'active') break;
+      if (md.status === 'active') {
+        diag.error = '';
+        // Autocuración: dejar el índice de cuenta escrito para que el
+        // próximo descubrimiento no dependa de collectionGroup. Solo si
+        // el índice falló o el dato vino de otra vía, para no escribir
+        // en cada apertura del modal.
+        if (softError || cand.source !== 'índice de cuenta') {
+          writeHouseholdIndex(user.uid, cand.code, diag.sections);
+        }
+        break;
+      }
     } catch (err) {
       diag.code = cand.code; diag.source = cand.source;
       diag.status = 'no se pudo comprobar';
       diag.error = err?.code || String(err?.message || err);
     }
   }
+  // Solo se muestra el error suave si no se encontró hogar activo:
+  // con el hogar funcionando, un índice sin desplegar no es un problema.
+  if (!diag.error && diag.status !== 'miembro activo' && softError) diag.error = softError;
   householdDiag = diag;
   if (typeof renderHouseholdChip === 'function') renderHouseholdChip();
   return diag;
@@ -2367,7 +2398,7 @@ function openHouseholdModal() {
       `Código detectado: ${diag.code ? esc(diag.code) : 'ninguno'}${diag.source ? ` (${esc(diag.source)})` : ''}<br>` +
       `Estado de membresía: ${esc(diag.status)}${diag.role ? ` · rol ${esc(diag.role)}` : ''}<br>` +
       `Secciones de la membresía: ${esc(secLabels)}` +
-      (diag.error ? `<br><span style="color:var(--rose)">Error: ${esc(diag.error)}</span>` : '') +
+      (diag.error && !activeCode && diag.status !== 'miembro activo' ? `<br><span style="color:var(--rose)">Error: ${esc(diag.error)}</span>` : '') +
       (!diag.code ? '<br>Si el titular te ve como miembro pero acá no aparece, casi seguro estás con otra cuenta Google distinta de la que aceptó la invitación: compará el correo de arriba con el que ve el titular en «Personas con acceso».' : '');
   };
   if (diagBody && typeof discoverHouseholdMembership === 'function') {
