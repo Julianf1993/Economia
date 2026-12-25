@@ -158,11 +158,39 @@ function firestoreQuotaCoolingDown(userId = null) {
   }
   return Date.now() < firestoreQuotaCooldownUntil;
 }
+function pointerProvesOwnership(user, pointer) {
+  if (!user || !pointer) return false;
+  if (pointer.ownerUid === user.uid || pointer.role === 'owner') return true;
+  if (pointer.ownerUid && pointer.ownerUid !== user.uid) return false;
+  if (pointer.role === 'viewer' || pointer.role === 'editor') return false;
+  // v213: puntero viejo (anterior a v211) sin rol/titular. Prueba
+  // local segura: la caché del alcance compartido se escribió con
+  // detalle en TODAS las pestañas (lo que ve el titular) mientras
+  // el puntero guarda niveles menores (lo que comparte, p. ej.
+  // 5 de 6). Un invitado cachea exactamente sus niveles de acceso,
+  // nunca más detalle del que recibe: no se le abre la edición.
+  try {
+    const cache = readScopeCache('shared', pointer.code);
+    if (!cache || !cache.levels) return false;
+    const cached = normalizeShareLevels(cache.levels);
+    const shared = normalizeShareLevels(pointer.sharedLevels || pointer.shareLevels, pointer.sections);
+    const cacheAllDetail = SHAREABLE_TABS.every(t => cached[t.key] === 'detail');
+    const sharedAllDetail = SHAREABLE_TABS.every(t => shared[t.key] === 'detail');
+    return cacheAllDetail && !sharedAllDetail;
+  } catch (_) { return false; }
+}
 function restoreOwnerFromPointer(user, code) {
   if (!user || !code) return false;
   const pointer = readHouseholdPointer(user.uid);
   if (!pointer || pointer.code !== code) return false;
-  if (pointer.ownerUid !== user.uid && pointer.role !== 'owner') return false;
+  if (!pointerProvesOwnership(user, pointer)) return false;
+  // Persistir la titularidad inferida: el próximo arranque ya no
+  // depende de la caché de alcance.
+  if (pointer.role !== 'owner' || pointer.ownerUid !== user.uid) {
+    rememberHouseholdPointer(user.uid, pointer.code, pointer.sections,
+      pointer.shareLevels, { role: 'owner', ownerUid: user.uid,
+        sharedLevels: pointer.sharedLevels || pointer.shareLevels });
+  }
   cloudState.householdOwnerUid = user.uid;
   cloudState.householdRole = 'owner';
   cloudState.householdOwnerFromPointer = true;
@@ -178,7 +206,7 @@ function enterHouseholdFromPointerLocally(user) {
   const levels = normalizeShareLevels(pointer.shareLevels, pointer.sections);
   // v211: titular verificado antes y guardado en el puntero: con cuota
   // agotada no queda en solo-ver (no podía agregar sueldos).
-  const pointerIsOwner = pointer.ownerUid === user.uid || pointer.role === 'owner';
+  const pointerIsOwner = pointerProvesOwnership(user, pointer);
   if (pointerIsOwner) {
     cloudState.householdOwnerUid = user.uid;
     cloudState.householdRole = 'owner';
@@ -188,7 +216,11 @@ function enterHouseholdFromPointerLocally(user) {
   cloudState.profileLoaded = true;
   cloudState.membershipHouseholdCode = pointer.code;
   cloudState.membershipShareLevels = pointerIsOwner ? detailShareLevels() : levels;
-  cloudState.membershipSharedSections = shareLevelsToSections(levels);
+  cloudState.membershipSharedSections = shareLevelsToSections(cloudState.membershipShareLevels);
+  if (pointerIsOwner && (pointer.role !== 'owner' || pointer.ownerUid !== user.uid)) {
+    rememberHouseholdPointer(user.uid, pointer.code, pointer.sections,
+      pointer.shareLevels, { role: 'owner', ownerUid: user.uid, sharedLevels: levels });
+  }
   cloudState.householdShareLevels = levels;
   cloudState.dataView = pointerIsOwner ? 'shared' : readStoredDataView(user.uid, pointer.code);
   applyEffectiveDataScope();
@@ -5990,9 +6022,13 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       lastDataAttachErrorAt = Date.now();
       if (noteFirestoreQuotaError(err, userId)) { enterHouseholdFromPointerLocally(user); return; }
       // v179 fail-closed hasta reintentar: solo ver, sin sembrar.
+      // v213: salvo titularidad ya probada por puntero/caché, que un
+      // error transitorio no debe degradar a solo-ver.
       cloudState.householdMetaExists = false;
-      cloudState.householdOwnerUid = '';
-      cloudState.householdRole = 'viewer';
+      if (!cloudState.householdOwnerFromPointer) {
+        cloudState.householdOwnerUid = '';
+        cloudState.householdRole = 'viewer';
+      }
       lastDataAttachErrorAt = Date.now(); scheduleHouseholdListenerRetry(user, membershipCode);
     }
   }
@@ -6145,7 +6181,15 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       if (cloudState.dataView !== 'own' && cloudState.householdOwnerUid !== userId) {
         cacheCurrentScopeState('shared', membershipCode);
       }
-      const iAmOwnerNow = cloudState.householdOwnerUid === userId;
+      // v213: snapshot de miembro antes que la meta: rol owner en el
+      // propio documento (o titularidad del puntero) no se degrada a
+      // viewer esperando la meta.
+      const iAmOwnerNow = cloudState.householdOwnerUid === userId
+        || cloudState.householdOwnerFromPointer || md.role === 'owner';
+      if (iAmOwnerNow && md.role === 'owner') {
+        cloudState.householdOwnerUid = userId;
+        cloudState.householdOwnerFromPointer = true;
+      }
       if (md.status === 'active' && !iAmOwnerNow) {
         cloudState.membershipShareLevels = normalizeShareLevels(md.shareLevels, md.sections);
         cloudState.membershipSharedSections = shareLevelsToSections(cloudState.membershipShareLevels);
@@ -7196,7 +7240,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v212 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v213 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
