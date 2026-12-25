@@ -634,6 +634,7 @@ function defaultUiPrefs() {
     homeCardVisibility: {},
     homeWidgetLayout: [],
     homeWidgetVisibility: {},
+    homeWidgetSizes: {},
     homeQuickEditByScope: {},
     simCurAdvExpanded: false,
     simOffAdvExpanded: false,

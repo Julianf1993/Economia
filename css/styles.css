@@ -15199,3 +15199,87 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 .quick-edit-list{position:relative;z-index:4;pointer-events:auto}
 .quick-edit-option{pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .quick-edit-option:active{background:var(--primary-tint)}
+
+/* v197 · Tamaño por tarjeta de Inicio, tipo widget.
+   Grilla de 6 columnas en teléfono y 12 en escritorio. «Automático»
+   conserva el comportamiento anterior; Chica/Mediana/Grande/Completa
+   mandan igual en normal y en mosaico. Ninguna tarjeta recorta ni
+   se estira a la fila: altura natural y contenido que envuelve. */
+#tab-resumen .home-wrap{
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  grid-auto-flow:dense;
+  align-items:start;
+  gap:1.15rem;
+}
+#tab-resumen .home-wrap.is-mosaic{gap:.7rem}
+#tab-resumen .home-wrap>.home-head,
+#tab-resumen .home-wrap>.home-widgets-empty{grid-column:1/-1;min-width:0}
+#tab-resumen .home-wrap>[data-home-widget]{
+  grid-column:1/-1;
+  min-width:0;max-width:100%;height:auto;min-height:0;
+  overflow:visible;align-self:start;box-sizing:border-box;
+}
+/* Automático en mosaico (teléfono): chicas comparten fila. */
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="fx"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="health"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="inflation"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="debts"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-net-history"]{grid-column:span 3}
+/* Tamaños elegidos: ganan a cualquier regla por tarjeta/modo. */
+#tab-resumen .home-wrap>[data-home-widget][data-home-size="small"]{grid-column:span 2}
+#tab-resumen .home-wrap>[data-home-widget][data-home-size="medium"]{grid-column:span 3}
+#tab-resumen .home-wrap>[data-home-widget][data-home-size="large"]{grid-column:span 4}
+#tab-resumen .home-wrap>[data-home-widget][data-home-size="full"]{grid-column:1/-1}
+@media (min-width:900px){
+  #tab-resumen .home-wrap{grid-template-columns:repeat(12,minmax(0,1fr));gap:1rem}
+  /* Automático normal en escritorio: dos por fila, principales enteras. */
+  #tab-resumen .home-wrap:not(.is-mosaic)>[data-home-widget]{grid-column:span 6}
+  #tab-resumen .home-wrap:not(.is-mosaic)>[data-home-widget="calendar"],
+  #tab-resumen .home-wrap:not(.is-mosaic)>[data-home-widget="fx"],
+  #tab-resumen .home-wrap:not(.is-mosaic)>[data-home-widget="hero"]{grid-column:1/-1}
+  /* Automático en mosaico: chicas un cuarto, grandes media pantalla. */
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget]{grid-column:span 6}
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="fx"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="health"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="inflation"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="debts"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-net-history"]{grid-column:span 3}
+  #tab-resumen .home-wrap>[data-home-widget][data-home-size="small"]{grid-column:span 3}
+  #tab-resumen .home-wrap>[data-home-widget][data-home-size="medium"]{grid-column:span 6}
+  #tab-resumen .home-wrap>[data-home-widget][data-home-size="large"]{grid-column:span 9}
+  #tab-resumen .home-wrap>[data-home-widget][data-home-size="full"]{grid-column:1/-1}
+}
+/* El contenido se adapta al ancho elegido sin solaparse. */
+#tab-resumen .home-wrap>[data-home-widget] :where(div,section,button,label,span,strong,p,h2){min-width:0}
+#tab-resumen .home-wrap>[data-home-widget] svg{max-width:100%;height:auto}
+#tab-resumen .home-wrap>[data-home-widget] img{max-width:100%}
+#tab-resumen .home-wrap>[data-home-widget][data-home-size="small"],
+#tab-resumen .home-wrap>[data-home-widget][data-home-size="medium"]{padding:.8rem !important}
+#tab-resumen .home-wrap>[data-home-size="small"] .home-card-title,
+#tab-resumen .home-wrap>[data-home-size="medium"] .home-card-title{font-size:.9rem;overflow-wrap:anywhere;line-height:1.3}
+#tab-resumen .home-wrap>[data-home-size="small"] :where(.home-hero-main-row,.home-hero-meta,.home-calendar-preview-head,.home-due-row,.home-sav-overall-row,.home-nearest-savings,.home-goal-ring-strip,.health-main,.inflation-head,.home-compare-row-head,.quick-edit-form){flex-wrap:wrap}
+#tab-resumen .home-wrap>[data-home-size="small"] :where(.health-parts,.fx-results,.fx-manual-grid){grid-template-columns:1fr}
+#tab-resumen .home-wrap>[data-home-size="small"] .health-main{flex-direction:column;align-items:flex-start;gap:.55rem}
+#tab-resumen .home-wrap>[data-home-size="small"] .health-score{width:64px;height:64px}
+#tab-resumen .home-wrap>[data-home-size="small"] .inflation-head{flex-direction:column;gap:.45rem}
+#tab-resumen .home-wrap>[data-home-size="small"] .inflation-bars{gap:.14rem;height:64px}
+#tab-resumen .home-wrap>[data-home-size="small"] .inflation-bar small{font-size:.5rem;writing-mode:vertical-rl;transform:rotate(180deg)}
+#tab-resumen .home-wrap>[data-home-size="small"] .home-donut-layout{flex-wrap:wrap}
+#tab-resumen .home-wrap>[data-home-size="small"] .home-donut-wrap{max-width:min(180px,100%)}
+#tab-resumen .home-wrap>[data-home-size="small"] .home-donut-legend{min-width:0;flex:1 1 120px}
+#tab-resumen .home-wrap>[data-home-size="small"] .home-free-months{overflow-x:auto;padding-bottom:.25rem}
+#tab-resumen .home-wrap>[data-home-size="small"] .home-calendar-preview-days{gap:.18rem}
+#tab-resumen .home-wrap>[data-home-size="small"] .quick-edit-form{grid-template-columns:minmax(0,1fr)}
+#tab-resumen .home-wrap>[data-home-size="small"] .quick-edit-save{width:100%}
+#tab-resumen .home-wrap>[data-home-size="small"] .home-hero-value{overflow-wrap:anywhere}
+#tab-resumen .home-wrap>[data-home-widget="quick-edit"]{position:relative;z-index:3}
+#tab-resumen .home-wrap .quick-edit-list{position:relative;z-index:4}
+/* Selector de tamaño en Personalizar Inicio. */
+.home-card-sort-row{flex-wrap:wrap}
+.home-card-sort-row label{flex:1 1 170px;min-width:0}
+.home-card-size-select{flex:0 1 150px;min-width:118px;min-height:44px}
+@media (max-width:560px){
+  .home-card-size-select{flex:1 1 140px}
+  .home-card-sort-move{margin-left:auto}
+}

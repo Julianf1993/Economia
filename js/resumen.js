@@ -591,6 +591,20 @@ const HOME_WIDGETS = [
   { key:'chart-budget-months', label:'Presupuesto por mes', group:'Gráficos comparativos', def:false }
 ];
 const HOME_WIDGET_KEYS = HOME_WIDGETS.map(w => w.key);
+// v197 · Tamaño por tarjeta tipo widget. «auto» conserva el tamaño
+// actual (normal/mosaico); el resto manda en ambos modos.
+const HOME_WIDGET_SIZES = [
+  { key:'auto', label:'Automático' },
+  { key:'small', label:'Chica' },
+  { key:'medium', label:'Mediana' },
+  { key:'large', label:'Grande' },
+  { key:'full', label:'Ancho completo' }
+];
+function getHomeWidgetSize(key) {
+  const sizes = uiPrefs.homeWidgetSizes;
+  const size = sizes && typeof sizes === 'object' ? sizes[key] : '';
+  return HOME_WIDGET_SIZES.some(x => x.key === size) ? size : 'auto';
+}
 
 function getHomeWidgetOrder() {
   const raw = Array.isArray(uiPrefs.homeWidgetLayout) ? uiPrefs.homeWidgetLayout.filter(k => HOME_WIDGET_KEYS.includes(k)) : [];
@@ -712,12 +726,13 @@ function openHomeCardsCustomizer() {
   let mosaic = isHomeMosaicEnabled();
   let order = getHomeWidgetOrder();
   const visibility = {};
-  HOME_WIDGET_KEYS.forEach(k => { visibility[k] = isHomeWidgetVisible(k); });
+  const sizes = {};
+  HOME_WIDGET_KEYS.forEach(k => { visibility[k] = isHomeWidgetVisible(k); sizes[k] = getHomeWidgetSize(k); });
   const byKey = Object.fromEntries(HOME_WIDGETS.map(w => [w.key, w]));
 
   root.innerHTML = `<div class="modal-backdrop" id="home-cards-backdrop"><div class="modal-card home-cards-modal" role="dialog" aria-modal="true" aria-label="Personalizar Inicio">
     <div class="modal-title">Personalizar Inicio</div>
-    <p class="modal-sub">Marcá qué tarjetas y gráficos se ven, y ordenalos con las flechas. Los gráficos comparativos vienen apagados: activalos si los querés.</p>
+    <p class="modal-sub">Marcá qué tarjetas y gráficos se ven, ordenalos con las flechas y elegí el tamaño de cada uno como un widget. Los gráficos comparativos vienen apagados: activalos si los querés.</p>
     <div class="home-card-sort-row home-mosaic-toggle-row">
       <label><input type="checkbox" id="home-mosaic-toggle" ${mosaic ? 'checked' : ''} /> Inicio en mosaico <small>tipo galería, tamaños según importancia</small></label>
     </div>
@@ -737,6 +752,7 @@ function openHomeCardsCustomizer() {
       lastGroup = w.group;
       return `${groupHead}<div class="home-card-sort-row" data-home-sort="${k}">
         <label><input type="checkbox" data-home-visible="${k}" ${visibility[k] ? 'checked' : ''} /> ${esc(w.label)}</label>
+        <select class="home-card-size-select" data-home-size-select="${k}" aria-label="Tamaño de ${esc(w.label)}">${HOME_WIDGET_SIZES.map(x => `<option value="${x.key}" ${sizes[k] === x.key ? 'selected' : ''}>${x.label}</option>`).join('')}</select>
         <span class="home-card-sort-move">
           <button type="button" class="home-card-move-btn" data-home-move="-1" data-home-key="${k}" ${idx === 0 ? 'disabled' : ''} aria-label="Subir ${esc(w.label)}">↑</button>
           <button type="button" class="home-card-move-btn" data-home-move="1" data-home-key="${k}" ${idx === order.length - 1 ? 'disabled' : ''} aria-label="Bajar ${esc(w.label)}">↓</button>
@@ -744,6 +760,9 @@ function openHomeCardsCustomizer() {
     }).join('');
     slot.querySelectorAll('[data-home-visible]').forEach(box => {
       box.onchange = () => { visibility[box.dataset.homeVisible] = box.checked; };
+    });
+    slot.querySelectorAll('[data-home-size-select]').forEach(sel => {
+      sel.onchange = () => { sizes[sel.dataset.homeSizeSelect] = sel.value; };
     });
     slot.querySelectorAll('[data-home-move]').forEach(btn => {
       btn.onclick = () => {
@@ -764,7 +783,7 @@ function openHomeCardsCustomizer() {
   if (mosaicToggle) mosaicToggle.onchange = () => { mosaic = mosaicToggle.checked; };
   document.getElementById('home-cards-reset').onclick = () => {
     order = HOME_WIDGET_KEYS.slice();
-    HOME_WIDGETS.forEach(w => { visibility[w.key] = w.def; });
+    HOME_WIDGETS.forEach(w => { visibility[w.key] = w.def; sizes[w.key] = 'auto'; });
     mosaic = false;
     if (mosaicToggle) mosaicToggle.checked = false;
     renderList();
@@ -772,6 +791,7 @@ function openHomeCardsCustomizer() {
   document.getElementById('home-cards-save').onclick = () => {
     uiPrefs.homeWidgetLayout = order.slice();
     uiPrefs.homeWidgetVisibility = { ...visibility };
+    uiPrefs.homeWidgetSizes = { ...sizes };
     setHomeMosaicEnabled(mosaic);
     saveUiPrefs();
     closeModal();
@@ -1239,6 +1259,7 @@ function renderResumenTab() {
       const visible = isHomeWidgetVisible(key);
       el.style.order = String(order.indexOf(key));
       el.classList.toggle('home-custom-hidden', !visible);
+      el.dataset.homeSize = getHomeWidgetSize(key);
       if (visible) visibleCount++;
     });
     const emptyBox = document.getElementById('home-widgets-empty');
