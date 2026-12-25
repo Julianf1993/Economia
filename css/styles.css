@@ -15199,3 +15199,16 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 .quick-edit-list{position:relative;z-index:4;pointer-events:auto}
 .quick-edit-option{pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .quick-edit-option:active{background:var(--primary-tint)}
+
+/* v221 · Resumen de Deudas: el progreso global va debajo del total,
+   en una fila completa, para que no se solape ni se corte a la derecha. */
+#debt-ledger-card .ledger-hero{flex-wrap:wrap;min-width:0}
+#debt-ledger-card .ledger-hero>div:first-child{min-width:0;flex:1 1 120px}
+#debt-ledger-card .ledger-hero-amount{min-width:0;flex:0 1 auto;font-size:clamp(1.25rem,7vw,1.55rem)}
+#debt-ledger-card .debt-ledger-global-progress{flex:1 1 100%;width:100%;max-width:100%;min-width:0;margin:0;justify-content:flex-start}
+#debt-ledger-card .debt-ledger-global-copy{flex:1 1 0;min-width:0}
+#debt-ledger-card .debt-ledger-global-copy>*{overflow-wrap:anywhere}
+@media (max-width:380px){
+  #debt-ledger-card .debt-ledger-global-progress{gap:.6rem;padding:.65rem}
+  #debt-ledger-card .debt-ledger-global-ring{--ring-size:92px}
+}
