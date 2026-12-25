@@ -1311,11 +1311,14 @@ async function hydrateHouseholdAccessPanel(householdCode) {
   const panel = document.getElementById('hh-access-panel');
   if (!panel || !cloudState.user || !householdCode) return;
 
-  if (!cloudState.householdMetaExists || !isCurrentUserHouseholdOwner()) {
-    const roleText = cloudState.householdMetaExists ? getRoleLabelEs(cloudState.householdRole) : 'Titular / legado';
-    panel.innerHTML = cloudState.householdMetaExists
-      ? `<div class="hh-role-note">Tu acceso en este espacio: <strong>${esc(roleText)}</strong> · Secciones: ${esc(formatSectionsSummaryEs(getMembershipSharedSections(), getMembershipShareLevels()))}</div>`
-      : '';
+  // v212: solo se oculta la gestión si consta que NO es titular
+  // (meta cargada con otro ownerUid). Sin meta (cuota agotada o
+  // puntero viejo sin titular guardado) se intenta listar igual:
+  // las reglas de Firestore deciden y un invitado no puede editar.
+  if (cloudState.householdMetaExists && !isCurrentUserHouseholdOwner()) {
+    const roleText = getRoleLabelEs(cloudState.householdRole);
+    panel.innerHTML =
+      `<div class="hh-role-note">Tu acceso en este espacio: <strong>${esc(roleText)}</strong> · Secciones: ${esc(formatSectionsSummaryEs(getMembershipSharedSections(), getMembershipShareLevels()))}</div>`;
     return;
   }
 
@@ -1492,7 +1495,19 @@ async function hydrateHouseholdAccessPanel(householdCode) {
       };
     });
   } catch (err) {
-    panel.innerHTML = `<div style="font-size:0.76rem;color:var(--text-muted)">No se pudo cargar la lista de accesos en este momento.</div>`;
+    if (typeof noteFirestoreQuotaError === 'function') noteFirestoreQuotaError(err);
+    const quota = String(err?.code || err?.message || '').includes('resource-exhausted');
+    panel.innerHTML = `<div class="hh-access-section">
+      <div class="hh-access-title">Personas con acceso</div>
+      <div style="font-size:0.78rem;color:var(--text-muted);line-height:1.45">
+        ${quota
+          ? 'Cuota diaria de la nube agotada: la lista de personas y sus permisos (solo ver / puede editar, por pestaña) se carga sola cuando la cuota se renueve. Nada se borró.'
+          : 'No se pudo cargar la lista de accesos en este momento. Nada se borró.'}
+      </div>
+      <button type="button" class="btn btn-tonal" data-retry-access-panel style="min-height:48px;margin-top:8px">Reintentar</button>
+    </div>`;
+    const retryBtn = panel.querySelector('[data-retry-access-panel]');
+    if (retryBtn) retryBtn.onclick = () => hydrateHouseholdAccessPanel(householdCode);
   }
 }
 

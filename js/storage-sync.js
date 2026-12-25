@@ -196,7 +196,7 @@ function enterHouseholdFromPointerLocally(user) {
     try { restoreScopeState('shared', pointer.code); } catch (_) {}
   }
   cloudState.activeScope = `households:${pointer.code}|${getShareLevelsSignature(levels)}|${cloudState.dataView}`;
-  cloudState.status = 'error';
+  cloudState.status = 'quota';
   cloudState.error = 'Cuota diaria de la nube agotada: estás en tu hogar con los datos guardados en este dispositivo. Se sincroniza solo cuando la cuota se renueve.';
   householdDiag = { code: pointer.code, source: 'puntero local', status: 'miembro activo (cuota de nube agotada)',
     sections: shareLevelsToSections(levels), levels, role: cloudState.householdRole || '',
@@ -464,6 +464,9 @@ async function flushAccountDataSync() {
 function attachAccountDataListener(user) {
   if (accountDataUnsub) { try { accountDataUnsub(); } catch (_) {} accountDataUnsub = null; }
   if (!fb.ready || !fb.db || !user) return;
+  // v212: con cuota agotada ni escuchar (cada intento cuenta y el
+  // error dejaba la pastilla en «Error nube»).
+  if (firestoreQuotaCoolingDown(user.uid)) return;
   const fns = fb.fns, uid = user.uid;
   accountDataUnsub = fns.onSnapshot(fns.doc(fb.db, 'users', uid, 'profile', 'accountData'), snap => {
     if (!cloudState.user || cloudState.user.uid !== uid) return;
@@ -540,6 +543,7 @@ function attachHouseholdSalaryListener(user, membershipCode) {
   const canRead = isHouseholdOwnerKnown()
     || getMembershipShareLevels().salary === 'detail';
   if (!canRead || cloudState.dataView === 'own') return; // solo-total: ni leer
+  if (firestoreQuotaCoolingDown(user.uid)) return; // v212: cuota agotada
   const fns = fb.fns, uid = user.uid;
   householdSalaryUnsub = fns.onSnapshot(
     fns.doc(fb.db, 'households', membershipCode, 'salaryProfiles', 'main'), snap => {
@@ -4029,6 +4033,9 @@ function renderAuthAndSyncUI() {
       pill.title = isShared
         ? `Sincronizando con Espacio Compartido (${membershipCode})...`
         : `Sincronizando tus datos propios (${accountLabel})...`;
+    } else if (cloudState.status === 'quota') {
+      label.textContent = 'Cuota nube';
+      pill.title = cloudState.error || 'Cuota diaria de la nube agotada; se sincroniza sola al renovarse.';
     } else if (cloudState.status === 'error') {
       pill.classList.add('error');
       label.textContent = 'Error nube';
@@ -4438,7 +4445,15 @@ function openHouseholdModal() {
   const ownView = Boolean(activeCode && typeof isOwnDataView === 'function' && isOwnDataView());
   const detectedPointer = !activeCode && cloudState.user ? readHouseholdPointer(cloudState.user.uid) : null;
   const initialShared = getMembershipSharedSections();
-  const iAmModalOwner = !activeCode || typeof isCurrentUserHouseholdOwner !== 'function' || isCurrentUserHouseholdOwner();
+  // v212: la UI de compartir NO se esconde si la titularidad aún no
+  // se pudo comprobar (meta sin cargar por cuota agotada / puntero
+  // viejo sin ownerUid): eso dejaba al titular sin poder editar qué
+  // comparte. Solo se esconde si consta otro titular. Guardar sigue
+  // verificado en servidor (ensureHouseholdMetaAndOwner + reglas):
+  // un invitado solo-ver no puede aplicar cambios.
+  const knownNonOwner = Boolean(activeCode && cloudState.householdMetaExists
+    && cloudState.householdOwnerUid && cloudState.householdOwnerUid !== cloudState.user.uid);
+  const iAmModalOwner = !knownNonOwner;
   // v177: el titular edita lo que COMPARTE (meta del hogar), no su propio
   // acceso, que siempre es detalle completo.
   const initialLevels = activeCode && iAmModalOwner
@@ -4502,7 +4517,7 @@ function openHouseholdModal() {
           </div>
         </div>` : ''}
 
-        ${activeCode && (typeof isCurrentUserHouseholdOwner !== 'function' || isCurrentUserHouseholdOwner()) ? `
+        ${activeCode && iAmModalOwner ? `
           <button class="btn btn-primary btn-block" id="btn-open-invite-modal" type="button" style="min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px">
             <svg class="ico" style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3M14 20h6"/></svg>
             <span>Invitar con enlace y QR</span>
@@ -4518,7 +4533,7 @@ function openHouseholdModal() {
         <button class="btn ${detectedPointer ? 'btn-primary' : 'btn-tonal'} btn-block" id="btn-repair-household" type="button" style="min-height:48px">${detectedPointer ? `Reparar acceso al hogar ${esc(detectedPointer.code)}` : 'Buscar mi hogar y reparar acceso'}</button>
         ${activeCode ? `<div id="hh-access-panel"></div>` : ''}
 
-        ${(!activeCode || typeof isCurrentUserHouseholdOwner !== 'function' || isCurrentUserHouseholdOwner()) ? `
+        ${iAmModalOwner ? `
         <div class="field-group">
           <label class="field-label" style="color:var(--text-main)">Código de Hogar (para crear un espacio)</label>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -4548,6 +4563,7 @@ function openHouseholdModal() {
             <strong>«Solo total» es privado de verdad:</strong> a la otra cuenta le llega únicamente un resumen con totales; los ítems nunca salen de tu cuenta.
             <strong>Siempre privados:</strong> apariencia y preferencias, clave API de Gemini, borrador del Simulador de salario y tablas de IRPF locales.
             ${activeCode ? '<strong>Editar en vivo:</strong> al guardar, el cambio se aplica a las personas del hogar al instante, sin cerrar el hogar ni volver a invitar.' : ''}
+            ${activeCode && !cloudState.householdMetaExists && !cloudState.householdOwnerFromPointer ? '<strong>Titularidad sin comprobar todavía</strong> (la nube no respondió): podés elegir igual; al guardar se verifica que seas la persona titular.' : ''}
           </div>
         </div>
         ` : ''}
@@ -4580,7 +4596,7 @@ function openHouseholdModal() {
     errBox.classList.remove('hidden');
   };
 
-  const isOwnerView = !activeCode || typeof isCurrentUserHouseholdOwner !== 'function' || isCurrentUserHouseholdOwner();
+  const isOwnerView = iAmModalOwner;
   const getPrimaryLabel = () => {
     if (!activeCode) return 'Activar Hogar';
     const typed = codeInput ? normalizeHouseholdCode(codeInput.value) : activeCode;
@@ -4610,12 +4626,13 @@ function openHouseholdModal() {
         getShareLevelsSignature(draftLevels) !== initialSig || typed !== activeCode;
     }
     if (activateBtn && isOwnerView) {
-      const metaPending = Boolean(activeCode && !cloudState.householdMetaExists);
-      activateBtn.disabled = metaPending || Boolean(householdModalLiveState?.invalidated);
-      activateBtn.textContent = metaPending ? 'Cargando hogar…'
-        : (householdModalLiveState?.invalidated ? 'El hogar cambió en vivo' : getPrimaryLabel());
-      activateBtn.title = metaPending
-        ? 'Esperando la configuración del hogar para poder guardar' : '';
+      // v212: sin meta cargada el botón queda habilitado; al guardar,
+      // ensureHouseholdMetaAndOwner comprueba la titularidad en la
+      // nube (y si la cuota está agotada, el error se muestra ahí).
+      activateBtn.disabled = Boolean(householdModalLiveState?.invalidated);
+      activateBtn.textContent = householdModalLiveState?.invalidated
+        ? 'El hogar cambió en vivo' : getPrimaryLabel();
+      activateBtn.title = '';
     }
   };
 
@@ -4767,10 +4784,6 @@ function openHouseholdModal() {
 
   if (activateBtn && isOwnerView && codeInput) {
     activateBtn.onclick = async () => {
-      if (activeCode && !cloudState.householdMetaExists) {
-        showModalErr('Todavía se está cargando la configuración del hogar. Esperá unos segundos.');
-        return;
-      }
       if (householdModalLiveState?.invalidated) {
         showModalErr('El acceso del hogar cambió mientras editabas. Cerrá y volvé a abrir el Hogar.');
         return;
@@ -5883,7 +5896,14 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       // le deniega y eso no debe impedir salir limpio.
       const deniedSnap = { exists: () => false, data: () => ({}) };
       const [metaSnap, memberSnap] = await Promise.all([
-        fns.getDoc(fns.doc(fb.db, 'households', membershipCode, 'meta', 'config')).catch(() => deniedSnap),
+        // v212: permission-denied se trata como sin meta, pero cuota
+        // agotada se propaga (antes se enmascaraba y el hogar caía a
+        // individual/solo-ver con error de sincronización).
+        fns.getDoc(fns.doc(fb.db, 'households', membershipCode, 'meta', 'config'))
+          .catch(err => {
+            if (String(err?.code || err?.message || '').includes('resource-exhausted')) throw err;
+            return deniedSnap;
+          }),
         fns.getDoc(fns.doc(fb.db, 'households', membershipCode, 'members', userId))
       ]);
       if (gen !== scopeAttachGen) return;
@@ -6337,6 +6357,17 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
     if (gen !== scopeAttachGen) return;
     const code = String(err?.code || '');
     console.error('Snapshot current error:', code, err);
+    if (noteFirestoreQuotaError(err, userId)) {
+      // v212: cuota agotada no es error de sincronización ni se
+      // reintenta quemando lecturas: hogar desde caché local.
+      if (!enterHouseholdFromPointerLocally(user)) {
+        cloudState.status = 'quota';
+        cloudState.error = 'Cuota diaria de la nube agotada: datos guardados en este dispositivo; se sincroniza solo cuando la cuota se renueve.';
+        renderAuthAndSyncUI();
+      }
+      noteHouseholdFirstLoadError('finance', user, membershipCode);
+      return;
+    }
     cloudState.status = 'error';
     cloudState.error = code ? `lectura · ${code}: ${err?.message || 'Error de lectura en Firestore'}` : (err?.message || 'Error de lectura en Firestore');
     noteHouseholdFirstLoadError('finance', user, membershipCode);
@@ -7165,7 +7196,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v211 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v212 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
