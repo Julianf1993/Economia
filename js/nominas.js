@@ -1096,7 +1096,7 @@ function buildIrpfRecommendationHtml(rec) {
           <span class="ledger-line-val tabular" style="color:var(--ledger-text-muted)">− ${formatEuro(rec.estimatedAnnualSocialSecurity)}</span>
         </div>
         <div class="ledger-line">
-          <span class="ledger-line-label">Cuota IRPF anual estimada (${taxRules.taxYear})</span>
+          <span class="ledger-line-label">Cuota IRPF anual estimada (${esc(getIrpfDatasetStatus(taxRules).label)})</span>
           <span class="ledger-line-val tabular">${formatEuro(rec.estimatedAnnualIrpfTax)}</span>
         </div>
         <div class="ledger-line">
@@ -1129,7 +1129,8 @@ function buildIrpfRecommendationHtml(rec) {
 function buildLegislationPanelHtml(isDarkPanel) {
   const isChecking = legislationSyncState.status === 'checking';
   let prev = 0;
-  const bracketRows = taxRules.brackets.map(b => {
+  const status = getIrpfDatasetStatus(taxRules);
+  const bracketRows = combinedIrpfBrackets(taxRules).map(b => {
     let label = '';
     if (b.upToEuro === null) {
       label = `Desde ${formatEuro(prev)}`;
@@ -1147,14 +1148,20 @@ function buildLegislationPanelHtml(isDarkPanel) {
     <div class="irpf-panel ${isDarkPanel ? '' : 'light'}">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
         <div>
-          <div style="font-weight:700;font-size:0.88rem">Normativa IRPF ${taxRules.taxYear}</div>
-          <div style="font-size:0.74rem;opacity:0.75">${esc(taxRules.lastUpdatedLabel)}</div>
+          <div style="font-weight:700;font-size:0.88rem">Normativa IRPF ${taxRules.taxYear} · ${esc(status.community.label)}</div>
+          <div style="font-size:0.74rem;opacity:0.75">${esc(status.label)} · ${esc(taxRules.lastUpdatedLabel)}</div>
+          ${status.warning ? `<div style="font-size:0.74rem;font-weight:700">${esc(status.warning)}</div>` : ''}
+          ${taxRules.updateError ? `<div style="font-size:0.74rem;opacity:0.85">Último intento: ${esc(taxRules.updateError)}</div>` : ''}
+          <div style="font-size:0.74rem;opacity:0.75">Escalas: comprobación automática diaria en Guía Fiscal (CC BY 4.0). Mínimos y parámetros: versionados en la app.</div>
         </div>
         <button class="${isDarkPanel ? 'btn-ledger-outline' : 'btn btn-tonal'}" id="btn-refresh-irpf" ${isChecking ? 'disabled' : ''}>
           ${isChecking ? `<span class="spinner"></span> Consultando...` : `
             <svg class="ico" style="width:15px;height:15px" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg>
-            Actualizar tablas
+            Comprobar tablas
           `}
+        </button>
+        <button class="${isDarkPanel ? 'btn-ledger-outline' : 'btn btn-ghost'}" id="btn-refresh-irpf-params" ${isChecking ? 'disabled' : ''} title="Consultar mínimos y parámetros con tu clave de Gemini">
+          Parámetros con IA
         </button>
       </div>
 
@@ -1175,6 +1182,7 @@ function buildLegislationPanelHtml(isDarkPanel) {
       ${uiPrefs.showBrackets ? `
         <div style="border-top:1px solid ${isDarkPanel ? 'var(--ledger-secondary)' : 'var(--border)'};padding-top:8px;display:flex;flex-direction:column;gap:5px">
           <div style="font-size:0.78rem;opacity:0.8">${esc(taxRules.sourceSummary)}</div>
+          <div style="font-size:0.76rem;font-weight:600">Tramos combinados estatal + ${esc(status.community.label)} (ejercicio ${taxRules.taxYear})</div>
           <div style="font-size:0.76rem;font-weight:600">Umbral Renta: 1 pagador ${formatEuro(taxRules.onePayerThresholdEuro)} · 2+ pagadores ${formatEuro(taxRules.multiPayerThresholdEuro)}</div>
           <div style="font-size:0.76rem;font-weight:600">Mínimo personal: ${formatEuro(taxRules.personalMinimumEuro)} · Gasto trabajo: ${formatEuro(taxRules.generalDeductibleExpenseEuro)}</div>
           ${bracketRows}
@@ -1389,7 +1397,13 @@ function bindPayslipsEvents(rec, avgSummary = null) {
   }
 
   const refreshIrpfBtn = document.getElementById('btn-refresh-irpf');
-  if (refreshIrpfBtn) refreshIrpfBtn.onclick = refreshIrpfLegislationFromGemini;
+  if (refreshIrpfBtn) refreshIrpfBtn.onclick = async () => {
+    refreshIrpfBtn.disabled = true;
+    try { await refreshIrpfTablesFromPublicSource({ force: true, toast: true }); }
+    finally { renderPayslipsTab(); }
+  };
+  const refreshParamsBtn = document.getElementById('btn-refresh-irpf-params');
+  if (refreshParamsBtn) refreshParamsBtn.onclick = refreshIrpfLegislationFromGemini;
 
   const dismissLegErr = document.getElementById('btn-dismiss-leg-err');
   if (dismissLegErr) {
@@ -1411,7 +1425,9 @@ function bindPayslipsEvents(rec, avgSummary = null) {
   const resetIrpfBtn = document.getElementById('btn-reset-irpf-tables');
   if (resetIrpfBtn) {
     resetIrpfBtn.onclick = () => {
+      const communityKey = taxRules.communityKey;
       taxRules = defaultIrpfTaxRules();
+      taxRules.communityKey = communityKey;
       saveTaxRules();
       legislationSyncState = { status: 'idle', error: '' };
       renderPayslipsTab();
@@ -2266,9 +2282,26 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
     });
 
     const today = new Date().toLocaleDateString('es-ES');
+    // Gemini solo actualiza parámetros: nunca pisa las escalas ni la
+    // comunidad del dataset público ya comprobado.
     const sanitized = sanitizeIrpfTaxRules({
       ...rawObj,
-      lastUpdatedLabel: `Comprobado ${today}`,
+      taxYear: taxRules.taxYear,
+      datasetVersion: taxRules.datasetVersion,
+      datasetSource: taxRules.datasetSource,
+      sourceUrl: taxRules.sourceUrl,
+      verifiedAt: taxRules.verifiedAt,
+      checkedAt: taxRules.checkedAt,
+      nextCheckAt: taxRules.nextCheckAt,
+      updateError: taxRules.updateError,
+      pendingScales: taxRules.pendingScales,
+      communityKey: taxRules.communityKey,
+      stateScale: taxRules.stateScale,
+      stateMinimum: { ...taxRules.stateMinimum,
+        taxpayer: Number(rawObj.personalMinimumEuro) > 0 ? Number(rawObj.personalMinimumEuro) : taxRules.stateMinimum.taxpayer },
+      communities: taxRules.communities,
+      brackets: taxRules.brackets,
+      lastUpdatedLabel: `Parámetros comprobados ${today}`,
       sourceDomains: domains.slice(0, 5),
       isSyncedFromLegislation: true
     });
@@ -2278,7 +2311,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
     saveTaxRules();
     legislationSyncState = { status: 'idle', error: '' };
     renderPayslipsTab();
-    showToast(`Tablas IRPF ${taxRules.taxYear} actualizadas`);
+    showToast(`Parámetros IRPF ${taxRules.taxYear} actualizados`);
   } catch (err) {
     legislationSyncState = { status: 'error', error: err.message || 'No se pudo consultar la normativa IRPF.' };
     renderPayslipsTab();
@@ -2344,8 +2377,11 @@ function fiscalSummaryText(f) {
     `Retenciones IRPF: ${formatEuro(f.withheld)} (${formatPercent(f.withholdingRate)}% medio)`,
     `Neto percibido registrado: ${formatEuro(f.net)}`
   ];
+  const status = getIrpfDatasetStatus(taxRules);
   if (f.quota !== null) {
-    lines.push(`Cuota IRPF estimada (tablas ${taxRules.taxYear}): ${formatEuro(f.quota)}`);
+    lines.push(`Cuota IRPF estimada (${status.label}): ${formatEuro(f.quota)}`);
+    if (f.year !== taxRules.taxYear) lines.push(`Aviso: el año fiscal ${f.year} no coincide con el ejercicio de las tablas (${taxRules.taxYear}); la cuota es orientativa.`);
+    if (status.warning) lines.push(`Aviso de tablas: ${status.warning}`);
     lines.push(`Resultado estimado: ${f.balance > 0 ? `${formatEuro(f.balance)} a pagar` : (f.balance < 0 ? `${formatEuro(-f.balance)} a devolver` : '0,00 €')}`);
   } else {
     lines.push('Resultado: aún no cerrable, faltan nóminas del año.');
@@ -2359,7 +2395,7 @@ function buildFiscalSummaryHtml() {
   const status = f.count === 0 ? 'Sin nóminas registradas' : (f.complete ? `${f.year} completo · listo para revisar` : `${f.year} parcial · ${f.monthsCovered}/12 meses`);
   const balanceHtml = f.balance === null
     ? `<div class="fiscal-pending"><strong>Aún no cerrable</strong><span>Faltan ${f.missingMonths} ${f.missingMonths === 1 ? 'mes' : 'meses'} para estimar el resultado sin proyectar.</span></div>`
-    : `<div class="fiscal-balance ${f.balance > 0 ? 'is-pay' : 'is-refund'}"><span>Resultado estimado</span><strong class="tabular">${f.balance > 0 ? `${formatEuro(f.balance)} a pagar` : (f.balance < 0 ? `${formatEuro(-f.balance)} a devolver` : '0,00 €')}</strong><small>Cuota estimada ${formatEuro(f.quota)} con tablas ${taxRules.taxYear}</small></div>`;
+    : `<div class="fiscal-balance ${f.balance > 0 ? 'is-pay' : 'is-refund'}"><span>Resultado estimado</span><strong class="tabular">${f.balance > 0 ? `${formatEuro(f.balance)} a pagar` : (f.balance < 0 ? `${formatEuro(-f.balance)} a devolver` : '0,00 €')}</strong><small>Cuota estimada ${formatEuro(f.quota)} · ${esc(getIrpfDatasetStatus(taxRules).label)}</small></div>`;
   return `<section class="card fiscal-card" aria-label="Resumen fiscal anual para la Renta">
     <button type="button" class="subs-head fiscal-head" id="fiscal-toggle" aria-expanded="${state.fiscalExpanded ? 'true' : 'false'}">
       <span><strong>Resumen fiscal anual</strong><small>${esc(status)}</small></span>
@@ -2386,6 +2422,10 @@ function buildFiscalSummaryHtml() {
         <button type="button" class="btn btn-tonal" id="btn-copy-fiscal">Copiar resumen</button>
         <button type="button" class="btn btn-ghost" id="btn-download-fiscal">Descargar .txt</button>
       </div>`}
+      ${(() => { const st = getIrpfDatasetStatus(taxRules); const warns = [];
+        if (f.year !== taxRules.taxYear) warns.push(`El año fiscal ${f.year} no coincide con el ejercicio de las tablas (${taxRules.taxYear}); la cuota es orientativa.`);
+        if (st.warning) warns.push(st.warning);
+        return warns.length ? `<div class="alert-box" role="status">${warns.map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''; })()}
       <p class="subs-note">Suma solo nóminas registradas del año elegido, sin proyectar. Para la Renta contrasta ingresos, Seguridad Social y retenciones con el certificado de tu empresa y el borrador; no incluye otros ingresos ni deducciones.</p>
     </div>` : ''}
   </section>`;

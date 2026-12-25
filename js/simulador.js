@@ -346,7 +346,7 @@ function buildSimulatorLedgerHtml(cur, off) {
               <td style="color:var(--rose-vibrant)">− ${formatEuro(off.annualSs)}</td>
             </tr>
             <tr>
-              <td>IRPF anual (${taxRules.taxYear})</td>
+              <td>IRPF anual (${esc(getIrpfDatasetStatus(taxRules).community.label)} · ${taxRules.taxYear})</td>
               <td style="color:var(--rose-vibrant)">− ${formatEuro(cur.annualIrpf)}</td>
               <td style="color:var(--rose-vibrant)">− ${formatEuro(off.annualIrpf)}</td>
             </tr>
@@ -416,7 +416,7 @@ function bindCopySimBtn(cur, off) {
     const diffNetMonth = round2(off.monthlyNetProrated12 - cur.monthlyNetProrated12);
     const sign = diffNetYear > 0 ? '+' : '';
     const lines = [
-      `Comparativa salarial (${taxRules.taxYear}):`,
+      `Comparativa salarial (${getIrpfDatasetStatus(taxRules).label}):`,
       `Actual: ${formatEuro(cur.totalGross)} brutos/año (${cur.periods} pagas) -> ${formatEuro(cur.monthlyNetProrated12)} netos/mes (prorr. 12) | IRPF ${formatPercent(cur.effectiveIrpfPct)}%`,
       `Oferta: ${formatEuro(off.totalGross)} brutos/año (${off.periods} pagas) -> ${formatEuro(off.monthlyNetProrated12)} netos/mes (prorr. 12) | IRPF ${formatPercent(off.effectiveIrpfPct)}%`,
       `Diferencia: ${sign}${formatEuro(diffNetMonth)}/mes (${sign}${formatEuro(diffNetYear)}/año)`
@@ -1780,86 +1780,32 @@ function renderDespidoTab(container) {
 }
 
 
-// v190 · Calculadora de IRPF por comunidad autónoma (pestaña interna).
-// Ejercicio 2026, régimen común + Ceuta/Melilla. Escala estatal (art. 63
-// LIRPF) + escala autonómica de cada comunidad (AEAT Renta 2025, con los
-// cambios 2026 de Comunitat Valenciana y Extremadura) y mínimo personal/
-// familiar autonómico cuando difiere del estatal. Estimación local por
-// cuenta/invitado: no se suma a ningún total, no se sincroniza ni se
-// comparte con el hogar. Navarra y País Vasco tienen IRPF foral propio
-// y no se calculan aquí.
-const IRPF_STATE_SCALE_2026 = [[12450,9.5],[20200,12],[35200,15],[60000,18.5],[300000,22.5],[null,24.5]];
-const IRPF_STATE_MINIMUM = { taxpayer:5550, descendants:[2400,2700,4000,4500], under3:2800 };
-// Cada escala: [límite superior de base liquidable, tipo autonómico %].
-const IRPF_COMMUNITIES_2026 = [
-  { key:'andalucia', label:'Andalucía', minimum:{ taxpayer:5790, descendants:[2510,2820,4170,4700], under3:2920 },
-    scale:[[13000,9.5],[21100,12],[35200,15],[60000,18.5],[null,22.5]] },
-  { key:'aragon', label:'Aragón',
-    scale:[[13072.5,9.5],[21210,12],[36960,15],[52500,18.5],[60000,20.5],[80000,23],[90000,24],[130000,25],[null,25.5]] },
-  { key:'asturias', label:'Asturias', minimum:{ taxpayer:6105, descendants:[2640,2970,4400,4950], under3:3080 },
-    scale:[[12450,9],[17707.2,12],[33007.2,14],[53407.2,19.2],[70000,21.5],[90000,22.5],[175000,25],[null,26]] },
-  { key:'baleares', label:'Illes Balears', minimum:{ taxpayer:5550, descendants:[2400,2970,4400,4950], under3:2800 },
-    scale:[[10000,9],[18000,11.25],[30000,14.25],[48000,17.5],[70000,19],[90000,21.75],[120000,22.75],[175000,23.75],[null,24.75]] },
-  { key:'canarias', label:'Canarias', minimum:{ taxpayer:5606, descendants:[2424,2727,4040,4545], under3:2828 },
-    scale:[[13748,9],[19422,11.5],[35924,14],[57566,18.5],[93268,23.5],[123745,25],[null,26]] },
-  { key:'cantabria', label:'Cantabria',
-    scale:[[13000,8.5],[21000,11],[35200,14.5],[60000,18],[90000,22.5],[null,24.5]] },
-  { key:'castilla-la-mancha', label:'Castilla-La Mancha',
-    scale:[[12450,9.5],[20200,12],[35200,15],[60000,18.5],[null,22.5]] },
-  { key:'castilla-y-leon', label:'Castilla y León',
-    scale:[[12450,9],[20200,12],[35200,14],[53407.2,18.5],[null,21.5]] },
-  { key:'cataluna', label:'Cataluña',
-    scale:[[12500,9.5],[22000,12.5],[33000,16],[53000,19],[90000,21.5],[120000,23.5],[175000,24.5],[null,25.5]] },
-  { key:'extremadura', label:'Extremadura',
-    scale:[[12450,7.75],[20200,9.75],[24200,16],[35200,17.5],[60000,21],[80200,23.5],[99200,24],[120200,24.5],[null,25]] },
-  { key:'galicia', label:'Galicia', minimum:{ taxpayer:5789, descendants:[2503,2816,4172,4694], under3:2920 },
-    scale:[[12985.35,9],[21068.6,11.65],[35200,14.9],[60000,18.4],[null,22.5]] },
-  { key:'madrid', label:'Comunidad de Madrid', minimum:{ taxpayer:5956.65, descendants:[2575.85,2897.83,4400,4950], under3:3005.16 },
-    scale:[[13362.22,8.5],[19004.63,10.7],[35425.68,12.8],[57320.4,17.4],[null,20.5]] },
-  { key:'murcia', label:'Región de Murcia',
-    scale:[[12450,9.5],[20200,11.2],[34000,13.3],[60000,17.9],[null,22.5]] },
-  { key:'rioja', label:'La Rioja',
-    scale:[[12450,8],[20200,10.6],[35200,13.6],[40000,17.8],[50000,18.3],[60000,19],[120000,24.5],[null,27]] },
-  { key:'valencia', label:'Comunitat Valenciana', minimum:{ taxpayer:6105, descendants:[2640,2970,4400,4950], under3:3080 },
-    scale:[[12000,8.8],[22000,11.7],[32000,14.6],[42000,17],[52000,19.4],[62000,21.9],[72000,24.4],[100000,26.1],[150000,27.35],[200000,28.35],[null,29.35]] },
-  { key:'ceuta-melilla', label:'Ceuta y Melilla', quotaDeductionPct:60,
-    scale:[[12450,9.5],[20200,12],[35200,15],[60000,18.5],[null,22.5]] }
-];
-function irpfScaleQuota(base, scale) {
-  let remaining = Math.max(0, Number(base) || 0);
-  let prevLimit = 0;
-  let quota = 0;
-  for (const [limit, rate] of scale) {
-    if (remaining <= 0) break;
-    const upper = limit === null ? Infinity : limit;
-    const slice = Math.min(remaining, Math.max(0, upper - prevLimit));
-    quota += slice * (rate / 100);
-    remaining -= slice;
-    prevLimit = upper;
-  }
-  return quota;
+// v190/v195 · Calculadora de IRPF por comunidad autónoma. Las escalas
+// viven en taxRules (core.js) y se comprueban solas contra la fuente
+// pública; acá solo se calcula. Régimen común + Ceuta/Melilla, mínimo
+// personal/familiar autonómico cuando difiere del estatal. Navarra y
+// País Vasco tienen IRPF foral propio y no se calculan aquí.
+function currentIrpfRules() {
+  const raw = (typeof taxRules !== 'undefined' && taxRules) ? taxRules : null;
+  return sanitizeIrpfTaxRules(raw) || defaultIrpfTaxRules();
 }
-function irpfMarginalRate(base, scale) {
-  for (const [limit, rate] of scale) {
-    if (limit === null || base <= limit) return rate;
-  }
-  return scale[scale.length - 1][1];
-}
+function irpfScaleQuota(base, scale) { return irpfPairScaleQuota(base, scale); }
+function irpfMarginalRate(base, scale) { return irpfPairMarginalRate(base, scale); }
 function irpfFamilyMinimum(minimum, children, under3) {
-  const m = minimum || IRPF_STATE_MINIMUM;
+  const m = minimum || currentIrpfRules().stateMinimum;
   let total = m.taxpayer;
   for (let i = 0; i < children; i++) total += m.descendants[Math.min(i, 3)];
   total += under3 * m.under3;
   return round2(total);
 }
 function computeIrpfCommunityEstimate(irpf, communityKey) {
-  const community = IRPF_COMMUNITIES_2026.find(c => c.key === (communityKey || irpf?.community))
-    || IRPF_COMMUNITIES_2026.find(c => c.key === 'cataluna');
+  const dataset = currentIrpfRules();
+  const community = getIrpfCommunity(dataset, communityKey || irpf?.community || dataset.communityKey);
   const annualGross = Math.max(0, Number(irpf?.annualGross) || 0);
   const annualSs = Math.min(annualGross, Math.max(0, Number(irpf?.annualSs) || 0));
   const children = Math.min(10, Math.max(0, Math.floor(Number(irpf?.children) || 0)));
   const under3 = Math.min(children, Math.max(0, Math.floor(Number(irpf?.under3) || 0)));
-  const rules = (typeof taxRules !== 'undefined' && taxRules) ? taxRules : {};
+  const rules = dataset;
   const otherExpenses = Math.min(Math.max(0, annualGross - annualSs), Number(rules.generalDeductibleExpenseEuro) || 2000);
   const netWork = Math.max(0, annualGross - annualSs - otherExpenses);
   // Reducción por rendimientos del trabajo (art. 20 LIRPF).
@@ -1871,10 +1817,10 @@ function computeIrpfCommunityEstimate(irpf, communityKey) {
   if (netWork <= art20Full) workReduction = Math.min(netWork, art20Max);
   else if (netWork < art20Zero) workReduction = Math.max(0, art20Max - art20Slope * (netWork - art20Full));
   const taxableBase = Math.max(0, netWork - workReduction);
-  const stateMinimum = irpfFamilyMinimum(IRPF_STATE_MINIMUM, children, under3);
+  const stateMinimum = irpfFamilyMinimum(dataset.stateMinimum, children, under3);
   const regionalMinimum = irpfFamilyMinimum(community.minimum, children, under3);
-  const stateQuota = Math.max(0, irpfScaleQuota(taxableBase, IRPF_STATE_SCALE_2026)
-    - irpfScaleQuota(Math.min(taxableBase, stateMinimum), IRPF_STATE_SCALE_2026));
+  const stateQuota = Math.max(0, irpfScaleQuota(taxableBase, dataset.stateScale)
+    - irpfScaleQuota(Math.min(taxableBase, stateMinimum), dataset.stateScale));
   const regionalQuota = Math.max(0, irpfScaleQuota(taxableBase, community.scale)
     - irpfScaleQuota(Math.min(taxableBase, regionalMinimum), community.scale));
   const grossQuota = stateQuota + regionalQuota;
@@ -1888,7 +1834,7 @@ function computeIrpfCommunityEstimate(irpf, communityKey) {
     stateQuota: round2(stateQuota), regionalQuota: round2(regionalQuota),
     quotaDeduction: round2(quotaDeduction), totalQuota: round2(totalQuota),
     effectivePct: annualGross > 0 ? round2(totalQuota / annualGross * 100) : 0,
-    marginalPct: round2(irpfMarginalRate(taxableBase, IRPF_STATE_SCALE_2026)
+    marginalPct: round2(irpfMarginalRate(taxableBase, dataset.stateScale)
       + irpfMarginalRate(taxableBase, community.scale)),
     monthlyQuota: round2(totalQuota / 12),
     annualNet: round2(Math.max(0, annualGross - annualSs - totalQuota))
@@ -1897,7 +1843,7 @@ function computeIrpfCommunityEstimate(irpf, communityKey) {
 function buildIrpfCommunityResultsHtml(irpf) {
   const r = computeIrpfCommunityEstimate(irpf);
   if (r.annualGross <= 0) return `<div class="paro-empty">Escribe tu bruto anual o cárgalo desde Sueldo para estimar el IRPF en cada comunidad.</div>`;
-  const ranking = IRPF_COMMUNITIES_2026
+  const ranking = currentIrpfRules().communities
     .map(c => computeIrpfCommunityEstimate(irpf, c.key))
     .sort((a, b) => a.totalQuota - b.totalQuota);
   const cheapest = ranking[0];
@@ -1910,7 +1856,7 @@ function buildIrpfCommunityResultsHtml(irpf) {
       <small class="tabular">${x.totalQuota <= r.totalQuota + 0.005 && x.community.key !== r.community.key ? `−${formatEuro(round2(r.totalQuota - x.totalQuota))}` : (x.community.key === r.community.key ? 'tu comunidad' : `+${formatEuro(round2(x.totalQuota - r.totalQuota))}`)}</small>
     </div>`).join('');
   return `<div class="paro-results irpf-results">
-    <div class="paro-result-main irpf-result-main"><span>IRPF estimado 2026 · ${esc(r.community.label)}</span><strong class="tabular">${formatEuro(r.totalQuota)}<small>/año</small></strong><small>${formatEuro(r.monthlyQuota)}/mes · tipo efectivo ${formatPercent(r.effectivePct)}% sobre el bruto · marginal ${formatPercent(r.marginalPct)}%</small></div>
+    <div class="paro-result-main irpf-result-main"><span>IRPF estimado ${currentIrpfRules().taxYear} · ${esc(r.community.label)}</span><strong class="tabular">${formatEuro(r.totalQuota)}<small>/año</small></strong><small>${formatEuro(r.monthlyQuota)}/mes · tipo efectivo ${formatPercent(r.effectivePct)}% sobre el bruto · marginal ${formatPercent(r.marginalPct)}%</small></div>
     <div class="paro-result-grid">
       <div><span>Base liquidable</span><strong class="tabular">${formatEuro(r.taxableBase)}</strong></div>
       <div><span>Cuota estatal</span><strong class="tabular">${formatEuro(r.stateQuota)}</strong></div>
@@ -1926,6 +1872,10 @@ function buildIrpfCommunityResultsHtml(irpf) {
 function renderIrpfCommunityTab(container) {
   const state = loadToolsState();
   const irpf = state.irpf;
+  // La comunidad elegida es una sola para toda la app (taxRules):
+  // simulador, sueldo y resumen fiscal usan la misma.
+  const dataset = currentIrpfRules();
+  irpf.community = dataset.communityKey;
   if (!(Number(irpf.annualGross) > 0)) {
     const fromSimulator = Number(simulatorState.currentGrossAnnual) || 0;
     const fromSalary = (typeof computeSalaryMetrics === 'function') ? (computeSalaryMetrics(financeState).totalBruto || 0) * 12 : 0;
@@ -1934,12 +1884,13 @@ function renderIrpfCommunityTab(container) {
       irpf.annualSs = round2(irpf.annualGross * (clamp(Number(simulatorState.currentSsPct) || 6.48, 0, 40) / 100));
     }
   }
-  const options = IRPF_COMMUNITIES_2026.map(c =>
+  const options = dataset.communities.map(c =>
     `<option value="${c.key}" ${irpf.community === c.key ? 'selected' : ''}>${esc(c.label)}</option>`).join('');
+  const status = getIrpfDatasetStatus(dataset);
   container.innerHTML = `${buildSimulatorInnerTabs('irpf')}
     <div class="card flat-section paro-card irpf-card">
       <div class="card-header"><div><div class="card-header-title">IRPF por comunidad</div>
-      <div class="subtle-meta-text">Cuota anual estimada 2026 y comparación entre comunidades</div></div>
+      <div class="subtle-meta-text">Cuota anual estimada ${dataset.taxYear} y comparación entre comunidades</div></div>
       <button class="btn btn-ghost" id="btn-irpf-load-salary" type="button" style="min-height:44px">Cargar de Sueldo</button></div>
       <div class="card-body">
         <div class="paro-fields">
@@ -1957,7 +1908,13 @@ function renderIrpfCommunityTab(container) {
             <input class="input" id="irpf-under3" type="number" min="0" max="10" step="1" inputmode="numeric" value="${irpf.under3 || 0}"></div>
         </div>
         <div id="irpf-results">${buildIrpfCommunityResultsHtml(irpf)}</div>
-        <p class="subs-note">Estimación para rendimientos del trabajo en tributación individual: escala estatal + autonómica 2026, gastos deducibles de 2.000 €, reducción por rendimientos del trabajo y mínimo personal/familiar (con el autonómico cuando difiere). No incluye deducciones autonómicas, otros ingresos, planes de pensiones ni situaciones especiales. Navarra y País Vasco tienen IRPF foral propio y no están incluidos. La retención de la nómina usa una escala única para toda España; la diferencia se regulariza en la Renta.</p>
+        <div class="alert-box" role="status"><strong>${esc(status.label)}</strong>
+          ${status.warning ? `<span>${esc(status.warning)}</span>` : '<span>Escalas al día según la última comprobación.</span>'}
+          ${dataset.updateError ? `<span>Último intento: ${esc(dataset.updateError)}</span>` : ''}
+          <span>Las escalas estatal y autonómicas se comprueban automáticamente cada día en la fuente pública Guía Fiscal (CC BY 4.0, con la norma oficial de cada tramo). Si el Gobierno cambia los tipos, se aplican solos; si no hay red, se conservan las tablas anteriores y queda el aviso. Los mínimos y demás parámetros quedan versionados en la app.</span>
+          <button class="btn btn-ghost" id="btn-irpf-check-tables" type="button" style="min-height:44px">Comprobar tablas ahora</button>
+        </div>
+        <p class="subs-note">Estimación para rendimientos del trabajo en tributación individual: escala estatal + autonómica ${dataset.taxYear}, gastos deducibles de 2.000 €, reducción por rendimientos del trabajo y mínimo personal/familiar (con el autonómico cuando difiere). No incluye deducciones autonómicas, otros ingresos, planes de pensiones ni situaciones especiales. Navarra y País Vasco tienen IRPF foral propio y no están incluidos. La retención de la nómina usa una escala única para toda España; la diferencia se regulariza en la Renta.</p>
       </div>
     </div>`;
   bindSimulatorInnerTabs();
@@ -1967,12 +1924,16 @@ function renderIrpfCommunityTab(container) {
     s.irpf = {
       annualGross: round2(Math.max(0, parseNum(document.getElementById('irpf-annual-gross')?.value))),
       annualSs: round2(Math.max(0, parseNum(document.getElementById('irpf-annual-ss')?.value))),
-      community: IRPF_COMMUNITIES_2026.some(c => c.key === document.getElementById('irpf-community')?.value)
+      community: currentIrpfRules().communities.some(c => c.key === document.getElementById('irpf-community')?.value)
         ? document.getElementById('irpf-community').value : 'cataluna',
       children,
       under3: Math.min(children, Math.max(0, Math.floor(parseNum(document.getElementById('irpf-under3')?.value))))
     };
     saveToolsState(s);
+    if (typeof taxRules !== 'undefined' && taxRules && taxRules.communityKey !== s.irpf.community) {
+      taxRules.communityKey = s.irpf.community;
+      if (typeof saveTaxRules === 'function') saveTaxRules();
+    }
     const box = document.getElementById('irpf-results');
     if (box) box.innerHTML = buildIrpfCommunityResultsHtml(s.irpf);
   };
@@ -1981,6 +1942,12 @@ function renderIrpfCommunityTab(container) {
   });
   const communityEl = document.getElementById('irpf-community');
   if (communityEl) communityEl.onchange = refresh;
+  const checkBtn = document.getElementById('btn-irpf-check-tables');
+  if (checkBtn) checkBtn.onclick = async () => {
+    checkBtn.disabled = true; checkBtn.textContent = 'Comprobando…';
+    try { await refreshIrpfTablesFromPublicSource({ force: true, toast: true }); }
+    finally { renderIrpfCommunityTab(container); }
+  };
   const loadBtn = document.getElementById('btn-irpf-load-salary');
   if (loadBtn) loadBtn.onclick = () => {
     const gross = (Number(simulatorState.currentGrossAnnual) || 0) > 0
@@ -2083,7 +2050,7 @@ function renderHoursTab(container) {
           <input type="range" id="hours-new-range" min="0" max="60" step="0.5" value="${Math.min(60, Number(hours.newHours) || 0)}">
         </label>
         <div id="hours-results">${buildHoursResultsHtml(hours)}</div>
-        <p class="subs-note">Supone que el bruto escala en proporción a las horas, con la misma Seg. Social e IRPF que tenés en el simulador de sueldo. Complementos fijos, nocturnidad, festivos o un cambio de grupo pueden hacer que el cambio real sea distinto.</p>
+        <p class="subs-note">Supone que el bruto escala en proporción a las horas, con la misma Seg. Social e IRPF (${esc(getIrpfDatasetStatus(taxRules).label)}) que tenés en el simulador de sueldo. Complementos fijos, nocturnidad, festivos o un cambio de grupo pueden hacer que el cambio real sea distinto.</p>
       </div>
     </div>`;
   bindSimulatorInnerTabs();

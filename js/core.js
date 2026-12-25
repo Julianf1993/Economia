@@ -482,12 +482,75 @@ function normalizeSimulatorState(raw) {
   return merged;
 }
 
+// v195 · Dataset IRPF central y versionado. Las escalas se pueden
+// refrescar desde un JSON público sin clave (Guía Fiscal, CC BY 4.0,
+// con norma/fuente oficial por fila); mínimos y parámetros generales
+// quedan versionados en la app porque esa fuente no los publica.
+function defaultIrpfScaleDataset() {
+  const stateScale = [[12450,9.5],[20200,12],[35200,15],[60000,18.5],[300000,22.5],[null,24.5]];
+  const stateMinimum = { taxpayer:5550, descendants:[2400,2700,4000,4500], under3:2800 };
+  // Cada escala: [límite superior de base liquidable, tipo autonómico %].
+  const communities = [
+    { key:'andalucia', label:'Andalucía', minimum:{ taxpayer:5790, descendants:[2510,2820,4170,4700], under3:2920 },
+      scale:[[13000,9.5],[21100,12],[35200,15],[60000,18.5],[null,22.5]] },
+    { key:'aragon', label:'Aragón',
+      scale:[[13072.5,9.5],[21210,12],[36960,15],[52500,18.5],[60000,20.5],[80000,23],[90000,24],[130000,25],[null,25.5]] },
+    { key:'asturias', label:'Asturias', minimum:{ taxpayer:6105, descendants:[2640,2970,4400,4950], under3:3080 },
+      scale:[[12450,9],[17707.2,12],[33007.2,14],[53407.2,19.2],[70000,21.5],[90000,22.5],[175000,25],[null,26]] },
+    { key:'baleares', label:'Illes Balears', minimum:{ taxpayer:5550, descendants:[2400,2970,4400,4950], under3:2800 },
+      scale:[[10000,9],[18000,11.25],[30000,14.25],[48000,17.5],[70000,19],[90000,21.75],[120000,22.75],[175000,23.75],[null,24.75]] },
+    { key:'canarias', label:'Canarias', minimum:{ taxpayer:5606, descendants:[2424,2727,4040,4545], under3:2828 },
+      scale:[[13748,9],[19422,11.5],[35924,14],[57566,18.5],[93268,23.5],[123745,25],[null,26]] },
+    { key:'cantabria', label:'Cantabria',
+      scale:[[13000,8.5],[21000,11],[35200,14.5],[60000,18],[90000,22.5],[null,24.5]] },
+    { key:'castilla-la-mancha', label:'Castilla-La Mancha',
+      scale:[[12450,9.5],[20200,12],[35200,15],[60000,18.5],[null,22.5]] },
+    { key:'castilla-y-leon', label:'Castilla y León',
+      scale:[[12450,9],[20200,12],[35200,14],[53407.2,18.5],[null,21.5]] },
+    { key:'cataluna', label:'Cataluña',
+      scale:[[12500,9.5],[22000,12.5],[33000,16],[53000,19],[90000,21.5],[120000,23.5],[175000,24.5],[null,25.5]] },
+    { key:'extremadura', label:'Extremadura',
+      scale:[[12450,7.75],[20200,9.75],[24200,16],[35200,17.5],[60000,21],[80200,23.5],[99200,24],[120200,24.5],[null,25]] },
+    { key:'galicia', label:'Galicia', minimum:{ taxpayer:5789, descendants:[2503,2816,4172,4694], under3:2920 },
+      scale:[[12985.35,9],[21068.6,11.65],[35200,14.9],[60000,18.4],[null,22.5]] },
+    { key:'madrid', label:'Comunidad de Madrid', minimum:{ taxpayer:5956.65, descendants:[2575.85,2897.83,4400,4950], under3:3005.16 },
+      scale:[[13362.22,8.5],[19004.63,10.7],[35425.68,12.8],[57320.4,17.4],[null,20.5]] },
+    { key:'murcia', label:'Región de Murcia',
+      scale:[[12450,9.5],[20200,11.2],[34000,13.3],[60000,17.9],[null,22.5]] },
+    { key:'rioja', label:'La Rioja',
+      scale:[[12450,8],[20200,10.6],[35200,13.6],[40000,17.8],[50000,18.3],[60000,19],[120000,24.5],[null,27]] },
+    { key:'valencia', label:'Comunitat Valenciana', minimum:{ taxpayer:6105, descendants:[2640,2970,4400,4950], under3:3080 },
+      scale:[[12000,8.8],[22000,11.7],[32000,14.6],[42000,17],[52000,19.4],[62000,21.9],[72000,24.4],[100000,26.1],[150000,27.35],[200000,28.35],[null,29.35]] },
+    { key:'ceuta-melilla', label:'Ceuta y Melilla', quotaDeductionPct:60,
+      scale:[[12450,9.5],[20200,12],[35200,15],[60000,18.5],[null,22.5]] }
+  ];
+  return { stateScale, stateMinimum, communities };
+}
+
 function defaultIrpfTaxRules() {
-  const currentYear = Math.max(2025, new Date().getFullYear());
+  const dataset = defaultIrpfScaleDataset();
   return {
-    taxYear: currentYear,
-    lastUpdatedLabel: 'Base general integrada',
-    sourceSummary: 'Escala general combinada estatal + autonómica de referencia (LIRPF)',
+    // Ejercicio de las escalas integradas. No se renombra al año actual:
+    // si el refresco público aún no trajo el ejercicio nuevo, la app lo
+    // marca como pendiente en vez de fingir que ya está actualizado.
+    taxYear: 2026,
+    datasetVersion: '2026-integrada-v195',
+    datasetSource: 'integrada',
+    sourceUrl: 'https://guiafiscal.es/datos/',
+    verifiedAt: '',
+    checkedAt: '',
+    nextCheckAt: 0,
+    updateError: '',
+    pendingTaxYear: 0,
+    pendingDatasetVersion: '',
+    pendingVerifiedAt: '',
+    pendingScales: null,
+    communityKey: 'cataluna',
+    stateScale: dataset.stateScale,
+    stateMinimum: dataset.stateMinimum,
+    communities: dataset.communities,
+    lastUpdatedLabel: 'Base integrada 2026 · pendiente de comprobación',
+    sourceSummary: 'Escala estatal + autonómica de la comunidad elegida; mínimos y parámetros generales LIRPF versionados en la app',
     onePayerThresholdEuro: 22000.0,
     multiPayerThresholdEuro: 15876.0,
     generalDeductibleExpenseEuro: 2000.0,
@@ -1944,6 +2007,136 @@ function computeMonthlyMetrics(state, syncedIncome) {
 // =========================================================
 // SPANISH IRPF & RENTA CALCULATOR (1:1 Port)
 // =========================================================
+// v195 · Validación/estado del dataset IRPF. Una escala remota solo se
+// acepta completa y contigua; si no, se conserva la anterior.
+function sanitizeIrpfScale(candidate) {
+  if (!Array.isArray(candidate) || candidate.length < 2 || candidate.length > 16) return null;
+  const out = [];
+  let prev = 0;
+  for (let i = 0; i < candidate.length; i++) {
+    const row = candidate[i];
+    if (!Array.isArray(row) || row.length < 2) return null;
+    const limit = row[0] === null ? null : Number(row[0]);
+    const rate = Number(row[1]);
+    if (!(rate >= 0 && rate <= 50)) return null;
+    if (i === candidate.length - 1) {
+      if (limit !== null) return null;
+    } else if (!(limit > prev && limit <= 10000000)) return null;
+    out.push([limit === null ? null : round2(limit), round2(rate)]);
+    if (limit !== null) prev = limit;
+  }
+  return out;
+}
+function sanitizeIrpfMinimum(candidate, fallback) {
+  const src = candidate && typeof candidate === 'object' ? candidate : fallback;
+  if (!src) return null;
+  const taxpayer = Number(src.taxpayer);
+  const descendants = Array.isArray(src.descendants) ? src.descendants.slice(0, 4).map(Number) : [];
+  const under3 = Number(src.under3);
+  if (!(taxpayer >= 0 && taxpayer <= 50000) || descendants.length !== 4
+      || descendants.some(v => !(v >= 0 && v <= 50000)) || !(under3 >= 0 && under3 <= 50000)) {
+    return fallback ? sanitizeIrpfMinimum(fallback, null) : null;
+  }
+  return { taxpayer: round2(taxpayer), descendants: descendants.map(round2), under3: round2(under3) };
+}
+function sanitizeIrpfCommunities(candidate) {
+  const bundled = defaultIrpfScaleDataset().communities;
+  const byKey = new Map((Array.isArray(candidate) ? candidate : [])
+    .filter(c => c && typeof c === 'object').map(c => [String(c.key || ''), c]));
+  return bundled.map(base => {
+    const raw = byKey.get(base.key) || {};
+    const scale = sanitizeIrpfScale(raw.scale) || base.scale;
+    const out = { key: base.key, label: base.label, scale };
+    const minimum = sanitizeIrpfMinimum(raw.minimum, base.minimum || null);
+    if (minimum) out.minimum = minimum;
+    if (base.quotaDeductionPct) out.quotaDeductionPct = base.quotaDeductionPct;
+    return out;
+  });
+}
+function sanitizeIrpfPendingScales(candidate) {
+  if (!candidate || typeof candidate !== 'object') return null;
+  const taxYear = Math.round(Number(candidate.taxYear) || 0);
+  const stateScale = sanitizeIrpfScale(candidate.stateScale);
+  if (!(taxYear >= 2024 && taxYear <= 2100) || !stateScale) return null;
+  return {
+    taxYear,
+    datasetVersion: String(candidate.datasetVersion || '').slice(0, 80),
+    verifiedAt: String(candidate.verifiedAt || '').slice(0, 20),
+    stateScale,
+    communities: sanitizeIrpfCommunities(candidate.communities)
+  };
+}
+function getIrpfCommunity(rules, key) {
+  const communities = Array.isArray(rules?.communities) && rules.communities.length
+    ? rules.communities : defaultIrpfScaleDataset().communities;
+  return communities.find(c => c.key === (key || rules?.communityKey))
+    || communities.find(c => c.key === 'cataluna') || communities[0];
+}
+function irpfPairScaleQuota(base, scale) {
+  let remaining = Math.max(0, Number(base) || 0);
+  let prev = 0;
+  let quota = 0;
+  for (const [limit, rate] of (scale || [])) {
+    if (remaining <= 0) break;
+    const upper = limit === null ? Infinity : limit;
+    const slice = Math.min(remaining, Math.max(0, upper - prev));
+    quota += slice * (rate / 100);
+    remaining -= slice;
+    prev = upper;
+  }
+  return quota;
+}
+function irpfPairMarginalRate(base, scale) {
+  for (const [limit, rate] of (scale || [])) {
+    if (limit === null || base <= limit) return rate;
+  }
+  return scale?.length ? scale[scale.length - 1][1] : 0;
+}
+function combinedIrpfBrackets(rules) {
+  const stateScale = sanitizeIrpfScale(rules?.stateScale);
+  const community = getIrpfCommunity(rules);
+  const regionalScale = sanitizeIrpfScale(community?.scale);
+  if (!stateScale || !regionalScale) return Array.isArray(rules?.brackets) ? rules.brackets : [];
+  const limits = [...new Set([...stateScale, ...regionalScale]
+    .map(([limit]) => limit).filter(limit => limit !== null))].sort((a, b) => a - b);
+  const rows = limits.map(limit => ({
+    upToEuro: limit,
+    ratePercent: round2(irpfPairMarginalRate(limit, stateScale) + irpfPairMarginalRate(limit, regionalScale))
+  }));
+  rows.push({
+    upToEuro: null,
+    ratePercent: round2(stateScale[stateScale.length - 1][1] + regionalScale[regionalScale.length - 1][1])
+  });
+  return rows;
+}
+function formatIrpfDateLabel(value) {
+  const raw = String(value || '').slice(0, 10);
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return '';
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+function getIrpfDatasetStatus(rules) {
+  const currentYear = new Date().getFullYear();
+  const checkedMs = Date.parse(rules?.checkedAt || '');
+  const checkedAgeDays = Number.isFinite(checkedMs) ? (Date.now() - checkedMs) / 86400000 : Infinity;
+  const yearMismatch = Number(rules?.taxYear) < currentYear;
+  const stale = yearMismatch || !Number.isFinite(checkedMs) || checkedAgeDays > 7;
+  const community = getIrpfCommunity(rules);
+  const checkedLabel = formatIrpfDateLabel(rules?.checkedAt);
+  const verifiedLabel = formatIrpfDateLabel(rules?.verifiedAt);
+  let label = `Tablas IRPF ${rules?.taxYear || ''} · ${community?.label || ''}`;
+  if (checkedLabel) label += ` · comprobadas ${checkedLabel}`;
+  else label += ' · pendiente de comprobación';
+  let warning = '';
+  if (yearMismatch) warning = `Aún no se pudo traer el ejercicio ${currentYear}; se siguen usando las tablas ${rules.taxYear}.`;
+  else if (!Number.isFinite(checkedMs)) warning = 'Todavía no se comprobó si hay cambios; se usa la base integrada.';
+  else if (checkedAgeDays > 7) warning = 'Hace más de 7 días que no se comprueba si hay cambios.';
+  if (rules?.pendingTaxYear > currentYear) {
+    warning = `${warning ? warning + ' ' : ''}Tablas ${rules.pendingTaxYear} detectadas; se aplicarán desde el 1/1/${rules.pendingTaxYear}.`;
+  }
+  return { currentYear, checkedAgeDays, yearMismatch, stale, community, label, warning };
+}
+
 function sanitizeIrpfTaxRules(candidate) {
   if (!candidate || typeof candidate !== 'object') return null;
   if (!(candidate.onePayerThresholdEuro > 0) || !(candidate.multiPayerThresholdEuro > 0)) return null;
@@ -1978,9 +2171,30 @@ function sanitizeIrpfTaxRules(candidate) {
   const span = art20Zero - art20Full;
   const slope = Number(candidate.art20Slope) > 0 ? Number(candidate.art20Slope) : (span > 0 && art20Red > 0 ? round2(art20Red / span) : 1.4917);
 
+  const bundledDataset = defaultIrpfScaleDataset();
+  const communities = sanitizeIrpfCommunities(candidate.communities);
+  const communityKey = communities.some(c => c.key === candidate.communityKey)
+    ? candidate.communityKey : 'cataluna';
+  const pendingScales = sanitizeIrpfPendingScales(candidate.pendingScales);
   return {
-    taxYear: Math.round(clamp(candidate.taxYear || 2025, 2024, 2100)),
-    lastUpdatedLabel: String(candidate.lastUpdatedLabel || 'Tabla vigente'),
+    taxYear: Math.round(clamp(candidate.taxYear || 2026, 2024, 2100)),
+    datasetVersion: String(candidate.datasetVersion || '2026-integrada-v195').slice(0, 80),
+    datasetSource: String(candidate.datasetSource || 'integrada').slice(0, 80),
+    sourceUrl: /^https:\/\//.test(String(candidate.sourceUrl || ''))
+      ? String(candidate.sourceUrl).slice(0, 300) : 'https://guiafiscal.es/datos/',
+    verifiedAt: String(candidate.verifiedAt || '').slice(0, 20),
+    checkedAt: String(candidate.checkedAt || '').slice(0, 40),
+    nextCheckAt: Math.max(0, Number(candidate.nextCheckAt) || 0),
+    updateError: String(candidate.updateError || '').slice(0, 280),
+    pendingTaxYear: pendingScales ? pendingScales.taxYear : 0,
+    pendingDatasetVersion: pendingScales ? pendingScales.datasetVersion : '',
+    pendingVerifiedAt: pendingScales ? pendingScales.verifiedAt : '',
+    pendingScales,
+    communityKey,
+    stateScale: sanitizeIrpfScale(candidate.stateScale) || bundledDataset.stateScale,
+    stateMinimum: sanitizeIrpfMinimum(candidate.stateMinimum, bundledDataset.stateMinimum),
+    communities,
+    lastUpdatedLabel: String(candidate.lastUpdatedLabel || 'Tabla vigente').slice(0, 160),
     sourceSummary: String(candidate.sourceSummary || '').slice(0, 280),
     onePayerThresholdEuro: round2(Number(candidate.onePayerThresholdEuro)),
     multiPayerThresholdEuro: round2(Number(candidate.multiPayerThresholdEuro)),
@@ -1991,7 +2205,7 @@ function sanitizeIrpfTaxRules(candidate) {
     art20MaxReductionEuro: round2(art20Red),
     art20Slope: slope,
     brackets: normalized,
-    sourceDomains: Array.isArray(candidate.sourceDomains) ? candidate.sourceDomains.slice(0, 5) : [],
+    sourceDomains: Array.isArray(candidate.sourceDomains) ? candidate.sourceDomains.map(x => String(x).slice(0, 80)).slice(0, 5) : [],
     isSyncedFromLegislation: Boolean(candidate.isSyncedFromLegislation)
   };
 }
@@ -2029,8 +2243,23 @@ function computeSpanishIrpfQuota(annualGross, annualSs, rules) {
   }
 
   const taxableBase = Math.max(0, netWork - art20);
+  // v195: sueldo/simulador/fiscal usan la misma escala estatal +
+  // autonómica elegida que la calculadora por comunidad. Sin hijos:
+  // mínimo del contribuyente estatal y autonómico.
+  const stateScale = sanitizeIrpfScale(rules.stateScale);
+  const community = getIrpfCommunity(rules);
+  const regionalScale = sanitizeIrpfScale(community?.scale);
+  if (stateScale && regionalScale) {
+    const stateMinimum = Math.max(0, Number(rules.stateMinimum?.taxpayer ?? rules.personalMinimumEuro) || 0);
+    const regionalMinimum = Math.max(0, Number(community.minimum?.taxpayer ?? stateMinimum) || 0);
+    const stateQuota = Math.max(0, irpfPairScaleQuota(taxableBase, stateScale)
+      - irpfPairScaleQuota(Math.min(taxableBase, stateMinimum), stateScale));
+    const regionalQuota = Math.max(0, irpfPairScaleQuota(taxableBase, regionalScale)
+      - irpfPairScaleQuota(Math.min(taxableBase, regionalMinimum), regionalScale));
+    const quota = (stateQuota + regionalQuota) * (1 - (Number(community.quotaDeductionPct) || 0) / 100);
+    return Math.max(0, round2(quota));
+  }
   if (taxableBase <= rules.personalMinimumEuro) return 0;
-
   const grossQuota = applyGeneralScale(taxableBase, rules.brackets);
   const minQuota = applyGeneralScale(Math.min(taxableBase, rules.personalMinimumEuro), rules.brackets);
   return Math.max(0, round2(grossQuota - minQuota));
@@ -2054,7 +2283,7 @@ function calculateIrpfRecommendation(list, payersMode, overridePeriods, rules) {
     : round2(list.reduce((s, p) => s + p.irpfRateApplied, 0) / count);
 
   const estimatedTax = computeSpanishIrpfQuota(annualGross, annualSs, rules);
-  const maxBracketRate = clamp(Math.max(...rules.brackets.map(b => b.ratePercent)), 20, 75);
+  const maxBracketRate = clamp(Math.max(...combinedIrpfBrackets(rules).map(b => b.ratePercent)), 20, 75);
   const recommendedRate = annualGross > 0 && estimatedTax > 0
     ? clamp(Math.ceil((estimatedTax / annualGross) * 1000) / 10, 0, maxBracketRate)
     : 0;
@@ -2088,3 +2317,236 @@ function calculateIrpfRecommendation(list, payersMode, overridePeriods, rules) {
   };
 }
 
+
+// v195 · Refresco automático de escalas IRPF sin clave.
+// Fuente pública: Guía Fiscal (CC BY 4.0), JSON por ejercicio con la
+// escala estatal y las 15 autonómicas de régimen común y la norma/
+// fuente oficial de cada fila. No se encontró una API oficial AEAT/BOE
+// que publique todas las escalas + mínimos + parámetros en formato
+// máquina; por eso mínimos/art. 20/umbrales siguen versionados en la
+// app (actualizables con el botón IA existente) y la tarjeta avisa la
+// fecha de comprobación. Si la fuente falla o viene incompleta, se
+// conserva la tabla anterior y se reintenta: nunca se inventan valores.
+const IRPF_PUBLIC_DATASET_BASE = 'https://guiafiscal.es/datos/irpf-tramos-';
+const IRPF_PUBLIC_SOURCE_URL = 'https://guiafiscal.es/datos/';
+const IRPF_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const IRPF_RETRY_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const IRPF_REMOTE_CODE_ALIASES = { rioja: 'la-rioja' };
+let irpfTableRefreshPromise = null;
+let irpfTableAutoUpdateStarted = false;
+
+function parseGuiaFiscalIrpfDataset(payload, expectedYear) {
+  const meta = payload?.conjunto;
+  const rows = payload?.registros;
+  if (!meta || !Array.isArray(rows)) return null;
+  if (String(meta.id || '') !== `irpf-tramos-${expectedYear}`) return null;
+  if (Number(meta.ejercicio) !== expectedYear) return null;
+  if (!/Creative Commons Reconocimiento 4\.0/i.test(String(meta.licencia || ''))) return null;
+  const updatedAt = String(meta.actualizado || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(updatedAt)) return null;
+
+  const bundled = defaultIrpfScaleDataset();
+  const required = [
+    { key: 'estado', remoteCode: 'estado', regimen: 'estatal' },
+    ...bundled.communities
+      .filter(c => c.key !== 'ceuta-melilla')
+      .map(c => ({ key: c.key, remoteCode: IRPF_REMOTE_CODE_ALIASES[c.key] || c.key, regimen: 'comun' }))
+  ];
+  const scales = {};
+  const verifiedDates = [];
+  for (const req of required) {
+    const own = rows
+      .filter(r => r && String(r.codigo || '') === req.remoteCode
+        && String(r.regimen || '') === req.regimen
+        && String(r.escala || '') === 'general'
+        && Number(r.ejercicio) === expectedYear)
+      .sort((a, b) => Number(a.tramo) - Number(b.tramo));
+    if (own.length < 2 || own.length > 16) return null;
+    let prevUntil = 0;
+    const scale = [];
+    for (let i = 0; i < own.length; i++) {
+      const row = own[i];
+      if (Number(row.tramo) !== i + 1) return null;
+      const from = Number(row.desde_eur);
+      const until = row.hasta_eur === null ? null : Number(row.hasta_eur);
+      const rate = Number(row.tipo_pct);
+      if (!Number.isFinite(from) || Math.abs(from - prevUntil) > 0.005) return null;
+      if (!(rate >= 0 && rate <= 50)) return null;
+      if (i === own.length - 1) {
+        if (until !== null) return null;
+      } else if (!(until > from && until <= 10000000)) return null;
+      if (!String(row.fuente || '').trim() || !/^https:\/\//.test(String(row.fuente_url || ''))) return null;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(row.verificado || ''))) verifiedDates.push(String(row.verificado));
+      scale.push([until === null ? null : round2(until), round2(rate)]);
+      if (until !== null) prevUntil = until;
+    }
+    if (!sanitizeIrpfScale(scale)) return null;
+    scales[req.key] = scale;
+  }
+  const communities = bundled.communities.map(base => {
+    const current = (taxRules?.communities || []).find(c => c.key === base.key) || base;
+    const out = {
+      key: base.key,
+      label: base.label,
+      // Ceuta/Melilla no viene como escala propia: usa la supletoria
+      // estatal/autonómica general, igual que en la base integrada.
+      scale: scales[base.key] || (base.key === 'ceuta-melilla'
+        ? scales.estado.map(([limit, rate]) => [limit, rate]) : base.scale)
+    };
+    const minimum = sanitizeIrpfMinimum(current.minimum, base.minimum || null);
+    if (minimum) out.minimum = minimum;
+    if (base.quotaDeductionPct) out.quotaDeductionPct = base.quotaDeductionPct;
+    return out;
+  });
+  return {
+    taxYear: expectedYear,
+    datasetVersion: `${expectedYear}.${updatedAt}`,
+    verifiedAt: verifiedDates.sort().slice(-1)[0] || updatedAt,
+    updatedAt,
+    stateScale: scales.estado,
+    communities
+  };
+}
+
+function irpfScalesFingerprint(rulesOrDataset) {
+  try {
+    return JSON.stringify({
+      taxYear: rulesOrDataset?.taxYear,
+      stateScale: rulesOrDataset?.stateScale,
+      communities: (rulesOrDataset?.communities || []).map(c => [c.key, c.scale])
+    });
+  } catch (_) { return ''; }
+}
+
+function applyIrpfScaleDataset(dataset, checkedAtIso) {
+  const before = irpfScalesFingerprint(taxRules);
+  taxRules = sanitizeIrpfTaxRules({
+    ...taxRules,
+    taxYear: dataset.taxYear,
+    datasetVersion: dataset.datasetVersion,
+    datasetSource: 'guia-fiscal-cc-by',
+    sourceUrl: IRPF_PUBLIC_SOURCE_URL,
+    verifiedAt: dataset.verifiedAt,
+    checkedAt: checkedAtIso,
+    nextCheckAt: Date.now() + IRPF_CHECK_INTERVAL_MS,
+    updateError: '',
+    pendingTaxYear: 0,
+    pendingDatasetVersion: '',
+    pendingVerifiedAt: '',
+    pendingScales: null,
+    stateScale: dataset.stateScale,
+    communities: dataset.communities,
+    lastUpdatedLabel: `Escalas comprobadas ${formatIrpfDateLabel(checkedAtIso)} · Guía Fiscal (CC BY 4.0)`,
+    sourceSummary: 'Escala estatal + autonómica de la comunidad elegida (Guía Fiscal, CC BY 4.0; norma oficial por fila). Mínimos y parámetros generales versionados en la app.',
+    sourceDomains: ['guiafiscal.es', 'boe.es', 'sede.agenciatributaria.gob.es'],
+    isSyncedFromLegislation: true
+  }) || taxRules;
+  if (typeof saveTaxRules === 'function') saveTaxRules();
+  return irpfScalesFingerprint(taxRules) !== before;
+}
+
+async function fetchIrpfPublicDataset(year) {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 12000) : null;
+  try {
+    const resp = await fetch(`${IRPF_PUBLIC_DATASET_BASE}${year}.json`, {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller ? controller.signal : undefined
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const payload = await resp.json();
+    const dataset = parseGuiaFiscalIrpfDataset(payload, year);
+    if (!dataset) throw new Error('dataset-incompleto');
+    return dataset;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+function rerenderAfterIrpfTableUpdate(changed) {
+  if (!changed) return;
+  const active = document.activeElement;
+  const editing = active && ['INPUT', 'SELECT', 'TEXTAREA'].includes(active.tagName);
+  if (!editing && ['SUELDO', 'NOMINAS', 'SIMULADOR'].includes(uiPrefs?.activeTab)
+      && typeof renderActiveTab === 'function') {
+    renderActiveTab();
+  }
+}
+
+async function refreshIrpfTablesFromPublicSource(opts = {}) {
+  const force = Boolean(opts.force);
+  const now = Date.now();
+  const currentYear = new Date().getFullYear();
+  if (irpfTableRefreshPromise) return irpfTableRefreshPromise;
+  if (!force && taxRules?.checkedAt && Number(taxRules.nextCheckAt) > now
+      && Number(taxRules.taxYear) >= currentYear) {
+    return { ok: true, changed: false, skipped: true };
+  }
+  irpfTableRefreshPromise = (async () => {
+    let changed = false;
+    // Ejercicio futuro ya detectado: al llegar el 1/1 se aplica aunque
+    // ese día no haya red, y luego igual se comprueba la fuente.
+    const pending = sanitizeIrpfPendingScales(taxRules?.pendingScales);
+    if (pending && pending.taxYear <= currentYear && Number(taxRules.taxYear) < pending.taxYear) {
+      changed = applyIrpfScaleDataset(pending, new Date().toISOString()) || changed;
+    }
+    try {
+      const dataset = await fetchIrpfPublicDataset(currentYear);
+      changed = applyIrpfScaleDataset(dataset, new Date().toISOString()) || changed;
+
+      // Desde octubre se mira también el ejercicio siguiente. Si ya
+      // está publicado se guarda en espera y NO se aplica antes de
+      // tiempo; si aún no existe, no es un error.
+      if (new Date().getMonth() >= 9) {
+        try {
+          const nextDataset = await fetchIrpfPublicDataset(currentYear + 1);
+          taxRules = sanitizeIrpfTaxRules({
+            ...taxRules,
+            pendingTaxYear: nextDataset.taxYear,
+            pendingDatasetVersion: nextDataset.datasetVersion,
+            pendingVerifiedAt: nextDataset.verifiedAt,
+            pendingScales: nextDataset
+          }) || taxRules;
+          if (typeof saveTaxRules === 'function') saveTaxRules();
+        } catch (_) { /* aún no publicado o sin red: se reintenta mañana */ }
+      }
+      rerenderAfterIrpfTableUpdate(changed);
+      if (opts.toast && typeof showToast === 'function') {
+        showToast(changed
+          ? `Tablas IRPF ${taxRules.taxYear} actualizadas`
+          : `Tablas IRPF ${taxRules.taxYear} comprobadas, sin cambios`);
+      }
+      return { ok: true, changed, taxYear: taxRules.taxYear };
+    } catch (err) {
+      const detail = err?.name === 'AbortError' ? 'sin respuesta de la fuente'
+        : (err?.message || 'no se pudo comprobar');
+      taxRules = sanitizeIrpfTaxRules({
+        ...taxRules,
+        updateError: `No se pudo comprobar la fuente pública (${detail}). Se conservan las tablas ${taxRules.taxYear}.`,
+        nextCheckAt: Date.now() + IRPF_RETRY_INTERVAL_MS
+      }) || taxRules;
+      if (typeof saveTaxRules === 'function') saveTaxRules();
+      rerenderAfterIrpfTableUpdate(changed);
+      if (opts.toast && typeof showToast === 'function') {
+        showToast(`No se pudo comprobar IRPF; se conservan las tablas ${taxRules.taxYear}.`);
+      }
+      return { ok: false, changed, error: detail, taxYear: taxRules.taxYear };
+    }
+  })();
+  try { return await irpfTableRefreshPromise; }
+  finally { irpfTableRefreshPromise = null; }
+}
+
+function initIrpfTableAutoUpdate() {
+  if (irpfTableAutoUpdateStarted) return;
+  irpfTableAutoUpdateStarted = true;
+  const maybeCheck = () => { refreshIrpfTablesFromPublicSource().catch(() => {}); };
+  setTimeout(maybeCheck, 1500);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') maybeCheck();
+  });
+  window.addEventListener('focus', maybeCheck);
+  window.addEventListener('online', maybeCheck);
+  setInterval(maybeCheck, 60 * 60 * 1000);
+}

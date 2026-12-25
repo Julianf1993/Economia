@@ -859,6 +859,7 @@ function renderSalaryTab() {
           <div class="accordion-body ${uiPrefs.deductionsExpanded ? '' : 'is-collapsed'}" id="deductions-collapse">
             <div class="accordion-inner">
               <div class="card-body" id="deductions-body">
+                <p class="subs-note">${esc(getIrpfDatasetStatus(taxRules).label)}${getIrpfDatasetStatus(taxRules).warning ? ` · ${esc(getIrpfDatasetStatus(taxRules).warning)}` : ''} El % de IRPF de esta tarjeta es el de tu nómina y no cambia solo: las tablas actualizadas alimentan el simulador, la recomendación de Nóminas y el resumen fiscal.</p>
                 ${m.deductionBreakdown.length === 0 ? `<div class="empty-box"><strong>Sin deducciones cargadas</strong><span>Añade IRPF, Seguridad Social u otros descuentos si corresponde.</span></div>` : m.deductionBreakdown.map(({ item, amount }, idx) => {
                   const dedName = (item.name || '').trim() || 'Deducción';
                   return `

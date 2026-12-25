@@ -15049,3 +15049,146 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 }
 #tab-resumen .home-wrap.is-mosaic > [data-home-widget="quick-edit"]{grid-column:1/-1}
 @media (min-width:900px){#tab-resumen .home-wrap.is-mosaic > [data-home-widget="quick-edit"]{grid-column:span 2}}
+
+/* v195 · Acceso rápido: desplegable propio (el select nativo no abría) */
+.quick-edit-picker-btn{display:flex;align-items:center;justify-content:space-between;gap:.75rem;width:100%;min-height:52px;text-align:left;cursor:pointer;color:var(--text-main);background:var(--bg-card)}
+.quick-edit-picker-copy{display:grid;gap:.1rem;min-width:0}
+.quick-edit-picker-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quick-edit-picker-copy small{color:var(--text-muted);font-weight:600}
+.quick-edit-chevron{font-size:1.25rem;line-height:1;transition:transform .18s ease}
+.quick-edit-picker-btn.is-open .quick-edit-chevron{transform:rotate(180deg)}
+.quick-edit-list{max-height:min(52dvh,420px);overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--border);border-radius:14px;background:var(--bg-card);padding:.45rem;box-shadow:var(--shadow-sm,0 8px 24px rgba(15,23,42,.12))}
+.quick-edit-list.hidden{display:none}
+.quick-edit-group+.quick-edit-group{margin-top:.55rem}
+.quick-edit-group-title{padding:.45rem .55rem .3rem;color:var(--text-muted);font-size:.72rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+.quick-edit-option{display:flex;align-items:center;justify-content:space-between;gap:.75rem;width:100%;min-height:44px;padding:.55rem .65rem;border:0;border-radius:10px;background:transparent;color:var(--text-main);font:inherit;font-weight:650;text-align:left;cursor:pointer}
+.quick-edit-option:hover,.quick-edit-option:focus-visible{background:var(--bg-subtle);outline:none}
+.quick-edit-option.is-selected{background:var(--primary-tint);color:var(--primary)}
+.quick-edit-option:disabled{opacity:.55;cursor:default}
+.quick-edit-empty{display:grid;gap:.45rem;padding:.7rem;color:var(--text-muted)}
+.quick-edit-empty strong{color:var(--text-main)}
+.quick-edit-empty .btn{min-height:44px}
+/* v195 · Acceso rápido en mosaico: la fila del mosaico no debe
+   recortar el desplegable ni el formulario (height:100% +
+   overflow:hidden de los widgets lo dejaba sin desplegar). */
+#tab-resumen .home-wrap.is-mosaic > [data-home-widget="quick-edit"]{
+  grid-column:1/-1;
+  height:auto;
+  min-height:0;
+  overflow:visible;
+  align-self:start;
+  position:relative;
+  z-index:3;
+}
+#tab-resumen .home-wrap.is-mosaic .quick-edit-list{position:relative;z-index:4}
+#tab-resumen .home-wrap.is-mosaic .quick-edit-option span{min-width:0;overflow-wrap:anywhere}
+@media (min-width:900px){
+  #tab-resumen .home-wrap.is-mosaic > [data-home-widget="quick-edit"]{grid-column:span 2}
+}
+
+/* v195 · Mosaico completo de Inicio: cada tarjeta ajusta su tamaño
+   según el contenido. Antes todas estiraban a la altura de la fila
+   (height:100%) y recortaban (overflow:hidden): el desplegable de
+   Acceso rápido no abría y salud/inflación quedaban apretadas.
+   Ahora ninguna recorta, la altura es la natural y el ancho se
+   reparte: chicas comparten fila, grandes ocupan todo el ancho en
+   el teléfono y media pantalla en escritorio. */
+#tab-resumen .home-wrap.is-mosaic{align-items:start}
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget]{
+  height:auto;min-height:0;overflow:visible;align-self:start;min-width:0;box-sizing:border-box;
+}
+/* Chicas: comparten fila en el teléfono. */
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="fx"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="health"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="inflation"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="debts"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-net-history"]{grid-column:span 1}
+/* Grandes: todo el ancho en el teléfono (gráficos con etiquetas,
+   listas y formularios necesitan aire para leerse y tocarse). */
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="calendar"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="hero"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="quick-edit"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="savings"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="upcoming"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-donut"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-income-budget"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-free-months"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-category-compare"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-savings-goals"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-debts-compare"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-payslip-gross-net"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-budget-months"]{grid-column:1/-1}
+/* Salud en media tarjeta: anillo arriba, texto y partes apilados. */
+#tab-resumen .home-wrap.is-mosaic .health-main{flex-direction:column;align-items:flex-start;gap:.55rem}
+#tab-resumen .home-wrap.is-mosaic .health-score{width:64px;height:64px}
+#tab-resumen .home-wrap.is-mosaic .health-score strong{font-size:1.3rem}
+#tab-resumen .home-wrap.is-mosaic .health-parts{grid-template-columns:1fr;gap:.45rem;margin-top:.7rem}
+#tab-resumen .home-wrap.is-mosaic .health-copy p{font-size:.82rem;line-height:1.4}
+/* Inflación en media tarjeta: cabecera apilada y barras compactas. */
+#tab-resumen .home-wrap.is-mosaic .inflation-head{flex-direction:column;gap:.45rem}
+#tab-resumen .home-wrap.is-mosaic .inflation-refresh{align-self:flex-start}
+#tab-resumen .home-wrap.is-mosaic .inflation-main strong{font-size:1.55rem}
+#tab-resumen .home-wrap.is-mosaic .inflation-bars{gap:.16rem;height:70px}
+#tab-resumen .home-wrap.is-mosaic .inflation-bar small{font-size:.52rem;writing-mode:vertical-rl;transform:rotate(180deg)}
+#tab-resumen .home-wrap.is-mosaic .inflation-detail,
+#tab-resumen .home-wrap.is-mosaic .inflation-source{font-size:.74rem}
+/* Conversor en media tarjeta: resultados y tipo manual apilados. */
+#tab-resumen .home-wrap.is-mosaic .fx-results,
+#tab-resumen .home-wrap.is-mosaic .fx-manual-grid{grid-template-columns:1fr}
+#tab-resumen .home-wrap.is-mosaic .fx-summary .home-card-title{overflow-wrap:anywhere;line-height:1.3}
+#tab-resumen .home-wrap.is-mosaic .fx-amount-wrap input{font-size:1.05rem}
+/* Calendario semanal a todo el ancho, sin desbordar. */
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="calendar"]{width:auto;margin:0}
+#tab-resumen .home-wrap.is-mosaic .home-calendar-preview-head{flex-wrap:wrap}
+#tab-resumen .home-wrap.is-mosaic .home-calendar-preview-days{gap:.25rem}
+/* Libre del mes: cifras que no se salen de la tarjeta. */
+#tab-resumen .home-wrap.is-mosaic .home-hero-main-row{flex-wrap:wrap;gap:.6rem}
+#tab-resumen .home-wrap.is-mosaic .home-hero-value{overflow-wrap:anywhere}
+#tab-resumen .home-wrap.is-mosaic .home-hero-meta{flex-wrap:wrap}
+/* Gráficos: el SVG y las barras se achican con la tarjeta. */
+#tab-resumen .home-wrap.is-mosaic svg{max-width:100%;height:auto}
+#tab-resumen .home-wrap.is-mosaic .home-donut-layout{flex-wrap:wrap}
+#tab-resumen .home-wrap.is-mosaic .home-donut-wrap{max-width:min(220px,100%)}
+#tab-resumen .home-wrap.is-mosaic .home-donut-legend{min-width:0;flex:1 1 180px}
+#tab-resumen .home-wrap.is-mosaic .home-free-months{overflow-x:auto;padding-bottom:.25rem}
+#tab-resumen .home-wrap.is-mosaic .home-compare-row-head{flex-wrap:wrap;gap:.15rem .6rem}
+#tab-resumen .home-wrap.is-mosaic .home-compare-name{min-width:0}
+#tab-resumen .home-wrap.is-mosaic .home-net-history-bars,
+#tab-resumen .home-wrap.is-mosaic .home-budget-history-bars{min-width:0}
+#tab-resumen .home-wrap.is-mosaic .home-net-history-value,
+#tab-resumen .home-wrap.is-mosaic .home-budget-history-value{overflow-wrap:anywhere}
+/* Ahorro y vencimientos: filas que envuelven en vez de cortarse. */
+#tab-resumen .home-wrap.is-mosaic .home-goal-ring-strip{flex-wrap:wrap}
+#tab-resumen .home-wrap.is-mosaic .home-due-row{flex-wrap:wrap;gap:.35rem .6rem}
+#tab-resumen .home-wrap.is-mosaic .home-due-info{min-width:0;flex:1 1 150px}
+#tab-resumen .home-wrap.is-mosaic .home-sav-overall-row{flex-wrap:wrap;gap:.3rem .7rem}
+#tab-resumen .home-wrap.is-mosaic .home-nearest-savings{flex-wrap:wrap}
+/* Deudas en media tarjeta: título y cifra sin apretar. */
+#tab-resumen .home-wrap.is-mosaic .home-debt-shortcut{flex-wrap:wrap;gap:.45rem}
+#tab-resumen .home-wrap.is-mosaic .home-debt-shortcut-main{min-width:0;flex:1 1 90px}
+/* Acceso rápido: desplegable y formulario siempre visibles. */
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="quick-edit"]{position:relative;z-index:3}
+#tab-resumen .home-wrap.is-mosaic .quick-edit-list{position:relative;z-index:4}
+#tab-resumen .home-wrap.is-mosaic .quick-edit-option span{min-width:0;overflow-wrap:anywhere}
+/* Escritorio: 4 columnas; grandes ocupan 2, chicas 1. El héroe ya
+   no fuerza dos filas (dejaba hueco bajo las tarjetas vecinas). */
+@media (min-width:900px){
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="calendar"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="hero"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="quick-edit"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="savings"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="upcoming"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-donut"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-income-budget"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-free-months"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-category-compare"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-savings-goals"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-debts-compare"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-payslip-gross-net"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-budget-months"]{grid-column:span 2;grid-row:auto}
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="fx"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="health"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="inflation"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="debts"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-net-history"]{grid-column:span 1}
+}

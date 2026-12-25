@@ -1738,11 +1738,14 @@ function normalizeHomeQuickEditConfig(raw) {
   const kind = ['earning', 'deduction', 'category'].includes(raw.kind) ? raw.kind : '';
   const itemId = String(raw.itemId || '').slice(0, 80);
   const subId = String(raw.subId || '').slice(0, 80);
+  // v195: qué sueldo cargado (principal o cualquiera de los guardados).
+  // Sin id = sueldo principal, como en las elecciones anteriores a v195.
+  const salaryProfileId = source === 'salary' ? String(raw.salaryProfileId || '').slice(0, 80) : '';
   if (!source || !kind || !itemId) return null;
   if (source === 'salary' && kind === 'category') return null;
   if (source === 'budget' && kind !== 'category') return null;
   if (kind === 'deduction' && subId) return null;
-  return { source, kind, itemId, subId };
+  return { source, kind, itemId, subId, salaryProfileId };
 }
 function homeQuickEditScopeKey() {
   const uid = cloudState?.user?.uid || (guestSessionActive ? 'guest' : 'anon');
@@ -1777,51 +1780,83 @@ function setHomeQuickEditConfig(config) {
 function homeQuickEditReadOnly() {
   return typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance');
 }
+function homeQuickEditSalaryProfiles() {
+  // Todos los sueldos cargados: el principal (vive en financeState) y
+  // cada sueldo guardado/borrador de salaryProfiles, con su nombre.
+  let profiles = [];
+  try {
+    profiles = typeof getSalaryProfilesList === 'function'
+      ? getSalaryProfilesList()
+      : (Array.isArray(salaryProfiles) ? salaryProfiles : []);
+  } catch (_) { profiles = Array.isArray(salaryProfiles) ? salaryProfiles : []; }
+  profiles = (Array.isArray(profiles) ? profiles : []).filter(Boolean);
+  if (!profiles.length) {
+    profiles = [{ id: '', name: 'Sueldo actual', isPrimary: true,
+      baremoGeneral: financeState?.baremoGeneral,
+      earnings: financeState?.earnings, deductions: financeState?.deductions }];
+  }
+  return profiles.map(profile => ({
+    id: String(profile.id || ''),
+    name: String(profile.name || 'Sueldo'),
+    isPrimary: Boolean(profile.isPrimary),
+    baremoGeneral: profile.isPrimary ? financeState?.baremoGeneral : profile.baremoGeneral,
+    // El principal se lee de financeState (siempre fresco); el resto,
+    // de su propio perfil guardado.
+    earnings: profile.isPrimary ? financeState?.earnings : profile.earnings,
+    deductions: profile.isPrimary ? financeState?.deductions : profile.deductions,
+    profile
+  }));
+}
 function homeQuickEditOptionGroups() {
   const monthLabel = String(financeState?.months?.[getBudgetFocusMonthIndex()] || 'Mes actual');
-  const earningOptions = [];
-  (Array.isArray(financeState?.earnings) ? financeState.earnings : []).forEach(earn => {
-    if (!earn) return;
-    const parentName = String(earn.name || 'Devengo');
-    earningOptions.push({
-      config: { source: 'salary', kind: 'earning', itemId: String(earn.id || ''), subId: '' },
-      label: parentName
-    });
-    (Array.isArray(earn.subItems) ? earn.subItems : []).forEach(sub => {
-      if (!sub) return;
+  const groups = [];
+  // v195: un grupo de devengos y otro de deducciones por CADA sueldo
+  // cargado, no solo el principal.
+  homeQuickEditSalaryProfiles().forEach(salary => {
+    const salaryLabel = salary.isPrimary ? `${salary.name} (actual)` : salary.name;
+    const earningOptions = [];
+    (Array.isArray(salary.earnings) ? salary.earnings : []).forEach(earn => {
+      if (!earn) return;
+      const parentName = String(earn.name || 'Devengo');
       earningOptions.push({
-        config: { source: 'salary', kind: 'earning', itemId: String(earn.id || ''), subId: String(sub.id || '') },
-        label: `${parentName} › ${String(sub.name || 'Subítem')}`
+        config: { source: 'salary', kind: 'earning', itemId: String(earn.id || ''), subId: '', salaryProfileId: salary.id },
+        label: parentName
+      });
+      (Array.isArray(earn.subItems) ? earn.subItems : []).forEach(sub => {
+        if (!sub) return;
+        earningOptions.push({
+          config: { source: 'salary', kind: 'earning', itemId: String(earn.id || ''), subId: String(sub.id || ''), salaryProfileId: salary.id },
+          label: `${parentName} › ${String(sub.name || 'Subítem')}`
+        });
       });
     });
+    const deductionOptions = (Array.isArray(salary.deductions) ? salary.deductions : [])
+      .filter(Boolean)
+      .map(ded => ({
+        config: { source: 'salary', kind: 'deduction', itemId: String(ded.id || ''), subId: '', salaryProfileId: salary.id },
+        label: String(ded.name || 'Deducción')
+      }));
+    if (earningOptions.length) groups.push({ label: `${salaryLabel} · Devengos`, options: earningOptions });
+    if (deductionOptions.length) groups.push({ label: `${salaryLabel} · Deducciones`, options: deductionOptions });
   });
-  const deductionOptions = (Array.isArray(financeState?.deductions) ? financeState.deductions : [])
-    .filter(Boolean)
-    .map(ded => ({
-      config: { source: 'salary', kind: 'deduction', itemId: String(ded.id || ''), subId: '' },
-      label: String(ded.name || 'Deducción')
-    }));
   const budgetOptions = [];
   (Array.isArray(financeState?.categories) ? financeState.categories : []).forEach(cat => {
     if (!cat) return;
     const parentName = String(cat.name || 'Concepto');
     budgetOptions.push({
-      config: { source: 'budget', kind: 'category', itemId: String(cat.id || ''), subId: '' },
+      config: { source: 'budget', kind: 'category', itemId: String(cat.id || ''), subId: '', salaryProfileId: '' },
       label: parentName
     });
     (Array.isArray(cat.subItems) ? cat.subItems : []).forEach(sub => {
       if (!sub) return;
       budgetOptions.push({
-        config: { source: 'budget', kind: 'category', itemId: String(cat.id || ''), subId: String(sub.id || '') },
+        config: { source: 'budget', kind: 'category', itemId: String(cat.id || ''), subId: String(sub.id || ''), salaryProfileId: '' },
         label: `${parentName} › ${String(sub.name || 'Subítem')}`
       });
     });
   });
-  return [
-    { label: 'Sueldo actual · Devengos', options: earningOptions },
-    { label: 'Sueldo actual · Deducciones', options: deductionOptions },
-    { label: `Presupuesto · ${monthLabel}`, options: budgetOptions }
-  ].filter(group => group.options.length > 0);
+  if (budgetOptions.length) groups.push({ label: `Presupuesto · ${monthLabel}`, options: budgetOptions });
+  return groups;
 }
 function resolveHomeQuickEditTarget(config) {
   const clean = normalizeHomeQuickEditConfig(config);
@@ -1856,23 +1891,29 @@ function resolveHomeQuickEditTarget(config) {
       reason: subs.length ? 'Es la suma de sus subítems. Elegí un subítem para editarlo desde acá.' : ''
     };
   }
+  const salaries = homeQuickEditSalaryProfiles();
+  const salary = (clean.salaryProfileId
+    ? salaries.find(x => x.id === clean.salaryProfileId)
+    : salaries.find(x => x.isPrimary) || salaries[0]) || null;
+  if (!salary) return null;
+  const salaryLabel = salary.isPrimary ? `${salary.name} (actual)` : salary.name;
   if (clean.kind === 'deduction') {
-    const ded = (financeState?.deductions || []).find(d => d && String(d.id) === clean.itemId);
+    const ded = (salary.deductions || []).find(d => d && String(d.id) === clean.itemId);
     if (!ded) return null;
     const isPct = ded.type !== 'fixed';
     return {
-      config: clean, ded,
+      config: clean, ded, salary,
       title: String(ded.name || 'Deducción'),
-      subtitle: 'Sueldo actual · Deducciones',
+      subtitle: `${salaryLabel} · Deducciones`,
       fieldLabel: isPct ? 'Porcentaje' : 'Importe', unit: isPct ? '%' : '€',
       max: isPct ? 100 : 1e6,
       value: clamp(round2(parseNum(ded.value ?? 0)), 0, isPct ? 100 : 1e6),
       computed: null, editable: true, reason: ''
     };
   }
-  const earn = (financeState?.earnings || []).find(e => e && String(e.id) === clean.itemId);
+  const earn = (salary.earnings || []).find(e => e && String(e.id) === clean.itemId);
   if (!earn) return null;
-  const resolved = resolveEarningsCalculations(financeState.earnings, financeState.baremoGeneral);
+  const resolved = resolveEarningsCalculations(salary.earnings, salary.baremoGeneral);
   const subs = earn.type !== 'quantity_rate' && Array.isArray(earn.subItems) ? earn.subItems : [];
   const item = clean.subId ? subs.find(s => s && String(s.id) === clean.subId) : earn;
   if (!item) return null;
@@ -1882,8 +1923,8 @@ function resolveHomeQuickEditTarget(config) {
     ? `${String(earn.name || 'Devengo')} › ${String(item.name || 'Subítem')}`
     : String(earn.name || 'Devengo');
   const base = {
-    config: clean, earn, sub: clean.subId ? item : null, item,
-    title, subtitle: 'Sueldo actual · Devengos', computed
+    config: clean, earn, sub: clean.subId ? item : null, item, salary,
+    title, subtitle: `${salaryLabel} · Devengos`, computed
   };
   if (!clean.subId && subs.length > 0) {
     return { ...base, fieldLabel: 'Importe', unit: '€', max: 1e6, value: computed,
@@ -1910,18 +1951,41 @@ function buildHomeQuickEditHtml() {
   const target = config ? resolveHomeQuickEditTarget(config) : null;
   const selectedValue = config ? JSON.stringify(config) : '';
   const groups = homeQuickEditOptionGroups();
-  const optionsHtml = groups.map(group => `<optgroup label="${esc(group.label)}">${group.options.map(opt => {
-    const value = JSON.stringify(opt.config);
-    return `<option value="${esc(value)}" ${value === selectedValue ? 'selected' : ''}>${esc(opt.label)}</option>`;
-  }).join('')}</optgroup>`).join('');
+  const optionCount = groups.reduce((sum, group) => sum + group.options.length, 0);
+  // v195: desplegable propio dentro de la tarjeta. El <select> nativo
+  // no desplegaba los ítems en el teléfono de Julian; esta lista se
+  // abre siempre y muestra grupos, ítems y subítems con conteo.
+  const optionsHtml = groups.length ? groups.map(group => `
+    <div class="quick-edit-group" role="group" aria-label="${esc(group.label)}">
+      <div class="quick-edit-group-title">${esc(group.label)}</div>
+      ${group.options.map(opt => {
+        const value = JSON.stringify(opt.config);
+        // Elección anterior a v195 (sin sueldo): es el principal.
+        const selected = value === selectedValue || Boolean(config && opt.config.source === 'salary'
+          && !config.salaryProfileId && target?.salary?.isPrimary
+          && opt.config.salaryProfileId === target.salary.id
+          && opt.config.kind === config.kind && opt.config.itemId === config.itemId
+          && opt.config.subId === config.subId);
+        return `<button type="button" class="quick-edit-option ${selected ? 'is-selected' : ''}"
+          data-quick-edit-config="${esc(value)}" role="option" aria-selected="${selected ? 'true' : 'false'}"
+          ${readOnly ? 'disabled' : ''}>
+          <span>${esc(opt.label)}</span>${selected ? '<strong aria-hidden="true">✓</strong>' : ''}
+        </button>`;
+      }).join('')}
+    </div>`).join('')
+    : `<div class="quick-edit-empty">
+        <strong>No hay ítems para mostrar todavía.</strong>
+        <span>Si ya tenés sueldo o presupuesto cargado, tocá Actualizar lista.</span>
+        <button type="button" class="btn btn-tonal" id="home-quick-edit-retry">Actualizar lista</button>
+      </div>`;
   let body = '';
   if (readOnly) {
-    body = `<p class="quick-edit-note">Solo ver con tu acceso actual: la edición rápida queda desactivada.</p>`
+    body = `<p class="quick-edit-note">Solo ver con tu acceso actual: podés desplegar la lista, pero la edición rápida queda desactivada.</p>`
       + (target ? `<p class="quick-edit-current"><strong>${esc(target.title)}</strong><span class="tabular">${target.unit === '%' ? `${formatPercent(target.value)}%` : formatEuro(target.computed ?? target.value)}</span></p>` : '');
   } else if (!target) {
     body = `<p class="quick-edit-note">${config
-      ? 'El ítem elegido ya no existe en este alcance. Elegí otro.'
-      : 'Elegí un ítem o subítem de Sueldo o Presupuesto y editalo desde Inicio.'}</p>`;
+      ? 'El ítem o el sueldo elegido ya no existe en este alcance. Elegí otro.'
+      : 'Elegí un ítem o subítem de cualquiera de tus sueldos cargados o de Presupuesto y editalo desde Inicio.'}</p>`;
   } else {
     body = `<form class="quick-edit-form" id="home-quick-edit-form">
       <div class="quick-edit-current"><strong>${esc(target.title)}</strong><small>${esc(target.subtitle)}</small></div>
@@ -1934,31 +1998,61 @@ function buildHomeQuickEditHtml() {
     ${target.editable && target.computed !== null && target.unit !== '%' && Math.abs(target.computed - target.value) > 0.005 && !target.reason
       ? `<p class="quick-edit-note">Suma ${formatEuro(target.computed)} en Sueldo.</p>` : ''}`;
   }
+  const pickerLabel = target
+    ? (target.salary && homeQuickEditSalaryProfiles().length > 1
+      ? `${target.salary.name} · ${target.title}` : target.title)
+    : 'Elegir ítem o subítem…';
   return `<section class="home-card flat-section home-reveal quick-edit-card" data-home-widget="quick-edit" aria-label="Acceso rápido editable">
     <div class="home-card-head"><div class="home-card-title-group"><h2 class="home-card-title">Acceso rápido</h2></div></div>
-    <label class="quick-edit-picker"><span>Ítem</span>
-      <select class="input" id="home-quick-edit-select" ${readOnly ? 'disabled' : ''} aria-label="Elegir ítem o subítem para editar rápido">
-        <option value="" ${config ? '' : 'selected'}>Elegir ítem o subítem…</option>
+    <div class="quick-edit-picker">
+      <span id="home-quick-edit-label">Ítem</span>
+      <button type="button" class="input quick-edit-picker-btn" id="home-quick-edit-toggle"
+        aria-haspopup="listbox" aria-expanded="false" aria-controls="home-quick-edit-list"
+        aria-labelledby="home-quick-edit-label home-quick-edit-toggle">
+        <span class="quick-edit-picker-copy"><strong>${esc(pickerLabel)}</strong><small>${optionCount} ${optionCount === 1 ? 'ítem disponible' : 'ítems disponibles'}</small></span>
+        <span class="quick-edit-chevron" aria-hidden="true">⌄</span>
+      </button>
+      <div class="quick-edit-list hidden" id="home-quick-edit-list" role="listbox" aria-label="Ítems y subítems de todos los sueldos cargados y de Presupuesto">
         ${optionsHtml}
-      </select>
-    </label>
+      </div>
+    </div>
     ${body}
   </section>`;
 }
 function bindHomeQuickEditWidget() {
-  const select = document.getElementById('home-quick-edit-select');
+  const toggle = document.getElementById('home-quick-edit-toggle');
+  const list = document.getElementById('home-quick-edit-list');
   const form = document.getElementById('home-quick-edit-form');
-  if (!select && !form) return;
+  if (!toggle && !form) return;
   const scopeAtBind = homeQuickEditScopeKey();
-  if (select) {
-    select.onchange = () => {
-      if (homeQuickEditReadOnly() || homeQuickEditScopeKey() !== scopeAtBind) return;
-      let next = null;
-      try { next = select.value ? JSON.parse(select.value) : null; } catch (_) { next = null; }
-      setHomeQuickEditConfig(next);
-      if (typeof withScrollPreserved === 'function') withScrollPreserved(() => renderResumenTab());
-      else renderResumenTab();
+  if (toggle && list) {
+    toggle.onclick = () => {
+      const willOpen = list.classList.contains('hidden');
+      list.classList.toggle('hidden', !willOpen);
+      toggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      toggle.classList.toggle('is-open', willOpen);
+      if (willOpen) {
+        const selected = list.querySelector('.quick-edit-option.is-selected:not(:disabled)')
+          || list.querySelector('.quick-edit-option:not(:disabled)');
+        if (selected) selected.scrollIntoView({ block: 'nearest' });
+      }
     };
+    list.querySelectorAll('[data-quick-edit-config]').forEach(optionBtn => {
+      optionBtn.onclick = () => {
+        if (homeQuickEditReadOnly() || homeQuickEditScopeKey() !== scopeAtBind) return;
+        let next = null;
+        try { next = JSON.parse(optionBtn.dataset.quickEditConfig || 'null'); } catch (_) { next = null; }
+        if (!normalizeHomeQuickEditConfig(next)) {
+          showToast('No se pudo elegir ese ítem. Probá con otro.');
+          return;
+        }
+        setHomeQuickEditConfig(next);
+        if (typeof withScrollPreserved === 'function') withScrollPreserved(() => renderResumenTab());
+        else renderResumenTab();
+      };
+    });
+    const retry = document.getElementById('home-quick-edit-retry');
+    if (retry) retry.onclick = () => renderResumenTab();
   }
   if (form) {
     form.onsubmit = event => {
@@ -1990,7 +2084,8 @@ function bindHomeQuickEditWidget() {
         showToast('Sin cambios.');
         return;
       }
-      if (typeof pushUndoSnapshot === 'function') pushUndoSnapshot(financeState);
+      const editsDraftSalary = target.config.source === 'salary' && target.salary && !target.salary.isPrimary;
+      if (!editsDraftSalary && typeof pushUndoSnapshot === 'function') pushUndoSnapshot(financeState);
       if (target.config.source === 'budget') {
         if (!Array.isArray(target.cat.values)) target.cat.values = [];
         if (target.sub) {
@@ -2006,10 +2101,20 @@ function bindHomeQuickEditWidget() {
         const calcMode = target.item.type === 'quantity_rate' ? 'qty_rate' : target.item.calcMode;
         if (calcMode === 'qty_rate') target.item.quantity = nextValue;
         else target.item.amount = nextValue;
-        syncEarningsNormalizedValues(financeState.earnings, financeState.baremoGeneral);
+        syncEarningsNormalizedValues(target.salary?.earnings || financeState.earnings,
+          target.salary?.baremoGeneral ?? financeState.baremoGeneral);
       }
-      saveFinanceState(true);
-      showToast(target.config.source === 'budget' ? 'Guardado en Presupuesto.' : 'Guardado en Sueldo.');
+      if (editsDraftSalary) {
+        // Sueldo guardado no principal: se persiste en su perfil,
+        // igual que al editarlo desde la pestaña Sueldo.
+        target.salary.profile.updatedAt = Date.now();
+        if (typeof saveSalaryProfilesLocal === 'function') saveSalaryProfilesLocal();
+        showToast(`Guardado en «${target.salary.name}».`);
+      } else {
+        saveFinanceState(true);
+        showToast(target.config.source === 'budget' ? 'Guardado en Presupuesto.'
+          : (target.salary ? `Guardado en «${target.salary.name}».` : 'Guardado en Sueldo.'));
+      }
       if (typeof withScrollPreserved === 'function') withScrollPreserved(() => renderResumenTab());
       else renderResumenTab();
     };
