@@ -635,6 +635,7 @@ function defaultUiPrefs() {
     homeWidgetLayout: [],
     homeWidgetVisibility: {},
     homeWidgetSizes: {},
+    homeWidgetSizesUpdatedAt: 0,
     homeQuickEditByScope: {},
     simCurAdvExpanded: false,
     simOffAdvExpanded: false,

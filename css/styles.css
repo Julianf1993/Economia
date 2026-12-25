@@ -15334,3 +15334,8 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 @media (min-width:900px){
   .home-widget-edit-bar{left:50%;right:auto;transform:translateX(-50%);min-width:min(440px,90vw)}
 }
+
+/* v200 · Personalizar Inicio: acciones siempre visibles al pie del
+   modal (antes «Guardar» quedaba tras 18 filas y parecía que el
+   tamaño elegido no se aplicaba). El tamaño ahora aplica al instante. */
+.home-cards-modal .modal-actions{position:sticky;bottom:0;background:var(--bg-card);padding:.7rem 0 .2rem;margin-top:.6rem;z-index:2}

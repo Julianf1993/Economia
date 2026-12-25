@@ -643,7 +643,35 @@ function homeWidgetEffectiveSize(card, wrap) {
 function persistHomeWidgetSize(key, size) {
   if (!HOME_WIDGET_KEYS.includes(key) || !HOME_WIDGET_RESIZE_ORDER.includes(size)) return;
   uiPrefs.homeWidgetSizes = { ...(uiPrefs.homeWidgetSizes || {}), [key]: size };
+  uiPrefs.homeWidgetSizesUpdatedAt = Date.now();
   saveUiPrefs();
+}
+// v200 · Respaldo en línea del span: si el CSS servido quedó viejo
+// (caché mezclada), el tamaño elegido igual se aplica. La grilla es
+// de 6 columnas en teléfono y 12 en escritorio (>=900px).
+const HOME_WIDGET_SPANS = { small:[2,3], medium:[3,6], large:[4,9], xlarge:[5,10] };
+function applyHomeWidgetSizeToEl(el, size) {
+  if (!el) return;
+  el.dataset.homeSize = size;
+  if (size === 'full') { el.style.gridColumn = '1 / -1'; return; }
+  const spans = HOME_WIDGET_SPANS[size];
+  if (!spans) { el.style.gridColumn = ''; return; }
+  const wide = typeof window !== 'undefined' && window.innerWidth >= 900;
+  el.style.gridColumn = `span ${wide ? spans[1] : spans[0]}`;
+}
+let homeWidgetSpanWide = null;
+function bindHomeWidgetSpanResize() {
+  if (typeof window === 'undefined' || window.__homeWidgetSpanResizeBound) return;
+  window.__homeWidgetSpanResizeBound = true;
+  homeWidgetSpanWide = window.innerWidth >= 900;
+  window.addEventListener('resize', () => {
+    const wide = window.innerWidth >= 900;
+    if (wide === homeWidgetSpanWide) return;
+    homeWidgetSpanWide = wide;
+    document.querySelectorAll('#tab-resumen .home-wrap>[data-home-widget]').forEach(el => {
+      applyHomeWidgetSizeToEl(el, el.dataset.homeSize || 'auto');
+    });
+  });
 }
 function updateHomeWidgetEditBar(wrap, saved) {
   const bar = wrap ? wrap.querySelector('.home-widget-edit-bar') : null;
@@ -756,7 +784,7 @@ function bindHomeWidgetResize(wrap) {
       const next = homeWidgetSizeForRatio(desired / wrapW);
       if (next !== size) {
         size = next;
-        card.dataset.homeSize = size;
+        applyHomeWidgetSizeToEl(card, size);
         updateHomeWidgetEditBar(wrap, false);
         try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) {}
       }
@@ -767,7 +795,7 @@ function bindHomeWidgetResize(wrap) {
       handle.removeEventListener('pointerup', onEnd);
       handle.removeEventListener('pointercancel', onEnd);
       card.classList.remove('is-widget-resizing');
-      card.dataset.homeSize = size;
+      applyHomeWidgetSizeToEl(card, size);
       persistHomeWidgetSize(card.dataset.homeWidget, size);
       updateHomeWidgetEditBar(wrap, true);
     };
@@ -786,7 +814,7 @@ function bindHomeWidgetResize(wrap) {
     const idx = HOME_WIDGET_RESIZE_ORDER.indexOf(homeWidgetEffectiveSize(card, wrap));
     const nextIdx = Math.min(HOME_WIDGET_RESIZE_ORDER.length - 1, Math.max(0, idx + (e.key === 'ArrowRight' ? 1 : -1)));
     const size = HOME_WIDGET_RESIZE_ORDER[nextIdx];
-    card.dataset.homeSize = size;
+    applyHomeWidgetSizeToEl(card, size);
     persistHomeWidgetSize(card.dataset.homeWidget, size);
     updateHomeWidgetEditBar(wrap, true);
   });
@@ -948,11 +976,25 @@ function openHomeCardsCustomizer() {
   const visibility = {};
   const sizes = {};
   HOME_WIDGET_KEYS.forEach(k => { visibility[k] = isHomeWidgetVisible(k); sizes[k] = getHomeWidgetSize(k); });
+  // v200: el tamaño se aplica al elegirlo (antes solo al tocar
+  // «Guardar», al final de una lista larga: parecía no hacer nada).
+  // Cancelar o tocar fuera revierte a los tamaños de apertura.
+  const sizesAtOpen = { ...sizes };
+  const applySizeNow = (k, value) => {
+    sizes[k] = value;
+    uiPrefs.homeWidgetSizes = { ...(uiPrefs.homeWidgetSizes || {}), [k]: value };
+    uiPrefs.homeWidgetSizesUpdatedAt = Date.now();
+    saveUiPrefs();
+    document.querySelectorAll(`#tab-resumen .home-wrap>[data-home-widget="${k}"]`).forEach(el => applyHomeWidgetSizeToEl(el, value));
+  };
+  const revertSizes = () => {
+    HOME_WIDGET_KEYS.forEach(k => { if (sizes[k] !== sizesAtOpen[k]) applySizeNow(k, sizesAtOpen[k]); });
+  };
   const byKey = Object.fromEntries(HOME_WIDGETS.map(w => [w.key, w]));
 
   root.innerHTML = `<div class="modal-backdrop" id="home-cards-backdrop"><div class="modal-card home-cards-modal" role="dialog" aria-modal="true" aria-label="Personalizar Inicio">
     <div class="modal-title">Personalizar Inicio</div>
-    <p class="modal-sub">Marcá qué tarjetas y gráficos se ven, ordenalos con las flechas y elegí el tamaño de cada uno como un widget. También podés mantener presionada una tarjeta en Inicio y arrastrar sus esquinas. Los gráficos comparativos vienen apagados: activalos si los querés.</p>
+    <p class="modal-sub">Marcá qué tarjetas y gráficos se ven, ordenalos con las flechas y elegí el tamaño de cada uno como un widget (se aplica al instante). También podés mantener presionada una tarjeta en Inicio y arrastrar sus esquinas. Los gráficos comparativos vienen apagados: activalos si los querés.</p>
     <div class="home-card-sort-row home-mosaic-toggle-row">
       <label><input type="checkbox" id="home-mosaic-toggle" ${mosaic ? 'checked' : ''} /> Inicio en mosaico <small>tipo galería, tamaños según importancia</small></label>
     </div>
@@ -982,7 +1024,7 @@ function openHomeCardsCustomizer() {
       box.onchange = () => { visibility[box.dataset.homeVisible] = box.checked; };
     });
     slot.querySelectorAll('[data-home-size-select]').forEach(sel => {
-      sel.onchange = () => { sizes[sel.dataset.homeSizeSelect] = sel.value; };
+      sel.onchange = () => applySizeNow(sel.dataset.homeSizeSelect, sel.value);
     });
     slot.querySelectorAll('[data-home-move]').forEach(btn => {
       btn.onclick = () => {
@@ -997,8 +1039,8 @@ function openHomeCardsCustomizer() {
   renderList();
 
   const backdrop = document.getElementById('home-cards-backdrop');
-  backdrop.onclick = e => { if (e.target === backdrop) closeModal(); };
-  document.getElementById('home-cards-cancel').onclick = closeModal;
+  backdrop.onclick = e => { if (e.target === backdrop) { revertSizes(); closeModal(); } };
+  document.getElementById('home-cards-cancel').onclick = () => { revertSizes(); closeModal(); };
   const mosaicToggle = document.getElementById('home-mosaic-toggle');
   if (mosaicToggle) mosaicToggle.onchange = () => { mosaic = mosaicToggle.checked; };
   document.getElementById('home-cards-reset').onclick = () => {
@@ -1012,6 +1054,7 @@ function openHomeCardsCustomizer() {
     uiPrefs.homeWidgetLayout = order.slice();
     uiPrefs.homeWidgetVisibility = { ...visibility };
     uiPrefs.homeWidgetSizes = { ...sizes };
+    uiPrefs.homeWidgetSizesUpdatedAt = Date.now();
     setHomeMosaicEnabled(mosaic);
     saveUiPrefs();
     closeModal();
@@ -1479,10 +1522,11 @@ function renderResumenTab() {
       const visible = isHomeWidgetVisible(key);
       el.style.order = String(order.indexOf(key));
       el.classList.toggle('home-custom-hidden', !visible);
-      el.dataset.homeSize = getHomeWidgetSize(key);
+      applyHomeWidgetSizeToEl(el, getHomeWidgetSize(key));
       if (visible) visibleCount++;
     });
     bindHomeWidgetResize(homeWrap);
+    bindHomeWidgetSpanResize();
     const emptyBox = document.getElementById('home-widgets-empty');
     if (emptyBox) {
       emptyBox.style.order = '99';
