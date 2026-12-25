@@ -422,9 +422,31 @@ function collectLocalSalaryProfileCopies(userIdOverride = null) {
         try {
           const parsed = JSON.parse(localStorage.getItem(k) || 'null');
           if (parsed && Array.isArray(parsed.salaryProfiles)) sources.push(parsed.salaryProfiles);
+          if (parsed && parsed.primarySalary) sources.push([parsed.primarySalary]);
         } catch (_) {}
       });
     }
+    // v209: escaneo profundo. «Enero» existía a las 07:45 y a las
+    // 08:05 ya no: la copia que quedara podía estar bajo otra clave
+    // (invitado, otro uid en este dispositivo, legada o bóveda) que
+    // v207 no miraba. Se revisa toda clave de sueldos/alcance del
+    // dispositivo y se rescatan perfiles por id; el merge descarta
+    // duplicados, tombstones y el principal vigente.
+    try {
+      Object.keys(localStorage)
+        .filter(k => /salary_profiles|scope_cache/.test(k))
+        .forEach(k => {
+          try {
+            const parsed = JSON.parse(localStorage.getItem(k) || 'null');
+            if (Array.isArray(parsed)) sources.push(parsed);
+            else if (parsed && typeof parsed === 'object') {
+              if (Array.isArray(parsed.salaryProfiles)) sources.push(parsed.salaryProfiles);
+              if (Array.isArray(parsed.profiles)) sources.push(parsed.profiles);
+              if (parsed.primarySalary) sources.push([parsed.primarySalary]);
+            }
+          } catch (_) {}
+        });
+    } catch (_) {}
   } catch (_) {}
   return sources;
 }
@@ -441,8 +463,13 @@ function mergeRecoveredSalaryProfiles(baseProfiles, extraSources, userIdOverride
   (extraSources || []).forEach(source => {
     (Array.isArray(source) ? source : []).forEach((raw, i) => {
       const p = normalizeSalaryProfile(raw, i);
-      if (!p || p.isPrimary || !p.id || !alive(p)) return;
+      if (!p || !p.id || !alive(p)) return;
       if (primary && p.id === primary.id) return;
+      // v209: una copia donde el secundario quedó marcado principal
+      // (p. ej. primarySalary de una caché) ya no se descarta: si su
+      // id y nombre difieren del principal vigente, vuelve como
+      // secundario. Copias viejas del propio principal se descartan.
+      if (p.isPrimary && primary && p.name === primary.name) return;
       const prev = byId.get(p.id);
       if (!prev || (Number(p.updatedAt) || 0) > (Number(prev.updatedAt) || 0)) {
         byId.set(p.id, { ...p, isPrimary: false });
@@ -1178,6 +1205,28 @@ function loadSalaryProfilesFromStorage(reset = false) {
     // de la bóveda o de cualquier caché de alcance de esta cuenta.
     salaryProfiles = mergeRecoveredSalaryProfiles(salaryProfiles,
       collectLocalSalaryProfileCopies());
+    // v209: si un mes del presupuesto sigue asociado a un sueldo que
+    // ya no está en ninguna copia local, se recrea la entrada con ese
+    // id y el nombre del mes, vacía (sin inventar importes), para que
+    // la asociación y el acceso rápido no queden colgando y Julian
+    // pueda recargarlo. Si la copia real aparece, manda la real.
+    try {
+      const ids = Array.isArray(financeState?.monthSalaryProfileIds)
+        ? financeState.monthSalaryProfileIds : [];
+      const months = Array.isArray(financeState?.months) ? financeState.months : [];
+      ids.forEach((id, idx) => {
+        const cleanId = String(id || '').trim();
+        if (!cleanId || salaryProfiles.some(p => p.id === cleanId)) return;
+        if (salaryProfileDeletedAt(cleanId) > 0) return;
+        salaryProfiles.push({
+          id: cleanId,
+          name: `${String(months[idx] || 'Sueldo').trim()} (recuperado)`.slice(0, 48),
+          isPrimary: false,
+          updatedAt: Date.now(),
+          ...createEmptySalarySlice()
+        });
+      });
+    } catch (_) {}
   }
   ensureSalaryProfilesInitialized();
   syncPrimarySalaryProfileFromFinanceState(true);
@@ -2412,7 +2461,7 @@ function loadPreferencesFromStorage(uidOverride = null) {
       const parsedUi = JSON.parse(rawUi);
       const alreadyMigrated = Boolean(parsedUi && parsedUi.homeTabMigrated);
       uiPrefs = { ...defaultUiPrefs(), ...parsedUi };
-      // v208: tamaños de widgets dados de baja; purgar lo guardado.
+      // v209: tamaños de widgets dados de baja; purgar lo guardado.
       const hadHomeWidgetSizes = Boolean(parsedUi && ('homeWidgetSizes' in parsedUi || 'homeWidgetSizesUpdatedAt' in parsedUi));
       delete uiPrefs.homeWidgetSizes;
       delete uiPrefs.homeWidgetSizesUpdatedAt;
@@ -6552,7 +6601,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v208 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v209 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
