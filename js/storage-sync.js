@@ -3813,17 +3813,23 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         saveUserHouseholdCode('', defaultSharedSections()).catch(() => {});
         return;
       }
+      const prevMemberRole = cloudState.householdRole;
+      const prevMemberSectionsSig = getSharedSectionsSignature(getMembershipSharedSections());
       if (md.status === 'active' && md.sections) {
         cloudState.membershipSharedSections = normalizeSharedSections(md.sections);
       }
       if (md.role === 'owner' || md.role === 'editor' || md.role === 'viewer') {
         cloudState.householdRole = md.role;
       }
+      const memberSnapshotChanged = prevMemberRole !== cloudState.householdRole
+        || prevMemberSectionsSig !== getSharedSectionsSignature(getMembershipSharedSections());
       // v174: si pasa a solo-ver en vivo, ningún pendiente local puede
       // seguir bloqueando el snapshot compartido de Sueldo/Presupuesto.
+      // v176: re-renderizar solo si rol/secciones cambiaron de verdad;
+      // un snapshot idéntico le reseteaba el scroll a la miembro solo-ver.
       if (isFinanceReadOnlyScope(householdCode, activeShared)) {
         clearReadOnlyFinancePending(userId, householdCode, activeShared);
-        if (typeof renderActiveTab === 'function') renderActiveTab();
+        if (memberSnapshotChanged && typeof renderActiveTab === 'function') renderActiveTab();
       }
       renderAuthAndSyncUI();
       if (uiPrefs.activeTab === 'RESUMEN') renderResumenTab();
@@ -3899,7 +3905,12 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       }
       if (readOnlyFinance || (cloudState.status !== 'error' && !financeCloudErrorPermanent)) {
         const cloudData = snap.data();
-        financeState = preserveLocalFinanceFields(cloudData, normalizeFinanceState(cloudData), financeState);
+        const nextFinanceState = preserveLocalFinanceFields(cloudData, normalizeFinanceState(cloudData), financeState);
+        // v176: snapshot idéntico (metadata/reconexión) no re-renderiza:
+        // repintar Presupuesto le devolvía el scroll arriba a la solo-ver.
+        const financeSnapshotUnchanged = !firstCurrent
+          && stableCollectionJson(nextFinanceState) === stableCollectionJson(financeState);
+        financeState = nextFinanceState;
         saveLocalFinanceState();
         if (readOnlyFinance) {
           // v174: Sueldo debe mostrar el sueldo compartido (principal),
@@ -3912,9 +3923,9 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
           if (cloudState.status === 'error') cloudState.error = '';
         }
         const activeTag = document.activeElement?.tagName;
-        if (firstCurrent || (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA')) {
+        if (!financeSnapshotUnchanged && (firstCurrent || (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA'))) {
           renderActiveTab();
-        } else {
+        } else if (!financeSnapshotUnchanged) {
           if (uiPrefs.activeTab === 'SUELDO') refreshSalaryLiveTotals();
           else if (uiPrefs.activeTab === 'PRESUPUESTO') refreshBudgetLiveTotals();
         }

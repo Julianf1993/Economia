@@ -1,6 +1,9 @@
 // =========================================================
 // TAB 2: BUDGET RENDER & LIVE UPDATE
 // =========================================================
+// v176: firma del último render para distinguir un re-renderizado por
+// snapshot (mismo mes/vista/alcance) de un cambio real de mes o pestaña.
+let lastBudgetRenderSignature = null;
 function renderBudgetTab() {
   const container = document.getElementById('tab-presupuesto');
   const sm = computeSalaryMetrics(financeState);
@@ -41,6 +44,27 @@ function renderBudgetTab() {
     cat.id,
     /^#[0-9a-f]{6}$/i.test(String(cat.color || '')) ? cat.color : budgetCategoryPalette[index % budgetCategoryPalette.length]
   ]));
+  // v176: en solo-ver/compartido llegan snapshots (finance, membresía,
+  // apariencia) que re-renderizan Presupuesto sin que ella toque nada.
+  // Reemplazar el innerHTML colapsa la altura un instante y el navegador
+  // recorta el scroll a 0; además el scrollIntoView de la pastilla del mes
+  // subía la página para mostrarla. Si no cambió mes/vista/alcance, se
+  // conserva la posición exacta en vez de volver arriba.
+  const budgetRenderSignature = [
+    focusIdx,
+    isFocusMode ? 'FOCUS' : 'ALL',
+    numMonths,
+    (typeof cloudState !== 'undefined' && cloudState) ? (cloudState.activeScope || '') : '',
+    (typeof cloudState !== 'undefined' && cloudState) ? (cloudState.dataView || '') : ''
+  ].join('|');
+  const isBudgetRerenderSameView = lastBudgetRenderSignature === budgetRenderSignature
+    && Boolean(container.querySelector('.budget-card-header'));
+  const prevPageScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+  const prevStripEl = container.querySelector('.budget-month-strip');
+  const prevStripScrollLeft = prevStripEl ? prevStripEl.scrollLeft : null;
+  const prevTableScrollEl = container.querySelector('.table-scroll');
+  const prevTableScrollLeft = prevTableScrollEl ? prevTableScrollEl.scrollLeft : null;
+  const prevTableScrollTop = prevTableScrollEl ? prevTableScrollEl.scrollTop : null;
   container.innerHTML = `
     <div class="card primary-surface">
       <div class="card-header budget-card-header" style="border-bottom:none;padding-bottom:0.65rem">
@@ -268,9 +292,35 @@ function renderBudgetTab() {
   `;
 
   if (window.__monthSlideDirection) { animateMonthChange(container, window.__monthSlideDirection); window.__monthSlideDirection = 0; }
-  const activeBudgetMonthChip = container.querySelector('.budget-month-chip.active');
-  if (activeBudgetMonthChip) activeBudgetMonthChip.scrollIntoView({ block: 'nearest', inline: 'center' });
   bindBudgetEvents();
+  // v176: centrar la pastilla del mes SOLO en horizontal dentro de su tira.
+  // scrollIntoView también desplaza la página en vertical, y en cada
+  // re-renderizado por snapshot le subía el scroll a quien estaba abajo.
+  const monthStripEl = container.querySelector('.budget-month-strip');
+  const activeBudgetMonthChip = container.querySelector('.budget-month-chip.active');
+  if (monthStripEl && activeBudgetMonthChip) {
+    if (isBudgetRerenderSameView && prevStripScrollLeft !== null) {
+      monthStripEl.scrollLeft = prevStripScrollLeft;
+    } else {
+      monthStripEl.scrollLeft = Math.max(0,
+        activeBudgetMonthChip.offsetLeft - (monthStripEl.clientWidth - activeBudgetMonthChip.offsetWidth) / 2);
+    }
+  }
+  if (isBudgetRerenderSameView) {
+    const restoreBudgetScroll = () => {
+      const tableScrollEl = container.querySelector('.table-scroll');
+      if (tableScrollEl) {
+        if (prevTableScrollLeft !== null) tableScrollEl.scrollLeft = prevTableScrollLeft;
+        if (prevTableScrollTop !== null) tableScrollEl.scrollTop = prevTableScrollTop;
+      }
+      if (prevPageScrollY > 0 && Math.abs((window.scrollY || 0) - prevPageScrollY) > 1) {
+        window.scrollTo({ top: prevPageScrollY, left: 0, behavior: 'auto' });
+      }
+    };
+    restoreBudgetScroll();
+    requestAnimationFrame(restoreBudgetScroll);
+  }
+  lastBudgetRenderSignature = budgetRenderSignature;
 }
 
 function buildBudgetMonthStatusHtml(bm, focusIdx, netIncome) {
