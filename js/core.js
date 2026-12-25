@@ -21,7 +21,6 @@ const KEYS = {
   SIMULATOR: 'finanzas_simulator_v1',
   DEBTS: 'finanzas_debts_v1',
   SAVINGS: 'finanzas_savings_v1',
-  LOANS: 'finanzas_loans_v1',
   CALENDAR: 'finanzas_calendar_v1',
   CALENDAR_PENDING: 'finanzas_calendar_pending_v1',
   AUTH_HINT: 'finanzas_auth_hint_v1',
@@ -32,7 +31,6 @@ const KEYS = {
   GUEST_PAYSLIP_BREAKDOWNS: 'finanzas_guest_payslip_breakdowns_v1',
   GUEST_SIMULATOR: 'finanzas_guest_simulator_v1',
   GUEST_AI_AUDIT: 'finanzas_guest_ai_audit_v1',
-  GUEST_LOANS: 'finanzas_guest_loans_v1',
   GUEST_CALENDAR: 'finanzas_guest_calendar_v1',
   SALARY_PROFILES: 'finanzas_salary_profiles_v1',
   GUEST_SALARY_PROFILES: 'finanzas_guest_salary_profiles_v1',
@@ -765,17 +763,6 @@ let savingsGoals = [];
 let savingsCloudMeta = {};
 let savingsCloudTimers = {};
 let lastSavingsUndo = null;
-let loanSimulations = [];
-let loanCloudMeta = {};
-let loanDraftState = {
-  isComparing: false,
-  offerA: { amount: 0, termMonths: 12, tinPct: 0, feeType: 'pct', feeValue: 0 },
-  offerB: { amount: 0, termMonths: 12, tinPct: 0, feeType: 'pct', feeValue: 0 },
-  activeAmortOffer: 'A',
-  amortExpanded: false,
-  rawA: { amount: '', termMonths: '12', tinPct: '', feeValue: '' },
-  rawB: { amount: '', termMonths: '12', tinPct: '', feeValue: '' }
-};
 let undoHistory = [];
 let pendingTypingSnapshot = null;
 let typingCommitTimer = null;
@@ -816,21 +803,21 @@ const SHAREABLE_TABS = [
   { key: 'payslips', label: 'Nóminas', desc: 'Última nómina o todo el historial', summaryDesc: 'Cantidad y neto de la última' },
   { key: 'debts', label: 'Deudas', desc: 'Total pendiente o cada deuda', summaryDesc: 'Total pendiente y cuota mensual' },
   { key: 'savings', label: 'Ahorros', desc: 'Total ahorrado o cada meta', summaryDesc: 'Total ahorrado y objetivo' },
-  { key: 'calendar', label: 'Calendario', desc: 'Conteo por etiqueta o días y notas', summaryDesc: 'Cantidad de días por etiqueta, sin fechas ni notas' },
-  { key: 'simulator', label: 'Simulador', desc: 'Cantidad o simulaciones guardadas', summaryDesc: 'Solo cuántas simulaciones hay' }
+  { key: 'calendar', label: 'Calendario', desc: 'Conteo por etiqueta o días y notas', summaryDesc: 'Cantidad de días por etiqueta, sin fechas ni notas' }
 ];
 // Secciones de almacenamiento legadas (compatibilidad con documentos y
-// clientes anteriores): finance = sueldo+presupuesto, loans = simulador.
+// clientes anteriores): finance = sueldo+presupuesto. v187: loans queda
+// solo como clave legada en false para compatibilidad con reglas ya
+// desplegadas; el simulador de préstamos ya no existe en la app.
 const SHAREABLE_SECTIONS = [
   { key: 'finance', label: 'Sueldo y Presupuesto', desc: 'Configuración de ingresos, gastos y meses' },
   { key: 'payslips', label: 'Nóminas', desc: 'Registros e importes de nóminas' },
   { key: 'debts', label: 'Deudas', desc: 'Deudas, saldos y pagos mensuales' },
-  { key: 'savings', label: 'Ahorros', desc: 'Metas de ahorro y progreso' },
-  { key: 'loans', label: 'Simulaciones de préstamos', desc: 'Escenarios guardados de préstamos' }
+  { key: 'savings', label: 'Ahorros', desc: 'Metas de ahorro y progreso' }
 ];
 
 function defaultSharedSections() {
-  return { finance: true, payslips: true, debts: true, savings: true, loans: true };
+  return { finance: true, payslips: true, debts: true, savings: true, loans: false };
 }
 
 function normalizeSharedSections(raw) {
@@ -841,21 +828,24 @@ function normalizeSharedSections(raw) {
     // Antes caía a true y una sección nueva quedaba compartida sola.
     out[sec.key] = raw[sec.key] === true;
   });
+  out.loans = false; // v187: compatibilidad legada, sin simulador de préstamos.
   return out;
 }
 
 function defaultShareLevels() {
   // Como hasta v176 (detalle), salvo Calendario, que era privado.
-  return { salary: 'detail', budget: 'detail', payslips: 'detail', debts: 'detail', savings: 'detail', calendar: 'none', simulator: 'detail' };
+  return { salary: 'detail', budget: 'detail', payslips: 'detail', debts: 'detail', savings: 'detail', calendar: 'none', simulator: 'none' };
 }
 function noShareLevels() {
   const out = {};
   SHAREABLE_TABS.forEach(t => { out[t.key] = 'none'; });
+  out.simulator = 'none'; // v187: clave legada exigida por reglas desplegadas.
   return out;
 }
 function detailShareLevels() {
   const out = {};
   SHAREABLE_TABS.forEach(t => { out[t.key] = 'detail'; });
+  out.simulator = 'none'; // v187: el simulador salarial es privado.
   return out;
 }
 function shareLevelsToSections(levels) {
@@ -865,7 +855,7 @@ function shareLevelsToSections(levels) {
     payslips: lv.payslips !== 'none',
     debts: lv.debts !== 'none',
     savings: lv.savings !== 'none',
-    loans: lv.simulator !== 'none'
+    loans: false
   };
 }
 function sectionsToShareLevels(sections) {
@@ -879,7 +869,7 @@ function sectionsToShareLevels(sections) {
     debts: s.debts ? 'detail' : 'none',
     savings: s.savings ? 'detail' : 'none',
     calendar: 'none',
-    simulator: s.loans ? 'detail' : 'none'
+    simulator: 'none'
   };
 }
 function normalizeShareLevels(raw, legacySections = null) {
@@ -894,6 +884,7 @@ function normalizeShareLevels(raw, legacySections = null) {
     // none. El legado solo deriva niveles cuando no hay ninguno.
     out[t.key] = SHARE_LEVELS.includes(raw[t.key]) ? raw[t.key] : (legacy ? legacy[t.key] : 'none');
   });
+  out.simulator = 'none'; // v187: aunque un documento viejo diga detail.
   return out;
 }
 function getShareLevelsSignature(raw, legacySections = null) {
@@ -931,7 +922,7 @@ function isSectionShared(sectionKey, sharedOverride = null) {
       && SHAREABLE_TABS.some(t => SHARE_LEVELS.includes(sharedOverride[t.key]))) {
     const lv = normalizeShareLevels(sharedOverride);
     if (sectionKey === 'finance') return lv.salary !== 'none' || lv.budget !== 'none';
-    if (sectionKey === 'loans') return lv.simulator !== 'none';
+    if (sectionKey === 'loans') return false;
     return lv[sectionKey] !== 'none' && lv[sectionKey] !== undefined;
   }
   const map = sharedOverride !== null ? normalizeSharedSections(sharedOverride) : normalizeSharedSections(cloudState.sharedSections);
@@ -1018,6 +1009,7 @@ function isOwnDataView() {
 function noSharedSections() {
   const out = {};
   SHAREABLE_SECTIONS.forEach(sec => { out[sec.key] = false; });
+  out.loans = false; // v187: compatibilidad legada.
   return out;
 }
 

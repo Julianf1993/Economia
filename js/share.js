@@ -545,7 +545,6 @@ async function seedHouseholdSectionsForLevels(prevLevels, nextLevels, householdC
   seedCollection('payslips', 'payslips', payslips, savePayslipToCloud);
   seedCollection('debts', 'debts', debts, saveDebtToCloud);
   seedCollection('savings', 'savingsGoals', savingsGoals, saveSavingsGoalToCloud);
-  seedCollection('simulator', 'loanSimulations', loanSimulations, saveLoanSimulationToCloud);
   if (prevLevels.calendar !== 'detail' && nextLevels.calendar === 'detail' && fb.ready && fb.db) {
     const payload = sanitizeCalendarForCloud(calendarState);
     jobs.push(fb.fns.setDoc(
@@ -669,13 +668,13 @@ async function applyHouseholdShareLevelsLive(nextLevelsInput) {
    resumen; el detalle ni siquiera llega a esta cuenta. */
 const SUMMARY_TAB_BY_UI_TAB = {
   NOMINAS: 'payslips', DEUDAS: 'debts', AHORROS: 'savings',
-  CALENDARIO: 'calendar', SIMULADOR: 'simulator'
+  CALENDARIO: 'calendar'
 };
 function summaryTabForUiTab(uiTab) {
   if (!cloudState.householdCode || isOwnDataView()) return null;
   if (cloudState.householdOwnerUid === cloudState.user?.uid) return null;
   const tab = SUMMARY_TAB_BY_UI_TAB[uiTab];
-  if (!tab || tab === 'simulator') return null;
+  if (!tab) return null;
   return getEffectiveShareLevels()[tab] === 'summary' ? tab : null;
 }
 function renderHouseholdSummaryPanel(tabKey) {
@@ -715,8 +714,6 @@ function renderHouseholdSummaryPanel(tabKey) {
       .sort((a, b) => b[1] - a[1])
       .map(([name, count]) => [name, `${count} día${count === 1 ? '' : 's'}`]);
     body = summaryStatRows([['Días marcados', String(data.markedDays || 0)], ...rows]);
-  } else if (tabKey === 'simulator') {
-    body = summaryStatRows([['Simulaciones guardadas', String(data.count || 0)]]);
   }
   return `
     <div class="card" style="margin:12px">

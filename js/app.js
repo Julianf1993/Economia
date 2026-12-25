@@ -530,7 +530,7 @@ function renderActiveTab(opts = {}) {
   // (antes el cambio vivía en local y revertía al sincronizar).
   if (activeEl && !activeEl.dataset.readOnlyTabGuard) {
     activeEl.dataset.readOnlyTabGuard = '1';
-    const sectionByTab = { SUELDO: 'finance', PRESUPUESTO: 'finance', NOMINAS: 'payslips', DEUDAS: 'debts', AHORROS: 'savings', CALENDARIO: 'calendar', SIMULADOR: 'loans' };
+    const sectionByTab = { SUELDO: 'finance', PRESUPUESTO: 'finance', NOMINAS: 'payslips', DEUDAS: 'debts', AHORROS: 'savings', CALENDARIO: 'calendar' };
     const guard = e => {
       const sec = sectionByTab[uiPrefs.activeTab];
       if (!sec || typeof isCurrentSectionReadOnly !== 'function' || !isCurrentSectionReadOnly(sec)) return;
@@ -552,9 +552,7 @@ function renderActiveTab(opts = {}) {
         || (el.classList.contains('budget-cat-trigger') && el.dataset.catToggle !== undefined)
         // Calendario mirar: hoy, mes, filtros, stats/horas/lista, día.
         || el.closest('#btn-cal-today, .cal-month-arrow, #btn-cal-month-picker, [data-cal-filter-tag], #btn-cal-clear-filter, [data-cal-date], [data-cal-edit-row], #btn-cal-toggle-stats, #btn-cal-toggle-hours, #btn-cal-toggle-list, [data-cal-range-preset], [data-cal-hours-preset], #btn-cal-range-clear, #btn-cal-hours-range-clear, #cal-range-start, #cal-range-end, #cal-hours-range-start, #cal-hours-range-end')
-        // Simulador: la calculadora de préstamos local se puede usar;
-        // guardar/borrar simulaciones compartidas, no.
-        || el.closest('#tab-prestamos [data-loan-slot], #tab-prestamos [data-loan-chip-slot], #tab-prestamos [data-loan-fee-type], #btn-loan-toggle-compare, #btn-loan-toggle-amort, [data-loan-load]');
+        ;
       if (mirar) return;
       e.preventDefault();
       e.stopPropagation();
@@ -826,7 +824,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const errEl = document.getElementById('entry-gate-error');
         if (errEl) { errEl.textContent = detail; errEl.classList.remove('hidden'); }
         const diagEl = document.getElementById('entry-gate-diagnostic');
-        if (diagEl) diagEl.textContent = `Diagnóstico v186 · error al ingresar · ${code}`;
+        if (diagEl) diagEl.textContent = `Diagnóstico v187 · error al ingresar · ${code}`;
         safeBoot('toast-google', () => showToast(detail));
       } finally {
         gateGoogleBtn.disabled = false;
@@ -861,7 +859,7 @@ document.addEventListener('DOMContentLoaded', () => {
   } catch (_) {}
   try { renderEntryGateDiagnostic(); } catch (err) {
     const diagEl = document.getElementById('entry-gate-diagnostic');
-    if (diagEl) diagEl.textContent = `Diagnóstico v186 · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
+    if (diagEl) diagEl.textContent = `Diagnóstico v187 · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
   }
   const gateGuestBtn = document.getElementById('gate-btn-guest');
   if (gateGuestBtn) {
@@ -927,7 +925,6 @@ document.addEventListener('DOMContentLoaded', () => {
           savePayslips();
           savePayslipBreakdowns();
           saveSimulatorState();
-          saveLoanSimulations();
           saveCalendarState(false, true);
           renderActiveTab();
           showToast('Datos de invitado restablecidos a 0');

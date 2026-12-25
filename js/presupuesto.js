@@ -306,10 +306,12 @@ function renderBudgetTab() {
       </div>
       `}
     </div>
+    ${buildSubscriptionSimulatorHtml(bm, focusIdx)}
   `;
 
   if (window.__monthSlideDirection) { animateMonthChange(container, window.__monthSlideDirection); window.__monthSlideDirection = 0; }
   bindBudgetEvents();
+  bindSubscriptionSimulator();
   // v176: centrar la pastilla del mes SOLO en horizontal dentro de su tira.
   // scrollIntoView también desplaza la página en vertical, y en cada
   // re-renderizado por snapshot le subía el scroll a quien estaba abajo.
@@ -1596,3 +1598,146 @@ function openRenameBudgetMonthModal(mIdx) {
   setTimeout(() => { inp.focus(); inp.select(); }, 20);
 }
 
+
+// v187 · Simulador de suscripciones (Presupuesto, tarjeta desplegable).
+// Precios España orientativos revisados en diciembre de 2026. La selección
+// se guarda solo en este dispositivo: no se suma al presupuesto ni se
+// sincroniza/comparte con el hogar.
+const SUBSCRIPTION_CATALOG = [
+  { id:'netflix', name:'Netflix', plans:[['Estándar con anuncios',8.99],['Estándar',14.99],['Premium 4K',21.99]] },
+  { id:'disney', name:'Disney+', plans:[['Estándar con anuncios',6.99],['Estándar',10.99],['Premium 4K',15.99]] },
+  { id:'hbo', name:'HBO Max', plans:[['Básico con anuncios',6.99],['Estándar',10.99],['Premium 4K',15.99]] },
+  { id:'prime', name:'Amazon Prime', plans:[['Mensual',4.99],['Anual (49,90 €/año)',4.16],['Prime Video sin anuncios',6.98]] },
+  { id:'spotify', name:'Spotify Premium', plans:[['Estudiantes',6.49],['Individual',11.99],['Duo',16.99],['Familiar',20.99]] },
+  { id:'youtube', name:'YouTube Premium', plans:[['Lite',8.99],['Individual',15.99],['Familiar',29.99]] },
+  { id:'appletv', name:'Apple TV', plans:[['Mensual',9.99]] },
+  { id:'skyshowtime', name:'SkyShowtime', plans:[['Con anuncios',5.99],['Estándar',8.99],['Premium 4K',13.99]] },
+  { id:'movistar', name:'Movistar Plus+', plans:[['Cine y Series',4.99],['Cine, Series y Deportes',9.99]] },
+  { id:'dazn', name:'DAZN', plans:[['GO (desde)',4.99],['Baloncesto (desde)',5.99],['Fútbol (desde)',14.99],['Motor (desde)',19.99],['Premium (desde)',25.99]] },
+  { id:'googleai', name:'Google AI / One', plans:[['One 100 GB',1.99],['AI Plus 400 GB',4.99],['AI Plus 2 TB',9.99],['AI Pro',21.99]] },
+  { id:'icloud', name:'iCloud+', plans:[['50 GB',0.99],['200 GB',2.99],['2 TB',9.99],['6 TB',29.99]] },
+  { id:'chatgpt', name:'ChatGPT', plans:[['Go',8],['Plus',23]] },
+  { id:'microsoft365', name:'Microsoft 365', plans:[['Básico (20 €/año)',1.67],['Personal (99 €/año)',8.25],['Familia (129 €/año)',10.75]] },
+  { id:'psplus', name:'PlayStation Plus', plans:[['Essential (desde)',9.99]] },
+  { id:'gamepass', name:'Xbox Game Pass', plans:[['Essential (desde)',8.99]] }
+];
+function getToolsStorageKey() {
+  const uid = (typeof cloudState !== 'undefined' && cloudState && cloudState.user && cloudState.user.uid) || 'guest';
+  return `economia-tools-v187:${uid}`;
+}
+function loadToolsState() {
+  const fallback = { simTab:'salary', subsExpanded:false, selected:{}, custom:[], paro:{ base:0, months:36, children:0, partTime:100 } };
+  try {
+    const raw = JSON.parse(localStorage.getItem(getToolsStorageKey()) || 'null');
+    if (!raw || typeof raw !== 'object') return fallback;
+    return {
+      simTab: raw.simTab === 'paro' ? 'paro' : 'salary',
+      subsExpanded: Boolean(raw.subsExpanded),
+      selected: (raw.selected && typeof raw.selected === 'object') ? raw.selected : {},
+      custom: Array.isArray(raw.custom) ? raw.custom.filter(x => x && x.id && x.name).slice(0, 30) : [],
+      paro: { ...fallback.paro, ...(raw.paro && typeof raw.paro === 'object' ? raw.paro : {}) }
+    };
+  } catch (_) { return fallback; }
+}
+function saveToolsState(state) {
+  try { localStorage.setItem(getToolsStorageKey(), JSON.stringify(state)); } catch (_) {}
+}
+function computeSubscriptionTotal(state) {
+  let total = 0; let count = 0;
+  SUBSCRIPTION_CATALOG.forEach(service => {
+    if (!(service.id in state.selected)) return;
+    const idx = Math.min(Math.max(0, Number(state.selected[service.id]) || 0), service.plans.length - 1);
+    total += Number(service.plans[idx][1]) || 0; count++;
+  });
+  state.custom.forEach(item => {
+    if (item.id in state.selected) { total += Math.max(0, Number(item.monthly) || 0); count++; }
+  });
+  return { monthly: round2(total), count };
+}
+function buildSubscriptionSimulatorHtml(bm, focusIdx) {
+  const state = loadToolsState();
+  const { monthly, count } = computeSubscriptionTotal(state);
+  const income = round2(Math.max(0, Number(bm.monthIncomes[focusIdx]) || 0));
+  const budgetTotal = round2(Math.max(0, Number(bm.monthTotals[focusIdx]) || 0));
+  const free = round2(income - budgetTotal);
+  const freeAfter = round2(free - monthly);
+  const pctIncome = income > 0.005 ? round2((monthly / income) * 100) : 0;
+  const rows = SUBSCRIPTION_CATALOG.map(service => {
+    const selected = service.id in state.selected;
+    const idx = selected ? Math.min(Math.max(0, Number(state.selected[service.id]) || 0), service.plans.length - 1) : 0;
+    return `<div class="subs-row ${selected ? 'is-selected' : ''}">
+      <label class="subs-check"><input type="checkbox" data-sub-toggle="${service.id}" ${selected ? 'checked' : ''}><span>${esc(service.name)}</span></label>
+      <select class="input subs-plan" data-sub-plan="${service.id}" aria-label="Plan de ${esc(service.name)}">
+        ${service.plans.map((plan, i) => `<option value="${i}" ${i === idx ? 'selected' : ''}>${esc(plan[0])} · ${formatEuro(plan[1])}/mes</option>`).join('')}
+      </select>
+    </div>`;
+  }).join('');
+  const customRows = state.custom.map(item => {
+    const selected = item.id in state.selected;
+    return `<div class="subs-row ${selected ? 'is-selected' : ''}">
+      <label class="subs-check"><input type="checkbox" data-sub-toggle="${esc(item.id)}" ${selected ? 'checked' : ''}><span>${esc(item.name)}</span></label>
+      <span class="subs-custom-price tabular">${formatEuro(Math.max(0, Number(item.monthly) || 0))}/mes
+        <button type="button" class="btn btn-ghost subs-delete" data-sub-delete="${esc(item.id)}" aria-label="Eliminar ${esc(item.name)}">×</button></span>
+    </div>`;
+  }).join('');
+  return `<section class="card subs-card" aria-label="Simulador de suscripciones">
+    <button type="button" class="subs-head" id="subs-toggle" aria-expanded="${state.subsExpanded ? 'true' : 'false'}">
+      <span><strong>Simulador de suscripciones</strong><small>${count ? `${count} seleccionada${count === 1 ? '' : 's'}` : 'Marca servicios y planes para ver cuánto sumarían'}</small></span>
+      <span class="subs-head-total tabular">${formatEuro(monthly)}<small>/mes</small></span>
+      <span class="subs-chevron ${state.subsExpanded ? 'open' : ''}" aria-hidden="true">⌄</span>
+    </button>
+    ${state.subsExpanded ? `<div class="subs-body">
+      <div class="subs-grid">${rows}${customRows}</div>
+      <div class="subs-custom-add">
+        <input class="input" id="subs-custom-name" type="text" maxlength="40" placeholder="Otro servicio (ej. gimnasio)" aria-label="Nombre de otro servicio">
+        <input class="input" id="subs-custom-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="€/mes" aria-label="Precio mensual de otro servicio">
+        <button type="button" class="btn btn-tonal" id="subs-custom-add">Añadir</button>
+      </div>
+      <div class="subs-summary">
+        <div><span>Al mes</span><strong class="tabular">${formatEuro(monthly)}</strong></div>
+        <div><span>Al año</span><strong class="tabular">${formatEuro(round2(monthly * 12))}</strong></div>
+        <div><span>Del ingreso</span><strong class="tabular">${income > 0.005 ? `${formatPercent(pctIncome)}%` : '—'}</strong></div>
+        <div class="${freeAfter < -0.005 ? 'is-over' : ''}"><span>Libre si las sumas</span><strong class="tabular">${income > 0.005 ? formatSignedEuro(freeAfter) : '—'}</strong></div>
+      </div>
+      <p class="subs-note">Precios de España orientativos (dic. 2026; DAZN y consolas «desde», según permanencia/oferta). Es una simulación: no se suma a tu presupuesto, para no duplicar si ya las tienes cargadas como concepto.</p>
+    </div>` : ''}
+  </section>`;
+}
+function bindSubscriptionSimulator() {
+  const toggle = document.getElementById('subs-toggle');
+  if (!toggle) return;
+  toggle.onclick = () => { const s = loadToolsState(); s.subsExpanded = !s.subsExpanded; saveToolsState(s); renderBudgetTab(); };
+  document.querySelectorAll('[data-sub-toggle]').forEach(el => {
+    el.onchange = () => {
+      const s = loadToolsState(); const id = el.dataset.subToggle;
+      if (el.checked) {
+        const planEl = document.querySelector(`[data-sub-plan="${id}"]`);
+        s.selected[id] = planEl ? Number(planEl.value) || 0 : 0;
+      } else delete s.selected[id];
+      saveToolsState(s); renderBudgetTab();
+    };
+  });
+  document.querySelectorAll('[data-sub-plan]').forEach(el => {
+    el.onchange = () => {
+      const s = loadToolsState(); const id = el.dataset.subPlan;
+      if (id in s.selected) { s.selected[id] = Number(el.value) || 0; saveToolsState(s); renderBudgetTab(); }
+    };
+  });
+  document.querySelectorAll('[data-sub-delete]').forEach(el => {
+    el.onclick = () => {
+      const s = loadToolsState(); const id = el.dataset.subDelete;
+      s.custom = s.custom.filter(x => x.id !== id); delete s.selected[id];
+      saveToolsState(s); renderBudgetTab();
+    };
+  });
+  const addBtn = document.getElementById('subs-custom-add');
+  if (addBtn) addBtn.onclick = () => {
+    const name = String(document.getElementById('subs-custom-name')?.value || '').trim().slice(0, 40);
+    const monthly = round2(Math.max(0, parseNum(document.getElementById('subs-custom-price')?.value)));
+    if (!name || monthly <= 0) { showToast('Escribe el servicio y su precio mensual'); return; }
+    const s = loadToolsState();
+    const id = `custom_${Date.now().toString(36)}`;
+    s.custom.push({ id, name, monthly }); s.selected[id] = 0;
+    saveToolsState(s); renderBudgetTab();
+  };
+}

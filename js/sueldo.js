@@ -79,7 +79,6 @@ document.addEventListener('click', e => {
           node.classList.contains('ledger-card') ||
           node.classList.contains('savings-goal-item') ||
           node.classList.contains('payslip-card') ||
-          node.classList.contains('loan-saved-item') ||
           node.classList.contains('cal-grid-card') ||
           node.classList.contains('flat-section') ||
           node.classList.contains('container')

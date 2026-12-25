@@ -803,7 +803,6 @@ const BACKUP_SECTIONS = [
   { key: 'payslips', label: 'Nóminas', tabs: ['payslips'] },
   { key: 'debts', label: 'Deudas', tabs: ['debts'] },
   { key: 'savings', label: 'Ahorros', tabs: ['savings'] },
-  { key: 'loans', label: 'Simulaciones de préstamos', tabs: ['simulator'] },
   { key: 'calendar', label: 'Calendario', tabs: ['calendar'] }
 ];
 function backupSectionHasDetail(section) {
@@ -859,7 +858,6 @@ function buildBackupPayload() {
   }
   if (has('debts')) payload.debts = clone(debts);
   if (has('savings')) payload.savingsGoals = clone(savingsGoals);
-  if (has('loans')) payload.loanSimulations = clone(loanSimulations);
   if (has('calendar')) payload.calendarState = clone(calendarState);
   payload.scope.includedSections = included;
   payload.scope.omittedSections = omitted;
@@ -903,7 +901,6 @@ function validateAndSummarizeBackup(rawText) {
   const hasDebts = Array.isArray(parsed.debts);
   const hasSavings = Array.isArray(parsed.savingsGoals);
   const hasPayslips = Array.isArray(parsed.payslips);
-  const hasLoans = Array.isArray(parsed.loanSimulations);
   const hasSimulator = Boolean(parsed.simulatorState && typeof parsed.simulatorState === 'object' && !Array.isArray(parsed.simulatorState));
   const hasCalendar = Boolean(parsed.calendarState && typeof parsed.calendarState === 'object' && !Array.isArray(parsed.calendarState));
   const hasTaxRules = Boolean(parsed.taxRules && typeof parsed.taxRules === 'object' && !Array.isArray(parsed.taxRules) && sanitizeIrpfTaxRules(parsed.taxRules));
@@ -911,7 +908,7 @@ function validateAndSummarizeBackup(rawText) {
   const hasUiPrefs = Boolean(parsed.uiPrefs && typeof parsed.uiPrefs === 'object' && !Array.isArray(parsed.uiPrefs));
 
   // Reject malformed array fields
-  const arrayFields = ['debts', 'savingsGoals', 'payslips', 'loanSimulations'];
+  const arrayFields = ['debts', 'savingsGoals', 'payslips'];
   for (const f of arrayFields) {
     if (parsed[f] !== undefined && !Array.isArray(parsed[f])) {
       return { ok: false, error: `El campo «${f}» del archivo está dañado o no tiene el formato esperado.` };
@@ -926,7 +923,7 @@ function validateAndSummarizeBackup(rawText) {
 
   const knownCount = [
     hasFinance, hasDebts, hasSavings, hasPayslips,
-    hasLoans, hasSimulator, hasCalendar, hasTaxRules, hasCustomization, hasUiPrefs
+    hasSimulator, hasCalendar, hasTaxRules, hasCustomization, hasUiPrefs
   ].filter(Boolean).length;
   const hasKnownAppHeader = parsed.app === 'Finanzas Personales';
 
@@ -939,7 +936,6 @@ function validateAndSummarizeBackup(rawText) {
     : null;
   const normalizedDebts = hasDebts ? parsed.debts.map(normalizeDebt) : null;
   const normalizedSavings = hasSavings ? parsed.savingsGoals.map(normalizeSavingsGoal) : null;
-  const normalizedLoans = hasLoans ? parsed.loanSimulations.map(normalizeLoanSimulation).filter(Boolean) : null;
   const normalizedPayslips = hasPayslips ? parsed.payslips.filter(p => p && typeof p === 'object') : null;
   const normalizedSimulator = hasSimulator ? normalizeSimulatorState(parsed.simulatorState) : null;
   const normalizedCalendar = hasCalendar ? normalizeCalendarState(parsed.calendarState) : null;
@@ -991,13 +987,12 @@ function validateAndSummarizeBackup(rawText) {
       value: `${markedDaysCount} día${markedDaysCount === 1 ? '' : 's'} marcado${markedDaysCount === 1 ? '' : 's'} · ${tagCount} etiqueta${tagCount === 1 ? '' : 's'}`
     });
   }
-  if (normalizedPayslips || normalizedLoans || normalizedSimulator) {
+  if (normalizedPayslips || normalizedSimulator) {
     const extraParts = [];
     if (normalizedPayslips) extraParts.push(`${normalizedPayslips.length} nómina${normalizedPayslips.length === 1 ? '' : 's'}`);
-    if (normalizedLoans) extraParts.push(`${normalizedLoans.length} préstamo${normalizedLoans.length === 1 ? '' : 's'}`);
     if (normalizedSimulator) extraParts.push('Simulador de sueldo');
     summaryRows.push({
-      label: 'Nóminas y simuladores',
+      label: 'Nóminas y simulador',
       value: extraParts.join(' · ')
     });
   }
@@ -1019,7 +1014,6 @@ function validateAndSummarizeBackup(rawText) {
   if (normalizedPayslips) presentSections.push('payslips');
   if (normalizedDebts) presentSections.push('debts');
   if (normalizedSavings) presentSections.push('savings');
-  if (normalizedLoans) presentSections.push('loans');
   if (normalizedCalendar) presentSections.push('calendar');
   const skippedSections = presentSections.filter(k => !backupSectionWritable(k));
   const absentSections = BACKUP_SECTIONS.map(x => x.key)
@@ -1041,7 +1035,6 @@ function validateAndSummarizeBackup(rawText) {
     normalizedFinance,
     normalizedDebts,
     normalizedSavings,
-    normalizedLoans,
     normalizedPayslips,
     normalizedSimulator,
     normalizedCalendar,
@@ -1132,18 +1125,6 @@ async function applyValidatedBackup(v) {
     if (isCloud) {
       removedIds.forEach(id => deleteSavingsGoalFromCloud(id));
       savingsGoals.forEach(g => saveSavingsGoalToCloud(g));
-    }
-  }
-
-  if (v.normalizedLoans && writable('loans')) {
-    const nextLoans = clone(v.normalizedLoans);
-    const nextIds = new Set(nextLoans.map(l => l.id));
-    const removedIds = loanSimulations.map(l => l.id).filter(id => id && !nextIds.has(id));
-    loanSimulations = nextLoans;
-    saveLoanSimulations();
-    if (isCloud) {
-      removedIds.forEach(id => deleteLoanSimulationFromCloud(id));
-      loanSimulations.forEach(l => saveLoanSimulationToCloud(l));
     }
   }
 

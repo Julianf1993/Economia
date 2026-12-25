@@ -574,6 +574,7 @@ const HOME_WIDGETS = [
   { key:'calendar', label:'Esta semana (calendario)', group:'Tarjetas', def:true },
   { key:'fx', label:'Conversor de moneda', group:'Tarjetas', def:true },
   { key:'hero', label:'Libre del mes', group:'Tarjetas', def:true },
+  { key:'health', label:'Salud financiera 0-100', group:'Tarjetas', def:true },
   { key:'debts', label:'Deudas', group:'Tarjetas', def:true },
   { key:'savings', label:'Progreso de ahorro', group:'Tarjetas', def:true },
   { key:'upcoming', label:'Próximos vencimientos', group:'Tarjetas', def:true },
@@ -593,6 +594,10 @@ function getHomeWidgetOrder() {
   const raw = Array.isArray(uiPrefs.homeWidgetLayout) ? uiPrefs.homeWidgetLayout.filter(k => HOME_WIDGET_KEYS.includes(k)) : [];
   const order = [...new Set(raw)];
   HOME_WIDGET_KEYS.forEach(k => { if (!order.includes(k)) order.push(k); });
+  if (!raw.includes('health')) {
+    order.splice(order.indexOf('health'), 1);
+    order.splice(Math.max(0, order.indexOf('hero') + 1), 0, 'health');
+  }
   return order;
 }
 
@@ -1008,6 +1013,8 @@ function renderResumenTab() {
         ${data.nextPayday ? `<p class="home-hero-payday">Próximo cobro · ${esc(data.nextPayday.dateLabel)} · ${data.nextPayday.diffDays <= 0 ? 'hoy' : data.nextPayday.diffDays === 1 ? 'mañana' : `en ${data.nextPayday.diffDays} días`}</p>` : ''}
       </div>
 
+      ${buildFinancialHealthHtml(data)}
+
       <!-- TWO FLAT KPI ROWS (LEFT TITLE / RIGHT VALUE) -->
       <button type="button" class="home-debt-shortcut flat-section home-reveal" data-home-widget="debts" style="--stagger:2" data-home-jump="DEUDAS">
         <span class="home-debt-shortcut-icon">${HOME_ICONS.due}</span>
@@ -1399,4 +1406,45 @@ function renderResumenTab() {
   if (!document.body.classList.contains('app-lock-active') && !document.body.classList.contains('app-gated')) {
     playHomeEntrance(container);
   }
+}
+
+// v187 · Salud financiera 0-100 (widget de Inicio, personalizable).
+// Puntuación orientativa con datos ya cargados; no cambia ningún total.
+function computeFinancialHealth(data) {
+  const income = Math.max(0, Number(data.netIncome) || 0);
+  const budgeted = Math.max(0, Number(data.budgeted) || 0);
+  if (income <= 0.005 && budgeted <= 0.005) return null;
+  const freePct = income > 0 ? (Number(data.free) || 0) / income : -1;
+  const margin = clamp((freePct + 0.10) / 0.30, 0, 1) * 35;
+  const usedPct = income > 0 ? Number(data.usedPct) || 0 : 110;
+  const budgetScore = clamp((110 - usedPct) / 40, 0, 1) * 20;
+  const debtRemaining = Math.max(0, Number(data.debtSummary?.totalRemaining) || 0);
+  const debtRatio = income > 0 ? debtRemaining / (income * 12) : 1;
+  const debtScore = clamp(1 - debtRatio, 0, 1) * 25;
+  const saved = Math.max(0, Number(data.savingsOverview?.totalSaved) || 0);
+  const emergencyTarget = Math.max(1, budgeted * 3);
+  const savingsScore = clamp(saved / emergencyTarget, 0, 1) * 20;
+  const parts = [
+    { label:'Margen libre', points:margin, max:35 },
+    { label:'Presupuesto', points:budgetScore, max:20 },
+    { label:'Deudas', points:debtScore, max:25 },
+    { label:'Ahorro (3 meses)', points:savingsScore, max:20 }
+  ];
+  const score = Math.round(parts.reduce((sum, p) => sum + p.points, 0));
+  const label = score >= 80 ? 'Muy buena' : (score >= 65 ? 'Buena' : (score >= 50 ? 'Regular' : (score >= 35 ? 'Ajustada' : 'En riesgo')));
+  return { score, label, parts };
+}
+function buildFinancialHealthHtml(data) {
+  const health = computeFinancialHealth(data);
+  if (!health) return `<section class="home-card flat-section home-reveal health-card" data-home-widget="health" aria-label="Salud financiera">
+    <div class="home-card-head"><div class="home-card-title-group"><h2 class="home-card-title">Salud financiera</h2></div></div>
+    <p class="health-empty">Carga tu sueldo y tu presupuesto para ver tu puntuación de 0 a 100.</p></section>`;
+  const tone = health.score >= 65 ? 'is-good' : (health.score >= 50 ? 'is-mid' : 'is-low');
+  return `<section class="home-card flat-section home-reveal health-card" data-home-widget="health" aria-label="Salud financiera: ${health.score} de 100, ${health.label}">
+    <div class="health-main">
+      <div class="health-score ${tone}" style="--health-pct:${health.score}%"><strong>${health.score}</strong><small>/100</small></div>
+      <div class="health-copy"><h2 class="home-card-title">Salud financiera</h2><p>${health.label} · según tu margen, presupuesto, deudas y ahorro</p></div>
+    </div>
+    <div class="health-parts">${health.parts.map(p => `<div class="health-part"><span>${esc(p.label)}</span><span class="health-part-track"><i style="width:${clamp((p.points / p.max) * 100, 0, 100).toFixed(0)}%"></i></span><strong class="tabular">${Math.round(p.points)}/${p.max}</strong></div>`).join('')}</div>
+  </section>`;
 }

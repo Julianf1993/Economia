@@ -445,20 +445,9 @@ function renderSimulatorTab() {
 
   const curHasBd = Boolean(simulatorState.currentUseBreakdown);
   const offHasBd = Boolean(simulatorState.offerUseBreakdown);
-  const simLevel = (typeof getEffectiveShareLevels === 'function'
-    && typeof isOwnDataView === 'function' && !isOwnDataView())
-    ? getEffectiveShareLevels().simulator : 'detail';
-  const simSummaryBanner = simLevel === 'summary'
-    ? `<div class="alert-box alert-info" style="margin-bottom:10px">Simulaciones de préstamos guardadas del hogar: <strong>${householdSummary?.simulator ? (Number(householdSummary.simulator.count) || 0) : 'esperando el resumen…'}</strong> (solo total, sin detalle). Tu simulador de salario sigue siendo privado.</div>`
-    : '';
-  // Lote C: la sección de préstamos existía (prestamos.js) pero no
-  // estaba montada en ninguna pestaña, y compartir «Simulador» en
-  // detalle prometía verlas. Se monta acá salvo en solo-total, donde
-  // el detalle no llega a esta cuenta y solo va el banner honesto.
-  const loansSectionHtml = simLevel === 'summary' ? ''
-    : '<section id="tab-prestamos" aria-label="Simulador de préstamos" style="margin-top:1rem"></section>';
-  container.innerHTML = `
-    ${simSummaryBanner}
+  // v187: sin simulador de préstamos; pestañas internas Sueldo | Paro.
+  if (loadToolsState().simTab === 'paro') { renderParoTab(container); return; }
+  container.innerHTML = `${buildSimulatorInnerTabs('salary')}
     <div class="salary-grid">
       <div class="stack">
         <!-- CURRENT JOB CARD -->
@@ -632,11 +621,9 @@ function renderSimulatorTab() {
         ${buildSimulatorLedgerHtml(cur, off)}
       </div>
     </div>
-    ${loansSectionHtml}
   `;
 
   bindSimulatorEvents(cur, off);
-  if (simLevel !== 'summary' && typeof renderLoansTab === 'function') renderLoansTab();
 }
 
 function bindSimulatorEvents(cur, off) {
@@ -1436,5 +1423,123 @@ function bindSimulatorEvents(cur, off) {
     };
   });
 
+  bindSimulatorInnerTabs();
 }
 
+// v187 · Calculadora de paro (pestaña interna del Simulador).
+// Reglas prestación contributiva: 70% base reguladora primeros 180 días,
+// 60% desde el 181; topes IPREM 2026 (600 € + 1/6 = 700 € de referencia).
+function buildSimulatorInnerTabs(active) {
+  return `<div class="sim-inner-tabs" role="tablist" aria-label="Tipo de simulador">
+    <button type="button" role="tab" aria-selected="${active === 'salary'}" class="${active === 'salary' ? 'active' : ''}" data-sim-inner-tab="salary">Sueldo</button>
+    <button type="button" role="tab" aria-selected="${active === 'paro'}" class="${active === 'paro' ? 'active' : ''}" data-sim-inner-tab="paro">Paro</button>
+  </div>`;
+}
+function bindSimulatorInnerTabs() {
+  document.querySelectorAll('[data-sim-inner-tab]').forEach(btn => {
+    btn.onclick = () => {
+      const s = loadToolsState();
+      s.simTab = btn.dataset.simInnerTab === 'paro' ? 'paro' : 'salary';
+      saveToolsState(s); renderSimulatorTab();
+    };
+  });
+}
+function computeParoEstimate(paro) {
+  const base = Math.max(0, Number(paro.base) || 0);
+  const months = Math.max(0, Number(paro.months) || 0);
+  const children = Math.min(2, Math.max(0, Number(paro.children) || 0));
+  const partTime = Math.min(100, Math.max(1, Number(paro.partTime) || 100)) / 100;
+  const cotizedDays = Math.floor(months * 30);
+  const durationDays = cotizedDays < 360 ? 0 : Math.min(720, Math.floor(cotizedDays / 180) * 60);
+  const maxMonthly = [1225, 1400, 1575][children] * partTime;
+  const minMonthly = (children > 0 ? 749 : 560) * partTime;
+  const clampParo = value => round2(Math.min(maxMonthly, Math.max(minMonthly, value)));
+  const gross1 = base > 0 ? clampParo(base * 0.70) : 0;
+  const gross2 = base > 0 ? clampParo(base * 0.60) : 0;
+  // Cotización del trabajador durante el paro: 4,85% de la base (2026).
+  const ssDeduction = round2(base * 0.0485);
+  const days1 = Math.min(180, durationDays);
+  const days2 = Math.max(0, durationDays - 180);
+  return {
+    base, months, children, cotizedDays, durationDays,
+    durationMonths: round2(durationDays / 30),
+    maxMonthly: round2(maxMonthly), minMonthly: round2(minMonthly),
+    gross1, gross2, ssDeduction,
+    net1: round2(Math.max(0, gross1 - ssDeduction)),
+    net2: round2(Math.max(0, gross2 - ssDeduction)),
+    totalGross: round2((days1 * gross1 + days2 * gross2) / 30)
+  };
+}
+function buildParoResultsHtml(paro) {
+  const r = computeParoEstimate(paro);
+  if (r.base <= 0) return `<div class="paro-empty">Escribe tu base reguladora o cárgala desde tu sueldo para ver la estimación.</div>`;
+  if (r.durationDays === 0) return `<div class="paro-empty">Con ${formatPercent(r.months)} meses cotizados aún no llegas a los 360 días mínimos de la prestación contributiva. Te faltarían unos ${Math.max(0, 360 - r.cotizedDays)} días cotizados en los últimos 6 años.</div>`;
+  return `<div class="paro-results">
+    <div class="paro-result-main"><span>Primeros 180 días · 70%</span><strong class="tabular">${formatEuro(r.gross1)}<small>/mes bruto</small></strong><small>≈ ${formatEuro(r.net1)} tras cotización (sin IRPF)</small></div>
+    ${r.durationDays > 180 ? `<div class="paro-result-main"><span>Desde el día 181 · 60%</span><strong class="tabular">${formatEuro(r.gross2)}<small>/mes bruto</small></strong><small>≈ ${formatEuro(r.net2)} tras cotización (sin IRPF)</small></div>` : ''}
+    <div class="paro-result-grid">
+      <div><span>Duración</span><strong>${r.durationDays} días · ${formatPercent(r.durationMonths)} meses</strong></div>
+      <div><span>Total aprox.</span><strong class="tabular">${formatEuro(r.totalGross)} brutos</strong></div>
+      <div><span>Tope máximo</span><strong class="tabular">${formatEuro(r.maxMonthly)}/mes</strong></div>
+      <div><span>Tope mínimo</span><strong class="tabular">${formatEuro(r.minMonthly)}/mes</strong></div>
+    </div>
+  </div>`;
+}
+function renderParoTab(container) {
+  const state = loadToolsState();
+  const paro = state.paro;
+  if (!(Number(paro.base) > 0)) {
+    const salaryGross = (typeof computeSalaryMetrics === 'function') ? computeSalaryMetrics(financeState).totalBruto : 0;
+    paro.base = round2(salaryGross > 0 ? salaryGross : (Number(simulatorState.currentGrossAnnual) || 0) / 12);
+  }
+  container.innerHTML = `${buildSimulatorInnerTabs('paro')}
+    <div class="card flat-section paro-card">
+      <div class="card-header"><div><div class="card-header-title">Calculadora de paro</div>
+      <div class="subtle-meta-text">Prestación contributiva por desempleo · estimación</div></div>
+      <button class="btn btn-ghost" id="btn-paro-load-salary" type="button" style="min-height:44px">Cargar de Sueldo</button></div>
+      <div class="card-body">
+        <div class="paro-fields">
+          <div class="field-group"><label class="field-label" for="paro-base">Base reguladora mensual (€)</label>
+            <input class="input" id="paro-base" type="number" min="0" step="0.01" inputmode="decimal" value="${paro.base || ''}">
+            <small class="paro-hint">Media de tus bases de cotización de los últimos 180 días (en la nómina, con pagas prorrateadas; sin horas extra).</small></div>
+          <div class="field-group"><label class="field-label" for="paro-months">Meses cotizados (últimos 6 años)</label>
+            <input class="input" id="paro-months" type="number" min="0" max="72" step="0.5" inputmode="decimal" value="${paro.months}"></div>
+          <div class="field-group"><label class="field-label" for="paro-children">Hijos a cargo</label>
+            <select class="input" id="paro-children">
+              <option value="0" ${Number(paro.children) === 0 ? 'selected' : ''}>Sin hijos</option>
+              <option value="1" ${Number(paro.children) === 1 ? 'selected' : ''}>1 hijo</option>
+              <option value="2" ${Number(paro.children) >= 2 ? 'selected' : ''}>2 o más</option>
+            </select></div>
+          <div class="field-group"><label class="field-label" for="paro-parttime">Jornada (%)</label>
+            <input class="input" id="paro-parttime" type="number" min="1" max="100" step="1" inputmode="numeric" value="${paro.partTime || 100}"></div>
+        </div>
+        <div id="paro-results">${buildParoResultsHtml(paro)}</div>
+        <p class="subs-note">70% los primeros 180 días y 60% después, con topes según IPREM 2026 y jornada. Requiere situación legal de desempleo e inscripción como demandante; la cifra oficial es la que reconozca el SEPE. El neto descuenta solo la cotización del 4,85%, sin IRPF.</p>
+      </div>
+    </div>`;
+  bindSimulatorInnerTabs();
+  const refresh = () => {
+    const s = loadToolsState();
+    s.paro = {
+      base: round2(Math.max(0, parseNum(document.getElementById('paro-base')?.value))),
+      months: Math.max(0, parseNum(document.getElementById('paro-months')?.value)),
+      children: Number(document.getElementById('paro-children')?.value) || 0,
+      partTime: Math.min(100, Math.max(1, parseNum(document.getElementById('paro-parttime')?.value) || 100))
+    };
+    saveToolsState(s);
+    const box = document.getElementById('paro-results');
+    if (box) box.innerHTML = buildParoResultsHtml(s.paro);
+  };
+  ['paro-base','paro-months','paro-parttime'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.oninput = refresh;
+  });
+  const childrenEl = document.getElementById('paro-children');
+  if (childrenEl) childrenEl.onchange = refresh;
+  const loadBtn = document.getElementById('btn-paro-load-salary');
+  if (loadBtn) loadBtn.onclick = () => {
+    const gross = computeSalaryMetrics(financeState).totalBruto;
+    const input = document.getElementById('paro-base');
+    if (input && gross > 0) { input.value = gross; refresh(); }
+    else showToast('No hay un bruto cargado en Sueldo');
+  };
+}
