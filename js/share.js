@@ -567,6 +567,7 @@ async function acceptPendingInvite(token, inviteData) {
     if (typeof rememberHouseholdPointer === 'function') {
       rememberHouseholdPointer(user.uid, householdId, memberSections);
     }
+    if (typeof writeHouseholdIndex === 'function') writeHouseholdIndex(user.uid, householdId, memberSections);
     cloudState.pendingTransitionMode = 'switch_to_household';
     pendingInviteToken = '';
     pendingInvitePromptShown = false;
@@ -600,24 +601,22 @@ async function acceptPendingInvite(token, inviteData) {
     joinedAt: fns.serverTimestamp(),
     updatedAt: fns.serverTimestamp()
   });
-  if (!settingsSnap.exists()) {
-    batch.set(settingsRef, {
-      userId: user.uid,
-      householdCode: householdId,
-      sharedSections: cleanSections,
-      createdAt: fns.serverTimestamp(),
-      updatedAt: fns.serverTimestamp()
-    });
-  } else {
-    batch.update(settingsRef, {
-      householdCode: householdId,
-      sharedSections: cleanSections,
-      updatedAt: fns.serverTimestamp()
-    });
-  }
+  // v172: set merge completando userId/createdAt si el documento legado
+  // no los tenía; con updateDoc las reglas rechazaban y el hogar no
+  // quedaba guardado aunque la membresía sí se creaba.
+  const existingSettings = settingsSnap.exists() ? (settingsSnap.data() || {}) : {};
+  const settingsPayload = {
+    userId: user.uid,
+    householdCode: householdId,
+    sharedSections: cleanSections,
+    updatedAt: fns.serverTimestamp()
+  };
+  if (!existingSettings.createdAt) settingsPayload.createdAt = fns.serverTimestamp();
+  batch.set(settingsRef, settingsPayload, { merge: true });
 
   cloudState.pendingTransitionMode = 'switch_to_household';
   await batch.commit();
+  if (typeof writeHouseholdIndex === 'function') writeHouseholdIndex(user.uid, householdId, cleanSections);
   if (typeof rememberHouseholdPointer === 'function') {
     rememberHouseholdPointer(user.uid, householdId, cleanSections);
   }

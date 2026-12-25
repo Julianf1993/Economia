@@ -434,10 +434,10 @@ service cloud.firestore {
       allow update: if isOwner(userId) &&
                        ((docId == 'settings' &&
                          isValidProfileSettings(incoming(), userId) &&
-                         incoming().userId == existing().userId &&
-                         incoming().createdAt == existing().createdAt &&
+                         (!('userId' in existing()) || incoming().userId == existing().userId) &&
+                         (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
-                         incoming().diff(existing()).affectedKeys().hasOnly(['householdCode', 'sharedSections', 'updatedAt'])) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'householdCode', 'sharedSections', 'createdAt', 'updatedAt'])) ||
                         (docId == 'appearance' &&
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                          incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'customization', 'uiPrefs', 'createdAt', 'updatedAt'])));
@@ -692,6 +692,24 @@ service cloud.firestore {
                        isValidHouseholdCode(householdId) &&
                        existing().role != 'owner' &&
                        (isHouseholdOwner(householdId) || isOwner(memberUid));
+    }
+
+    // v172: índice inverso propio para descubrir el hogar sin puntero local
+    match /householdMemberships/{memberUid} {
+      allow get: if isOwner(memberUid);
+      allow list: if false;
+      allow create, update: if isOwner(memberUid) &&
+                       incoming().keys().hasOnly(['userId', 'householdCode', 'sharedSections', 'updatedAt']) &&
+                       incoming().userId == memberUid &&
+                       isValidHouseholdCode(incoming().householdCode) &&
+                       (!('sharedSections' in incoming()) || isValidSharedSections(incoming().sharedSections)) &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if isOwner(memberUid);
+    }
+
+    // v172: collectionGroup members where userId == uid (solo los propios)
+    match /{path=**}/members/{memberUid} {
+      allow list: if isOwner(memberUid);
     }
 
     // Secure invite links (never listed by outsiders, never exposing householdCode in URLs)

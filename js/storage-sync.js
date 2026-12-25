@@ -1725,11 +1725,114 @@ function clearHouseholdPointer(userId) {
   try { localStorage.removeItem(getUserStorageKey(KEYS.HOUSEHOLD_POINTER, userId)); } catch (_) {}
 }
 
+/* v172: la recuperación v167/v168 dependía del puntero LOCAL. Si ella
+   aceptó en otro navegador/dispositivo, borró datos, o settings fue
+   pisado por otra sesión, no había forma de descubrir su membresía:
+   el único índice era profile/settings.householdCode. Ahora se busca
+   también en un índice inverso propio (householdMemberships/{uid}) y,
+   como último recurso, por collectionGroup sobre members donde
+   userId == uid (requiere la regla nueva de firestore.rules). */
+let householdDiag = { code: '', source: '', status: 'sin comprobar', sections: null, role: '', error: '', at: 0 };
+
+async function writeHouseholdIndex(userId, code, sections) {
+  if (!fb.ready || !fb.db || !userId) return;
+  try {
+    const fns = fb.fns;
+    const ref = fns.doc(fb.db, 'householdMemberships', userId);
+    if (code && isValidHouseholdCode(code)) {
+      await fns.setDoc(ref, {
+        userId, householdCode: code,
+        sharedSections: normalizeSharedSections(sections),
+        updatedAt: fns.serverTimestamp()
+      }, { merge: true });
+    } else {
+      await fns.deleteDoc(ref).catch(() => {});
+    }
+  } catch (err) {
+    // Reglas viejas sin desplegar: no romper el flujo principal.
+    console.warn('Índice de hogar no escrito (¿reglas sin desplegar?):', err?.code || err);
+  }
+}
+
+async function discoverHouseholdMembership(user) {
+  const diag = { code: '', source: '', status: 'sin membresía detectada', sections: null, role: '', error: '', at: Date.now() };
+  if (!fb.ready || !fb.db || !user) { householdDiag = diag; return diag; }
+  const fns = fb.fns;
+  const pointer = readHouseholdPointer(user.uid);
+  const candidates = [];
+  if (pointer) candidates.push({ code: pointer.code, source: 'puntero local', sections: pointer.sections });
+  try {
+    const idxSnap = await fns.getDoc(fns.doc(fb.db, 'householdMemberships', user.uid));
+    if (idxSnap.exists()) {
+      const d = idxSnap.data() || {};
+      const code = normalizeHouseholdCode(d.householdCode);
+      if (isValidHouseholdCode(code) && !candidates.some(c => c.code === code)) {
+        candidates.push({ code, source: 'índice de cuenta', sections: normalizeSharedSections(d.sharedSections) });
+      }
+    }
+  } catch (err) { diag.error = `índice: ${err?.code || 'error'}`; }
+  if (!candidates.length && typeof fns.collectionGroup === 'function') {
+    try {
+      const q = fns.query(fns.collectionGroup(fb.db, 'members'), fns.where('userId', '==', user.uid));
+      const snap = await fns.getDocs(q);
+      snap.forEach(d => {
+        const parts = d.ref.path.split('/');
+        const code = normalizeHouseholdCode(parts[1]);
+        const md = d.data() || {};
+        if (parts[0] === 'households' && isValidHouseholdCode(code) && md.status === 'active'
+            && !candidates.some(c => c.code === code)) {
+          candidates.push({ code, source: 'membresía en la nube', sections: normalizeSharedSections(md.sections), role: md.role || '' });
+        }
+      });
+    } catch (err) { diag.error = `búsqueda de membresía: ${err?.code || 'error'} (¿reglas sin desplegar?)`; }
+  }
+  for (const cand of candidates) {
+    try {
+      const memSnap = await fns.getDoc(fns.doc(fb.db, 'households', cand.code, 'members', user.uid));
+      if (!memSnap.exists()) { diag.status = `sin membresía en ${cand.code}`; continue; }
+      const md = memSnap.data() || {};
+      diag.code = cand.code; diag.source = cand.source;
+      diag.role = md.role || cand.role || '';
+      diag.sections = normalizeSharedSections(md.sections || cand.sections);
+      diag.status = md.status === 'active' ? 'miembro activo' : `membresía ${md.status || 'inactiva'}`;
+      if (md.status === 'active') break;
+    } catch (err) {
+      diag.code = cand.code; diag.source = cand.source;
+      diag.status = 'no se pudo comprobar';
+      diag.error = err?.code || String(err?.message || err);
+    }
+  }
+  householdDiag = diag;
+  if (typeof renderHouseholdChip === 'function') renderHouseholdChip();
+  return diag;
+}
+
 async function recoverHouseholdMembershipIfNeeded(user, force = false) {
   if (!fb.ready || !fb.db || !user || householdRecoveryInFlight) return false;
   if (cloudState.householdCode) return false;
-  const pointer = readHouseholdPointer(user.uid);
-  if (!pointer) return false;
+  let pointer = readHouseholdPointer(user.uid);
+  if (!pointer && force) {
+    const diag = await discoverHouseholdMembership(user);
+    if (diag.code && diag.status === 'miembro activo') {
+      pointer = { code: diag.code, sections: diag.sections };
+      rememberHouseholdPointer(user.uid, pointer.code, pointer.sections);
+    }
+  }
+  if (!pointer) {
+    // Sin puntero local: descubrir en segundo plano para el chip/modal,
+    // sin bloquear; si aparece membresía activa, reintentar una vez.
+    if (!force) {
+      discoverHouseholdMembership(user).then(diag => {
+        if (diag.code && diag.status === 'miembro activo' && !cloudState.householdCode
+            && cloudState.user && cloudState.user.uid === user.uid) {
+          rememberHouseholdPointer(user.uid, diag.code, diag.sections);
+          householdRecoveryAttemptedKey = '';
+          recoverHouseholdMembershipIfNeeded(user, true);
+        }
+      }).catch(() => {});
+    }
+    return false;
+  }
   const attemptKey = `${user.uid}:${pointer.code}`;
   if (!force && householdRecoveryAttemptedKey === attemptKey &&
       Date.now() - householdRecoveryAttemptedAt < 30000) return false;
@@ -1800,10 +1903,10 @@ function renderHouseholdChip() {
     chip.classList.add('is-active');
     lbl.textContent = `Hogar activo · ${n}/${SHAREABLE_SECTIONS.length}`;
     chip.title = `Espacio Compartido activo (${cloudState.householdCode}, ${n}/${SHAREABLE_SECTIONS.length} secciones compartidas) · Pulsa para gestionar`;
-  } else if (pointer) {
+  } else if (pointer || (householdDiag.code && householdDiag.status === 'miembro activo')) {
     chip.classList.add('is-detected');
     lbl.textContent = 'Hogar detectado';
-    chip.title = `Sos miembro del hogar ${pointer.code} pero esta sesión todavía no entró · Pulsa para reparar el acceso`;
+    chip.title = `Sos miembro del hogar ${(pointer && pointer.code) || householdDiag.code} pero esta sesión todavía no entró · Pulsa para reparar el acceso`;
   } else {
     lbl.textContent = 'Hogar · individual';
     chip.title = 'Modo individual: pulsa para crear o unirte a un Hogar compartido';
@@ -2018,23 +2121,21 @@ async function saveUserHouseholdCode(newCode, sharedSections = null) {
 
   const settingsRef = fns.doc(fb.db, 'users', userId, 'profile', 'settings');
   const snap = await fns.getDoc(settingsRef);
-  if (!snap.exists()) {
-    await fns.setDoc(settingsRef, {
-      userId,
-      householdCode: cleanCode,
-      sharedSections: nextShared,
-      createdAt: fns.serverTimestamp(),
-      updatedAt: fns.serverTimestamp()
-    });
-  } else {
-    await fns.updateDoc(settingsRef, {
-      householdCode: cleanCode,
-      sharedSections: nextShared,
-      updatedAt: fns.serverTimestamp()
-    });
-  }
+  const existing = snap.exists() ? (snap.data() || {}) : {};
+  // v172: documentos legados sin userId/createdAt hacían fallar el update
+  // contra las reglas (createdAt == existing.createdAt con campo ausente)
+  // y el hogar nunca quedaba guardado. Completar solo lo que falta.
+  const payload = {
+    userId,
+    householdCode: cleanCode,
+    sharedSections: nextShared,
+    updatedAt: fns.serverTimestamp()
+  };
+  if (!existing.createdAt) payload.createdAt = fns.serverTimestamp();
+  await fns.setDoc(settingsRef, payload, { merge: true });
   if (cleanCode) rememberHouseholdPointer(userId, cleanCode, nextShared);
   else clearHouseholdPointer(userId);
+  writeHouseholdIndex(userId, cleanCode, nextShared);
   return { code: cleanCode, sharedSections: nextShared };
 }
 
@@ -2111,7 +2212,13 @@ function openHouseholdModal() {
           </button>
         ` : ''}
 
-        ${detectedPointer ? `<button class="btn btn-primary btn-block" id="btn-repair-household" type="button" style="min-height:48px">Reparar acceso al hogar ${esc(detectedPointer.code)}</button>` : ''}
+        <div id="hh-diagnostic" style="font-size:0.76rem;line-height:1.5;background:var(--bg-subtle);border:1px solid var(--border);border-radius:10px;padding:10px 12px">
+          <div style="font-weight:800">Diagnóstico del hogar</div>
+          <div>Cuenta actual: ${esc(cloudState.user.email || 'sin correo')} · uid …${esc(String(cloudState.user.uid).slice(-6))}</div>
+          <div>Código en esta sesión: ${activeCode ? esc(activeCode) : 'ninguno (modo individual)'}</div>
+          <div id="hh-diagnostic-body">Comprobando membresía en la nube…</div>
+        </div>
+        <button class="btn ${detectedPointer ? 'btn-primary' : 'btn-tonal'} btn-block" id="btn-repair-household" type="button" style="min-height:48px">${detectedPointer ? `Reparar acceso al hogar ${esc(detectedPointer.code)}` : 'Buscar mi hogar y reparar acceso'}</button>
         ${activeCode ? `<div id="hh-access-panel"></div>` : ''}
 
         ${(!activeCode || typeof isCurrentUserHouseholdOwner !== 'function' || isCurrentUserHouseholdOwner()) ? `
@@ -2250,18 +2357,43 @@ function openHouseholdModal() {
     };
   }
 
+  const diagBody = document.getElementById('hh-diagnostic-body');
+  const paintDiag = diag => {
+    if (!diagBody || !document.body.contains(diagBody)) return;
+    const secLabels = diag.sections
+      ? SHAREABLE_SECTIONS.filter(sec => diag.sections[sec.key]).map(sec => sec.label).join(', ') || 'ninguna'
+      : '—';
+    diagBody.innerHTML =
+      `Código detectado: ${diag.code ? esc(diag.code) : 'ninguno'}${diag.source ? ` (${esc(diag.source)})` : ''}<br>` +
+      `Estado de membresía: ${esc(diag.status)}${diag.role ? ` · rol ${esc(diag.role)}` : ''}<br>` +
+      `Secciones de la membresía: ${esc(secLabels)}` +
+      (diag.error ? `<br><span style="color:var(--rose)">Error: ${esc(diag.error)}</span>` : '') +
+      (!diag.code ? '<br>Si el titular te ve como miembro pero acá no aparece, casi seguro estás con otra cuenta Google distinta de la que aceptó la invitación: compará el correo de arriba con el que ve el titular en «Personas con acceso».' : '');
+  };
+  if (diagBody && typeof discoverHouseholdMembership === 'function') {
+    discoverHouseholdMembership(cloudState.user).then(paintDiag).catch(() => paintDiag(householdDiag));
+  }
+
   const repairBtn = document.getElementById('btn-repair-household');
   if (repairBtn) repairBtn.onclick = async () => {
     repairBtn.disabled = true;
-    repairBtn.textContent = 'Reparando...';
+    repairBtn.textContent = 'Buscando y reparando...';
+    const diag = await discoverHouseholdMembership(cloudState.user);
+    paintDiag(diag);
+    if (diag.code && diag.status === 'miembro activo') {
+      rememberHouseholdPointer(cloudState.user.uid, diag.code, diag.sections);
+    }
+    householdRecoveryAttemptedKey = '';
     const ok = await recoverHouseholdMembershipIfNeeded(cloudState.user, true);
     if (ok || cloudState.householdCode) {
       showToast('Hogar activo: ya estás en el espacio compartido');
       openHouseholdModal();
     } else {
       repairBtn.disabled = false;
-      repairBtn.textContent = 'Reintentar reparar acceso al hogar';
-      showModalErr('No se pudo reparar todavía. Revisá tu conexión y que estés con la misma cuenta Google que aceptó la invitación.');
+      repairBtn.textContent = 'Reintentar buscar mi hogar';
+      showModalErr(diag.code
+        ? `Se detectó el hogar ${diag.code} (${diag.status}) pero no se pudo entrar. Revisá tu conexión.`
+        : 'No se encontró ninguna membresía para esta cuenta. Revisá que sea la misma cuenta Google que aceptó la invitación, o pedí una invitación nueva y aceptala con esta cuenta.');
     }
   };
 
