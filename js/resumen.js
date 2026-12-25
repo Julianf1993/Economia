@@ -1466,12 +1466,20 @@ function buildFinancialHealthHtml(data) {
 
 // v193 · Inflación en España (widget de Inicio, personalizable).
 // Último dato oficial mensual del IPC (INE, API pública sin clave), con
-// Eurostat como respaldo si el INE no responde. Caché local de 12 h: el
-// IPC es mensual, así que «en tiempo real» = último dato publicado.
+// Eurostat como respaldo si el INE no responde. Caché corta de 1 h y
+// refresco al abrir Inicio, al volver a la app y cada 15 min con la app
+// visible: apenas el INE publica el mes nuevo, la tarjeta lo toma sola.
+// El IPC es mensual, así que «en tiempo real» = último dato publicado.
 // OJO: la serie IPC251856 (base 2021) terminó en diciembre de 2025; la
 // vigente es IPC290750 (base 2025). Usar la vieja mostraba 2025 en 2026.
 const INFLATION_STORAGE_KEY = 'economia-inflation-es-v193';
+const INFLATION_CACHE_TTL_MS = 60 * 60 * 1000;
+const INFLATION_RETRY_MS = 5 * 60 * 1000;
+const INFLATION_CHECK_MS = 15 * 60 * 1000;
 let inflationFetchInFlight = false;
+let inflationLastAttemptAt = 0;
+let inflationSelectedPeriod = null;
+let inflationAutoRefreshBound = false;
 function loadInflationState() {
   try {
     const raw = JSON.parse(localStorage.getItem(INFLATION_STORAGE_KEY) || 'null');
@@ -1481,7 +1489,7 @@ function loadInflationState() {
       previous: Number.isFinite(Number(raw.previous)) ? Number(raw.previous) : null,
       periodLabel: String(raw.periodLabel || ''),
       series: Array.isArray(raw.series) ? raw.series.filter(x => x && Number.isFinite(Number(x.value))).slice(-12)
-        .map(x => ({ label: String(x.label || ''), value: Number(x.value) })) : [],
+        .map(normalizeInflationSeriesItem) : [],
       source: String(raw.source || 'INE'),
       fetchedAt: String(raw.fetchedAt || '')
     };
@@ -1500,6 +1508,57 @@ function inflationShortMonth(year, month) {
   return `${mon} ${String(Number(year)).slice(-2)}`;
 }
 function inflationPeriodKey(year, month) { return Number(year) * 100 + Number(month); }
+function normalizeInflationSeriesItem(x) {
+  let year = Number(x.year ?? x.Anyo);
+  let month = Number(x.month ?? x.FK_Periodo);
+  const label = String(x.label || '');
+  if (!(year > 0 && month >= 1 && month <= 12)) {
+    // Caché vieja (v191/v193): solo guardaba «nov 26». Se recupera el
+    // período de la etiqueta para poder mostrar mes y año al tocar.
+    const m = label.trim().toLowerCase().match(/^([a-záéíóúñ]+)\.?\s+(\d{2}|\d{4})$/);
+    const months = { ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6, jul: 7, ago: 8, sep: 9, sept: 9, oct: 10, nov: 11, dic: 12 };
+    if (m && months[m[1]]) {
+      month = months[m[1]];
+      year = m[2].length === 2 ? 2000 + Number(m[2]) : Number(m[2]);
+    }
+  }
+  const valid = year > 0 && month >= 1 && month <= 12;
+  return {
+    year: valid ? year : null,
+    month: valid ? month : null,
+    label: label || (valid ? inflationShortMonth(year, month) : ''),
+    periodLabel: String(x.periodLabel || (valid ? inflationMonthLabel(year, month) : label)),
+    value: Number(x.value)
+  };
+}
+function inflationSeriesItem(year, month, value) {
+  return normalizeInflationSeriesItem({ year: Number(year), month: Number(month), value: Number(value) });
+}
+function inflationSelectedIndex(series) {
+  if (!series.length) return -1;
+  const idx = series.findIndex(x => x.year && inflationPeriodKey(x.year, x.month) === inflationSelectedPeriod);
+  return idx >= 0 ? idx : series.length - 1;
+}
+function inflationDetailHtml(st, idx) {
+  const item = st?.series?.[idx];
+  if (!item) return '';
+  const period = item.periodLabel ? item.periodLabel.charAt(0).toUpperCase() + item.periodLabel.slice(1) : item.label;
+  const prev = idx > 0 ? st.series[idx - 1] : null;
+  const diff = prev ? round2(item.value - prev.value) : null;
+  const diffLabel = diff === null ? '' : (Math.abs(diff) < 0.005
+    ? ' · igual que el mes anterior'
+    : ` · ${diff > 0 ? '▲' : '▼'} ${formatPercent(Math.abs(diff))} puntos vs. mes anterior`);
+  return `<strong>${esc(period)}</strong> · inflación anual <strong class="tabular">${formatPercent(item.value)}%</strong>${esc(diffLabel)}`;
+}
+function inflationMetaText(st) {
+  const fetched = st.fetchedAt ? new Date(st.fetchedAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '';
+  return `Último dato oficial · ${st.periodLabel}${fetched ? ` · consultado el ${fetched}` : ''}`;
+}
+function inflationStateSignature(st) {
+  if (!st) return '';
+  return [st.annual, st.previous, st.periodLabel, st.source,
+    st.series.map(x => `${x.year || ''}-${x.month || ''}:${x.value}`).join('|')].join('::');
+}
 function inflationIsStale(year, month) {
   // El IPC definitivo llega a mitad del mes siguiente: a 25 de diciembre
   // lo último es noviembre. Si el último período tiene más de 3 meses,
@@ -1523,7 +1582,7 @@ async function fetchInflationFromIne() {
     annual: Number(last.Valor),
     previous: prev ? Number(prev.Valor) : null,
     periodLabel: inflationMonthLabel(last.Anyo, last.FK_Periodo),
-    series: rows.slice(-12).map(x => ({ label: inflationShortMonth(x.Anyo, x.FK_Periodo), value: Number(x.Valor) })),
+    series: rows.slice(-12).map(x => inflationSeriesItem(x.Anyo, x.FK_Periodo, x.Valor)),
     source: 'INE · IPC general (base 2025), variación anual',
     fetchedAt: new Date().toISOString()
   };
@@ -1552,7 +1611,7 @@ async function fetchInflationFromEurostat() {
     periodLabel: inflationMonthLabel(y, m),
     series: rows.slice(-12).map(x => {
       const [yy, mm] = x.key.split('-').map(Number);
-      return { label: inflationShortMonth(yy, mm), value: x.value };
+      return inflationSeriesItem(yy, mm, x.value);
     }),
     source: 'Eurostat · IPCA España, variación anual',
     fetchedAt: new Date().toISOString()
@@ -1569,24 +1628,33 @@ function buildInflationHtml() {
     ? 'igual que el mes anterior'
     : `${diff > 0 ? '▲' : '▼'} ${formatPercent(Math.abs(diff))} puntos vs. mes anterior`);
   const max = Math.max(...st.series.map(x => Math.abs(x.value)), 0.1);
-  const bars = st.series.map(x => `<span class="inflation-bar" title="${esc(x.label)}: ${formatPercent(x.value)}%">
-      <i style="height:${Math.max(8, Math.abs(x.value) / max * 100).toFixed(0)}%"></i><small>${esc(x.label)}</small></span>`).join('');
-  const fetched = st.fetchedAt ? new Date(st.fetchedAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '';
+  const selectedIdx = inflationSelectedIndex(st.series);
+  const bars = st.series.map((x, i) => {
+    const periodKey = x.year ? inflationPeriodKey(x.year, x.month) : i;
+    const selected = i === selectedIdx;
+    return `<button type="button" class="inflation-bar${selected ? ' is-selected' : ''}" data-inflation-period="${periodKey}" aria-pressed="${selected ? 'true' : 'false'}" aria-label="${esc(x.periodLabel || x.label)}: inflación anual ${formatPercent(x.value)} por ciento" title="${esc(x.periodLabel || x.label)}: ${formatPercent(x.value)}%">
+      <i style="height:${Math.max(8, Math.abs(x.value) / max * 100).toFixed(0)}%"></i><small>${esc(x.label)}</small></button>`;
+  }).join('');
   return `<section class="home-card flat-section home-reveal inflation-card" data-home-widget="inflation" aria-label="Inflación en España: IPC anual ${formatPercent(st.annual)} por ciento, ${esc(st.periodLabel)}">
     <div class="inflation-head"><div><h2 class="home-card-title">Inflación en España</h2>
-    <p id="inflation-meta">Último dato oficial · ${esc(st.periodLabel)}${fetched ? ` · consultado el ${esc(fetched)}` : ''}</p></div>
+    <p id="inflation-meta">${esc(inflationMetaText(st))}</p></div>
     <button type="button" class="btn btn-ghost inflation-refresh" id="btn-inflation-refresh">Actualizar</button></div>
     <div class="inflation-main"><strong class="tabular" id="inflation-value">${formatPercent(st.annual)}%</strong>
     <span>IPC anual${diffLabel ? ` · ${esc(diffLabel)}` : ''}</span></div>
-    ${bars ? `<div class="inflation-bars" aria-label="IPC anual de los últimos 12 meses">${bars}</div>` : ''}
-    <p class="inflation-source">${esc(st.source)}. El IPC se publica una vez al mes; no es un dato en vivo.</p>
+    ${bars ? `<div class="inflation-bars" role="group" aria-label="IPC anual de los últimos 12 meses, tocá un mes para ver su dato">${bars}</div>
+    <p class="inflation-detail" id="inflation-detail" aria-live="polite">${inflationDetailHtml(st, selectedIdx)}</p>` : ''}
+    <p class="inflation-source">${esc(st.source)}. Tocá una barra para ver cada mes. El IPC se publica una vez al mes y la tarjeta se actualiza sola al salir el dato nuevo.</p>
   </section>`;
 }
 async function fetchInflation(force) {
   if (inflationFetchInFlight) return;
   const cached = loadInflationState();
-  const stale = !cached?.fetchedAt || (Date.now() - new Date(cached.fetchedAt).getTime() > 12 * 3600000);
+  const fetchedMs = cached?.fetchedAt ? new Date(cached.fetchedAt).getTime() : NaN;
+  const stale = !Number.isFinite(fetchedMs) || (Date.now() - fetchedMs > INFLATION_CACHE_TTL_MS);
   if (!force && cached && !stale) return;
+  // Sin red no se reintenta en cada render: espera corta entre intentos.
+  if (!force && inflationLastAttemptAt && Date.now() - inflationLastAttemptAt < INFLATION_RETRY_MS) return;
+  inflationLastAttemptAt = Date.now();
   inflationFetchInFlight = true;
   const btn = document.getElementById('btn-inflation-refresh');
   if (btn) { btn.disabled = true; btn.textContent = 'Actualizando…'; }
@@ -1594,9 +1662,17 @@ async function fetchInflation(force) {
     let next;
     try { next = await fetchInflationFromIne(); }
     catch (_) { next = await fetchInflationFromEurostat(); }
+    const unchanged = inflationStateSignature(cached) === inflationStateSignature(next);
     saveInflationState(next);
     const card = document.querySelector('[data-home-widget="inflation"]');
-    if (card) {
+    if (card && unchanged) {
+      // Mismo dato: no se repinta la tarjeta, así no se pierde el mes
+      // tocado ni salta la pantalla; solo se refresca la fecha consultada.
+      const meta = document.getElementById('inflation-meta');
+      if (meta) meta.textContent = inflationMetaText(next);
+      const b = document.getElementById('btn-inflation-refresh');
+      if (b) { b.disabled = false; b.textContent = 'Actualizar'; }
+    } else if (card) {
       const order = card.style.order;
       const hidden = card.classList.contains('home-custom-hidden');
       card.outerHTML = buildInflationHtml();
@@ -1611,11 +1687,44 @@ async function fetchInflation(force) {
     if (b) { b.disabled = false; b.textContent = 'Actualizar'; }
   } finally { inflationFetchInFlight = false; }
 }
+function maybeRefreshInflation() {
+  if (document.visibilityState && document.visibilityState !== 'visible') return;
+  const card = document.querySelector('[data-home-widget="inflation"]');
+  if (!card || card.classList.contains('home-custom-hidden')) return;
+  if (!isHomeWidgetVisible('inflation')) return;
+  fetchInflation(false);
+}
 function bindInflationWidget(skipFetch) {
   const btn = document.getElementById('btn-inflation-refresh');
-  if (!btn) return;
-  btn.onclick = () => fetchInflation(true);
-  if (!skipFetch && isHomeWidgetVisible('inflation')) fetchInflation(false);
+  if (btn) btn.onclick = () => fetchInflation(true);
+  document.querySelectorAll('.inflation-bar[data-inflation-period]').forEach(bar => {
+    bar.onclick = () => {
+      const st = loadInflationState();
+      if (!st) return;
+      const period = Number(bar.dataset.inflationPeriod);
+      const idx = st.series.findIndex((x, i) => (x.year ? inflationPeriodKey(x.year, x.month) : i) === period);
+      if (idx < 0) return;
+      inflationSelectedPeriod = st.series[idx].year
+        ? inflationPeriodKey(st.series[idx].year, st.series[idx].month) : null;
+      document.querySelectorAll('.inflation-bar[data-inflation-period]').forEach((other, i) => {
+        const selected = i === idx;
+        other.classList.toggle('is-selected', selected);
+        other.setAttribute('aria-pressed', selected ? 'true' : 'false');
+      });
+      const detail = document.getElementById('inflation-detail');
+      if (detail) detail.innerHTML = inflationDetailHtml(st, idx);
+    };
+  });
+  if (!inflationAutoRefreshBound) {
+    inflationAutoRefreshBound = true;
+    // Al volver a la app, recuperar conexión o pasar el chequeo periódico,
+    // si la caché corta venció se busca el dato nuevo sin tocar nada.
+    document.addEventListener('visibilitychange', maybeRefreshInflation);
+    window.addEventListener('focus', maybeRefreshInflation);
+    window.addEventListener('online', maybeRefreshInflation);
+    setInterval(maybeRefreshInflation, INFLATION_CHECK_MS);
+  }
+  if (!skipFetch) maybeRefreshInflation();
 }
 
 // v192 · Acceso rápido editable (widget de Inicio, personalizable).

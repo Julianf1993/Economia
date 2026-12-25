@@ -14939,12 +14939,13 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 .subs-summary strong{font-size:1.15rem}
 .subs-summary .is-over strong{color:var(--danger,#dc2626)}
 .subs-note{margin:.8rem 0 0;color:var(--text-muted);font-size:.76rem;line-height:1.4}
+/* v194 · Número del anillo de salud en negro oscuro sobre disco claro fijo (legible también en temas oscuros/OLED) */
 .health-card{padding:1rem}
 .health-main{display:flex;align-items:center;gap:1rem}
 .health-score{--health-pct:0%;width:76px;height:76px;flex:0 0 auto;border-radius:50%;display:flex;align-items:center;justify-content:center;background:conic-gradient(var(--primary) var(--health-pct),color-mix(in srgb,var(--border) 70%,transparent) 0);position:relative}
-.health-score::before{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--surface,#fff)}
-.health-score strong{position:relative;font-size:1.55rem;line-height:1}
-.health-score small{position:relative;color:var(--text-muted);margin-left:.1rem}
+.health-score::before{content:"";position:absolute;inset:8px;border-radius:50%;background:#fff}
+.health-score strong{position:relative;font-size:1.55rem;line-height:1;color:#0a0a0a}
+.health-score small{position:relative;color:#0a0a0a;font-weight:700;margin-left:.1rem}
 .health-score.is-low{background:conic-gradient(var(--danger,#dc2626) var(--health-pct),color-mix(in srgb,var(--border) 70%,transparent) 0)}
 .health-score.is-mid{background:conic-gradient(#d97706 var(--health-pct),color-mix(in srgb,var(--border) 70%,transparent) 0)}
 .health-copy p{margin:.25rem 0 0;color:var(--text-muted)}
@@ -15009,10 +15010,16 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 .inflation-main{display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap;margin-top:.7rem}
 .inflation-main strong{font-size:2rem;line-height:1}
 .inflation-main span{color:var(--text-muted);font-weight:700}
-.inflation-bars{display:flex;align-items:flex-end;gap:.35rem;height:74px;margin-top:.9rem}
-.inflation-bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:.25rem;height:100%;min-width:0}
-.inflation-bar i{display:block;width:100%;max-width:26px;border-radius:6px 6px 2px 2px;background:var(--primary);opacity:.82}
+.inflation-bars{display:flex;align-items:flex-end;gap:.35rem;height:84px;margin-top:.9rem}
+.inflation-bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:.25rem;height:100%;min-width:0;background:none;border:0;padding:.2rem 0 0;margin:0;font:inherit;cursor:pointer;border-radius:8px;-webkit-tap-highlight-color:transparent}
+.inflation-bar i{display:block;width:100%;max-width:26px;border-radius:6px 6px 2px 2px;background:var(--primary);opacity:.55;transition:opacity .15s ease}
+.inflation-bar:hover i,.inflation-bar:focus-visible i{opacity:.85}
+.inflation-bar.is-selected i{opacity:1;box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 45%,transparent)}
 .inflation-bar small{color:var(--text-muted);font-size:.64rem;text-transform:capitalize;white-space:nowrap}
+.inflation-bar.is-selected small{color:var(--text-main);font-weight:800}
+.inflation-bar:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.inflation-detail{margin:.65rem 0 0;color:var(--text-muted);font-size:.88rem;line-height:1.4}
+.inflation-detail strong{color:var(--text-main)}
 .inflation-source{margin:.7rem 0 0;color:var(--text-muted);font-size:.76rem;line-height:1.4}
 .hours-slider-label{display:grid;gap:.45rem;margin-top:1rem;color:var(--text-muted);font-size:.82rem;font-weight:700}
 .hours-slider-label input{width:100%;min-height:44px;accent-color:var(--primary)}
