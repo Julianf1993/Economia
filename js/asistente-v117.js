@@ -1,4 +1,4 @@
-/* Asistente interno v185 (sin carruseles; base v160 modo papel; base v159 calendario con clima; base v158 burbuja IA arrastrable que se pega al borde; base v157 historial visual de cambios; base v156 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
+/* Asistente interno v186 (sin carruseles; base v160 modo papel; base v159 calendario con clima; base v158 burbuja IA arrastrable que se pega al borde; base v157 historial visual de cambios; base v156 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
    v146: chat a pantalla completa, degradado según avatar, hora y separador de día, avatar animado al pensar, burbujas con acento, confirmación en tarjeta, indicador con avatar y avatar estilo imagen 3D.
    v145: dictado por voz, historial local persistente y «deshacé lo último».
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
@@ -2027,7 +2027,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <span class="ai-chat-status-dot" aria-hidden="true"></span>
           </span>
           <div class="ai-chat-title">
-            <strong>Asistente IA <small>v185</small></strong>
+            <strong>Asistente IA <small>v186</small></strong>
             <p id="v142-chat-status" aria-live="polite"></p>
           </div>
           <button type="button" class="ai-chat-avatar-btn" id="v142-avatar-toggle"
@@ -2854,10 +2854,18 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       if (r.height > 0 && r.top > 0) maxTop = Math.min(maxTop, r.top - BUBBLE_SIZE - 10);
     }
     if (side === 'right') {
-      const fab = document.querySelector('.fab-root');
-      if (fab && getComputedStyle(fab).display !== 'none') {
-        const r = fab.getBoundingClientRect();
-        if (r.height > 0 && r.top > 0) maxTop = Math.min(maxTop, r.top - BUBBLE_SIZE - 10);
+      /* v186: reservar siempre el sitio del botón + (fijo abajo a la
+         derecha), aunque en ese instante no se vea (puerta de acceso
+         o sin acciones), para que el avatar nunca quede encima. */
+      const fabRoot = document.getElementById('fab-root');
+      const fabBtn = document.getElementById('fab-main-btn');
+      const r = fabBtn && fabRoot && getComputedStyle(fabRoot).display !== 'none'
+        ? fabBtn.getBoundingClientRect() : null;
+      if (r && r.height > 0 && r.top > 0) {
+        maxTop = Math.min(maxTop, r.top - BUBBLE_SIZE - 10);
+      } else {
+        const fabBottom = (window.innerWidth || 0) <= 720 ? 104 : 24;
+        maxTop = Math.min(maxTop, vh - fabBottom - BUBBLE_SIZE - 10 - BUBBLE_SIZE);
       }
     }
     return { minTop, maxTop: Math.max(minTop, maxTop) };
@@ -2893,7 +2901,10 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       drag.moved = true;
       btn.classList.add('is-dragging', 'is-positioned');
       const vw = window.innerWidth || 0;
-      const { minTop, maxTop } = bubbleTopLimits('left');
+      /* v186: durante el arrastre también se respeta el sitio del +
+         si el avatar va por la mitad derecha. */
+      const dragSide = (event.clientX - drag.offsetX + BUBBLE_SIZE / 2) < vw / 2 ? 'left' : 'right';
+      const { minTop, maxTop } = bubbleTopLimits(dragSide);
       const left = Math.min(Math.max(4, event.clientX - drag.offsetX), Math.max(4, vw - BUBBLE_SIZE - 4));
       const top = Math.min(Math.max(minTop, event.clientY - drag.offsetY), maxTop);
       btn.style.left = `${Math.round(left)}px`;
@@ -2940,6 +2951,16 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       saveBubblePos(pos);
       placeBubble(btn, pos);
     });
+    /* v186: si el + aparece o cambia de estado (entrar a la app,
+       acciones disponibles), el avatar se recoloca fuera de su sitio. */
+    if (typeof MutationObserver !== 'undefined') {
+      const replaceBubble = () => { if (!drag) placeBubble(btn, loadBubblePos()); };
+      const fabRoot = document.getElementById('fab-root');
+      if (fabRoot) new MutationObserver(replaceBubble)
+        .observe(fabRoot, { attributes: true, attributeFilter: ['class'] });
+      if (document.body) new MutationObserver(replaceBubble)
+        .observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }
     let resizeTimer = null;
     window.addEventListener('resize', () => {
       clearTimeout(resizeTimer);

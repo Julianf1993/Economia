@@ -826,7 +826,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const errEl = document.getElementById('entry-gate-error');
         if (errEl) { errEl.textContent = detail; errEl.classList.remove('hidden'); }
         const diagEl = document.getElementById('entry-gate-diagnostic');
-        if (diagEl) diagEl.textContent = `Diagnóstico v185 · error al ingresar · ${code}`;
+        if (diagEl) diagEl.textContent = `Diagnóstico v186 · error al ingresar · ${code}`;
         safeBoot('toast-google', () => showToast(detail));
       } finally {
         gateGoogleBtn.disabled = false;
@@ -861,7 +861,7 @@ document.addEventListener('DOMContentLoaded', () => {
   } catch (_) {}
   try { renderEntryGateDiagnostic(); } catch (err) {
     const diagEl = document.getElementById('entry-gate-diagnostic');
-    if (diagEl) diagEl.textContent = `Diagnóstico v185 · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
+    if (diagEl) diagEl.textContent = `Diagnóstico v186 · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
   }
   const gateGuestBtn = document.getElementById('gate-btn-guest');
   if (gateGuestBtn) {
@@ -1342,8 +1342,6 @@ function initBottomSheetGestures() {
 }
 
 let fabMenuOpen = false;
-let fabLastScrollY = 0;
-let fabScrollHidden = false;
 
 function getFabQuickActions() {
   const hiddenMap = uiPrefs.hiddenTabs && typeof uiPrefs.hiddenTabs === 'object' ? uiPrefs.hiddenTabs : {};
@@ -1467,12 +1465,11 @@ function toggleQuickFabMenu() {
   const actions = getFabQuickActions();
   if (!actions.length) return;
   fabMenuOpen = true;
-  fabScrollHidden = false;
   const root = document.getElementById('fab-root');
   const mainBtn = document.getElementById('fab-main-btn');
   const menu = document.getElementById('fab-menu');
   const backdrop = document.getElementById('fab-backdrop');
-  if (root) root.classList.remove('is-hidden');
+  if (root) root.classList.remove('is-hidden', 'is-collision-hidden');
   if (mainBtn) {
     mainBtn.classList.add('is-open');
     mainBtn.setAttribute('aria-expanded', 'true');
@@ -1484,30 +1481,14 @@ function toggleQuickFabMenu() {
 function refreshQuickFabVisibility() {
   const root = document.getElementById('fab-root');
   if (!root) return;
+  /* v186: el círculo + queda fijo a la vista. No se oculta al hacer
+     scroll ni cuando el contenido pasa por debajo; solo desaparece
+     en la puerta de acceso o si no hay ninguna acción disponible
+     (todas las secciones ocultas o en solo ver). */
   const gated = document.body.classList.contains('app-gated');
   const hasActions = getFabQuickActions().length > 0;
-  const hide = gated || !hasActions || (fabScrollHidden && !fabMenuOpen);
   root.classList.toggle('is-unavailable', gated || !hasActions);
-  root.classList.toggle('is-hidden', hide);
-  root.classList.remove('is-collision-hidden');
-  if (!hide && !fabMenuOpen) {
-    requestAnimationFrame(() => {
-      if (!root.isConnected || root.classList.contains('is-hidden') || fabMenuOpen) return;
-      const fab = document.getElementById('fab-main-btn');
-      if (!fab) return;
-      const rect = fab.getBoundingClientRect();
-      const candidates = document.querySelectorAll(
-        'main.container button, main.container a, main.container input, main.container select, main.container textarea, main.container [role="button"], main.container .budget-cell-sum, main.container .budget-sub-row-amt, main.container .budget-cell-input, main.container .home-kpi-val, main.container .home-due-amt'
-      );
-      const overlaps = Array.from(candidates).some(el => {
-        if (!el.getClientRects().length || el.closest('#fab-root') || el.closest('.hidden')) return false;
-        const r = el.getBoundingClientRect();
-        if (r.width <= 0 || r.height <= 0 || r.bottom <= 0 || r.top >= window.innerHeight) return false;
-        return rect.left < r.right && rect.right > r.left && rect.top < r.bottom && rect.bottom > r.top;
-      });
-      root.classList.toggle('is-collision-hidden', overlaps);
-    });
-  }
+  root.classList.remove('is-hidden', 'is-collision-hidden');
 }
 
 function initQuickFab() {
@@ -1526,39 +1507,6 @@ function initQuickFab() {
     if (e.key === 'Escape' && fabMenuOpen) closeQuickFabMenu();
   });
 
-  fabLastScrollY = window.scrollY || 0;
-  const handleFabScroll = ev => {
-    if (fabMenuOpen) return;
-    const target = ev && ev.target;
-    const currentY = target && target !== document && typeof target.scrollTop === 'number'
-      ? target.scrollTop
-      : (window.scrollY || document.documentElement.scrollTop || 0);
-    const delta = currentY - fabLastScrollY;
-    if (currentY < 60) {
-      if (fabScrollHidden) {
-        fabScrollHidden = false;
-        refreshQuickFabVisibility();
-      }
-      fabLastScrollY = currentY;
-      if (!fabScrollHidden && !fabMenuOpen) refreshQuickFabVisibility();
-      return;
-    }
-    if (delta > 12 && !fabScrollHidden) {
-      fabScrollHidden = true;
-      refreshQuickFabVisibility();
-      fabLastScrollY = currentY;
-    } else if (delta < -10 && fabScrollHidden) {
-      fabScrollHidden = false;
-      refreshQuickFabVisibility();
-      fabLastScrollY = currentY;
-    } else if (Math.abs(delta) > 20) {
-      fabLastScrollY = currentY;
-    }
-    // Re-check the fixed button against moving controls on every scroll frame.
-    if (!fabScrollHidden && !fabMenuOpen) refreshQuickFabVisibility();
-  };
-  window.addEventListener('scroll', handleFabScroll, { passive: true });
-  document.addEventListener('scroll', handleFabScroll, { passive: true, capture: true });
   window.addEventListener('resize', refreshQuickFabVisibility, { passive: true });
 
   refreshQuickFabVisibility();

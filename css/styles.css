@@ -15419,3 +15419,45 @@ html[data-full-theme="paper"] textarea {
   }
   .hh-modal-actions-main .btn { flex: 1 1 0; }
 }
+
+/* ── v186: círculo + fijo a la vista ──
+   El + ya no se oculta al hacer scroll ni por colisión con el
+   contenido, y queda por encima del avatar de la IA (890), que a
+   su vez ya no baja a ocupar el sitio del +. Solo desaparece en
+   la puerta de acceso o sin acciones disponibles (is-unavailable),
+   y los modales (1000) siguen por encima de ambos. */
+.fab-root {
+  z-index: 950 !important;
+  opacity: 1 !important;
+  transform: none !important;
+  pointer-events: auto !important;
+}
+.fab-root.is-hidden,
+.fab-root.is-collision-hidden,
+body.nav-more-open .fab-root {
+  opacity: 1 !important;
+  transform: none !important;
+  pointer-events: auto !important;
+}
+.fab-main-btn {
+  position: relative;
+  z-index: 1;
+}
+.assistant-floating-btn {
+  z-index: 890 !important;
+}
+body:has(.fab-root.is-hidden) .assistant-floating-btn,
+body:has(.fab-root.is-collision-hidden) .assistant-floating-btn,
+body:has(.fab-root.is-unavailable) .assistant-floating-btn {
+  bottom: calc(24px + 48px + 10px);
+}
+@media (max-width: 720px) {
+  body:has(.fab-root.is-hidden) .assistant-floating-btn,
+  body:has(.fab-root.is-collision-hidden) .assistant-floating-btn,
+  body:has(.fab-root.is-unavailable) .assistant-floating-btn {
+    bottom: calc(104px + env(safe-area-inset-bottom, 0px) + 48px + 10px);
+  }
+}
+.assistant-floating-btn.is-positioned {
+  bottom: auto !important;
+}
