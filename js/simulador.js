@@ -445,12 +445,13 @@ function renderSimulatorTab() {
 
   const curHasBd = Boolean(simulatorState.currentUseBreakdown);
   const offHasBd = Boolean(simulatorState.offerUseBreakdown);
-  // v190: pestañas internas Sueldo | Paro | Alquiler | Despido | IRPF.
+  // v191: pestañas internas Sueldo | Paro | Alquiler | Despido | IRPF | Horas.
   const simTab = loadToolsState().simTab;
   if (simTab === 'paro') { renderParoTab(container); return; }
   if (simTab === 'rent') { renderRentTab(container); return; }
   if (simTab === 'despido') { renderDespidoTab(container); return; }
   if (simTab === 'irpf') { renderIrpfCommunityTab(container); return; }
+  if (simTab === 'hours') { renderHoursTab(container); return; }
   container.innerHTML = `${buildSimulatorInnerTabs('salary')}
     <div class="salary-grid">
       <div class="stack">
@@ -1440,13 +1441,14 @@ function buildSimulatorInnerTabs(active) {
     <button type="button" role="tab" aria-selected="${active === 'rent'}" class="${active === 'rent' ? 'active' : ''}" data-sim-inner-tab="rent">Alquiler</button>
     <button type="button" role="tab" aria-selected="${active === 'despido'}" class="${active === 'despido' ? 'active' : ''}" data-sim-inner-tab="despido">Despido</button>
     <button type="button" role="tab" aria-selected="${active === 'irpf'}" class="${active === 'irpf' ? 'active' : ''}" data-sim-inner-tab="irpf">IRPF</button>
+    <button type="button" role="tab" aria-selected="${active === 'hours'}" class="${active === 'hours' ? 'active' : ''}" data-sim-inner-tab="hours">Horas</button>
   </div>`;
 }
 function bindSimulatorInnerTabs() {
   document.querySelectorAll('[data-sim-inner-tab]').forEach(btn => {
     btn.onclick = () => {
       const s = loadToolsState();
-      s.simTab = ['paro','rent','despido','irpf'].includes(btn.dataset.simInnerTab) ? btn.dataset.simInnerTab : 'salary';
+      s.simTab = ['paro','rent','despido','irpf','hours'].includes(btn.dataset.simInnerTab) ? btn.dataset.simInnerTab : 'salary';
       saveToolsState(s); renderSimulatorTab();
     };
   });
@@ -1991,5 +1993,144 @@ function renderIrpfCommunityTab(container) {
       if (ssInput) ssInput.value = round2(gross * (clamp(Number(simulatorState.currentSsPct) || 6.48, 0, 40) / 100));
       refresh();
     } else showToast('No hay un bruto cargado en Sueldo');
+  };
+}
+
+
+// v191 · Simulador de cambio de horas (pestaña interna del Simulador).
+// Escala el bruto en proporción a las horas semanales y estima el neto
+// con la misma Seg. Social e IRPF del simulador de sueldo. Es local:
+// no toca totales, no se sincroniza ni se comparte con el hogar.
+function computeHoursEstimate(hours) {
+  const annualGross = Math.max(0, Number(hours?.annualGross) || 0);
+  const currentHours = Math.min(80, Math.max(0, Number(hours?.currentHours) || 0));
+  const newHours = Math.min(80, Math.max(0, Number(hours?.newHours) || 0));
+  const ratio = currentHours > 0 ? newHours / currentHours : 0;
+  const newAnnualGross = round2(annualGross * ratio);
+  const ssPct = clamp(Number(simulatorState.currentSsPct) || 6.48, 0, 40);
+  const periods = simulatorState.currentPeriods === 14 ? 14 : 12;
+  const cur = computeJobScenario(annualGross, 0, periods, ssPct,
+    simulatorState.currentIrpfMode, simulatorState.currentIrpfManualPct, taxRules);
+  const next = computeJobScenario(newAnnualGross, 0, periods, ssPct,
+    simulatorState.currentIrpfMode, simulatorState.currentIrpfManualPct, taxRules);
+  const weeksPerYear = 52;
+  return {
+    annualGross, currentHours, newHours, ratio,
+    pctChange: currentHours > 0 ? round2((ratio - 1) * 100) : 0,
+    extraHoursWeek: round2(newHours - currentHours),
+    extraHoursMonth: round2((newHours - currentHours) * weeksPerYear / 12),
+    extraHoursYear: round2((newHours - currentHours) * weeksPerYear),
+    cur, next,
+    grossHourlyCur: currentHours > 0 ? round2(annualGross / (currentHours * weeksPerYear)) : 0,
+    grossHourlyNew: newHours > 0 ? round2(newAnnualGross / (newHours * weeksPerYear)) : 0,
+    netHourlyCur: currentHours > 0 ? round2(cur.annualNet / (currentHours * weeksPerYear)) : 0,
+    netHourlyNew: newHours > 0 ? round2(next.annualNet / (newHours * weeksPerYear)) : 0,
+    diffGrossMonthly: round2((next.totalGross - cur.totalGross) / 12),
+    diffNetMonthly: round2(next.monthlyNetProrated12 - cur.monthlyNetProrated12),
+    diffNetAnnual: round2(next.annualNet - cur.annualNet)
+  };
+}
+function buildHoursResultsHtml(hours) {
+  const r = computeHoursEstimate(hours);
+  if (r.annualGross <= 0 || r.currentHours <= 0) return `<div class="paro-empty">Escribe tu bruto anual y tus horas semanales actuales, o cárgalo desde Sueldo, para ver cómo cambia el sueldo al variar las horas.</div>`;
+  const sign = r.diffNetMonthly > 0 ? '+' : '';
+  return `<div class="paro-results hours-results">
+    <div class="paro-result-main hours-result-main"><span>Con ${formatPercent(r.newHours)} h/semana (${sign}${formatPercent(r.pctChange)}% de horas)</span>
+      <strong class="tabular">${formatEuro(r.next.monthlyNetProrated12)}<small>/mes neto</small></strong>
+      <small>${sign}${formatEuro(r.diffNetMonthly)}/mes netos · ${sign}${formatEuro(r.diffNetAnnual)}/año frente a ${formatPercent(r.currentHours)} h/semana</small></div>
+    <div class="paro-result-grid">
+      <div><span>Ahora · bruto</span><strong class="tabular">${formatEuro(r.cur.totalGross / 12)}/mes</strong><small class="tabular">${formatEuro(r.cur.totalGross)}/año</small></div>
+      <div><span>Con el cambio · bruto</span><strong class="tabular">${formatEuro(r.next.totalGross / 12)}/mes</strong><small class="tabular">${formatEuro(r.next.totalGross)}/año · ${sign}${formatEuro(r.diffGrossMonthly)}/mes</small></div>
+      <div><span>Ahora · neto</span><strong class="tabular">${formatEuro(r.cur.monthlyNetProrated12)}/mes</strong><small class="tabular">${formatEuro(r.cur.annualNet)}/año</small></div>
+      <div><span>Con el cambio · neto</span><strong class="tabular">${formatEuro(r.next.monthlyNetProrated12)}/mes</strong><small class="tabular">${formatEuro(r.next.annualNet)}/año</small></div>
+      <div><span>Hora bruta</span><strong class="tabular">${formatEuro(r.grossHourlyNew)}/h</strong><small>ahora ${formatEuro(r.grossHourlyCur)}/h</small></div>
+      <div><span>Hora neta aprox.</span><strong class="tabular">${formatEuro(r.netHourlyNew)}/h</strong><small>ahora ${formatEuro(r.netHourlyCur)}/h</small></div>
+      <div><span>Horas de diferencia</span><strong class="tabular">${sign}${formatPercent(r.extraHoursWeek)} h/semana</strong><small class="tabular">${sign}${formatPercent(r.extraHoursMonth)} h/mes · ${sign}${formatPercent(r.extraHoursYear)} h/año</small></div>
+      <div><span>IRPF efectivo</span><strong class="tabular">${formatPercent(r.next.effectiveIrpfPct)}%</strong><small>ahora ${formatPercent(r.cur.effectiveIrpfPct)}%</small></div>
+    </div>
+  </div>`;
+}
+function renderHoursTab(container) {
+  const state = loadToolsState();
+  const hours = state.hours;
+  if (!(Number(hours.annualGross) > 0)) {
+    const fromSimulator = Number(simulatorState.currentGrossAnnual) || 0;
+    const fromSalary = (typeof computeSalaryMetrics === 'function') ? (computeSalaryMetrics(financeState).totalBruto || 0) * 12 : 0;
+    hours.annualGross = round2(fromSimulator > 0 ? fromSimulator : fromSalary);
+  }
+  container.innerHTML = `${buildSimulatorInnerTabs('hours')}
+    <div class="card flat-section paro-card hours-card">
+      <div class="card-header"><div><div class="card-header-title">Cambio de horas</div>
+      <div class="subtle-meta-text">Cómo cambia tu sueldo si aumentás o reducís la jornada</div></div>
+      <button class="btn btn-ghost" id="btn-hours-load-salary" type="button" style="min-height:44px">Cargar de Sueldo</button></div>
+      <div class="card-body">
+        <div class="paro-fields">
+          <div class="field-group"><label class="field-label" for="hours-annual-gross">Bruto anual actual (€)</label>
+            <input class="input" id="hours-annual-gross" type="number" min="0" step="0.01" inputmode="decimal" value="${hours.annualGross || ''}"></div>
+          <div class="field-group"><label class="field-label" for="hours-current">Horas semanales actuales</label>
+            <input class="input" id="hours-current" type="number" min="0" max="80" step="0.5" inputmode="decimal" value="${hours.currentHours || ''}"></div>
+          <div class="field-group"><label class="field-label" for="hours-new">Horas semanales nuevas</label>
+            <input class="input" id="hours-new" type="number" min="0" max="80" step="0.5" inputmode="decimal" value="${hours.newHours || ''}">
+            <div class="rent-percent-presets" aria-label="Atajos de horas">
+              <button type="button" class="choice-pill" data-hours-delta="-4">−4 h</button>
+              <button type="button" class="choice-pill" data-hours-delta="2">+2 h</button>
+              <button type="button" class="choice-pill" data-hours-delta="4">+4 h</button>
+              <button type="button" class="choice-pill" data-hours-delta="8">+8 h</button>
+              <button type="button" class="choice-pill" data-hours-set="40">40 h</button>
+            </div></div>
+        </div>
+        <label class="hours-slider-label" for="hours-new-range">Ajustá las horas nuevas
+          <input type="range" id="hours-new-range" min="0" max="60" step="0.5" value="${Math.min(60, Number(hours.newHours) || 0)}">
+        </label>
+        <div id="hours-results">${buildHoursResultsHtml(hours)}</div>
+        <p class="subs-note">Supone que el bruto escala en proporción a las horas, con la misma Seg. Social e IRPF que tenés en el simulador de sueldo. Complementos fijos, nocturnidad, festivos o un cambio de grupo pueden hacer que el cambio real sea distinto.</p>
+      </div>
+    </div>`;
+  bindSimulatorInnerTabs();
+  const refresh = () => {
+    const s = loadToolsState();
+    s.hours = {
+      annualGross: round2(Math.max(0, parseNum(document.getElementById('hours-annual-gross')?.value))),
+      currentHours: Math.min(80, Math.max(0, parseNum(document.getElementById('hours-current')?.value))),
+      newHours: Math.min(80, Math.max(0, parseNum(document.getElementById('hours-new')?.value)))
+    };
+    saveToolsState(s);
+    const range = document.getElementById('hours-new-range');
+    if (range && document.activeElement !== range) range.value = Math.min(60, s.hours.newHours);
+    const box = document.getElementById('hours-results');
+    if (box) box.innerHTML = buildHoursResultsHtml(s.hours);
+  };
+  ['hours-annual-gross','hours-current','hours-new'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.oninput = refresh;
+  });
+  const range = document.getElementById('hours-new-range');
+  if (range) range.oninput = () => {
+    const input = document.getElementById('hours-new');
+    if (input) input.value = range.value;
+    refresh();
+  };
+  container.querySelectorAll('[data-hours-delta]').forEach(btn => {
+    btn.onclick = () => {
+      const current = parseNum(document.getElementById('hours-current')?.value);
+      const input = document.getElementById('hours-new');
+      if (input) input.value = Math.min(80, Math.max(0, current + Number(btn.dataset.hoursDelta)));
+      refresh();
+    };
+  });
+  container.querySelectorAll('[data-hours-set]').forEach(btn => {
+    btn.onclick = () => {
+      const input = document.getElementById('hours-new');
+      if (input) input.value = btn.dataset.hoursSet;
+      refresh();
+    };
+  });
+  const loadBtn = document.getElementById('btn-hours-load-salary');
+  if (loadBtn) loadBtn.onclick = () => {
+    const gross = (Number(simulatorState.currentGrossAnnual) || 0) > 0
+      ? Number(simulatorState.currentGrossAnnual)
+      : computeSalaryMetrics(financeState).totalBruto * 12;
+    const input = document.getElementById('hours-annual-gross');
+    if (input && gross > 0) { input.value = round2(gross); refresh(); }
+    else showToast('No hay un bruto cargado en Sueldo');
   };
 }

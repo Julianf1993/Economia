@@ -575,6 +575,7 @@ const HOME_WIDGETS = [
   { key:'fx', label:'Conversor de moneda', group:'Tarjetas', def:true },
   { key:'hero', label:'Libre del mes', group:'Tarjetas', def:true },
   { key:'health', label:'Salud financiera 0-100', group:'Tarjetas', def:true },
+  { key:'inflation', label:'Inflación en España (IPC)', group:'Tarjetas', def:true },
   { key:'debts', label:'Deudas', group:'Tarjetas', def:true },
   { key:'savings', label:'Progreso de ahorro', group:'Tarjetas', def:true },
   { key:'upcoming', label:'Próximos vencimientos', group:'Tarjetas', def:true },
@@ -597,6 +598,10 @@ function getHomeWidgetOrder() {
   if (!raw.includes('health')) {
     order.splice(order.indexOf('health'), 1);
     order.splice(Math.max(0, order.indexOf('hero') + 1), 0, 'health');
+  }
+  if (!raw.includes('inflation')) {
+    order.splice(order.indexOf('inflation'), 1);
+    order.splice(Math.max(0, order.indexOf('health') + 1), 0, 'inflation');
   }
   return order;
 }
@@ -1014,6 +1019,7 @@ function renderResumenTab() {
       </div>
 
       ${buildFinancialHealthHtml(data)}
+      ${buildInflationHtml()}
 
       <!-- TWO FLAT KPI ROWS (LEFT TITLE / RIGHT VALUE) -->
       <button type="button" class="home-debt-shortcut flat-section home-reveal" data-home-widget="debts" style="--stagger:2" data-home-jump="DEUDAS">
@@ -1240,6 +1246,7 @@ function renderResumenTab() {
 
   const homeCustomizeBtn=document.getElementById('btn-home-customize'); if(homeCustomizeBtn)homeCustomizeBtn.onclick=openHomeCardsCustomizer;
   bindCurrencyConverter();
+  bindInflationWidget();
   const shareSumBtn = document.getElementById('btn-share-summary');
   if (shareSumBtn) {
     shareSumBtn.onclick = () => {
@@ -1447,4 +1454,145 @@ function buildFinancialHealthHtml(data) {
     </div>
     <div class="health-parts">${health.parts.map(p => `<div class="health-part"><span>${esc(p.label)}</span><span class="health-part-track"><i style="width:${clamp((p.points / p.max) * 100, 0, 100).toFixed(0)}%"></i></span><strong class="tabular">${Math.round(p.points)}/${p.max}</strong></div>`).join('')}</div>
   </section>`;
+}
+
+
+// v191 · Inflación en España (widget de Inicio, personalizable).
+// Último dato oficial mensual del IPC (INE, API pública sin clave), con
+// Eurostat como respaldo si el INE no responde. Caché local de 12 h: el
+// IPC es mensual, así que «en tiempo real» = último dato publicado.
+const INFLATION_STORAGE_KEY = 'economia-inflation-es-v191';
+let inflationFetchInFlight = false;
+function loadInflationState() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(INFLATION_STORAGE_KEY) || 'null');
+    if (!raw || !Number.isFinite(Number(raw.annual))) return null;
+    return {
+      annual: Number(raw.annual),
+      previous: Number.isFinite(Number(raw.previous)) ? Number(raw.previous) : null,
+      periodLabel: String(raw.periodLabel || ''),
+      series: Array.isArray(raw.series) ? raw.series.filter(x => x && Number.isFinite(Number(x.value))).slice(-12)
+        .map(x => ({ label: String(x.label || ''), value: Number(x.value) })) : [],
+      source: String(raw.source || 'INE'),
+      fetchedAt: String(raw.fetchedAt || '')
+    };
+  } catch (_) { return null; }
+}
+function saveInflationState(state) {
+  try { localStorage.setItem(INFLATION_STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+}
+function inflationMonthLabel(year, month) {
+  const d = new Date(Number(year), Number(month) - 1, 1);
+  return d.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+}
+function inflationShortMonth(year, month) {
+  const d = new Date(Number(year), Number(month) - 1, 1);
+  return d.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '');
+}
+async function fetchInflationFromIne() {
+  const resp = await fetch('https://servicios.ine.es/wstempus/js/ES/DATOS_SERIE/IPC251856?nult=13');
+  if (!resp.ok) throw new Error('INE ' + resp.status);
+  const data = await resp.json();
+  const rows = (Array.isArray(data?.Data) ? data.Data : [])
+    .filter(x => Number.isFinite(Number(x.Valor)) && Number(x.Anyo) > 0 && Number(x.FK_Periodo) >= 1 && Number(x.FK_Periodo) <= 12)
+    .sort((a, b) => (Number(a.Anyo) * 100 + Number(a.FK_Periodo)) - (Number(b.Anyo) * 100 + Number(b.FK_Periodo)));
+  if (!rows.length) throw new Error('INE sin datos');
+  const last = rows[rows.length - 1];
+  const prev = rows.length > 1 ? rows[rows.length - 2] : null;
+  return {
+    annual: Number(last.Valor),
+    previous: prev ? Number(prev.Valor) : null,
+    periodLabel: inflationMonthLabel(last.Anyo, last.FK_Periodo),
+    series: rows.slice(-12).map(x => ({ label: inflationShortMonth(x.Anyo, x.FK_Periodo), value: Number(x.Valor) })),
+    source: 'INE · IPC general, variación anual',
+    fetchedAt: new Date().toISOString()
+  };
+}
+async function fetchInflationFromEurostat() {
+  const since = new Date(); since.setMonth(since.getMonth() - 14);
+  const sinceKey = `${since.getFullYear()}-${String(since.getMonth() + 1).padStart(2, '0')}`;
+  const url = 'https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_manr'
+    + `?format=JSON&lang=ES&geo=ES&coicop=CP00&unit=RCH_A&sinceTimePeriod=${sinceKey}`;
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error('Eurostat ' + resp.status);
+  const data = await resp.json();
+  const index = data?.dimension?.time?.category?.index || {};
+  const values = data?.value || {};
+  const rows = Object.keys(index).sort()
+    .map(key => ({ key, value: Number(values[String(index[key])]) }))
+    .filter(x => Number.isFinite(x.value));
+  if (!rows.length) throw new Error('Eurostat sin datos');
+  const last = rows[rows.length - 1];
+  const prev = rows.length > 1 ? rows[rows.length - 2] : null;
+  const [y, m] = last.key.split('-').map(Number);
+  return {
+    annual: last.value,
+    previous: prev ? prev.value : null,
+    periodLabel: inflationMonthLabel(y, m),
+    series: rows.slice(-12).map(x => {
+      const [yy, mm] = x.key.split('-').map(Number);
+      return { label: inflationShortMonth(yy, mm), value: x.value };
+    }),
+    source: 'Eurostat · IPCA España, variación anual',
+    fetchedAt: new Date().toISOString()
+  };
+}
+function buildInflationHtml() {
+  const st = loadInflationState();
+  if (!st) return `<section class="home-card flat-section home-reveal inflation-card" data-home-widget="inflation" aria-label="Inflación en España">
+    <div class="inflation-head"><div><h2 class="home-card-title">Inflación en España</h2><p id="inflation-meta">Trayendo el último IPC oficial…</p></div>
+    <button type="button" class="btn btn-ghost inflation-refresh" id="btn-inflation-refresh">Actualizar</button></div>
+    <div class="inflation-main"><strong class="tabular" id="inflation-value">—</strong><span>IPC anual</span></div></section>`;
+  const diff = st.previous === null ? null : round2(st.annual - st.previous);
+  const diffLabel = diff === null ? '' : (Math.abs(diff) < 0.005
+    ? 'igual que el mes anterior'
+    : `${diff > 0 ? '▲' : '▼'} ${formatPercent(Math.abs(diff))} puntos vs. mes anterior`);
+  const max = Math.max(...st.series.map(x => Math.abs(x.value)), 0.1);
+  const bars = st.series.map(x => `<span class="inflation-bar" title="${esc(x.label)}: ${formatPercent(x.value)}%">
+      <i style="height:${Math.max(8, Math.abs(x.value) / max * 100).toFixed(0)}%"></i><small>${esc(x.label)}</small></span>`).join('');
+  const fetched = st.fetchedAt ? new Date(st.fetchedAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '';
+  return `<section class="home-card flat-section home-reveal inflation-card" data-home-widget="inflation" aria-label="Inflación en España: IPC anual ${formatPercent(st.annual)} por ciento, ${esc(st.periodLabel)}">
+    <div class="inflation-head"><div><h2 class="home-card-title">Inflación en España</h2>
+    <p id="inflation-meta">Último dato oficial · ${esc(st.periodLabel)}${fetched ? ` · consultado el ${esc(fetched)}` : ''}</p></div>
+    <button type="button" class="btn btn-ghost inflation-refresh" id="btn-inflation-refresh">Actualizar</button></div>
+    <div class="inflation-main"><strong class="tabular" id="inflation-value">${formatPercent(st.annual)}%</strong>
+    <span>IPC anual${diffLabel ? ` · ${esc(diffLabel)}` : ''}</span></div>
+    ${bars ? `<div class="inflation-bars" aria-label="IPC anual de los últimos 12 meses">${bars}</div>` : ''}
+    <p class="inflation-source">${esc(st.source)}. El IPC se publica una vez al mes; no es un dato en vivo.</p>
+  </section>`;
+}
+async function fetchInflation(force) {
+  if (inflationFetchInFlight) return;
+  const cached = loadInflationState();
+  const stale = !cached?.fetchedAt || (Date.now() - new Date(cached.fetchedAt).getTime() > 12 * 3600000);
+  if (!force && cached && !stale) return;
+  inflationFetchInFlight = true;
+  const btn = document.getElementById('btn-inflation-refresh');
+  if (btn) { btn.disabled = true; btn.textContent = 'Actualizando…'; }
+  try {
+    let next;
+    try { next = await fetchInflationFromIne(); }
+    catch (_) { next = await fetchInflationFromEurostat(); }
+    saveInflationState(next);
+    const card = document.querySelector('[data-home-widget="inflation"]');
+    if (card) {
+      const order = card.style.order;
+      const hidden = card.classList.contains('home-custom-hidden');
+      card.outerHTML = buildInflationHtml();
+      const fresh = document.querySelector('[data-home-widget="inflation"]');
+      if (fresh) { fresh.style.order = order; fresh.classList.toggle('home-custom-hidden', hidden); }
+      bindInflationWidget(true);
+    }
+  } catch (_) {
+    const meta = document.getElementById('inflation-meta');
+    if (meta && !loadInflationState()) meta.textContent = 'No se pudo traer el IPC ahora. Probá Actualizar en un rato.';
+    const b = document.getElementById('btn-inflation-refresh');
+    if (b) { b.disabled = false; b.textContent = 'Actualizar'; }
+  } finally { inflationFetchInFlight = false; }
+}
+function bindInflationWidget(skipFetch) {
+  const btn = document.getElementById('btn-inflation-refresh');
+  if (!btn) return;
+  btn.onclick = () => fetchInflation(true);
+  if (!skipFetch && isHomeWidgetVisible('inflation')) fetchInflation(false);
 }
