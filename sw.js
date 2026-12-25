@@ -1,40 +1,40 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-25-hogar-final-v180';
+const SW_ASSET_VERSION = '2026-12-25-acceso-v181';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
   './',
   './index.html',
-  './css/styles.css?v=179',
-  './css/visual-enhancements.css?v=179',
-  './js/core.js?v=179',
-  './js/storage-sync.js?v=179',
-  './js/ui-helpers.js?v=179',
-  './js/resumen.js?v=179',
-  './js/sueldo.js?v=179',
-  './js/presupuesto.js?v=179',
-  './js/nominas.js?v=179',
-  './js/customization-backup.js?v=179',
-  './js/simulador.js?v=179',
-  './js/deudas.js?v=179',
-  './js/ahorro.js?v=179',
-  './js/prestamos.js?v=179',
-  './js/calendario.js?v=179',
-  './js/qr-code.js?v=179',
-  './js/share.js?v=179',
-  './js/app-lock.js?v=179',
-  './js/app.js?v=179',
-  './js/mejoras-v116.js?v=179',
-  './js/asistente-v117.js?v=179',
-  './js/mejoras-v123.js?v=179',
-  './js/mejoras-v124.js?v=179',
-  './js/mejoras-v125.js?v=179',
-  './js/mejoras-v126.js?v=179',
-  './js/mejoras-v127.js?v=179',
-  './js/visual-enhancements.js?v=179',
-  './js/visual-v155.js?v=179',
-  './js/gestos-busqueda-v156.js?v=179',
-  './js/calendario-clima-v159.js?v=179',
+  './css/styles.css?v=181',
+  './css/visual-enhancements.css?v=181',
+  './js/core.js?v=181',
+  './js/storage-sync.js?v=181',
+  './js/ui-helpers.js?v=181',
+  './js/resumen.js?v=181',
+  './js/sueldo.js?v=181',
+  './js/presupuesto.js?v=181',
+  './js/nominas.js?v=181',
+  './js/customization-backup.js?v=181',
+  './js/simulador.js?v=181',
+  './js/deudas.js?v=181',
+  './js/ahorro.js?v=181',
+  './js/prestamos.js?v=181',
+  './js/calendario.js?v=181',
+  './js/qr-code.js?v=181',
+  './js/share.js?v=181',
+  './js/app-lock.js?v=181',
+  './js/app.js?v=181',
+  './js/mejoras-v116.js?v=181',
+  './js/asistente-v117.js?v=181',
+  './js/mejoras-v123.js?v=181',
+  './js/mejoras-v124.js?v=181',
+  './js/mejoras-v125.js?v=181',
+  './js/mejoras-v126.js?v=181',
+  './js/mejoras-v127.js?v=181',
+  './js/visual-enhancements.js?v=181',
+  './js/visual-v155.js?v=181',
+  './js/gestos-busqueda-v156.js?v=181',
+  './js/calendario-clima-v159.js?v=181',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
@@ -148,9 +148,13 @@ self.addEventListener('install', event => {
     } catch (_) {}
 
     const complete = await populateShellCache(targetCache, indexResp);
-    if (complete) { await setActiveCacheName(targetCache); }
-    else { await caches.delete(targetCache).catch(() => {}); }
-    await self.skipWaiting();
+    if (complete) {
+      await setActiveCacheName(targetCache);
+      await self.skipWaiting();
+    } else {
+      // v181: precache incompleto = no activar ni podar el caché bueno.
+      await caches.delete(targetCache).catch(() => {});
+    }
   })());
 });
 
@@ -175,7 +179,10 @@ self.addEventListener('fetch', event => {
 
   if (isNavigation) {
     event.respondWith(
-      fetch(req.url, { cache: 'no-store' })
+      Promise.race([
+        fetch(req.url, { cache: 'no-store' }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('nav-timeout')), 4000))
+      ])
         .then(resp => {
           if (resp && resp.ok && resp.type === 'basic') {
             const bgCopy = resp.clone();
@@ -220,7 +227,10 @@ self.addEventListener('fetch', event => {
 
   if (isManifest) {
     event.respondWith(
-      fetch(req.url, { cache: 'no-store' })
+      Promise.race([
+        fetch(req.url, { cache: 'no-store' }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('nav-timeout')), 4000))
+      ])
         .then(resp => {
           if (resp && resp.ok && resp.type === 'basic') {
             const copy = resp.clone();
@@ -259,7 +269,7 @@ self.addEventListener('fetch', event => {
           }
           return resp;
         })
-        .catch(async () => (await caches.match(req, { ignoreSearch: true })) || (await caches.match('./js/asistente-v117.js?v=179', { ignoreSearch: true })))
+        .catch(async () => (await caches.match(req, { ignoreSearch: true })) || (await caches.match('./js/asistente-v117.js?v=181', { ignoreSearch: true })))
     );
     return;
   }
@@ -267,11 +277,15 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const activeName = await getActiveCacheName();
     const cache = await caches.open(activeName);
-    // Lote C: versionado consistente (?v=179 en index y precache): exacto primero.
     const cached = (await cache.match(req)) || (await caches.match(req))
       || (await cache.match(req, { ignoreSearch: true }))
       || (await caches.match(req, { ignoreSearch: true }));
-    const networkFetch = fetch(req)
+    /* v181: JS/CSS network-first. Cache-first servía código viejo con
+       index nuevo (mezcla de versiones tras cada publicación) y la
+       puerta de acceso podía quedar con handlers de otra versión.
+       Sin red, cae al caché (ignoreSearch incluido). */
+    const isCode = url.pathname.endsWith('.js') || url.pathname.endsWith('.css');
+    const networkFetch = fetch(req, isCode ? { cache: 'no-store' } : undefined)
       .then(resp => {
         if (resp && resp.ok && resp.type === 'basic') {
           const copy = resp.clone();
@@ -280,6 +294,6 @@ self.addEventListener('fetch', event => {
         return resp;
       })
       .catch(() => cached);
-    return cached || networkFetch;
+    return isCode ? (await networkFetch) || cached : cached || networkFetch;
   })());
 });

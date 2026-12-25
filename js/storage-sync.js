@@ -6458,152 +6458,230 @@ function enterAppSession(via) {
   if (via === 'guest') {
     guestSessionActive = true;
     try { localStorage.setItem(KEYS.AUTH_HINT, 'guest'); } catch (_) {}
-    loadGuestSessionData();
+    try { loadGuestSessionData(); } catch (err) { console.warn('[enter] guest data', err); }
   } else if (via === 'google') {
     guestSessionActive = false;
     try { localStorage.setItem(KEYS.AUTH_HINT, '1'); } catch (_) {}
   }
 
+  /* v181: entrar es incondicional. La puerta se oculta antes de
+     renderizar y cada paso va aislado: si tema/pestañas/render fallan,
+     el usuario queda adentro con lo local y la sincronización sigue
+     por su lado, nunca de vuelta en la pantalla de acceso. */
   document.body.classList.remove('app-gated');
   const gate = document.getElementById('entry-gate');
   if (gate) gate.classList.add('hidden');
+  hasEnteredAppOnce = true;
 
-  applyCustomizationStyles();
-  applyPrivacyModeUi();
-  const firstEntry = !hasEnteredAppOnce;
-  const initialTabKey = firstEntry ? getInitialTabKey() : uiPrefs.activeTab;
-  // Resolve the target before visibility updates so they cannot trigger a
-  // hidden first render followed by a second render of the same screen.
-  if (firstEntry) uiPrefs.activeTab = initialTabKey;
-  applyTabVisibility();
-  if (firstEntry) {
-    hasEnteredAppOnce = true;
-    switchTab(initialTabKey);
-    if (!shortcutActionHandled && launchShortcutAction === 'add_debt' && uiPrefs.activeTab === 'DEUDAS') {
-      shortcutActionHandled = true;
-      setTimeout(() => { if (typeof openAddDebtModal === 'function') openAddDebtModal(); }, 60);
-    }
-  } else {
-    // v179: renderActiveTab ya pinta la pestaña activa (doble render fuera).
-    renderActiveTab();
+  const safeEnter = (label, fn) => {
+    try { return fn(); } catch (err) { console.warn('[enter]', label, err); return undefined; }
+  };
+  safeEnter('customization', () => applyCustomizationStyles());
+  safeEnter('privacy-ui', () => applyPrivacyModeUi());
+  const initialTabKey = safeEnter('initial-tab', () => getInitialTabKey()) || uiPrefs.activeTab || 'RESUMEN';
+  if (uiPrefs.activeTab !== initialTabKey && !document.body.dataset.activeTab) {
+    uiPrefs.activeTab = initialTabKey;
   }
+  safeEnter('tab-visibility', () => applyTabVisibility());
+  const rendered = safeEnter('switch-tab', () => { switchTab(uiPrefs.activeTab || initialTabKey); return true; });
+  if (!rendered) safeEnter('render-fallback', () => renderActiveTab());
+  if (!shortcutActionHandled && launchShortcutAction === 'add_debt' && uiPrefs.activeTab === 'DEUDAS') {
+    shortcutActionHandled = true;
+    setTimeout(() => { if (typeof openAddDebtModal === 'function') openAddDebtModal(); }, 60);
+  }
+  // La huella nunca espera sincronización: shell visible = listo.
+  try { window.AppLocalLock?.appReady?.(); } catch (_) {}
+}
+
+/* v181: acceso robusto.
+   - init singleton: tocar Google mientras Firebase carga no registra
+     onAuthStateChanged dos veces.
+   - timeout de SDK: sin red, la puerta queda usable (invitado).
+   - persistencia local explícita: la sesión sobrevive recargas/SW.
+   - PWA instalada: redirect, no popup (en standalone Android el popup
+     se cierra solo y el error se tragaba en silencio: "no puedo entrar").
+   - un null transitorio no echa a la puerta a quien ya estaba adentro. */
+let firebaseInitPromise = null;
+let explicitGoogleSignOut = false;
+let nullAuthGraceTimer = null;
+
+function isStandalonePwaForAuth() {
+  try {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+      || window.navigator.standalone === true;
+  } catch (_) { return false; }
 }
 
 async function initFirebaseCloud() {
-  renderAuthAndSyncUI();
-  try {
-    const [appMod, authMod, fsMod] = await Promise.all([
-      import('https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js'),
-      import('https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js'),
-      import('https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js')
-    ]);
+  if (fb.ready) return true;
+  if (firebaseInitPromise) return firebaseInitPromise;
+  firebaseInitPromise = (async () => {
+    try { renderAuthAndSyncUI(); } catch (_) {}
+    try {
+      const sdkTimeout = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('Firebase SDK timeout')), 12000));
+      const [appMod, authMod, fsMod] = await Promise.race([
+        Promise.all([
+          import('https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js'),
+          import('https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js')
+        ]),
+        sdkTimeout
+      ]);
 
-    const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(FIREBASE_CONFIG);
-    const auth = authMod.getAuth(app);
-    const db = fsMod.getFirestore(app, FIRESTORE_DATABASE_ID);
+      const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(FIREBASE_CONFIG);
+      const auth = authMod.getAuth(app);
+      try {
+        await Promise.race([
+          authMod.setPersistence(auth, authMod.browserLocalPersistence),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('setPersistence timeout')), 3000))
+        ]);
+      } catch (err) { console.warn('Persistencia de sesión:', err); }
+      const db = fsMod.getFirestore(app, FIRESTORE_DATABASE_ID);
 
-    fb = {
-      ready: true,
-      app,
-      auth,
-      db,
-      fns: { ...authMod, ...fsMod }
-    };
+      fb = {
+        ready: true,
+        app,
+        auth,
+        db,
+        fns: { ...authMod, ...fsMod }
+      };
 
-    authMod.getRedirectResult(auth).catch(() => {});
-
-    authMod.onAuthStateChanged(auth, user => {
-      clearTimeout(initialAuthCheckTimer);
-      initialAuthCheckTimer = null;
-      if (user) {
-        window.AppLocalLock?.onGoogleAuthenticated?.();
-        setAuthHint(true);
-        financeCloudErrorPermanent = false;
-        lastFinanceCloudErrorAt = 0;
-        sessionHadHouseholdCode = false;
-        householdLeaveSavePendingCode = '';
-        calendarFirstLoadDone = false;
-        householdFirstLoadScope = '';
-        householdFirstLoadPending = new Set();
-        cloudState = {
-          status: 'syncing',
-          user,
-          error: '',
-          currentExists: false,
-          baseExists: false,
-          householdCode: '',
-          membershipHouseholdCode: '',
-          membershipSharedSections: noSharedSections(),
-          membershipShareLevels: noShareLevels(),
-          householdShareLevels: noShareLevels(),
-          shareLevels: noShareLevels(),
-          dataView: 'shared',
-          householdMetaExists: false,
-          householdOwnerUid: '',
-          householdRole: 'viewer',
-          sharedSections: noSharedSections(),
-          profileLoaded: false,
-          activeScope: null,
-          pendingTransitionMode: 'initial'
-        };
-        loadUserSessionData(user);
-        renderAuthAndSyncUI();
-        enterAppSession('google');
-        attachCloudListeners(user);
-        if (typeof processPendingInviteIfReady === 'function') {
-          setTimeout(() => processPendingInviteIfReady(), 350);
+      authMod.getRedirectResult(auth).catch(err => {
+        console.warn('Redirect de Google:', err);
+        clearTimeout(initialAuthCheckTimer);
+        initialAuthCheckTimer = null;
+        if (!cloudState.user && !guestSessionActive) {
+          try { showEntryGate('choose'); } catch (_) {}
+          try { showToast('Google no completó el inicio de sesión. Probá de nuevo o entrá como invitado.'); } catch (_) {}
         }
-      } else {
-        setAuthHint(false);
-        clearCloudListeners();
-        financeCloudErrorPermanent = false;
-        lastFinanceCloudErrorAt = 0;
-        cloudState = {
-          status: 'local',
-          user: null,
-          error: '',
-          currentExists: false,
-          baseExists: false,
-          householdCode: '',
-          membershipHouseholdCode: '',
-          membershipSharedSections: noSharedSections(),
-          membershipShareLevels: noShareLevels(),
-          householdShareLevels: noShareLevels(),
-          shareLevels: noShareLevels(),
-          dataView: 'shared',
-          householdMetaExists: false,
-          householdOwnerUid: '',
-          householdRole: 'viewer',
-          sharedSections: noSharedSections(),
-          profileLoaded: false,
-          activeScope: null,
-          pendingTransitionMode: 'initial'
-        };
-        renderAuthAndSyncUI();
-        if (guestSessionActive) {
-          if (applyDueMonthlyDebtReductions(false) > 0 && uiPrefs.activeTab === 'DEUDAS') {
-            renderDebtsTab();
+      });
+
+      authMod.onAuthStateChanged(auth, user => {
+        clearTimeout(initialAuthCheckTimer);
+        initialAuthCheckTimer = null;
+        if (user) {
+          clearTimeout(nullAuthGraceTimer);
+          nullAuthGraceTimer = null;
+          explicitGoogleSignOut = false;
+          try { window.AppLocalLock?.onGoogleAuthenticated?.(); } catch (_) {}
+          setAuthHint(true);
+          financeCloudErrorPermanent = false;
+          lastFinanceCloudErrorAt = 0;
+          sessionHadHouseholdCode = false;
+          householdLeaveSavePendingCode = '';
+          calendarFirstLoadDone = false;
+          householdFirstLoadScope = '';
+          householdFirstLoadPending = new Set();
+          cloudState = {
+            status: 'syncing',
+            user,
+            error: '',
+            currentExists: false,
+            baseExists: false,
+            householdCode: '',
+            membershipHouseholdCode: '',
+            membershipSharedSections: noSharedSections(),
+            membershipShareLevels: noShareLevels(),
+            householdShareLevels: noShareLevels(),
+            shareLevels: noShareLevels(),
+            dataView: 'shared',
+            householdMetaExists: false,
+            householdOwnerUid: '',
+            householdRole: 'viewer',
+            sharedSections: noSharedSections(),
+            profileLoaded: false,
+            activeScope: null,
+            pendingTransitionMode: 'initial'
+          };
+          // Entrar primero con lo local; sincronizar después. Ningún
+          // fallo de datos/listener puede dejarlo en la puerta.
+          try { loadUserSessionData(user); } catch (err) { console.warn('[auth] datos locales', err); }
+          try { renderAuthAndSyncUI(); } catch (_) {}
+          try { enterAppSession('google'); } catch (err) {
+            console.warn('[auth] enter', err);
+            document.body.classList.remove('app-gated');
+            document.getElementById('entry-gate')?.classList.add('hidden');
+          }
+          try { attachCloudListeners(user); } catch (err) {
+            console.warn('[auth] listeners (sigue adentro, modo local)', err);
+            cloudState.status = 'error';
+            cloudState.error = 'Sin sincronización por ahora; tus datos locales están disponibles.';
+            try { renderAuthAndSyncUI(); } catch (_) {}
+          }
+          if (typeof processPendingInviteIfReady === 'function') {
+            setTimeout(() => { try { processPendingInviteIfReady(); } catch (_) {} }, 350);
           }
         } else {
-          loadGuestSessionData();
-          showEntryGate('choose');
+          const applySignedOut = () => {
+            setAuthHint(false);
+            try { clearCloudListeners(); } catch (_) {}
+            financeCloudErrorPermanent = false;
+            lastFinanceCloudErrorAt = 0;
+            cloudState = {
+              status: 'local',
+              user: null,
+              error: '',
+              currentExists: false,
+              baseExists: false,
+              householdCode: '',
+              membershipHouseholdCode: '',
+              membershipSharedSections: noSharedSections(),
+              membershipShareLevels: noShareLevels(),
+              householdShareLevels: noShareLevels(),
+              shareLevels: noShareLevels(),
+              dataView: 'shared',
+              householdMetaExists: false,
+              householdOwnerUid: '',
+              householdRole: 'viewer',
+              sharedSections: noSharedSections(),
+              profileLoaded: false,
+              activeScope: null,
+              pendingTransitionMode: 'initial'
+            };
+            try { renderAuthAndSyncUI(); } catch (_) {}
+            if (guestSessionActive) {
+              try {
+                if (applyDueMonthlyDebtReductions(false) > 0 && uiPrefs.activeTab === 'DEUDAS') {
+                  renderDebtsTab();
+                }
+              } catch (_) {}
+            } else {
+              try { loadGuestSessionData(); } catch (_) {}
+              try { showEntryGate('choose'); } catch (_) {}
+            }
+          };
+          /* Si ya estaba adentro y no cerró sesión él, un null puede ser
+             transitorio (refresh de token / vuelta de redirect): gracia
+             de 4 s adentro antes de mostrar la puerta. */
+          if (hasEnteredAppOnce && !explicitGoogleSignOut && !guestSessionActive
+              && !document.body.classList.contains('app-gated')) {
+            clearTimeout(nullAuthGraceTimer);
+            nullAuthGraceTimer = setTimeout(() => {
+              nullAuthGraceTimer = null;
+              if (!fb.auth?.currentUser) applySignedOut();
+            }, 4000);
+          } else {
+            applySignedOut();
+          }
         }
+      });
+      return true;
+    } catch (err) {
+      console.warn('Firebase SDK no disponible (modo sin conexión):', err);
+      clearTimeout(initialAuthCheckTimer);
+      initialAuthCheckTimer = null;
+      fb.ready = false;
+      try { renderAuthAndSyncUI(); } catch (_) {}
+      if (!guestSessionActive && document.body.classList.contains('app-gated')) {
+        try { showEntryGate('choose'); } catch (_) {}
       }
-    });
-  } catch (err) {
-    console.warn('Firebase SDK no disponible (modo sin conexión):', err);
-    clearTimeout(initialAuthCheckTimer);
-    initialAuthCheckTimer = null;
-    fb.ready = false;
-    renderAuthAndSyncUI();
-    if (guestSessionActive) {
-      if (applyDueMonthlyDebtReductions(false) > 0 && uiPrefs.activeTab === 'DEUDAS') {
-        renderDebtsTab();
-      }
-    } else {
-      showEntryGate('choose');
+      return false;
+    } finally {
+      if (!fb.ready) firebaseInitPromise = null;
     }
-  }
+  })();
+  return firebaseInitPromise;
 }
 
 async function handleGoogleSignIn() {
@@ -6612,32 +6690,50 @@ async function handleGoogleSignIn() {
     return;
   }
   if (!fb.ready) {
-    showToast('Conectando con Firebase... Inténtalo de nuevo en un segundo.');
+    showToast('Conectando con Firebase...');
     await initFirebaseCloud();
     if (!fb.ready) {
       showToast('Sin conexión con los servidores de Firebase. Puedes entrar como invitado con tus datos locales.');
       return;
     }
   }
+  if (cloudState.user) {
+    enterAppSession('google');
+    return;
+  }
   const provider = new fb.fns.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
+  const goRedirect = async () => {
+    setAuthHint(true);
+    await fb.fns.signInWithRedirect(fb.auth, provider);
+  };
   try {
     cloudState.status = 'syncing';
     renderAuthAndSyncUI();
+    if (isStandalonePwaForAuth()) {
+      await goRedirect();
+      return;
+    }
     await fb.fns.signInWithPopup(fb.auth, provider);
+    // Si ya había sesión del mismo usuario, onAuthStateChanged puede no
+    // reemitir: la recuperación de huella se avisa también acá.
+    try { window.AppLocalLock?.onGoogleAuthenticated?.(); } catch (_) {}
     showToast('Sesión iniciada. Sincronizando con la nube...');
   } catch (err) {
     cloudState.status = cloudState.user ? 'synced' : 'local';
     renderAuthAndSyncUI();
-    if (err?.code === 'auth/popup-blocked' || err?.code === 'auth/operation-not-supported-in-this-environment') {
+    const code = err?.code || '';
+    if (code === 'auth/popup-blocked'
+        || code === 'auth/operation-not-supported-in-this-environment'
+        || (isStandalonePwaForAuth()
+          && (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request'))) {
       try {
-        setAuthHint(true);
-        await fb.fns.signInWithRedirect(fb.auth, provider);
+        await goRedirect();
       } catch (err2) {
         setAuthHint(false);
         showToast(err2?.message || 'No se pudo iniciar sesión con Google.');
       }
-    } else if (err?.code === 'auth/unauthorized-domain') {
+    } else if (code === 'auth/unauthorized-domain') {
       showConfirmDialog({
         title: 'Dominio pendiente de autorizar en Firebase',
         message: `Para usar Google Sign-In desde «${window.location.hostname}», añade este dominio en Firebase Console → Authentication → Settings → Authorized domains. Mientras tanto puedes entrar como invitado y usar exportación JSON.`,
@@ -6645,7 +6741,10 @@ async function handleGoogleSignIn() {
         isDestructive: false,
         onConfirm: () => {}
       });
-    } else if (err?.code !== 'auth/popup-closed-by-user' && err?.code !== 'auth/cancelled-popup-request') {
+    } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      try { sessionStorage.removeItem('finanzas_local_lock_google_recovery_v1'); } catch (_) {}
+      showToast('Google cerró la ventana de acceso. Probá de nuevo o entrá como invitado.');
+    } else {
       showToast(err?.message || 'Error al iniciar sesión con Google.');
     }
   }
@@ -6678,6 +6777,9 @@ function handleGoogleSignOut() {
         currentCloudWriteQueued = false;
         collectionsFlushInFlight = false;
         guestSessionActive = false;
+        explicitGoogleSignOut = true;
+        clearTimeout(nullAuthGraceTimer);
+        nullAuthGraceTimer = null;
         setAuthHint(false);
         clearCloudListeners();
         if (fb.ready && fb.auth) await fb.fns.signOut(fb.auth);

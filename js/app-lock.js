@@ -4,11 +4,12 @@
   const KEY = 'finanzas_local_app_lock_v1';
   const RECENT_UNLOCK_RELOAD_KEY = 'finanzas_local_unlock_reload_once_v1';
   const RECENT_UNLOCK_RELOAD_TTL_MS = 8000;
+  const GOOGLE_RECOVERY_KEY = 'finanzas_local_lock_google_recovery_v1';
   const state = { cfg: null, locked: false, hiddenAt: 0, lastUnlockAt: 0, busy: false, attempts: 0, until: 0, autoAttempted: false, gestureAttempted: false, appReady: false, pendingUnlock: false, fadeTimer: null, unlockFallbackTimer: null, unlockFallbackExpired: false };
   const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   const unb64 = s => Uint8Array.from(atob(String(s).replace(/-/g,'+').replace(/_/g,'/')), c => c.charCodeAt(0));
   const random = n => { const a=new Uint8Array(n); crypto.getRandomValues(a); return a; };
-  const read = () => { try { const x=JSON.parse(localStorage.getItem(KEY)||'null'); return x&&x.enabled&&x.credentialId&&x.publicKey?x:null; } catch (_) { return null; } };
+  const read = () => { try { const x=JSON.parse(localStorage.getItem(KEY)||'null'); return x&&x.enabled&&x.credentialId&&x.publicKey&&x.pinHash&&x.pinSalt?x:null; } catch (_) { return null; } };
   const write = x => { state.cfg=x; try { localStorage.setItem(KEY,JSON.stringify(x)); } catch (_) { throw new Error('No se pudo guardar el bloqueo en este dispositivo.'); } };
   const rpId = location.hostname;
   const supported = () => window.isSecureContext && !!navigator.credentials && !!window.PublicKeyCredential && !!crypto.subtle;
@@ -78,8 +79,8 @@
       unlockBio(false, 'first-screen-tap');
     }, { capture: true });
     el.querySelector('#app-lock-pin-toggle').onclick=()=>{el.querySelector('#app-lock-pin-area').classList.remove('hidden');el.querySelector('#app-lock-pin').focus();};
-    el.querySelector('#app-lock-pin-submit').onclick=unlockPin;
-    el.querySelector('#app-lock-google').onclick=async()=>{ if(typeof handleGoogleSignIn==='function'){state.recoveryRequested=true;await handleGoogleSignIn();}else message('La recuperación con Google no está disponible en este momento.'); };
+    el.querySelector('#app-lock-pin-submit').onclick=unlockPin; el.querySelector('#app-lock-pin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();unlockPin();}});
+    el.querySelector('#app-lock-google').onclick=async()=>{ if(typeof handleGoogleSignIn==='function'){state.recoveryRequested=true;try{sessionStorage.setItem(GOOGLE_RECOVERY_KEY,String(Date.now()));}catch(_){}await handleGoogleSignIn();}else message('La recuperación con Google no está disponible en este momento.'); };
     return el;
   }
   function message(s) { const n=document.getElementById('app-lock-message'); if(n)n.textContent=s; }
@@ -164,11 +165,11 @@
   function lockNow() { if(state.cfg?.enabled) show(); }
   function persistThrottle() { if(!state.cfg)return; state.cfg.pinAttempts=state.attempts; state.cfg.pinBlockedUntil=state.until; try{localStorage.setItem(KEY,JSON.stringify(state.cfg));}catch(_){} }
   function clearLockConfig() { try{localStorage.removeItem(KEY);}catch(_){} state.cfg=null; state.attempts=0; state.until=0; hide(); }
-  function onGoogleAuthenticated() { if(!state.recoveryRequested)return; state.recoveryRequested=false; clearLockConfig(); showToast('Acceso recuperado con Google. El bloqueo local se ha desactivado; podés configurarlo de nuevo.'); }
+  function onGoogleAuthenticated() { let persisted=false; try{const t=Number(sessionStorage.getItem(GOOGLE_RECOVERY_KEY)); persisted=Number.isFinite(t)&&t>0&&Date.now()-t<10*60*1000; sessionStorage.removeItem(GOOGLE_RECOVERY_KEY);}catch(_){} if(!state.recoveryRequested&&!persisted)return; state.recoveryRequested=false; clearLockConfig(); showToast('Acceso recuperado con Google. El bloqueo local se ha desactivado; podés configurarlo de nuevo.'); }
   async function unlockBio(silent=false, trigger='manual') {
     if(state.busy||!state.cfg)return; state.busy=true;
     const btn=document.getElementById('app-lock-biometric'); if(btn)btn.disabled=true;
-    try { if(await verifyBiometric()) { state.attempts=0; state.until=0; state.lastUnlockAt=Date.now(); rememberUnlockForPossibleReload(); state.hiddenAt=0; hide(); } else message('No se pudo validar la huella. Probá con el PIN.'); }
+    try { if(await verifyBiometric()) { try{sessionStorage.removeItem(GOOGLE_RECOVERY_KEY);}catch(_){} state.attempts=0; state.until=0; state.lastUnlockAt=Date.now(); rememberUnlockForPossibleReload(); state.hiddenAt=0; hide(); } else message('No se pudo validar la huella. Probá con el PIN.'); }
     catch(e) {
       console.warn('[app-lock] WebAuthn get failed', { trigger, name: e?.name || 'UnknownError', message: e?.message || String(e), constraint: e?.constraint || null, time: new Date().toISOString() }, e);
       if(e.name!=='NotAllowedError'&&e.name!=='AbortError') { if(!silent) message(e.message||'Huella no disponible. Probá con el PIN.'); } else if(!silent) message('Huella cancelada. Podés usar el PIN.');
@@ -176,17 +177,17 @@
     finally { state.busy=false; if(btn)btn.disabled=false; }
   }
   async function unlockPin() {
-    if(state.busy||!state.cfg)return;
+    if(state.pinBusy||!state.cfg)return;
     const now=Date.now(); if(now<state.until){message('Esperá '+Math.ceil((state.until-now)/1000)+' segundos para volver a intentar.');return;}
     const input=document.getElementById('app-lock-pin'), pin=String(input?.value||'');
     if(!/^\d{4}$/.test(pin)){message('Ingresá un PIN de 4 dígitos.');return;}
-    state.busy=true;
+    state.pinBusy=true;
     try {
       const actual=await hashPin(pin,state.cfg.pinSalt,state.cfg.pinIterations);
-      if(actual===state.cfg.pinHash){state.attempts=0;state.until=0;state.lastUnlockAt=Date.now();rememberUnlockForPossibleReload();state.hiddenAt=0;persistThrottle();hide();}
+      if(actual===state.cfg.pinHash){try{sessionStorage.removeItem(GOOGLE_RECOVERY_KEY);}catch(_){} state.attempts=0;state.until=0;state.lastUnlockAt=Date.now();rememberUnlockForPossibleReload();state.hiddenAt=0;persistThrottle();hide();}
       else { state.attempts++; const delay=state.attempts<3?0:Math.min(300000,15000*Math.pow(2,state.attempts-3)); state.until=Date.now()+delay; persistThrottle(); message(delay?'PIN incorrecto. Esperá '+Math.ceil(delay/1000)+' segundos.':'PIN incorrecto. Volvé a intentarlo.'); }
     } catch(_) { message('No se pudo comprobar el PIN.'); }
-    finally { state.busy=false; if(input)input.value=''; }
+    finally { state.pinBusy=false; if(input)input.value=''; }
   }
   async function enableFromSettings() {
     if(state.busy)return; state.busy=true;
@@ -220,7 +221,7 @@
   }
   window.AppLocalLock={lock:lockNow,isLocked:()=>state.locked,isRecentlyUnlocked:()=>!!state.lastUnlockAt&&Date.now()-state.lastUnlockAt<RECENT_UNLOCK_RELOAD_TTL_MS,onGoogleAuthenticated,appReady:markAppReady};
   document.addEventListener('DOMContentLoaded',()=>{
-    state.cfg=read();
+    state.cfg=read(); try{const t=Number(sessionStorage.getItem(GOOGLE_RECOVERY_KEY)); if(Number.isFinite(t)&&t>0&&Date.now()-t<10*60*1000) state.recoveryRequested=true; else sessionStorage.removeItem(GOOGLE_RECOVERY_KEY);}catch(_){}
     const recentUnlockReload = consumeRecentUnlockReload();
     if(state.cfg){
       state.attempts=Number(state.cfg.pinAttempts)||0;state.until=Number(state.cfg.pinBlockedUntil)||0;

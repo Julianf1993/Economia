@@ -700,7 +700,8 @@ function initPwaSupport() {
       // Una sola recarga por actualización: si tras recargar el worker
       // vuelve a cambiar, no entrar en bucle.
       try {
-        if (sessionStorage.getItem('economia_sw_update_reloaded')) {
+        const lastSwReload = Number(sessionStorage.getItem('economia_sw_update_reloaded')) || 0;
+        if (lastSwReload && Date.now() - lastSwReload < 5 * 60 * 1000) {
           window.__appSwUpdatePending = false;
           return;
         }
@@ -792,6 +793,46 @@ function applyPrivacyModeUi() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  /* v181: la puerta de acceso se ata ANTES de cargar datos/renderizar y
+     cada paso de arranque va aislado. Antes, cualquier excepción en
+     preferencias/datos/tema/pestañas dejaba los botones Google/invitado
+     sin handler y Firebase sin iniciar: pantalla de acceso muerta. */
+  const safeBoot = (label, fn) => {
+    try { return fn(); } catch (err) {
+      console.warn('[boot]', label, err);
+      return undefined;
+    }
+  };
+  const gateGoogleBtn = document.getElementById('gate-btn-google');
+  if (gateGoogleBtn) {
+    gateGoogleBtn.onclick = async () => {
+      if (gateGoogleBtn.disabled) return;
+      gateGoogleBtn.disabled = true;
+      try {
+        await handleGoogleSignIn();
+      } catch (err) {
+        console.warn('[boot] Google sign-in', err);
+        safeBoot('toast-google', () => showToast('No se pudo iniciar sesión con Google. Probá de nuevo o entrá como invitado.'));
+      } finally {
+        gateGoogleBtn.disabled = false;
+      }
+    };
+  }
+  const gateGuestBtn = document.getElementById('gate-btn-guest');
+  if (gateGuestBtn) {
+    gateGuestBtn.onclick = () => {
+      try {
+        enterAppSession('guest');
+      } catch (err) {
+        console.warn('[boot] guest entry', err);
+        // Salida segura: nunca dejar al usuario en la puerta.
+        document.body.classList.remove('app-gated');
+        document.getElementById('entry-gate')?.classList.add('hidden');
+        safeBoot('render-guest-fallback', () => renderActiveTab());
+      }
+    };
+  }
+
   document.body.addEventListener('pointerdown', e => {
     const control = e.target.closest('button, [role="button"], .tab-btn');
     if (!control || control.disabled || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
@@ -801,44 +842,28 @@ document.addEventListener('DOMContentLoaded', () => {
   // Resolve the guest scope before preferences are loaded so guest appearance settings persist.
   guestSessionActive = authHint === 'guest';
 
-  if (typeof initModalA11yAndScopeWatch === 'function') initModalA11yAndScopeWatch();
-  loadPreferencesFromStorage();
-  loadGuestSessionData();
-  applyCustomizationStyles();
-  applyPrivacyModeUi();
-  applyTabVisibility();
-  updateUndoButton();
+  if (typeof initModalA11yAndScopeWatch === 'function') safeBoot('modal-a11y', () => initModalA11yAndScopeWatch());
+  safeBoot('preferences', () => loadPreferencesFromStorage());
+  safeBoot('guest-data', () => loadGuestSessionData());
+  safeBoot('customization', () => applyCustomizationStyles());
+  safeBoot('privacy-ui', () => applyPrivacyModeUi());
+  safeBoot('tab-visibility', () => applyTabVisibility());
+  safeBoot('undo-button', () => updateUndoButton());
   if (authHint === 'guest') {
     guestSessionActive = true;
-    loadGuestSessionData();
-    enterAppSession('guest');
+    safeBoot('guest-data-2', () => loadGuestSessionData());
+    safeBoot('enter-guest', () => enterAppSession('guest'));
   } else if (authHint === '1' && navigator.onLine !== false && window.location.protocol !== 'file:') {
-    showEntryGate('checking');
+    safeBoot('gate-checking', () => showEntryGate('checking'));
     initialAuthCheckTimer = setTimeout(() => {
       if (!cloudState.user && !guestSessionActive) {
-        loadGuestSessionData();
-        showEntryGate('choose');
+        safeBoot('guest-data-timeout', () => loadGuestSessionData());
+        safeBoot('gate-choose-timeout', () => showEntryGate('choose'));
       }
     }, 2500);
   } else {
-    loadGuestSessionData();
-    showEntryGate('choose');
-  }
-
-  const gateGoogleBtn = document.getElementById('gate-btn-google');
-  if (gateGoogleBtn) {
-    gateGoogleBtn.onclick = async () => {
-      gateGoogleBtn.disabled = true;
-      await handleGoogleSignIn();
-      gateGoogleBtn.disabled = false;
-    };
-  }
-
-  const gateGuestBtn = document.getElementById('gate-btn-guest');
-  if (gateGuestBtn) {
-    gateGuestBtn.onclick = () => {
-      enterAppSession('guest');
-    };
+    safeBoot('guest-data-3', () => loadGuestSessionData());
+    safeBoot('gate-choose', () => showEntryGate('choose'));
   }
 
   const resetGuestMenuBtn = document.getElementById('menu-reset-guest');
@@ -980,13 +1005,14 @@ document.addEventListener('DOMContentLoaded', () => {
     modalRoot.addEventListener('touchend', handleModalCloseAction, { passive: false });
   }
 
-  initPwaSupport();
-  initFirebaseCloud();
-  initBottomSheetGestures();
-  initQuickFab();
-  initAutoPrivacy();
-  initBackgroundParallax();
-  initHomePullToRefresh();
+  // v181: Firebase se inicia sí o sí aunque otro init falle.
+  safeBoot('pwa', () => initPwaSupport());
+  safeBoot('firebase', () => { initFirebaseCloud(); });
+  safeBoot('sheet-gestures', () => initBottomSheetGestures());
+  safeBoot('quick-fab', () => initQuickFab());
+  safeBoot('auto-privacy', () => initAutoPrivacy());
+  safeBoot('parallax', () => initBackgroundParallax());
+  safeBoot('pull-refresh', () => initHomePullToRefresh());
   if (typeof processPendingInviteIfReady === 'function' && typeof pendingInviteToken === 'string' && pendingInviteToken) {
     setTimeout(() => processPendingInviteIfReady(), 600);
   }
