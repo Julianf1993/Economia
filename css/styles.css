@@ -15339,3 +15339,186 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
    modal (antes «Guardar» quedaba tras 18 filas y parecía que el
    tamaño elegido no se aplicaba). El tamaño ahora aplica al instante. */
 .home-cards-modal .modal-actions{position:sticky;bottom:0;background:var(--bg-card);padding:.7rem 0 .2rem;margin-top:.6rem;z-index:2}
+
+/* v202 · Variantes por tamaño de widget en Inicio.
+   compact (chica): solo el dato clave. summary (mediana): resumen.
+   full (grande/muy grande/completa): como siempre.
+   Nada de texto letra por letra ni solapes: títulos por palabras,
+   iconos/acciones fuera en compacto y filas que se apilan. */
+#tab-resumen .home-wrap>[data-home-widget][data-home-density="compact"],
+#tab-resumen .home-wrap>[data-home-widget][data-home-density="summary"]{
+  overflow:hidden;padding:.75rem !important;
+}
+#tab-resumen .home-wrap>[data-home-density] :where(h2,p,span,strong,small,label,button){
+  overflow-wrap:normal;word-break:normal;hyphens:none;min-width:0;
+}
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-card-head,
+#tab-resumen .home-wrap>[data-home-density="summary"] .home-card-head,
+#tab-resumen .home-wrap>[data-home-density="compact"]>.card-header,
+#tab-resumen .home-wrap>[data-home-density="summary"]>.card-header{
+  display:flex;flex-wrap:wrap;align-items:flex-start;gap:.35rem .5rem;
+  height:auto;min-height:0;padding:0 0 .55rem;margin:0;
+}
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-card-title-group,
+#tab-resumen .home-wrap>[data-home-density="summary"] .home-card-title-group{flex:1 1 100%;min-width:0}
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-card-title,
+#tab-resumen .home-wrap>[data-home-density="summary"] .home-card-title{
+  display:block;font-size:.86rem;line-height:1.25;overflow-wrap:normal;word-break:normal;
+}
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-section-icon{display:none}
+#tab-resumen .home-wrap>[data-home-density="summary"] .home-section-icon{width:24px;height:24px;flex-basis:24px;margin-right:.35rem;vertical-align:-6px}
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-card-action{display:none}
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-empty{padding:.4rem 0}
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-empty-title{font-size:.82rem;line-height:1.35}
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-empty-actions{flex-wrap:wrap}
+
+/* Calendario: compacto = hoy + semana mini; resumen sin botones largos */
+#tab-resumen .home-wrap>[data-home-widget="calendar"][data-home-density="compact"] .home-calendar-worked-pill,
+#tab-resumen .home-wrap>[data-home-widget="calendar"][data-home-density="compact"] .home-next-worked-pill,
+#tab-resumen .home-wrap>[data-home-widget="calendar"][data-home-density="compact"] .home-calendar-preview-head>button:last-child,
+#tab-resumen .home-wrap>[data-home-widget="calendar"][data-home-density="summary"] .home-next-worked-pill,
+#tab-resumen .home-wrap>[data-home-widget="calendar"][data-home-density="summary"] .home-calendar-preview-head>button:last-child{display:none}
+#tab-resumen .home-wrap>[data-home-widget="calendar"][data-home-density="compact"] .home-calendar-preview-head,
+#tab-resumen .home-wrap>[data-home-widget="calendar"][data-home-density="summary"] .home-calendar-preview-head{flex-wrap:wrap;justify-content:flex-start}
+#tab-resumen .home-wrap>[data-home-widget="calendar"][data-home-density="compact"] .home-calendar-preview-days{gap:.14rem}
+#tab-resumen .home-wrap>[data-home-widget="calendar"][data-home-density="compact"] .home-calendar-day{min-height:38px;padding:.18rem 0;border-radius:7px}
+#tab-resumen .home-wrap>[data-home-widget="calendar"][data-home-density="compact"] .home-calendar-day>span{font-size:.5rem}
+#tab-resumen .home-wrap>[data-home-widget="calendar"][data-home-density="compact"] .home-calendar-day>strong{font-size:.72rem}
+
+/* Conversor: compacto = título; abierto, resultados apilados */
+#tab-resumen .home-wrap>[data-home-widget="fx"][data-home-density="compact"] .fx-summary{gap:.3rem;min-height:36px}
+#tab-resumen .home-wrap>[data-home-widget="fx"][data-home-density="compact"] .fx-results,
+#tab-resumen .home-wrap>[data-home-widget="fx"][data-home-density="compact"] .fx-manual-grid,
+#tab-resumen .home-wrap>[data-home-widget="fx"][data-home-density="summary"] .fx-manual-grid{grid-template-columns:1fr}
+#tab-resumen .home-wrap>[data-home-widget="fx"][data-home-density="compact"] .fx-meta,
+#tab-resumen .home-wrap>[data-home-widget="fx"][data-home-density="compact"] .fx-manual{display:none}
+#tab-resumen .home-wrap>[data-home-widget="fx"][data-home-density="compact"] .fx-result strong{font-size:.92rem;overflow-wrap:normal}
+#tab-resumen .home-wrap>[data-home-widget="fx"][data-home-density="compact"] .fx-amount-wrap input{font-size:1.05rem;padding:.4rem .5rem}
+
+/* Libre del mes: compacto = importe + % usado */
+#tab-resumen .home-wrap>[data-home-widget="hero"][data-home-density="compact"] .home-hero-top-actions,
+#tab-resumen .home-wrap>[data-home-widget="hero"][data-home-density="compact"] .home-hero-payday,
+#tab-resumen .home-wrap>[data-home-widget="hero"][data-home-density="compact"] .home-budget-progress-meta>span{display:none}
+#tab-resumen .home-wrap>[data-home-widget="hero"][data-home-density="compact"] .home-hero-top{display:block}
+#tab-resumen .home-wrap>[data-home-widget="hero"][data-home-density="compact"] .home-hero-kicker{display:block;font-size:.72rem;line-height:1.3;letter-spacing:.02em}
+#tab-resumen .home-wrap>[data-home-widget="hero"][data-home-density="compact"] .home-hero-value{font-size:1.2rem;line-height:1.15;letter-spacing:-.03em;white-space:normal;overflow-wrap:normal}
+#tab-resumen .home-wrap>[data-home-widget="hero"][data-home-density="summary"] .home-hero-top{flex-wrap:wrap;gap:.5rem}
+#tab-resumen .home-wrap>[data-home-widget="hero"][data-home-density="summary"] .home-hero-top-actions{flex-wrap:wrap}
+#tab-resumen .home-wrap>[data-home-widget="hero"][data-home-density="summary"] .home-hero-value{font-size:2rem;white-space:nowrap}
+#tab-resumen .home-wrap>[data-home-widget="hero"][data-home-density="compact"] .home-budget-progress-meta{justify-content:flex-end}
+#tab-resumen .home-wrap>[data-home-widget="hero"][data-home-density="compact"] .home-hero-meta{font-size:.78rem;line-height:1.4}
+
+/* Salud: compacto = anillo + etiqueta; resumen sin desglose largo */
+#tab-resumen .home-wrap>[data-home-widget="health"][data-home-density="compact"] .health-parts,
+#tab-resumen .home-wrap>[data-home-widget="health"][data-home-density="summary"] .health-parts{display:none}
+#tab-resumen .home-wrap>[data-home-widget="health"][data-home-density="compact"] .health-main{flex-direction:column;align-items:flex-start;gap:.5rem}
+#tab-resumen .home-wrap>[data-home-widget="health"][data-home-density="compact"] .health-score{width:64px;height:64px}
+#tab-resumen .home-wrap>[data-home-widget="health"][data-home-density="compact"] .health-score strong{font-size:1.25rem}
+#tab-resumen .home-wrap>[data-home-widget="health"][data-home-density="compact"] .health-copy p{font-size:.8rem;line-height:1.35}
+#tab-resumen .home-wrap>[data-home-widget="health"][data-home-density="summary"] .health-main{gap:.7rem}
+#tab-resumen .home-wrap>[data-home-widget="health"][data-home-density="summary"] .health-score{width:68px;height:68px;flex:0 0 auto}
+
+/* Inflación: compacto = % + mes; resumen = % + barras sin fuente */
+#tab-resumen .home-wrap>[data-home-widget="inflation"][data-home-density="compact"] .inflation-refresh,
+#tab-resumen .home-wrap>[data-home-widget="inflation"][data-home-density="compact"] .inflation-bars,
+#tab-resumen .home-wrap>[data-home-widget="inflation"][data-home-density="compact"] .inflation-detail,
+#tab-resumen .home-wrap>[data-home-widget="inflation"][data-home-density="compact"] .inflation-source,
+#tab-resumen .home-wrap>[data-home-widget="inflation"][data-home-density="summary"] .inflation-source{display:none}
+#tab-resumen .home-wrap>[data-home-widget="inflation"][data-home-density="compact"] .inflation-head{display:block}
+#tab-resumen .home-wrap>[data-home-widget="inflation"][data-home-density="compact"] .inflation-head p{font-size:.76rem;line-height:1.35}
+#tab-resumen .home-wrap>[data-home-widget="inflation"][data-home-density="compact"] .inflation-main{display:block;margin-top:.45rem}
+#tab-resumen .home-wrap>[data-home-widget="inflation"][data-home-density="compact"] .inflation-main strong{font-size:1.65rem}
+#tab-resumen .home-wrap>[data-home-widget="inflation"][data-home-density="compact"] .inflation-main span{display:block;margin-top:.2rem;font-size:.76rem;line-height:1.35}
+#tab-resumen .home-wrap>[data-home-widget="inflation"][data-home-density="summary"] .inflation-head{flex-wrap:wrap;gap:.45rem}
+#tab-resumen .home-wrap>[data-home-widget="inflation"][data-home-density="summary"] .inflation-bars{height:64px;gap:.2rem}
+#tab-resumen .home-wrap>[data-home-widget="inflation"][data-home-density="summary"] .inflation-bar small{font-size:.54rem;writing-mode:horizontal-tb;transform:none}
+#tab-resumen .home-wrap>[data-home-widget="inflation"][data-home-density="summary"] .inflation-detail{font-size:.8rem}
+
+/* Acceso rápido: compacto = ítem + valor + guardar, apilado */
+#tab-resumen .home-wrap>[data-home-widget="quick-edit"][data-home-density="compact"] .quick-edit-picker-copy small,
+#tab-resumen .home-wrap>[data-home-widget="quick-edit"][data-home-density="compact"] .quick-edit-current small,
+#tab-resumen .home-wrap>[data-home-widget="quick-edit"][data-home-density="compact"] .quick-edit-note{display:none}
+#tab-resumen .home-wrap>[data-home-widget="quick-edit"][data-home-density="compact"] .quick-edit-form,
+#tab-resumen .home-wrap>[data-home-widget="quick-edit"][data-home-density="summary"] .quick-edit-form{grid-template-columns:minmax(0,1fr);gap:.55rem}
+#tab-resumen .home-wrap>[data-home-widget="quick-edit"][data-home-density="compact"] .quick-edit-save{width:100%}
+#tab-resumen .home-wrap>[data-home-widget="quick-edit"][data-home-density="compact"] .quick-edit-current strong{white-space:normal;line-height:1.3}
+#tab-resumen .home-wrap>[data-home-widget="quick-edit"][data-home-density="compact"] .quick-edit-picker-btn{min-height:44px}
+
+/* Deudas / última nómina: compacto = título + importe */
+#tab-resumen .home-wrap>[data-home-widget="debts"][data-home-density="compact"],
+#tab-resumen .home-wrap>[data-home-widget="chart-net-history"].home-last-payslip-link[data-home-density="compact"]{
+  display:flex;flex-direction:column;align-items:flex-start;gap:.35rem;text-align:left;
+}
+#tab-resumen .home-wrap>[data-home-widget="debts"][data-home-density="compact"] .home-debt-shortcut-icon,
+#tab-resumen .home-wrap>[data-home-widget="debts"][data-home-density="compact"] .home-debt-shortcut-sub,
+#tab-resumen .home-wrap>[data-home-widget="debts"][data-home-density="compact"] .home-debt-paid-mini,
+#tab-resumen .home-wrap>[data-home-widget="debts"][data-home-density="compact"] .home-debt-shortcut-right>svg,
+#tab-resumen .home-wrap>[data-home-widget="debts"][data-home-density="summary"] .home-debt-paid-mini,
+#tab-resumen .home-wrap>[data-home-widget="chart-net-history"].home-last-payslip-link[data-home-density="compact"] .home-last-payslip-icon,
+#tab-resumen .home-wrap>[data-home-widget="chart-net-history"].home-last-payslip-link[data-home-density="compact"] .home-chevron{display:none}
+#tab-resumen .home-wrap>[data-home-widget="debts"][data-home-density="compact"] .home-debt-shortcut-right{align-items:flex-start}
+#tab-resumen .home-wrap>[data-home-widget="debts"][data-home-density="compact"] .home-debt-shortcut-right strong{font-size:1.1rem;white-space:normal;line-height:1.25}
+#tab-resumen .home-wrap>[data-home-widget="debts"][data-home-density="summary"]{flex-wrap:wrap}
+#tab-resumen .home-wrap>[data-home-widget="chart-net-history"].home-last-payslip-link[data-home-density="compact"] .home-last-payslip-amount{font-size:1.1rem}
+
+/* Ahorro: compacto = total + meta cercana; sin anillo ni lista */
+#tab-resumen .home-wrap>[data-home-widget="savings"][data-home-density="compact"]>.card-header,
+#tab-resumen .home-wrap>[data-home-widget="upcoming"][data-home-density="compact"]>.card-header{flex-direction:column;align-items:flex-start}
+#tab-resumen .home-wrap>[data-home-widget="savings"][data-home-density="compact"]>.card-header>div,
+#tab-resumen .home-wrap>[data-home-widget="upcoming"][data-home-density="compact"]>.card-header>div{max-width:100%}
+#tab-resumen .home-wrap>[data-home-widget="savings"][data-home-density="compact"] .header-inline-total{font-size:1.05rem;white-space:nowrap}
+#tab-resumen .home-wrap>[data-home-widget="savings"][data-home-density="compact"] .collapse-chevron,
+#tab-resumen .home-wrap>[data-home-widget="upcoming"][data-home-density="compact"] .collapse-chevron,
+#tab-resumen .home-wrap>[data-home-widget="savings"][data-home-density="compact"] .home-nearest-savings-kicker,
+#tab-resumen .home-wrap>[data-home-widget="savings"][data-home-density="compact"] .home-nearest-savings-open,
+#tab-resumen .home-wrap>[data-home-widget="savings"][data-home-density="compact"] .home-nearest-savings-ring,
+#tab-resumen .home-wrap>[data-home-widget="savings"][data-home-density="compact"] .accordion-body{display:none !important}
+#tab-resumen .home-wrap>[data-home-widget="savings"][data-home-density="compact"] .home-nearest-savings{padding:.55rem 0 0;border-bottom:0}
+#tab-resumen .home-wrap>[data-home-widget="savings"][data-home-density="compact"] .home-nearest-savings-copy{display:block}
+#tab-resumen .home-wrap>[data-home-widget="savings"][data-home-density="compact"] .home-nearest-savings-name{font-size:.92rem;line-height:1.3}
+#tab-resumen .home-wrap>[data-home-widget="savings"][data-home-density="compact"] .home-nearest-savings-copy small{display:block;margin-top:.2rem;line-height:1.35}
+#tab-resumen .home-wrap>[data-home-widget="savings"][data-home-density="summary"] .home-nearest-savings-ring{width:52px;height:52px;flex-basis:52px}
+#tab-resumen .home-wrap>[data-home-widget="savings"][data-home-density="summary"] .home-goal-ring-item:nth-child(n+5){display:none}
+
+/* Vencimientos: compacto = el próximo; resumen = tres */
+#tab-resumen .home-wrap>[data-home-widget="upcoming"][data-home-density="compact"] .home-due-row:nth-child(n+2),
+#tab-resumen .home-wrap>[data-home-widget="upcoming"][data-home-density="summary"] .home-due-row:nth-child(n+4){display:none}
+#tab-resumen .home-wrap>[data-home-widget="upcoming"][data-home-density="compact"] .home-due-row{flex-direction:column;align-items:flex-start;gap:.35rem;padding:.55rem 0}
+#tab-resumen .home-wrap>[data-home-widget="upcoming"][data-home-density="compact"] .home-due-right{flex-wrap:wrap;justify-content:flex-start}
+#tab-resumen .home-wrap>[data-home-widget="upcoming"][data-home-density="compact"] .home-due-title{white-space:normal;line-height:1.3}
+#tab-resumen .home-wrap>[data-home-widget="upcoming"][data-home-density="summary"] .home-due-row{flex-wrap:wrap;gap:.4rem}
+
+/* Gráficos: compacto = gráfico o primera fila; resumen = pocas filas */
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-bars-visible-legend,
+#tab-resumen .home-wrap>[data-home-density="summary"] .home-bars-visible-legend{flex-wrap:wrap;gap:.35rem .7rem}
+#tab-resumen .home-wrap>[data-home-widget="chart-income-budget"][data-home-density="compact"] .home-bars-visible-legend{display:none}
+#tab-resumen .home-wrap>[data-home-widget="chart-donut"][data-home-density="compact"] .home-donut-legend .home-legend-row:nth-child(n+2),
+#tab-resumen .home-wrap>[data-home-widget="chart-donut"][data-home-density="summary"] .home-donut-legend .home-legend-row:nth-child(n+4){display:none}
+#tab-resumen .home-wrap>[data-home-widget="chart-donut"][data-home-density="compact"] .home-donut-layout,
+#tab-resumen .home-wrap>[data-home-widget="chart-donut"][data-home-density="summary"] .home-donut-layout{display:block}
+#tab-resumen .home-wrap>[data-home-widget="chart-donut"][data-home-density="compact"] .home-donut-wrap{width:min(132px,100%);margin:0 auto}
+#tab-resumen .home-wrap>[data-home-widget="chart-donut"][data-home-density="summary"] .home-donut-wrap{width:min(170px,100%);margin:0 auto}
+#tab-resumen .home-wrap>[data-home-widget="chart-donut"][data-home-density="compact"] .home-legend-row{padding:.45rem 0}
+#tab-resumen .home-wrap>[data-home-widget="chart-donut"][data-home-density="compact"] .home-legend-main,
+#tab-resumen .home-wrap>[data-home-widget="chart-donut"][data-home-density="compact"] .home-legend-meta{flex-wrap:wrap;min-width:0}
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-compare-row:nth-child(n+3),
+#tab-resumen .home-wrap>[data-home-density="summary"] .home-compare-row:nth-child(n+5){display:none}
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-compare-row-head{flex-direction:column;gap:.15rem}
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-compare-name{white-space:normal;line-height:1.3}
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-compare-vals{white-space:normal;line-height:1.35}
+#tab-resumen .home-wrap>[data-home-density="summary"] .home-compare-row-head{flex-wrap:wrap}
+#tab-resumen .home-wrap>[data-home-widget="chart-net-history"][data-home-density="compact"] .home-net-history-value,
+#tab-resumen .home-wrap>[data-home-widget="chart-net-history"][data-home-density="compact"] .home-net-history-label,
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-free-month-value,
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-budget-history-value,
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-budget-history-head span{display:none}
+#tab-resumen .home-wrap>[data-home-widget="chart-net-history"][data-home-density="compact"] .home-net-history-bars,
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-free-months,
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-budget-history-bars{gap:.22rem;overflow:hidden}
+#tab-resumen .home-wrap>[data-home-widget="chart-net-history"][data-home-density="compact"] .home-net-history-item,
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-free-month{flex:1 1 0;min-width:0}
+#tab-resumen .home-wrap>[data-home-widget="chart-net-history"][data-home-density="summary"] .home-net-history-item,
+#tab-resumen .home-wrap>[data-home-density="summary"] .home-free-month{flex:1 1 0;min-width:0}
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-budget-history-mini{margin:0;padding:.5rem}
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-budget-history-head{display:block}
+#tab-resumen .home-wrap>[data-home-density="compact"] .home-bar-svg{width:100%;height:auto}

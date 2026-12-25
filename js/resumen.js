@@ -650,9 +650,29 @@ function persistHomeWidgetSize(key, size) {
 // (caché mezclada), el tamaño elegido igual se aplica. La grilla es
 // de 6 columnas en teléfono y 12 en escritorio (>=900px).
 const HOME_WIDGET_SPANS = { small:[2,3], medium:[3,6], large:[4,9], xlarge:[5,10] };
+/* v202 · Densidad por tamaño: chica = dato clave, mediana = resumen,
+   grande/completa = todo. En «Automático» manda el ancho real que le
+   toca a la tarjeta (mosaico incluido), para que ninguna intente meter
+   la información de la grande en un hueco chico. */
+function homeWidgetDensityFor(el, size) {
+  if (size === 'small') return 'compact';
+  if (size === 'medium') return 'summary';
+  if (size === 'large' || size === 'xlarge' || size === 'full') return 'full';
+  const key = el?.dataset?.homeWidget || '';
+  const mosaic = Boolean(el?.closest?.('.home-wrap')?.classList.contains('is-mosaic'));
+  const wide = typeof window !== 'undefined' && window.innerWidth >= 900;
+  const mosaicSmall = ['fx','health','inflation','debts','chart-net-history'].includes(key);
+  if (wide) {
+    if (mosaic) return mosaicSmall ? 'compact' : 'summary';
+    return ['calendar','fx','hero'].includes(key) ? 'full' : 'summary';
+  }
+  if (mosaic && mosaicSmall) return 'summary';
+  return 'full';
+}
 function applyHomeWidgetSizeToEl(el, size) {
   if (!el) return;
   el.dataset.homeSize = size;
+  el.dataset.homeDensity = homeWidgetDensityFor(el, size);
   if (size === 'full') { el.style.gridColumn = '1 / -1'; return; }
   const spans = HOME_WIDGET_SPANS[size];
   if (!spans) { el.style.gridColumn = ''; return; }
@@ -1961,9 +1981,14 @@ async function fetchInflation(force) {
     } else if (card) {
       const order = card.style.order;
       const hidden = card.classList.contains('home-custom-hidden');
+      const size = card.dataset.homeSize || getHomeWidgetSize('inflation');
       card.outerHTML = buildInflationHtml();
       const fresh = document.querySelector('[data-home-widget="inflation"]');
-      if (fresh) { fresh.style.order = order; fresh.classList.toggle('home-custom-hidden', hidden); }
+      if (fresh) {
+        fresh.style.order = order;
+        fresh.classList.toggle('home-custom-hidden', hidden);
+        applyHomeWidgetSizeToEl(fresh, size);
+      }
       bindInflationWidget(true);
     }
   } catch (_) {
