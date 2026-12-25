@@ -6444,6 +6444,8 @@ function showEntryGate(mode = 'choose') {
   const isChecking = mode === 'checking';
   if (checkingEl) checkingEl.classList.toggle('hidden', !isChecking);
   if (actionsEl) actionsEl.classList.toggle('hidden', isChecking);
+  document.getElementById('entry-gate-alt-actions')?.classList.toggle('hidden', isChecking);
+  try { renderEntryGateDiagnostic(); } catch (_) {}
   if (noteEl) noteEl.classList.toggle('hidden', isChecking);
   if (subEl) {
     subEl.textContent = isChecking
@@ -6525,6 +6527,83 @@ function isStandalonePwaForAuth() {
    bloqueado, marcado en localStorage para detectar la vuelta sin
    sesión y mostrar el error en la puerta, no en un toast tapado. */
 const GOOGLE_REDIRECT_PENDING_KEY = 'finanzas_google_redirect_pending_v1';
+/* v183: diagnóstico persistente del acceso. Si la ventana de Google se
+   cierra, la PWA se recarga o el redirect vuelve sin sesión, el último
+   evento y su código quedan en la puerta (no en un toast que se va). */
+const GOOGLE_AUTH_DIAG_KEY = 'finanzas_google_auth_diag_v1';
+const GOOGLE_AUTH_FLOW_KEY = 'finanzas_google_auth_flow_v1';
+let googleAuthInFlight = false;
+
+function recordGoogleAuthDiag(event, code = '') {
+  const diag = {
+    at: Date.now(), event, code,
+    standalone: isStandalonePwaForAuth(),
+    host: window.location.hostname
+  };
+  try { localStorage.setItem(GOOGLE_AUTH_DIAG_KEY, JSON.stringify(diag)); } catch (_) {}
+  renderEntryGateDiagnostic();
+  return diag;
+}
+function readGoogleAuthDiag() {
+  try { return JSON.parse(localStorage.getItem(GOOGLE_AUTH_DIAG_KEY) || 'null'); } catch (_) { return null; }
+}
+function markGoogleAuthFlow() {
+  googleAuthInFlight = true;
+  window.__googleAuthInFlight = true;
+  try { sessionStorage.setItem(GOOGLE_AUTH_FLOW_KEY, String(Date.now())); } catch (_) {}
+}
+function clearGoogleAuthFlow() {
+  googleAuthInFlight = false;
+  window.__googleAuthInFlight = false;
+  try { sessionStorage.removeItem(GOOGLE_AUTH_FLOW_KEY); } catch (_) {}
+}
+function renderEntryGateDiagnostic() {
+  const el = document.getElementById('entry-gate-diagnostic');
+  if (!el) return;
+  const diag = readGoogleAuthDiag();
+  const mode = isStandalonePwaForAuth() ? 'app instalada' : 'navegador';
+  const fbState = fb.ready ? 'Firebase listo' : 'Firebase cargando';
+  const session = (cloudState.user || fb.auth?.currentUser) ? 'sesión detectada' : 'sin sesión';
+  let last = 'sin intentos registrados';
+  if (diag?.event) {
+    const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+    last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
+  }
+  el.textContent = `Diagnóstico v183 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+}
+/* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
+   abrir la misma app en el navegador (popup normal ahí); en Android la
+   sesión queda en el mismo origen y al reabrir la instalada se toma. */
+function openGoogleSignInInBrowser() {
+  recordGoogleAuthDiag('abriendo navegador para ingresar');
+  const url = new URL(window.location.href);
+  url.searchParams.set('auth', 'google');
+  url.searchParams.set('v', '183');
+  const opened = window.open(url.toString(), '_blank');
+  if (!opened) {
+    showEntryGateError('El navegador bloqueó abrir la pestaña de ingreso. Copiá la dirección de la app, abrila en Chrome e ingresá con Google desde ahí; después reabrí la app instalada.');
+  } else {
+    showEntryGateError('Se abrió la app en el navegador: ahí tocá «Iniciar sesión con Google». Cuando entre, volvé y reabrí esta app instalada; la sesión es del mismo sitio.');
+  }
+}
+/* Escape de caché vieja sin borrar datos ni sesión: solo service
+   worker y Cache Storage. localStorage/IndexedDB quedan intactos. */
+async function forceAppUpdateFromGate() {
+  recordGoogleAuthDiag('actualización forzada');
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r => r.unregister().catch(() => {})));
+    }
+    if (window.caches) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k).catch(() => {})));
+    }
+  } catch (_) {}
+  const url = new URL(window.location.href);
+  url.searchParams.set('actualizada', '183');
+  window.location.replace(url.toString());
+}
 
 function showEntryGateError(message) {
   const el = document.getElementById('entry-gate-error');
@@ -6532,6 +6611,7 @@ function showEntryGateError(message) {
   if (message) {
     el.textContent = message;
     el.classList.remove('hidden');
+    try { el.scrollIntoView({ block: 'nearest' }); } catch (_) {}
   } else {
     el.textContent = '';
     el.classList.add('hidden');
@@ -6553,8 +6633,9 @@ function describeGoogleAuthError(err) {
       return `El acceso con Google está deshabilitado en Firebase (${code}): Authentication → Sign-in method → Google.`;
     case 'auth/web-storage-unsupported':
       return `Este navegador/PWA no permite guardar la sesión (${code}). Revisá que las cookies y el almacenamiento del sitio estén permitidos.`;
+    case 'auth/internal-error':
     case 'auth/network-request-failed':
-      return `Sin conexión con Google/Firebase (${code}). Revisá la red y probá de nuevo; como invitado entrás igual con lo local.`;
+      return `Google/Firebase cortó el ingreso (${code}). Probá «Ingresar desde el navegador» acá abajo; tus datos no se tocaron.`;
     case 'auth/app-not-authorized':
     case 'auth/invalid-api-key':
       return `Firebase rechazó la configuración de la app (${code}). Hay que revisar la clave/API y la app web del proyecto.`;
@@ -6587,7 +6668,16 @@ async function initFirebaseCloud() {
           authMod.setPersistence(auth, authMod.browserLocalPersistence),
           new Promise((_, reject) => setTimeout(() => reject(new Error('setPersistence timeout')), 3000))
         ]);
-      } catch (err) { console.warn('Persistencia de sesión:', err); }
+      } catch (err) {
+        console.warn('Persistencia local de sesión:', err);
+        recordGoogleAuthDiag('persistencia local no disponible', err?.code || err?.message || '');
+        try {
+          await Promise.race([
+            authMod.setPersistence(auth, authMod.browserSessionPersistence),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('setPersistence session timeout')), 3000))
+          ]);
+        } catch (err2) { console.warn('Persistencia de sesión:', err2); }
+      }
       const db = fsMod.getFirestore(app, FIRESTORE_DATABASE_ID);
 
       fb = {
@@ -6639,6 +6729,8 @@ async function initFirebaseCloud() {
         clearTimeout(initialAuthCheckTimer);
         initialAuthCheckTimer = null;
         if (user) {
+          recordGoogleAuthDiag('sesión iniciada');
+          clearGoogleAuthFlow();
           clearTimeout(nullAuthGraceTimer);
           nullAuthGraceTimer = null;
           explicitGoogleSignOut = false;
@@ -6746,8 +6838,10 @@ async function initFirebaseCloud() {
           }
         }
       });
+      renderEntryGateDiagnostic();
       return true;
     } catch (err) {
+      recordGoogleAuthDiag('Firebase no cargó', err?.code || err?.message || '');
       console.warn('Firebase SDK no disponible (modo sin conexión):', err);
       clearTimeout(initialAuthCheckTimer);
       initialAuthCheckTimer = null;
@@ -6767,44 +6861,56 @@ async function initFirebaseCloud() {
 async function handleGoogleSignIn() {
   showEntryGateError('');
   if (window.location.protocol === 'file:') {
+    recordGoogleAuthDiag('bloqueado: archivo local');
     showEntryGateError('El inicio de sesión con Google requiere abrir la web desde GitHub Pages o un servidor HTTPS/localhost.');
     return;
   }
+  if (cloudState.user || fb.auth?.currentUser) {
+    recordGoogleAuthDiag('sesión ya presente');
+    enterAppSession('google');
+    return;
+  }
   if (!fb.ready) {
+    /* v183: NO abrir el popup después de un await. Al salir de la
+       activación del toque, Chrome/Android bloquea o cierra la ventana
+       (auth/popup-blocked / popup-closed-by-user) y parece que Google
+       "no funciona". Se prepara Firebase y el próximo toque abre la
+       ventana dentro del gesto. */
+    recordGoogleAuthDiag('preparando Firebase');
     showToast('Conectando con Firebase...');
     await initFirebaseCloud();
     if (!fb.ready) {
       showEntryGateError('Sin conexión con los servidores de Firebase. Podés entrar como invitado con tus datos locales y probar Google de nuevo con red.');
-      return;
+    } else if (cloudState.user || fb.auth?.currentUser) {
+      enterAppSession('google');
+    } else {
+      recordGoogleAuthDiag('Firebase listo, falta un toque');
+      showEntryGateError('Firebase ya está listo. Tocá «Iniciar sesión con Google» otra vez para abrir la ventana de Google.');
     }
-  }
-  if (cloudState.user || fb.auth?.currentUser) {
-    enterAppSession('google');
+    renderEntryGateDiagnostic();
     return;
   }
   const provider = new fb.fns.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  const goRedirect = async () => {
-    /* Último recurso: marcar el intento para detectar la vuelta sin
-       sesión. No poner AUTH_HINT=1 antes de tiempo: eso dejaba la
-       puerta en "verificando" sin sesión real. */
-    try { localStorage.setItem(GOOGLE_REDIRECT_PENDING_KEY, String(Date.now())); } catch (_) {}
-    await fb.fns.signInWithRedirect(fb.auth, provider);
-  };
+  markGoogleAuthFlow();
+  recordGoogleAuthDiag(isStandalonePwaForAuth() ? 'abriendo ventana Google (instalada)' : 'abriendo ventana Google (navegador)');
   try {
     cloudState.status = 'syncing';
     renderAuthAndSyncUI();
-    /* v182: popup primero, también en la PWA instalada. El redirect
-       pierde el resultado por el authDomain cross-origin
-       (firebaseapp.com vs github.io) con el storage particionado. */
+    /* Popup primero, también en la PWA instalada: el redirect pierde
+       el resultado por el authDomain cross-origin (firebaseapp.com vs
+       github.io) con el storage particionado. Nada de awaits antes de
+       esta llamada: la ventana tiene que nacer del toque. */
     const result = await fb.fns.signInWithPopup(fb.auth, provider);
     try { localStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY); } catch (_) {}
     showEntryGateError('');
-    // Si ya había sesión del mismo usuario, onAuthStateChanged puede no
-    // reemitir: la recuperación de huella se avisa también acá.
+    recordGoogleAuthDiag('Google aceptó la cuenta');
     try { window.AppLocalLock?.onGoogleAuthenticated?.(); } catch (_) {}
-    if (result?.user && !cloudState.user) {
-      // El listener entra solo; esto solo cubre que no reemita.
+    if (result?.user) {
+      /* Entrar ya, sin esperar a que el listener reemita: si la
+         ventana volvió a la PWA, la sesión existe en este origen. */
+      if (!cloudState.user) cloudState.user = result.user;
+      enterAppSession('google');
       setTimeout(() => {
         if (fb.auth?.currentUser && document.body.classList.contains('app-gated')) {
           enterAppSession('google');
@@ -6816,22 +6922,22 @@ async function handleGoogleSignIn() {
     cloudState.status = cloudState.user ? 'synced' : 'local';
     renderAuthAndSyncUI();
     const code = err?.code || '';
-    if (code === 'auth/popup-blocked'
-        || code === 'auth/operation-not-supported-in-this-environment') {
-      try {
-        await goRedirect();
-      } catch (err2) {
-        try { localStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY); } catch (_) {}
-        showEntryGateError(describeGoogleAuthError(err2));
-        showToast(describeGoogleAuthError(err2));
-      }
-    } else {
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        try { sessionStorage.removeItem('finanzas_local_lock_google_recovery_v1'); } catch (_) {}
-      }
-      showEntryGateError(describeGoogleAuthError(err));
-      showToast(describeGoogleAuthError(err));
+    recordGoogleAuthDiag('Google no completó', code || err?.message || '');
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      try { sessionStorage.removeItem('finanzas_local_lock_google_recovery_v1'); } catch (_) {}
     }
+    /* v183: ya no se cae solo al redirect, que en este dominio vuelve
+       sin sesión. El error queda en la puerta con el código exacto y
+       la salida que funciona: ingresar desde el navegador. */
+    const base = describeGoogleAuthError(err);
+    const hint = isStandalonePwaForAuth()
+      ? ' Si la ventana se cierra sola en la app instalada, tocá «Ingresar desde el navegador» acá abajo, ingresá ahí y reabrí la instalada.'
+      : '';
+    showEntryGateError(base + hint);
+    showToast(base);
+  } finally {
+    clearGoogleAuthFlow();
+    renderEntryGateDiagnostic();
   }
 }
 

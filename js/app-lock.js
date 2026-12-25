@@ -233,6 +233,16 @@
     }
     document.addEventListener('visibilitychange',()=>{
       if(!state.cfg || state.busy) return;
+      /* v183: la ventana de Google tapa la página; al volver no es
+         "salió de la app". Sin esto la huella caía encima del ingreso
+         recién hecho y parecía que Google no había entrado. */
+      try {
+        const flowAt = Number(sessionStorage.getItem('finanzas_google_auth_flow_v1')) || 0;
+        if (window.__googleAuthInFlight || (flowAt && Date.now() - flowAt < 3 * 60 * 1000)) {
+          state.hiddenAt = 0;
+          return;
+        }
+      } catch (_) {}
       // Android may briefly hide the page while the platform biometric sheet is shown.
       // Do not count that interruption as leaving the app or reset this lock episode.
       if(inUnlockGrace()){state.hiddenAt=0;return;}

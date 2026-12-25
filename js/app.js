@@ -697,6 +697,12 @@ function initPwaSupport() {
     const consumePendingSwUpdate = () => {
       if (!window.__appSwUpdatePending || swReloading) return;
       if (window.AppLocalLock?.isLocked?.()) return;
+      /* v183: recargar en plena ventana de Google la cancela y el
+         ingreso muere sin error. En la puerta tampoco: primero entrar. */
+      if (window.__googleAuthInFlight || document.body.classList.contains('app-gated')) {
+        setTimeout(consumePendingSwUpdate, 4000);
+        return;
+      }
       // Una sola recarga por actualización: si tras recargar el worker
       // vuelve a cambiar, no entrar en bucle.
       try {
@@ -818,6 +824,33 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     };
   }
+  const gateBrowserBtn = document.getElementById('gate-btn-google-browser');
+  if (gateBrowserBtn) {
+    // En navegador no hace falta: el popup de arriba es el camino.
+    try {
+      const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+      if (!standalone) gateBrowserBtn.classList.add('hidden');
+    } catch (_) {}
+    gateBrowserBtn.onclick = () => { try { openGoogleSignInInBrowser(); } catch (_) {} };
+  }
+  const gateUpdateBtn = document.getElementById('gate-btn-force-update');
+  if (gateUpdateBtn) gateUpdateBtn.onclick = () => { try { forceAppUpdateFromGate(); } catch (_) { window.location.reload(); } };
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('auth') === 'google') {
+      params.delete('auth');
+      const clean = window.location.pathname + (params.toString() ? `?${params}` : '') + window.location.hash;
+      window.history.replaceState(null, '', clean);
+      setTimeout(() => {
+        if (!cloudState.user && !guestSessionActive) {
+          showEntryGate('choose');
+          showEntryGateError('Estás en el navegador: tocá «Iniciar sesión con Google». Cuando entre, reabrí la app instalada.');
+          recordGoogleAuthDiag('ingreso desde navegador listo');
+        }
+      }, 400);
+    }
+  } catch (_) {}
+  try { renderEntryGateDiagnostic(); } catch (_) {}
   const gateGuestBtn = document.getElementById('gate-btn-guest');
   if (gateGuestBtn) {
     gateGuestBtn.onclick = () => {
