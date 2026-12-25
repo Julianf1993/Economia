@@ -598,12 +598,232 @@ const HOME_WIDGET_SIZES = [
   { key:'small', label:'Chica' },
   { key:'medium', label:'Mediana' },
   { key:'large', label:'Grande' },
+  { key:'xlarge', label:'Muy grande' },
   { key:'full', label:'Ancho completo' }
 ];
 function getHomeWidgetSize(key) {
   const sizes = uiPrefs.homeWidgetSizes;
   const size = sizes && typeof sizes === 'object' ? sizes[key] : '';
   return HOME_WIDGET_SIZES.some(x => x.key === size) ? size : 'auto';
+}
+
+/* v198 · Cambiar el tamaño como un widget: mantener presionada una
+   tarjeta entra en modo edición, con asas en las cuatro esquinas.
+   Arrastrar un asa ajusta el ancho a la grilla (span 2–6 en teléfono,
+   proporcional en escritorio) y se guarda en uiPrefs.homeWidgetSizes,
+   igual que el selector de «Personalizar Inicio». La altura queda
+   natural: así el contenido nunca se recorta ni se solapa. Salir con
+   «Listo», tocando fuera de la tarjeta o con Escape. */
+const HOME_WIDGET_RESIZE_ORDER = ['small', 'medium', 'large', 'xlarge', 'full'];
+let homeWidgetEditKey = '';
+let homeWidgetPressPending = false;
+let homeWidgetSuppressClickUntil = 0;
+let homeWidgetEditDocBound = false;
+
+function homeWidgetSizeLabel(size) {
+  const found = HOME_WIDGET_SIZES.find(x => x.key === size);
+  return found ? found.label : size;
+}
+// Ancho deseado (fracción del contenedor) -> tamaño de grilla más cercano.
+function homeWidgetSizeForRatio(ratio) {
+  const r = Number(ratio) || 0;
+  if (r <= 2.5 / 6) return 'small';
+  if (r <= 3.5 / 6) return 'medium';
+  if (r <= 4.5 / 6) return 'large';
+  if (r <= 5.5 / 6) return 'xlarge';
+  return 'full';
+}
+function homeWidgetEffectiveSize(card, wrap) {
+  const explicit = card.dataset.homeSize;
+  if (HOME_WIDGET_RESIZE_ORDER.includes(explicit)) return explicit;
+  const wrapW = wrap ? wrap.getBoundingClientRect().width : 0;
+  const cardW = card.getBoundingClientRect().width;
+  return wrapW > 0 ? homeWidgetSizeForRatio(cardW / wrapW) : 'full';
+}
+function persistHomeWidgetSize(key, size) {
+  if (!HOME_WIDGET_KEYS.includes(key) || !HOME_WIDGET_RESIZE_ORDER.includes(size)) return;
+  uiPrefs.homeWidgetSizes = { ...(uiPrefs.homeWidgetSizes || {}), [key]: size };
+  saveUiPrefs();
+}
+function updateHomeWidgetEditBar(wrap, saved) {
+  const bar = wrap ? wrap.querySelector('.home-widget-edit-bar') : null;
+  if (!bar || !homeWidgetEditKey) return;
+  const card = wrap.querySelector(`[data-home-widget="${homeWidgetEditKey}"]`);
+  const widget = HOME_WIDGETS.find(w => w.key === homeWidgetEditKey);
+  const size = card ? homeWidgetEffectiveSize(card, wrap) : getHomeWidgetSize(homeWidgetEditKey);
+  const label = bar.querySelector('.home-widget-edit-label');
+  if (label) label.textContent = `${widget ? widget.label : 'Tarjeta'} · ${homeWidgetSizeLabel(size)}${saved ? ' · guardado' : ' · arrastrá una esquina'}`;
+}
+function exitHomeWidgetEdit() {
+  if (!homeWidgetEditKey) return;
+  homeWidgetEditKey = '';
+  document.querySelectorAll('#tab-resumen .home-wrap.is-widget-editing').forEach(wrap => {
+    wrap.classList.remove('is-widget-editing');
+    wrap.querySelectorAll('.home-widget-resize-handle, .home-widget-edit-bar').forEach(el => el.remove());
+    wrap.querySelectorAll('.is-widget-edit-selected').forEach(el => el.classList.remove('is-widget-edit-selected', 'is-widget-resizing'));
+  });
+}
+function applyHomeWidgetEditUi(wrap) {
+  if (!wrap || !homeWidgetEditKey) return;
+  const card = wrap.querySelector(`[data-home-widget="${homeWidgetEditKey}"]:not(.home-custom-hidden)`);
+  if (!card) { homeWidgetEditKey = ''; return; }
+  wrap.classList.add('is-widget-editing');
+  card.classList.add('is-widget-edit-selected');
+  if (!card.querySelector('.home-widget-resize-handle')) {
+    [['tl', 'left'], ['tr', 'right'], ['bl', 'left'], ['br', 'right']].forEach(([corner, side]) => {
+      const handle = document.createElement('span');
+      handle.className = `home-widget-resize-handle is-${corner}`;
+      handle.dataset.resizeSide = side;
+      handle.setAttribute('role', 'button');
+      handle.setAttribute('tabindex', '0');
+      handle.setAttribute('aria-label', `Cambiar tamaño de la tarjeta, esquina ${corner === 'tl' ? 'superior izquierda' : corner === 'tr' ? 'superior derecha' : corner === 'bl' ? 'inferior izquierda' : 'inferior derecha'}. Arrastrá o usá las flechas.`);
+      card.appendChild(handle);
+    });
+  }
+  if (!wrap.querySelector('.home-widget-edit-bar')) {
+    const bar = document.createElement('div');
+    bar.className = 'home-widget-edit-bar';
+    bar.setAttribute('role', 'toolbar');
+    bar.setAttribute('aria-label', 'Editar tamaño de tarjeta');
+    bar.innerHTML = '<span class="home-widget-edit-label"></span><button type="button" class="home-widget-edit-done">Listo</button>';
+    bar.querySelector('.home-widget-edit-done').addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      exitHomeWidgetEdit();
+    });
+    wrap.appendChild(bar);
+  }
+  updateHomeWidgetEditBar(wrap, false);
+}
+function enterHomeWidgetEdit(wrap, card) {
+  if (!wrap || !card || !HOME_WIDGET_KEYS.includes(card.dataset.homeWidget)) return;
+  homeWidgetEditKey = card.dataset.homeWidget;
+  homeWidgetSuppressClickUntil = Date.now() + 700;
+  applyHomeWidgetEditUi(wrap);
+  try { if (navigator.vibrate) navigator.vibrate(15); } catch (_) {}
+  const handle = card.querySelector('.home-widget-resize-handle.is-br');
+  if (handle && window.matchMedia && window.matchMedia('(hover: hover)').matches) handle.focus({ preventScroll: true });
+}
+function bindHomeWidgetEditDocument() {
+  if (homeWidgetEditDocBound) return;
+  homeWidgetEditDocBound = true;
+  // Tocar fuera de la tarjeta en edición (y de la barra) sale del modo.
+  document.addEventListener('pointerdown', e => {
+    if (!homeWidgetEditKey) return;
+    if (e.target.closest('.home-widget-edit-bar')) return;
+    const selected = e.target.closest(`#tab-resumen [data-home-widget="${homeWidgetEditKey}"]`);
+    if (selected) return;
+    homeWidgetSuppressClickUntil = Date.now() + 500;
+    exitHomeWidgetEdit();
+  }, true);
+  // En edición, los toques dentro de Inicio no activan botones/enlaces:
+  // solo sirven las asas y «Listo».
+  document.addEventListener('click', e => {
+    const suppress = Date.now() < homeWidgetSuppressClickUntil
+      || (homeWidgetEditKey && e.target.closest('#tab-resumen .home-wrap')
+        && !e.target.closest('.home-widget-resize-handle, .home-widget-edit-bar'));
+    if (suppress) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (homeWidgetEditKey && e.key === 'Escape') exitHomeWidgetEdit();
+  });
+}
+function bindHomeWidgetResize(wrap) {
+  if (!wrap) return;
+  bindHomeWidgetEditDocument();
+  applyHomeWidgetEditUi(wrap);
+
+  // Arrastrar un asa: pointer capture, ajuste en vivo a la grilla y
+  // guardado al soltar.
+  wrap.addEventListener('pointerdown', e => {
+    const handle = e.target.closest('.home-widget-resize-handle');
+    if (!handle || !homeWidgetEditKey) return;
+    const card = handle.closest('[data-home-widget]');
+    if (!card) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const side = handle.dataset.resizeSide === 'left' ? 'left' : 'right';
+    const startX = e.clientX;
+    const startW = card.getBoundingClientRect().width;
+    const wrapW = wrap.getBoundingClientRect().width;
+    let size = homeWidgetEffectiveSize(card, wrap);
+    card.classList.add('is-widget-resizing');
+    try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+    const onMove = ev => {
+      if (ev.pointerId !== e.pointerId || !(wrapW > 0)) return;
+      const dx = ev.clientX - startX;
+      const desired = side === 'right' ? startW + dx : startW - dx;
+      const next = homeWidgetSizeForRatio(desired / wrapW);
+      if (next !== size) {
+        size = next;
+        card.dataset.homeSize = size;
+        updateHomeWidgetEditBar(wrap, false);
+        try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) {}
+      }
+    };
+    const onEnd = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      handle.removeEventListener('pointermove', onMove);
+      handle.removeEventListener('pointerup', onEnd);
+      handle.removeEventListener('pointercancel', onEnd);
+      card.classList.remove('is-widget-resizing');
+      card.dataset.homeSize = size;
+      persistHomeWidgetSize(card.dataset.homeWidget, size);
+      updateHomeWidgetEditBar(wrap, true);
+    };
+    handle.addEventListener('pointermove', onMove);
+    handle.addEventListener('pointerup', onEnd);
+    handle.addEventListener('pointercancel', onEnd);
+  }, true);
+
+  // Flechas del teclado sobre un asa: un escalón por tecla.
+  wrap.addEventListener('keydown', e => {
+    const handle = e.target.closest('.home-widget-resize-handle');
+    if (!handle || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+    const card = handle.closest('[data-home-widget]');
+    if (!card) return;
+    e.preventDefault();
+    const idx = HOME_WIDGET_RESIZE_ORDER.indexOf(homeWidgetEffectiveSize(card, wrap));
+    const nextIdx = Math.min(HOME_WIDGET_RESIZE_ORDER.length - 1, Math.max(0, idx + (e.key === 'ArrowRight' ? 1 : -1)));
+    const size = HOME_WIDGET_RESIZE_ORDER[nextIdx];
+    card.dataset.homeSize = size;
+    persistHomeWidgetSize(card.dataset.homeWidget, size);
+    updateHomeWidgetEditBar(wrap, true);
+  });
+
+  // Mantener presionado (~500 ms, sin moverse) entra en modo edición.
+  // Campos de texto y la lista de acceso rápido quedan fuera para no
+  // pelear con su uso normal; el scroll cancela por movimiento.
+  wrap.addEventListener('pointerdown', e => {
+    if (homeWidgetEditKey) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.target.closest('input, select, textarea, [contenteditable="true"], .quick-edit-list')) return;
+    const card = e.target.closest('[data-home-widget]');
+    if (!card || card.classList.contains('home-custom-hidden')) return;
+    const pointerId = e.pointerId;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    homeWidgetPressPending = true;
+    let timer = setTimeout(() => { cleanup(); enterHomeWidgetEdit(wrap, card); }, 500);
+    const cleanup = () => {
+      clearTimeout(timer);
+      timer = null;
+      homeWidgetPressPending = false;
+      document.removeEventListener('pointermove', onMove, true);
+      document.removeEventListener('pointerup', cleanup, true);
+      document.removeEventListener('pointercancel', cleanup, true);
+    };
+    const onMove = ev => {
+      if (ev.pointerId !== pointerId) return;
+      if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 12) cleanup();
+    };
+    document.addEventListener('pointermove', onMove, true);
+    document.addEventListener('pointerup', cleanup, true);
+    document.addEventListener('pointercancel', cleanup, true);
+  });
+  wrap.addEventListener('contextmenu', e => {
+    if (homeWidgetEditKey || homeWidgetPressPending) e.preventDefault();
+  });
 }
 
 function getHomeWidgetOrder() {
@@ -732,7 +952,7 @@ function openHomeCardsCustomizer() {
 
   root.innerHTML = `<div class="modal-backdrop" id="home-cards-backdrop"><div class="modal-card home-cards-modal" role="dialog" aria-modal="true" aria-label="Personalizar Inicio">
     <div class="modal-title">Personalizar Inicio</div>
-    <p class="modal-sub">Marcá qué tarjetas y gráficos se ven, ordenalos con las flechas y elegí el tamaño de cada uno como un widget. Los gráficos comparativos vienen apagados: activalos si los querés.</p>
+    <p class="modal-sub">Marcá qué tarjetas y gráficos se ven, ordenalos con las flechas y elegí el tamaño de cada uno como un widget. También podés mantener presionada una tarjeta en Inicio y arrastrar sus esquinas. Los gráficos comparativos vienen apagados: activalos si los querés.</p>
     <div class="home-card-sort-row home-mosaic-toggle-row">
       <label><input type="checkbox" id="home-mosaic-toggle" ${mosaic ? 'checked' : ''} /> Inicio en mosaico <small>tipo galería, tamaños según importancia</small></label>
     </div>
@@ -1262,6 +1482,7 @@ function renderResumenTab() {
       el.dataset.homeSize = getHomeWidgetSize(key);
       if (visible) visibleCount++;
     });
+    bindHomeWidgetResize(homeWrap);
     const emptyBox = document.getElementById('home-widgets-empty');
     if (emptyBox) {
       emptyBox.style.order = '99';
