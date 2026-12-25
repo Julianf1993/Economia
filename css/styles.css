@@ -15192,3 +15192,10 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
   #tab-resumen .home-wrap.is-mosaic>[data-home-widget="debts"],
   #tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-net-history"]{grid-column:span 1}
 }
+
+/* v196 · Acceso rápido: la lista y sus opciones reciben el toque
+   siempre (normal y mosaico), sin overlay que lo tape. */
+.quick-edit-card{position:relative;z-index:3}
+.quick-edit-list{position:relative;z-index:4;pointer-events:auto}
+.quick-edit-option{pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.quick-edit-option:active{background:var(--primary-tint)}

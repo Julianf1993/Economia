@@ -1747,6 +1747,24 @@ function normalizeHomeQuickEditConfig(raw) {
   if (kind === 'deduction' && subId) return null;
   return { source, kind, itemId, subId, salaryProfileId };
 }
+// v196: ítems viejos o creados por IA pueden no tener id; sin id la
+// opción era imposible de elegir (normalize la rechazaba en silencio).
+// Se usa un id posicional estable como en el resto de la app
+// (earn_0, cat_0…) y al resolver se acepta ese respaldo solo si el
+// ítem en esa posición sigue sin id propio.
+function homeQuickEditItemId(item, idx, prefix) {
+  const id = String(item?.id || '');
+  return id || `${prefix}_${idx}`;
+}
+function homeQuickEditFind(list, id, prefix) {
+  const arr = Array.isArray(list) ? list : [];
+  const exact = arr.find(x => x && String(x.id || '') === id && id);
+  if (exact) return exact;
+  const m = new RegExp(`^${prefix}_(\\d+)$`).exec(String(id || ''));
+  if (!m) return null;
+  const candidate = arr[Number(m[1])];
+  return candidate && !String(candidate.id || '') ? candidate : null;
+}
 function homeQuickEditScopeKey() {
   const uid = cloudState?.user?.uid || (guestSessionActive ? 'guest' : 'anon');
   const membership = typeof getMembershipHouseholdCode === 'function' ? getMembershipHouseholdCode() : '';
@@ -1815,42 +1833,45 @@ function homeQuickEditOptionGroups() {
   homeQuickEditSalaryProfiles().forEach(salary => {
     const salaryLabel = salary.isPrimary ? `${salary.name} (actual)` : salary.name;
     const earningOptions = [];
-    (Array.isArray(salary.earnings) ? salary.earnings : []).forEach(earn => {
+    (Array.isArray(salary.earnings) ? salary.earnings : []).forEach((earn, earnIdx) => {
       if (!earn) return;
       const parentName = String(earn.name || 'Devengo');
+      const earnId = homeQuickEditItemId(earn, earnIdx, 'earn');
       earningOptions.push({
-        config: { source: 'salary', kind: 'earning', itemId: String(earn.id || ''), subId: '', salaryProfileId: salary.id },
+        config: { source: 'salary', kind: 'earning', itemId: earnId, subId: '', salaryProfileId: salary.id },
         label: parentName
       });
-      (Array.isArray(earn.subItems) ? earn.subItems : []).forEach(sub => {
+      (Array.isArray(earn.subItems) ? earn.subItems : []).forEach((sub, subIdx) => {
         if (!sub) return;
         earningOptions.push({
-          config: { source: 'salary', kind: 'earning', itemId: String(earn.id || ''), subId: String(sub.id || ''), salaryProfileId: salary.id },
+          config: { source: 'salary', kind: 'earning', itemId: earnId, subId: homeQuickEditItemId(sub, subIdx, 'sub'), salaryProfileId: salary.id },
           label: `${parentName} › ${String(sub.name || 'Subítem')}`
         });
       });
     });
     const deductionOptions = (Array.isArray(salary.deductions) ? salary.deductions : [])
+      .map((ded, dedIdx) => ded ? { ded, dedIdx } : null)
       .filter(Boolean)
-      .map(ded => ({
-        config: { source: 'salary', kind: 'deduction', itemId: String(ded.id || ''), subId: '', salaryProfileId: salary.id },
+      .map(({ ded, dedIdx }) => ({
+        config: { source: 'salary', kind: 'deduction', itemId: homeQuickEditItemId(ded, dedIdx, 'ded'), subId: '', salaryProfileId: salary.id },
         label: String(ded.name || 'Deducción')
       }));
     if (earningOptions.length) groups.push({ label: `${salaryLabel} · Devengos`, options: earningOptions });
     if (deductionOptions.length) groups.push({ label: `${salaryLabel} · Deducciones`, options: deductionOptions });
   });
   const budgetOptions = [];
-  (Array.isArray(financeState?.categories) ? financeState.categories : []).forEach(cat => {
+  (Array.isArray(financeState?.categories) ? financeState.categories : []).forEach((cat, catIdx) => {
     if (!cat) return;
     const parentName = String(cat.name || 'Concepto');
+    const catId = homeQuickEditItemId(cat, catIdx, 'cat');
     budgetOptions.push({
-      config: { source: 'budget', kind: 'category', itemId: String(cat.id || ''), subId: '', salaryProfileId: '' },
+      config: { source: 'budget', kind: 'category', itemId: catId, subId: '', salaryProfileId: '' },
       label: parentName
     });
-    (Array.isArray(cat.subItems) ? cat.subItems : []).forEach(sub => {
+    (Array.isArray(cat.subItems) ? cat.subItems : []).forEach((sub, subIdx) => {
       if (!sub) return;
       budgetOptions.push({
-        config: { source: 'budget', kind: 'category', itemId: String(cat.id || ''), subId: String(sub.id || ''), salaryProfileId: '' },
+        config: { source: 'budget', kind: 'category', itemId: catId, subId: homeQuickEditItemId(sub, subIdx, 'sub'), salaryProfileId: '' },
         label: `${parentName} › ${String(sub.name || 'Subítem')}`
       });
     });
@@ -1862,13 +1883,13 @@ function resolveHomeQuickEditTarget(config) {
   const clean = normalizeHomeQuickEditConfig(config);
   if (!clean) return null;
   if (clean.source === 'budget') {
-    const cat = (financeState?.categories || []).find(c => c && String(c.id) === clean.itemId);
+    const cat = homeQuickEditFind(financeState?.categories, clean.itemId, 'cat');
     if (!cat) return null;
     const monthIdx = getBudgetFocusMonthIndex();
     const monthLabel = String(financeState?.months?.[monthIdx] || 'Mes actual');
     const subs = Array.isArray(cat.subItems) ? cat.subItems : [];
     if (clean.subId) {
-      const sub = subs.find(s => s && String(s.id) === clean.subId);
+      const sub = homeQuickEditFind(subs, clean.subId, 'sub');
       if (!sub) return null;
       return {
         config: clean, cat, sub, monthIdx,
@@ -1898,7 +1919,7 @@ function resolveHomeQuickEditTarget(config) {
   if (!salary) return null;
   const salaryLabel = salary.isPrimary ? `${salary.name} (actual)` : salary.name;
   if (clean.kind === 'deduction') {
-    const ded = (salary.deductions || []).find(d => d && String(d.id) === clean.itemId);
+    const ded = homeQuickEditFind(salary.deductions, clean.itemId, 'ded');
     if (!ded) return null;
     const isPct = ded.type !== 'fixed';
     return {
@@ -1911,11 +1932,11 @@ function resolveHomeQuickEditTarget(config) {
       computed: null, editable: true, reason: ''
     };
   }
-  const earn = (salary.earnings || []).find(e => e && String(e.id) === clean.itemId);
+  const earn = homeQuickEditFind(salary.earnings, clean.itemId, 'earn');
   if (!earn) return null;
   const resolved = resolveEarningsCalculations(salary.earnings, salary.baremoGeneral);
   const subs = earn.type !== 'quantity_rate' && Array.isArray(earn.subItems) ? earn.subItems : [];
-  const item = clean.subId ? subs.find(s => s && String(s.id) === clean.subId) : earn;
+  const item = clean.subId ? homeQuickEditFind(subs, clean.subId, 'sub') : earn;
   if (!item) return null;
   const nodeId = String(item.id || clean.subId || clean.itemId);
   const computed = clamp(round2(parseNum(resolved.results.get(nodeId)?.value ?? item.amount ?? 0)), 0, 1e6);
@@ -1967,8 +1988,7 @@ function buildHomeQuickEditHtml() {
           && opt.config.kind === config.kind && opt.config.itemId === config.itemId
           && opt.config.subId === config.subId);
         return `<button type="button" class="quick-edit-option ${selected ? 'is-selected' : ''}"
-          data-quick-edit-config="${esc(value)}" role="option" aria-selected="${selected ? 'true' : 'false'}"
-          ${readOnly ? 'disabled' : ''}>
+          data-quick-edit-config="${esc(value)}" role="option" aria-selected="${selected ? 'true' : 'false'}">
           <span>${esc(opt.label)}</span>${selected ? '<strong aria-hidden="true">✓</strong>' : ''}
         </button>`;
       }).join('')}
@@ -2037,20 +2057,43 @@ function bindHomeQuickEditWidget() {
         if (selected) selected.scrollIntoView({ block: 'nearest' });
       }
     };
-    list.querySelectorAll('[data-quick-edit-config]').forEach(optionBtn => {
-      optionBtn.onclick = () => {
-        if (homeQuickEditReadOnly() || homeQuickEditScopeKey() !== scopeAtBind) return;
-        let next = null;
-        try { next = JSON.parse(optionBtn.dataset.quickEditConfig || 'null'); } catch (_) { next = null; }
-        if (!normalizeHomeQuickEditConfig(next)) {
-          showToast('No se pudo elegir ese ítem. Probá con otro.');
-          return;
-        }
-        setHomeQuickEditConfig(next);
-        if (typeof withScrollPreserved === 'function') withScrollPreserved(() => renderResumenTab());
-        else renderResumenTab();
-      };
-    });
+    // v196: delegación y estado evaluado AL TOCAR. Antes cada opción
+    // llevaba su onclick con el alcance capturado al renderizar: si la
+    // membresía/sesión terminaba de cargar después (alcance propio ->
+    // hogar) el toque se descartaba en silencio y no se seleccionaba
+    // nada. La elección vale para el alcance actual, que es donde el
+    // usuario está mirando la lista.
+    list.onclick = event => {
+      const optionBtn = event.target.closest?.('[data-quick-edit-config]');
+      if (!optionBtn || !list.contains(optionBtn)) return;
+      event.preventDefault();
+      if (homeQuickEditReadOnly()) {
+        showToast('Solo ver: no puedes elegir ítem con tu acceso actual.');
+        return;
+      }
+      let next = null;
+      try { next = JSON.parse(optionBtn.dataset.quickEditConfig || 'null'); } catch (_) { next = null; }
+      const clean = normalizeHomeQuickEditConfig(next);
+      const target = clean ? resolveHomeQuickEditTarget(clean) : null;
+      if (!clean || !target) {
+        showToast('No se pudo elegir ese ítem. Probá con otro.');
+        return;
+      }
+      // Respuesta inmediata antes de repintar: marca, cierra y nombra.
+      list.querySelectorAll('.quick-edit-option.is-selected')
+        .forEach(el => { el.classList.remove('is-selected'); el.setAttribute('aria-selected', 'false'); });
+      optionBtn.classList.add('is-selected');
+      optionBtn.setAttribute('aria-selected', 'true');
+      list.classList.add('hidden');
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.classList.remove('is-open');
+      const pickerStrong = toggle.querySelector('.quick-edit-picker-copy strong');
+      if (pickerStrong) pickerStrong.textContent = target.title;
+      setHomeQuickEditConfig(clean);
+      showToast(`Ítem elegido: ${target.title}`);
+      if (typeof withScrollPreserved === 'function') withScrollPreserved(() => renderResumenTab());
+      else renderResumenTab();
+    };
     const retry = document.getElementById('home-quick-edit-retry');
     if (retry) retry.onclick = () => renderResumenTab();
   }
