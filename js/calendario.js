@@ -353,7 +353,6 @@ function handleCalendarDayTap(isoDate) {
     return;
   }
   const mode = calendarUiState.brushMode || 'EDIT';
-  const tagsMap = getCalendarTagMap();
 
   if (mode === 'MULTI') {
     const list = Array.isArray(calendarUiState.selectedDates) ? calendarUiState.selectedDates : [];
@@ -361,32 +360,6 @@ function handleCalendarDayTap(isoDate) {
     if (idx >= 0) list.splice(idx, 1);
     else list.push(isoDate);
     calendarUiState.selectedDates = list;
-    renderCalendarTab();
-    return;
-  }
-
-  if (mode === 'TAG' && calendarUiState.brushTagId && tagsMap.has(calendarUiState.brushTagId)) {
-    calendarUiState.inspectedDate = isoDate;
-    const tagId = calendarUiState.brushTagId;
-    const cur = calendarState.days[isoDate] ? clone(calendarState.days[isoDate]) : { tagIds: [] };
-    const idx = cur.tagIds.indexOf(tagId);
-    if (idx >= 0) cur.tagIds.splice(idx, 1);
-    else cur.tagIds.push(tagId);
-    const norm = normalizeCalendarDay(cur, new Set(tagsMap.keys()));
-    if (norm) calendarState.days[isoDate] = norm;
-    else delete calendarState.days[isoDate];
-    saveCalendarState();
-    renderCalendarTab();
-    return;
-  }
-
-  if (mode === 'ERASE') {
-    calendarUiState.inspectedDate = isoDate;
-    if (calendarState.days[isoDate]) {
-      delete calendarState.days[isoDate];
-      saveCalendarState();
-      showToast('Marca borrada');
-    }
     renderCalendarTab();
     return;
   }
@@ -517,6 +490,10 @@ function openCalendarDayModal(isoDate) {
             <textarea class="input" id="cal-day-note-input" rows="2" maxlength="280" placeholder="Ej. Turno de noche, festivo local, 2 h extra...">${esc(noteText)}</textarea>
           </div>
 
+          <div class="field-group">
+            <button class="btn btn-tonal" id="cal-day-multi" type="button" style="width:100%">Seleccionar varios días</button>
+          </div>
+
           <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap">
             ${(existing.tagIds?.length || existing.color || existing.note) ? `
               <button class="btn" id="cal-day-delete" type="button" style="color:var(--rose)">Quitar marca</button>
@@ -587,8 +564,7 @@ function openCalendarDayModal(isoDate) {
       };
     }
 
-    document.getElementById('cal-day-save').onclick = () => {
-      if (guardCalendarEdit('editar días')) { closeModal(); return; }
+    const saveCurrentDay = () => {
       const validIds = new Set((calendarState.tags || []).map(t => t.id));
       const norm = normalizeCalendarDay({
         tagIds: selectedTagIds,
@@ -598,9 +574,29 @@ function openCalendarDayModal(isoDate) {
       if (norm) calendarState.days[isoDate] = norm;
       else delete calendarState.days[isoDate];
       saveCalendarState(true);
+    };
+
+    document.getElementById('cal-day-save').onclick = () => {
+      if (guardCalendarEdit('editar días')) { closeModal(); return; }
+      saveCurrentDay();
       closeModal();
       renderCalendarTab();
       showToast('Día guardado');
+    };
+
+    document.getElementById('cal-day-multi').onclick = () => {
+      if (guardCalendarEdit('editar días')) { closeModal(); return; }
+      saveCurrentDay();
+      calendarUiState.brushMode = 'MULTI';
+      calendarUiState.brushTagId = null;
+      calendarUiState.selectedDates = [isoDate];
+      calendarUiState.inspectedDate = isoDate;
+      if (!calendarUiState.multiTagId || !(calendarState.tags || []).some(t => t.id === calendarUiState.multiTagId)) {
+        calendarUiState.multiTagId = selectedTagIds[0] || (calendarState.tags || [])[0]?.id || null;
+      }
+      closeModal();
+      renderCalendarTab();
+      showToast('Selección múltiple: toca los demás días');
     };
   }
 
@@ -851,101 +847,6 @@ function ensureCalendarSemanticTags() {
 }
 
 
-// v113: copiar las marcas de la semana anterior a la semana destino.
-function getCalendarCopyWeekTargetMonday() {
-  const year = calendarUiState.year;
-  const month = calendarUiState.month;
-  const prefix = `${String(year).padStart(4, '0')}-${String(month + 1).padStart(2, '0')}-`;
-  let anchor = null;
-  if (calendarUiState.inspectedDate && calendarUiState.inspectedDate.startsWith(prefix)) {
-    const parts = calendarUiState.inspectedDate.split('-').map(Number);
-    anchor = new Date(parts[0], parts[1] - 1, parts[2]);
-  } else {
-    const now = new Date();
-    anchor = (now.getFullYear() === year && now.getMonth() === month)
-      ? new Date(year, month, now.getDate())
-      : new Date(year, month, 1);
-  }
-  const monday = new Date(anchor);
-  monday.setDate(anchor.getDate() - ((anchor.getDay() + 6) % 7));
-  return monday;
-}
-
-function calendarDayMarks(day) {
-  if (!day) return null;
-  const norm = normalizeCalendarDay({ tagIds: day.tagIds || [], color: day.color || '' });
-  return norm;
-}
-
-function copyPreviousCalendarWeek() {
-  if (guardCalendarEdit('copiar semanas')) return;
-  const monday = getCalendarCopyWeekTargetMonday();
-  const validIds = new Set(getCalendarTagMap().keys());
-  const pairs = [];
-  for (let i = 0; i < 7; i++) {
-    const target = new Date(monday); target.setDate(monday.getDate() + i);
-    const source = new Date(monday); source.setDate(monday.getDate() + i - 7);
-    const targetIso = formatIsoDateLocal(target.getFullYear(), target.getMonth(), target.getDate());
-    const sourceIso = formatIsoDateLocal(source.getFullYear(), source.getMonth(), source.getDate());
-    const sourceMarks = calendarDayMarks(calendarState.days[sourceIso]);
-    if (!sourceMarks) continue;
-    const targetDay = calendarState.days[targetIso] || null;
-    const targetMarks = calendarDayMarks(targetDay);
-    const same = JSON.stringify(sourceMarks) === JSON.stringify(targetMarks);
-    if (same) continue;
-    pairs.push({ targetIso, sourceMarks, conflict: Boolean(targetMarks) });
-  }
-  if (pairs.length === 0) {
-    showToast('La semana anterior no tiene marcas nuevas para copiar');
-    return;
-  }
-  const conflicts = pairs.filter(x => x.conflict).length;
-  const apply = (overwrite) => {
-    const undo = [];
-    let copied = 0;
-    pairs.forEach(({ targetIso, sourceMarks, conflict }) => {
-      if (conflict && !overwrite) return;
-      undo.push({ iso: targetIso, prev: calendarState.days[targetIso] ? clone(calendarState.days[targetIso]) : null });
-      const note = calendarState.days[targetIso]?.note || '';
-      const norm = normalizeCalendarDay({ tagIds: sourceMarks.tagIds, color: sourceMarks.color || '', note }, validIds);
-      if (norm) calendarState.days[targetIso] = norm;
-      else delete calendarState.days[targetIso];
-      copied++;
-    });
-    if (copied === 0) { showToast('No se copió ningún día'); return; }
-    calendarUiState.lastCopyWeekUndo = undo;
-    saveCalendarState(true);
-    renderCalendarTab();
-    const skipped = pairs.length - copied;
-    showToast(`Semana anterior copiada en ${copied} día${copied === 1 ? '' : 's'}${skipped ? ` · ${skipped} sin pisar` : ''}`);
-  };
-  if (conflicts > 0) {
-    showConfirmDialog({
-      title: 'Copiar semana anterior',
-      message: `${conflicts} día${conflicts === 1 ? '' : 's'} de esta semana ya tiene${conflicts === 1 ? '' : 'n'} marcas distintas. Si confirmás, se reemplazan por las de la semana anterior (las notas se conservan). Si cancelás, no se copia nada.`,
-      confirmLabel: 'Copiar y reemplazar',
-      isDestructive: false,
-      onConfirm: () => apply(true)
-    });
-  } else {
-    apply(false);
-  }
-}
-
-function undoCopyPreviousCalendarWeek() {
-  if (guardCalendarEdit('deshacer la copia')) return;
-  const undo = calendarUiState.lastCopyWeekUndo;
-  if (!Array.isArray(undo) || undo.length === 0) return;
-  undo.forEach(({ iso, prev }) => {
-    if (prev) calendarState.days[iso] = clone(prev);
-    else delete calendarState.days[iso];
-  });
-  calendarUiState.lastCopyWeekUndo = null;
-  saveCalendarState(true);
-  renderCalendarTab();
-  showToast('Copia de semana deshecha');
-}
-
 function renderCalendarTab() {
   // v177: «solo total» -> panel resumen, nunca la lista (vacía) de detalle.
   if (typeof summaryTabForUiTab === 'function' && summaryTabForUiTab('CALENDARIO')) {
@@ -966,7 +867,7 @@ function renderCalendarTab() {
       if (!btn) return;
       // Lote C allowlist mirar: hoy, mes (flechas y selector),
       // filtros de etiqueta/rango, stats/horas/lista, inspeccionar día.
-      if (btn.closest('#btn-cal-today, .cal-month-arrow, #btn-cal-month-picker, [data-cal-filter-tag], #btn-cal-clear-filter, [data-cal-date], [data-cal-edit-row], #btn-cal-toggle-stats, #btn-cal-toggle-hours, #btn-cal-toggle-list, [data-cal-range-preset], [data-cal-hours-preset], #btn-cal-range-clear, #btn-cal-hours-range-clear, #cal-range-start, #cal-range-end, #cal-hours-range-start, #cal-hours-range-end')) return;
+      if (btn.closest('#btn-cal-today, .cal-month-arrow, #btn-cal-month-picker, [data-cal-filter-tag], #btn-cal-clear-filter, [data-cal-date], [data-cal-edit-row], #btn-cal-toggle-stats, #btn-cal-toggle-hours, [data-cal-range-preset], [data-cal-hours-preset], #btn-cal-range-clear, #btn-cal-hours-range-clear, #cal-range-start, #cal-range-end, #cal-hours-range-start, #cal-hours-range-end')) return;
       e.preventDefault();
       e.stopPropagation();
       showToast('Solo ver: el calendario compartido no se puede editar con tu acceso.');
@@ -978,7 +879,7 @@ function renderCalendarTab() {
   const monthName = CALENDAR_MONTH_NAMES[month] || '';
   const tags = calendarState.tags || [];
   const tagsMap = getCalendarTagMap();
-  if (calendarUiState.brushMode === 'TAG' && !tagsMap.has(calendarUiState.brushTagId)) {
+  if (calendarUiState.brushMode !== 'MULTI') {
     calendarUiState.brushMode = 'EDIT';
     calendarUiState.brushTagId = null;
   }
@@ -1187,31 +1088,6 @@ function renderCalendarTab() {
     const holidayTag = (nextHolidayEntry[1].tagIds || []).map(id => tagsMap.get(id)).find(tag => tag && visibleHolidayIds.has(tag.id));
     return '<div class="cal-next-holiday"><span class="cal-next-holiday-icon">☀️</span><span><strong>Próximo festivo</strong><small>' + esc(formatShortIsoSpanish(nextHolidayEntry[0])) + (holidayTag?.name ? ' · ' + esc(holidayTag.name) : '') + '</small></span></div>';
   })() : '';
-  const markedMonthEntries = [];
-  const prefix = stats.monthPrefix;
-  Object.entries(calendarState.days || {}).forEach(([iso, day]) => {
-    if (!iso.startsWith(prefix) || !day) return;
-    if (calendarUiState.filterTagId && !day.tagIds?.includes(calendarUiState.filterTagId)) return;
-    markedMonthEntries.push({ iso, day });
-  });
-  markedMonthEntries.sort((a, b) => a.iso.localeCompare(b.iso));
-
-  const activeBrushTag = calendarUiState.brushMode === 'TAG' ? tagsMap.get(calendarUiState.brushTagId) : null;
-  const activeBrushLabel = isMultiMode
-    ? `Varios (${selectedSet.size})`
-    : calendarUiState.brushMode === 'TAG' && activeBrushTag
-      ? `${activeBrushTag.name}`
-      : calendarUiState.brushMode === 'ERASE'
-        ? 'Borrador'
-        : 'Editar día';
-  const brushHintText = isMultiMode
-    ? 'Selección múltiple activa: toca todos los días que quieras y asigna una etiqueta'
-    : calendarUiState.brushMode === 'TAG' && activeBrushTag
-      ? `Pintado rápido activo: toca días para marcar o quitar «${activeBrushTag.name}»`
-      : calendarUiState.brushMode === 'ERASE'
-        ? 'Borrador activo: toca un día marcado para limpiar sus marcas'
-        : 'Toca un día para añadir etiquetas, color o nota';
-
   const inspectedDate = calendarUiState.inspectedDate && calendarUiState.inspectedDate.startsWith(stats.monthPrefix) ? calendarUiState.inspectedDate : null;
   if (!inspectedDate) calendarUiState.inspectedDate = null;
   const inspectedDay = inspectedDate ? (calendarState.days[inspectedDate] || { tagIds: [], note: '' }) : null;
@@ -1230,10 +1106,8 @@ function renderCalendarTab() {
   ` : '';
   const activeFilterTag = calendarUiState.filterTagId ? tagsMap.get(calendarUiState.filterTagId) : null;
   const calChevronSvg = '<svg class="cal-collapse-chevron" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>';
-  const toolsOpen = Boolean(calendarUiState.toolsExpanded);
   const statsOpen = Boolean(calendarUiState.statsExpanded);
   const hoursOpen = Boolean(calendarUiState.hoursExpanded);
-  const listOpen = Boolean(calendarUiState.listExpanded);
   const tagRangeLabel = formatDateRangeLabel(stats.tagRange);
   const hoursRangeLabel = formatDateRangeLabel(stats.hoursRange);
   const activeHoursData = stats.hoursRange.active ? stats.hoursFiltered : stats.hoursAll;
@@ -1281,7 +1155,6 @@ function renderCalendarTab() {
                 <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
               </button>
               <div class="overflow-menu-popover" data-overflow-menu="cal-actions" role="menu">
-                <button class="overflow-menu-item" type="button" id="btn-cal-toggle-multi" role="menuitem">${isMultiMode ? 'Salir de selección múltiple' : 'Seleccionar varios días'}</button>
                 <button class="overflow-menu-item" type="button" id="btn-cal-manage-tags" role="menuitem">Gestionar etiquetas</button>
                 <button class="overflow-menu-item is-danger" type="button" id="btn-cal-clear-all" role="menuitem" ${stats.totalEntriesAll === 0 ? 'disabled' : ''}>Borrar todo el calendario</button>
               </div>
@@ -1305,11 +1178,6 @@ function renderCalendarTab() {
           <span class="cal-month-summary-pill cal-work-streak" title="Días consecutivos con etiqueta de trabajo">Racha <strong class="tabular">${workedStreak}</strong> días</span>
         </div>
 
-        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-top:0.6rem">
-          <button type="button" class="btn btn-tonal" id="btn-cal-copy-prev-week" style="min-height:38px;padding:0.3rem 0.8rem;font-size:0.8rem">Copiar semana anterior</button>
-          ${calendarUiState.lastCopyWeekUndo ? '<button type="button" class="btn btn-ghost" id="btn-cal-undo-copy-week" style="min-height:38px;padding:0.3rem 0.7rem;font-size:0.8rem">↺ Deshacer copia</button>' : ''}
-          <span style="font-size:0.74rem;color:var(--text-muted)">Copia las marcas a la semana del día seleccionado (o de hoy)</span>
-        </div>
         ${vacationCountdownHtml}
         ${nextHolidayHtml}
         <div class="cal-weekdays">
@@ -1366,59 +1234,6 @@ function renderCalendarTab() {
               </button>
               <button type="button" class="btn cal-btn-danger" id="btn-cal-multi-erase" style="min-height:38px;padding:0.3rem 0.75rem;font-size:0.8rem" ${selectedSet.size === 0 ? 'disabled' : ''}>
                 Borrar marcas
-              </button>
-            </div>
-          </div>
-        ` : ''}
-      </div>
-
-      <div class="cal-collapse-card flat-section ${toolsOpen ? 'is-open' : ''}">
-        <button type="button" class="cal-collapse-head" id="btn-cal-toggle-tools" aria-expanded="${toolsOpen ? 'true' : 'false'}">
-          <div class="cal-collapse-title-wrap">
-            <span class="cal-collapse-title">Pintado rápido y herramientas</span>
-          </div>
-          <div class="cal-collapse-right">
-            <span class="subtle-meta-text">${esc(activeBrushLabel)}</span>
-            ${calChevronSvg}
-          </div>
-        </button>
-        ${toolsOpen ? `
-          <div class="cal-collapse-body">
-            <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.45rem">${esc(brushHintText)}</div>
-            <div class="cal-paint-strip" role="toolbar" aria-label="Modo de edición del calendario">
-              <button type="button"
-                class="cal-paint-chip ${calendarUiState.brushMode === 'EDIT' ? 'active' : ''}"
-                data-cal-brush="EDIT"
-                style="--chip-color:var(--primary)">
-                ${getCalendarToolIconSvg('edit', 14, 'var(--primary)')}
-                <span>Editar día</span>
-              </button>
-              <button type="button"
-                class="cal-paint-chip ${isMultiMode ? 'active' : ''}"
-                data-cal-brush="MULTI"
-                style="--chip-color:var(--primary)">
-                ${getCalendarToolIconSvg('check', 14, 'var(--primary)')}
-                <span>Varios días</span>
-              </button>
-              ${tags.map(t => {
-                const active = calendarUiState.brushMode === 'TAG' && calendarUiState.brushTagId === t.id;
-                return `
-                  <button type="button"
-                    class="cal-paint-chip ${active ? 'active' : ''}"
-                    data-cal-brush="TAG"
-                    data-cal-tag-id="${esc(t.id)}"
-                    style="--chip-color:${esc(t.color)}">
-                    ${getCalendarTagIconSvg(t, 14, t.color)}
-                    <span>${esc(t.name)}</span>
-                  </button>
-                `;
-              }).join('')}
-              <button type="button"
-                class="cal-paint-chip ${calendarUiState.brushMode === 'ERASE' ? 'active' : ''}"
-                data-cal-brush="ERASE"
-                style="--chip-color:var(--rose)">
-                ${getCalendarToolIconSvg('erase', 14, 'var(--rose)')}
-                <span>Borrar</span>
               </button>
             </div>
           </div>
@@ -1560,53 +1375,6 @@ function renderCalendarTab() {
         ` : ''}
       </div>
 
-      <div class="cal-collapse-card flat-section ${listOpen ? 'is-open' : ''}">
-        <button type="button" class="cal-collapse-head" id="btn-cal-toggle-list" aria-expanded="${listOpen ? 'true' : 'false'}">
-          <div class="cal-collapse-title-wrap">
-            <span class="cal-collapse-title">Días anotados · ${esc(monthName)} ${year}</span>
-          </div>
-          <div class="cal-collapse-right">
-            <span class="subtle-meta-text tabular">${markedMonthEntries.length} ${markedMonthEntries.length === 1 ? 'registro' : 'registros'}</span>
-            ${calChevronSvg}
-          </div>
-        </button>
-        ${listOpen ? `
-          <div class="cal-collapse-body">
-            ${markedMonthEntries.length === 0 ? `
-              <div class="empty-state-box empty-state-compact">
-                <div class="empty-state-illust" aria-hidden="true">
-                  ${typeof buildEmptyStateIllustrationSvg === 'function' ? buildEmptyStateIllustrationSvg('calendario') : ''}
-                </div>
-                <div class="empty-state-title">${calendarUiState.filterTagId ? 'Sin días con esa etiqueta' : 'Sin registros este mes'}</div>
-                <p class="empty-state-sub">${calendarUiState.filterTagId ? 'Prueba quitando el filtro o marca un día nuevo.' : 'Marca turnos, festivos o recordatorios para verlos acá.'}</p>
-                <button class="btn btn-tonal" type="button" id="btn-cal-empty-add-today">+ Anotar un día</button>
-              </div>
-            ` : `
-              <div class="cal-marked-list">
-                ${markedMonthEntries.map(({ iso, day }) => {
-                  const dTags = (day.tagIds || []).map(id => tagsMap.get(id)).filter(Boolean);
-                  const dotColor = day.color || dTags[0]?.color || 'var(--primary)';
-                  const dayNum = Number(iso.split('-')[2]);
-                  return `
-                    <button type="button" class="cal-marked-row" data-cal-edit-row="${iso}">
-                      <div style="display:flex;align-items:center;gap:0.65rem;min-width:0">
-                        <span class="cal-tag-dot" style="width:12px;height:12px;background:${esc(dotColor)}"></span>
-                        <div style="min-width:0">
-                          <div style="font-size:0.85rem;font-weight:800;color:var(--text-main);overflow-wrap:break-word">
-                            Día ${dayNum} · ${dTags.length ? dTags.map(t => t.name).join(' · ') : 'Color personalizado'}
-                          </div>
-                          ${day.note ? `<div style="font-size:0.77rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(day.note)}</div>` : ''}
-                        </div>
-                      </div>
-                      <span style="font-size:0.75rem;color:var(--primary);font-weight:700;flex-shrink:0">${calendarReadOnly() ? 'Ver' : 'Editar'}</span>
-                    </button>
-                  `;
-                }).join('')}
-              </div>
-            `}
-          </div>
-        ` : ''}
-      </div>
     </div>
   `;
 
@@ -1643,29 +1411,8 @@ function renderCalendarTab() {
     };
   }
 
-  const toggleMultiHeaderBtn = document.getElementById('btn-cal-toggle-multi');
-  if (toggleMultiHeaderBtn) {
-    toggleMultiHeaderBtn.onclick = () => {
-      if (calendarUiState.brushMode === 'MULTI') {
-        calendarUiState.brushMode = 'EDIT';
-        calendarUiState.selectedDates = [];
-      } else {
-        calendarUiState.brushMode = 'MULTI';
-        if (!calendarUiState.multiTagId && tags.length > 0) {
-          calendarUiState.multiTagId = tags[0].id;
-        }
-      }
-      renderCalendarTab();
-    };
-  }
-
   document.getElementById('btn-cal-month-picker').onclick = openCalendarMonthPickerModal;
   document.getElementById('btn-cal-manage-tags').onclick = () => openCalendarTagsManagerModal();
-  const copyPrevWeekBtn = document.getElementById('btn-cal-copy-prev-week');
-  if (copyPrevWeekBtn) copyPrevWeekBtn.onclick = copyPreviousCalendarWeek;
-  const undoCopyWeekBtn = document.getElementById('btn-cal-undo-copy-week');
-  if (undoCopyWeekBtn) undoCopyWeekBtn.onclick = undoCopyPreviousCalendarWeek;
-
   const clearAllBtn = document.getElementById('btn-cal-clear-all');
   if (clearAllBtn) {
     clearAllBtn.onclick = () => {
@@ -1736,14 +1483,6 @@ function renderCalendarTab() {
   const multiEraseBtn = document.getElementById('btn-cal-multi-erase');
   if (multiEraseBtn) multiEraseBtn.onclick = () => applyTagToSelectedCalendarDays('CLEAR');
 
-  const toggleToolsBtn = document.getElementById('btn-cal-toggle-tools');
-  if (toggleToolsBtn) {
-    toggleToolsBtn.onclick = () => {
-      calendarUiState.toolsExpanded = !calendarUiState.toolsExpanded;
-      renderCalendarTab();
-    };
-  }
-
   const toggleHoursBtn = document.getElementById('btn-cal-toggle-hours');
   if (toggleHoursBtn) {
     toggleHoursBtn.onclick = () => {
@@ -1756,14 +1495,6 @@ function renderCalendarTab() {
   if (toggleStatsBtn) {
     toggleStatsBtn.onclick = () => {
       calendarUiState.statsExpanded = !calendarUiState.statsExpanded;
-      renderCalendarTab();
-    };
-  }
-
-  const toggleListBtn = document.getElementById('btn-cal-toggle-list');
-  if (toggleListBtn) {
-    toggleListBtn.onclick = () => {
-      calendarUiState.listExpanded = !calendarUiState.listExpanded;
       renderCalendarTab();
     };
   }
@@ -1871,39 +1602,6 @@ function renderCalendarTab() {
     };
   }
 
-  container.querySelectorAll('[data-cal-brush]').forEach(btn => {
-    btn.onclick = () => {
-      const mode = btn.dataset.calBrush;
-      if (mode === 'TAG') {
-        const tid = btn.dataset.calTagId;
-        if (calendarUiState.brushMode === 'TAG' && calendarUiState.brushTagId === tid) {
-          calendarUiState.brushMode = 'EDIT';
-          calendarUiState.brushTagId = null;
-        } else {
-          calendarUiState.brushMode = 'TAG';
-          calendarUiState.brushTagId = tid;
-        }
-        calendarUiState.selectedDates = [];
-      } else if (mode === 'MULTI') {
-        if (calendarUiState.brushMode === 'MULTI') {
-          calendarUiState.brushMode = 'EDIT';
-          calendarUiState.selectedDates = [];
-        } else {
-          calendarUiState.brushMode = 'MULTI';
-          if (!calendarUiState.multiTagId && tags.length > 0) {
-            calendarUiState.multiTagId = tags[0].id;
-          }
-        }
-        calendarUiState.brushTagId = null;
-      } else {
-        calendarUiState.brushMode = mode;
-        calendarUiState.brushTagId = null;
-        calendarUiState.selectedDates = [];
-      }
-      renderCalendarTab();
-    };
-  });
-
   container.querySelectorAll('[data-cal-date]').forEach(btn => {
     btn.onclick = () => handleCalendarDayTap(btn.dataset.calDate);
   });
@@ -1926,16 +1624,7 @@ function renderCalendarTab() {
     };
   });
 
-  const emptyAddTodayBtn = document.getElementById('btn-cal-empty-add-today');
-  if (emptyAddTodayBtn) {
-    emptyAddTodayBtn.onclick = () => {
-      const nowD = new Date();
-      const targetIso = (nowD.getFullYear() === year && nowD.getMonth() === month)
-        ? formatIsoDateLocal(year, month, nowD.getDate())
-        : formatIsoDateLocal(year, month, 1);
-      openCalendarDayModal(targetIso);
-    };
-  }
+
 }
 
 
