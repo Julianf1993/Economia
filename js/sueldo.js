@@ -122,19 +122,21 @@ function normalizeSalarySyncName(name) {
 
 function computeCalendarPayrollCounts(rangeStart = '', rangeEnd = '') {
   const range = normalizeDateRange(rangeStart, rangeEnd);
-  const { workedIds, holidayIds } = getWorkedAndHolidayTagIds(calendarState?.tags || []);
+  const { workedIds, holidayIds, nightIds } = getWorkedAndHolidayTagIds(calendarState?.tags || []);
   const daysEntries = Object.entries(calendarState?.days || {});
-  const bucket = computeHoursBucket(daysEntries, workedIds, holidayIds, range);
+  const bucket = computeHoursBucket(daysEntries, workedIds, holidayIds, range, nightIds);
   return {
     range,
     rangeLabel: formatDateRangeLabel(range),
     workedDays: bucket.workedDays,
     holidayDays: bucket.holidayDays,
     bothDays: bucket.bothDays,
-    nocturnidadDays: bucket.countableDays,
+    nocturnidadDays: bucket.nocturnidadDays,
+    nightDays: bucket.nightDays,
     festivosDays: bucket.holidayDays,
     hasWorkedTag: workedIds.size > 0,
-    hasHolidayTag: holidayIds.size > 0
+    hasHolidayTag: holidayIds.size > 0,
+    hasNightTag: nightIds.size > 0
   };
 }
 
@@ -197,13 +199,13 @@ function refreshSalaryCalendarSyncPreview() {
   const pill = document.getElementById('cal-sync-pill-summary');
   if (pill) pill.textContent = `Noc. ${counts.nocturnidadDays} · Fest. ${counts.festivosDays}`;
   const sub = document.getElementById('cal-sync-head-sub');
-  if (sub) sub.textContent = `${counts.rangeLabel} · Trabajados + Festivos → Nocturnidad`;
+  if (sub) sub.textContent = `${counts.rangeLabel} · Trabajados + Festivos + Nocturnidad → Nocturnidad`;
   const nocVal = document.getElementById('cal-sync-noc-val');
   if (nocVal) nocVal.textContent = `${counts.nocturnidadDays} ${counts.nocturnidadDays === 1 ? 'día' : 'días'}`;
   const nocNote = document.getElementById('cal-sync-noc-note');
   if (nocNote) {
     const bothNote = counts.bothDays > 0 ? ` · ${counts.bothDays} ambos (1×)` : '';
-    nocNote.textContent = `${counts.workedDays} trabaj. + ${counts.holidayDays} fest.${bothNote}`;
+    nocNote.textContent = `${counts.workedDays} trabaj. + ${counts.holidayDays} fest. + ${counts.nightDays || 0} noct.${bothNote}`;
   }
   const festVal = document.getElementById('cal-sync-fest-val');
   if (festVal) festVal.textContent = `${counts.festivosDays} ${counts.festivosDays === 1 ? 'día' : 'días'}`;
@@ -225,6 +227,18 @@ function refreshSalaryCalendarSyncPreview() {
 
 function getSalaryCalendarSyncSettings(profile = getActiveSalaryProfile()) {
   if (!profile) return { enabled: false, start: '', end: '' };
+  // v219: si el perfil quedó con la sincronización apagada/vacía tras
+  // una restauración o fusión, recuperar el ajuste guardado en uiPrefs.
+  if (profile.isPrimary && profile.calendarSync && !profile.calendarSync.enabled
+      && !profile.calendarSync.start && !profile.calendarSync.end
+      && uiPrefs && (uiPrefs.calSyncEnabled || uiPrefs.calSyncStart || uiPrefs.calSyncEnd)) {
+    profile.calendarSync = {
+      enabled: Boolean(uiPrefs.calSyncEnabled),
+      start: String(uiPrefs.calSyncStart || ''),
+      end: String(uiPrefs.calSyncEnd || '')
+    };
+    if (typeof saveSalaryProfilesLocal === 'function') saveSalaryProfilesLocal();
+  }
   if (!profile.calendarSync || typeof profile.calendarSync !== 'object') {
     const legacy = profile.isPrimary ? uiPrefs : null;
     profile.calendarSync = {
@@ -247,6 +261,14 @@ function saveSalaryCalendarSyncSettings(profileId = activeSalaryProfileId, setti
     end: String(current.end || '')
   };
   profile.updatedAt = Date.now();
+  // v219: espejo en uiPrefs (viaja en apariencia) para que el ajuste
+  // sobreviva aunque el perfil se recree o se fusione con una copia vieja.
+  if (profile.isPrimary && typeof uiPrefs === 'object' && uiPrefs) {
+    uiPrefs.calSyncEnabled = profile.calendarSync.enabled;
+    uiPrefs.calSyncStart = profile.calendarSync.start;
+    uiPrefs.calSyncEnd = profile.calendarSync.end;
+    if (typeof saveUiPrefs === 'function') saveUiPrefs();
+  }
   if (typeof saveSalaryProfilesLocal === 'function') saveSalaryProfilesLocal();
 }
 
@@ -391,7 +413,7 @@ function buildSalaryCalendarSyncHtml() {
             <div class="cal-sync-stat">
               <span class="cal-sync-stat-label">Nocturnidad</span>
               <span class="cal-sync-stat-val tabular" id="cal-sync-noc-val">${counts.nocturnidadDays} ${counts.nocturnidadDays === 1 ? 'día' : 'días'}</span>
-              <span class="cal-sync-stat-note tabular" id="cal-sync-noc-note">${counts.workedDays} trabaj. + ${counts.holidayDays} fest.${bothNote}</span>
+              <span class="cal-sync-stat-note tabular" id="cal-sync-noc-note">${counts.workedDays} trabaj. + ${counts.holidayDays} fest. + ${counts.nightDays || 0} noct.${bothNote}</span>
               <span class="cal-sync-stat-note tabular ${targets.noctTargets.length === 0 ? 'is-warn' : ''}" id="cal-sync-noc-target">${esc(noctTargetText)}</span>
             </div>
             <div class="cal-sync-stat">
@@ -536,11 +558,6 @@ function openNewSalaryProfileModal() {
     document.getElementById('m-backdrop').onclick = e => { if (e.target.id === 'm-backdrop') closeModal(); };
     document.getElementById('m-ok').onclick = () => {
       sync();
-      if (makePrimary && typeof isCurrentSectionReadOnly === 'function'
-          && isCurrentSectionReadOnly('finance')) {
-        showToast('Solo ver: podés guardar el sueldo como borrador, pero no usarlo como actual con tu acceso.');
-        return;
-      }
       const created = createSalaryProfile({
         name: draftName,
         copyFromCurrent: copyMode === 'COPY',

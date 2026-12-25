@@ -225,7 +225,18 @@ function mergeRecoveredSalaryProfiles(base, lists, uid) {
     const p = normalizeSalaryProfile(raw, byId.size);
     if (!p || deleted[p.id]) return;
     const prev = byId.get(p.id);
-    if (!prev || (Number(p.updatedAt) || 0) >= (Number(prev.updatedAt) || 0)) byId.set(p.id, p);
+    if (!prev) { byId.set(p.id, p); return; }
+    const winner = (Number(p.updatedAt) || 0) >= (Number(prev.updatedAt) || 0) ? p : prev;
+    const loser = winner === p ? prev : p;
+    // v219: la sincronización Calendario→Sueldo no se pierde en la
+    // fusión aunque gane una copia con el ajuste apagado/vacío.
+    const wcs = winner.calendarSync, lcs = loser.calendarSync;
+    if (lcs && (lcs.enabled || lcs.start || lcs.end)
+        && (!wcs || (!wcs.enabled && !wcs.start && !wcs.end))) {
+      winner.calendarSync = { enabled: Boolean(lcs.enabled),
+        start: String(lcs.start || ''), end: String(lcs.end || '') };
+    }
+    byId.set(p.id, winner);
   });
   add(base);
   (lists || []).forEach(add);
@@ -339,6 +350,10 @@ function applyAccountSection(section, json, uid) {
           ensureSalaryProfilesInitialized();
           syncPrimarySalaryProfileFromFinanceState(false);
           saveSalaryProfilesLocal();
+          // v219: con los ajustes ya fusionados, reaplicar Calendario→Sueldo.
+          if (typeof applyCalendarSyncToAllProfiles === 'function') {
+            applyCalendarSyncToAllProfiles();
+          }
         }
         break;
       }
@@ -555,6 +570,9 @@ function attachHouseholdSalaryListener(user, membershipCode) {
         syncPrimarySalaryProfileFromFinanceState(false);
         saveSalaryProfilesLocal();
         applyingAccountData = false;
+        if (typeof applyCalendarSyncToAllProfiles === 'function') {
+          applyCalendarSyncToAllProfiles();
+        }
       }
       householdSalaryLastSig = `${membershipCode}|${accountHash(JSON.stringify({
         profiles: salaryProfiles || [], deleted: merged.deleted }))}`;
@@ -760,6 +778,12 @@ function applyFinanceHalf(state, source, half) {
 }
 function restoreSalaryProfilesFromCache(cache, salaryDetailScope) {
   ensureSalaryProfilesInitialized();
+  // v219: ajustes Calendario→Sueldo vigentes, por si la caché trae
+  // perfiles con la sincronización apagada/vacía.
+  const prevCalSyncById = new Map((salaryProfiles || [])
+    .filter(p => p && p.calendarSync
+      && (p.calendarSync.enabled || p.calendarSync.start || p.calendarSync.end))
+    .map(p => [p.id, { ...p.calendarSync }]));
   if (salaryDetailScope && cache && Array.isArray(cache.salaryProfiles) && cache.salaryProfiles.length) {
     // Perfiles secundarios de este alcance.
     salaryProfiles = cache.salaryProfiles.map((x, i) => normalizeSalaryProfile(x, i)).filter(Boolean);
@@ -785,6 +809,13 @@ function restoreSalaryProfilesFromCache(cache, salaryDetailScope) {
     }
     ensureSalaryProfilesInitialized();
   }
+  salaryProfiles.forEach(p => {
+    const prevCs = prevCalSyncById.get(p.id);
+    if (prevCs && (!p.calendarSync
+        || (!p.calendarSync.enabled && !p.calendarSync.start && !p.calendarSync.end))) {
+      p.calendarSync = prevCs;
+    }
+  });
   const primary = salaryProfiles.find(x => x.isPrimary);
   activeSalaryProfileId = (cache && cache.activeSalaryProfileId
     && salaryProfiles.some(x => x.id === cache.activeSalaryProfileId))
@@ -6765,7 +6796,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v218 (v196 + todo nube) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v219 (v196 + todo nube + calendario→sueldo) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
