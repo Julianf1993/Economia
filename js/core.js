@@ -803,13 +803,10 @@ let calendarState = defaultCalendarState();
 let calendarUiState = {
   year: new Date().getFullYear(),
   month: new Date().getMonth(),
-  brushMode: 'EDIT', // 'EDIT' | 'TAG' | 'ERASE' | 'MULTI'
-  brushTagId: null,
+  brushMode: 'EDIT', // 'EDIT' | 'MULTI' (v201: sin herramientas)
   filterTagId: null,
-  toolsExpanded: false,
   statsExpanded: false,
   hoursExpanded: false,
-  listExpanded: false,
   rangeStart: '',
   rangeEnd: '',
   hoursRangeStart: '',
