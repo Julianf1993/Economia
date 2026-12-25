@@ -818,7 +818,16 @@ document.addEventListener('DOMContentLoaded', () => {
         await handleGoogleSignIn();
       } catch (err) {
         console.warn('[boot] Google sign-in', err);
-        safeBoot('toast-google', () => showToast('No se pudo iniciar sesión con Google. Probá de nuevo o entrá como invitado.'));
+        /* v184: nunca un toast genérico sin código. Si el error escapó
+           de handleGoogleSignIn (o esa función no cargó), el código y
+           el mensaje quedan escritos en la puerta y en el diagnóstico. */
+        const code = err?.code || err?.name || 'sin-codigo';
+        const detail = `No se pudo iniciar sesión con Google (${code}): ${err?.message || err}. Probá de nuevo o entrá como invitado.`;
+        const errEl = document.getElementById('entry-gate-error');
+        if (errEl) { errEl.textContent = detail; errEl.classList.remove('hidden'); }
+        const diagEl = document.getElementById('entry-gate-diagnostic');
+        if (diagEl) diagEl.textContent = `Diagnóstico v184 · error al ingresar · ${code}`;
+        safeBoot('toast-google', () => showToast(detail));
       } finally {
         gateGoogleBtn.disabled = false;
       }
@@ -850,7 +859,10 @@ document.addEventListener('DOMContentLoaded', () => {
       }, 400);
     }
   } catch (_) {}
-  try { renderEntryGateDiagnostic(); } catch (_) {}
+  try { renderEntryGateDiagnostic(); } catch (err) {
+    const diagEl = document.getElementById('entry-gate-diagnostic');
+    if (diagEl) diagEl.textContent = `Diagnóstico v184 · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
+  }
   const gateGuestBtn = document.getElementById('gate-btn-guest');
   if (gateGuestBtn) {
     gateGuestBtn.onclick = () => {

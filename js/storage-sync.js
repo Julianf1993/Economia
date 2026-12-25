@@ -211,7 +211,9 @@ function scopeCacheStorageKey(userId, view, membershipCode) {
   // invalida (ni resetea) las demás. Propio: única por cuenta.
   return `${getUserStorageKey(KEYS.SCOPE_CACHE_LOCAL, userId)}_${dataViewScopeKey(view, membershipCode).replace(/[^A-Za-z0-9_-]/g, '_')}`;
 }
-const SHARE_LEVEL_RANK = { none: 0, summary: 1, detail: 2 };
+/* SHARE_LEVEL_RANK se define una sola vez en core.js: redeclararlo acá
+   era un SyntaxError que impedía ejecutar TODO storage-sync.js (sin
+   handleGoogleSignIn ni diagnóstico en la puerta). */
 function shareLevelsFromSignature(sig) {
   const out = {};
   SHAREABLE_TABS.forEach((t, i) => {
@@ -6569,7 +6571,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v183 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v184 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
@@ -6578,7 +6580,7 @@ function openGoogleSignInInBrowser() {
   recordGoogleAuthDiag('abriendo navegador para ingresar');
   const url = new URL(window.location.href);
   url.searchParams.set('auth', 'google');
-  url.searchParams.set('v', '183');
+  url.searchParams.set('v', '184');
   const opened = window.open(url.toString(), '_blank');
   if (!opened) {
     showEntryGateError('El navegador bloqueó abrir la pestaña de ingreso. Copiá la dirección de la app, abrila en Chrome e ingresá con Google desde ahí; después reabrí la app instalada.');
@@ -6601,7 +6603,7 @@ async function forceAppUpdateFromGate() {
     }
   } catch (_) {}
   const url = new URL(window.location.href);
-  url.searchParams.set('actualizada', '183');
+  url.searchParams.set('actualizada', '184');
   window.location.replace(url.toString());
 }
 
