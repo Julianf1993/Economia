@@ -1685,8 +1685,14 @@ function getBudgetMonthAssociations(state = financeState) {
     }
     return metricsCache.get(profile.id);
   };
+  // v174: en un hogar con acceso solo-ver, monthSalaryProfileIds apunta
+  // a sueldos guardados locales del titular que no viajan a esta cuenta;
+  // usarlos (o un id local coincidente) mostraría un sueldo vacío/ajeno.
+  // El presupuesto compartido se calcula con el sueldo principal
+  // compartido que trae financeState.
+  const financeReadOnly = typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance');
   return months.map((_, idx) => {
-    const explicitId = ids[idx] || '';
+    const explicitId = financeReadOnly ? '' : (ids[idx] || '');
     const explicit = explicitId ? profiles.find(p => p && p.id === explicitId) || null : null;
     const profile = explicit || primary;
     const metrics = metricsFor(profile);

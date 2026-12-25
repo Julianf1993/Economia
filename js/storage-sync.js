@@ -511,8 +511,45 @@ function saveLocalFinanceState() {
   }
 }
 
+/* v174: miembro «solo ver» de Sueldo y Presupuesto. Antes, al entrar al
+   hogar el rol todavía no había cargado (meta/membresía son listeners
+   asíncronos) y la app trataba a la persona como editora: intentaba
+   sembrar/guardar financeConfigs/current en el hogar, Firestore lo
+   denegaba y quedaban un pendiente local + financeCloudErrorPermanent.
+   El snapshot compartido se descartaba para siempre por esos guardas
+   (hasPendingLocal / error permanente), así que Ahorro y Deudas —que
+   no tienen ese guarda— se veían, pero Sueldo y Presupuesto quedaban
+   en los datos locales vacíos. En solo-lectura no se marca pendiente,
+   no se siembra, no se sube nada y el snapshot siempre se aplica. */
+function isFinanceReadOnlyScope(householdCode = cloudState.householdCode, sharedOverride = null) {
+  return Boolean(
+    householdCode &&
+    householdCode === cloudState.householdCode &&
+    isSectionShared('finance', sharedOverride) &&
+    typeof isCurrentSectionReadOnly === 'function' &&
+    isCurrentSectionReadOnly('finance')
+  );
+}
+
+function clearReadOnlyFinancePending(userId, householdCode, sharedOverride = null) {
+  if (!userId) return;
+  clearPendingFinanceSync(userId, householdCode, Number.MAX_SAFE_INTEGER, sharedOverride, 'current');
+  clearPendingFinanceSync(userId, householdCode, Number.MAX_SAFE_INTEGER, sharedOverride, 'base');
+  syncedFinanceSaveRev = Math.max(syncedFinanceSaveRev, latestFinanceSaveRev);
+  syncedBaseSaveRev = Math.max(syncedBaseSaveRev, latestBaseSaveRev);
+  financeCloudErrorPermanent = false;
+  lastFinanceCloudErrorAt = 0;
+  clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = null;
+  currentCloudWriteQueued = false;
+}
+
 function saveFinanceState(immediateCloud = false) {
   const savedLocal = saveLocalFinanceState();
+  if (cloudState.user && cloudState.user.uid && isFinanceReadOnlyScope()) {
+    clearReadOnlyFinancePending(cloudState.user.uid, cloudState.householdCode, cloudState.sharedSections);
+    return savedLocal;
+  }
   if (cloudState.user && cloudState.user.uid) {
     latestFinanceSaveRev++;
     financeCloudErrorPermanent = false;
@@ -2505,11 +2542,15 @@ function openHouseholdModal() {
 
 async function saveConfigToCloud(configId, state, scopeOverride = null, targetRev = null, sharedOverride = null) {
   if (!cloudState.user) return false;
-  if (scopeOverride === null && typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance')) {
-    return false;
-  }
   const userId = cloudState.user.uid;
   const activeHousehold = scopeOverride !== null ? scopeOverride : cloudState.householdCode;
+  // v174: también la siembra inicial (scopeOverride = código del hogar)
+  // debe respetar el solo-ver; si no, el intento denegado envenena el
+  // pendiente y el snapshot compartido nunca se aplica.
+  if (isFinanceReadOnlyScope(activeHousehold, sharedOverride)) {
+    clearReadOnlyFinancePending(userId, activeHousehold, sharedOverride);
+    return false;
+  }
   const effectiveShared = sharedOverride !== null ? sharedOverride : cloudState.sharedSections;
   const scopeSegs = getSectionScopeSegments(userId, activeHousehold, 'finance', effectiveShared);
   const pendingRev = readPendingFinanceSync(userId, activeHousehold, effectiveShared, configId)?.rev || 0;
@@ -2622,6 +2663,10 @@ async function saveConfigToCloud(configId, state, scopeOverride = null, targetRe
 async function flushCurrentFinanceToCloud() {
   clearTimeout(cloudSyncTimer);
   cloudSyncTimer = null;
+  if (cloudState.user && isFinanceReadOnlyScope()) {
+    clearReadOnlyFinancePending(cloudState.user.uid, cloudState.householdCode, cloudState.sharedSections);
+    return true;
+  }
   if (!fb.ready || !cloudState.user || !fb.db) return false;
   if (currentCloudWriteInFlight) {
     currentCloudWriteQueued = true;
@@ -2649,6 +2694,10 @@ async function flushCurrentFinanceToCloud() {
 }
 
 async function flushBaseFinanceToCloud() {
+  if (cloudState.user && isFinanceReadOnlyScope()) {
+    clearReadOnlyFinancePending(cloudState.user.uid, cloudState.householdCode, cloudState.sharedSections);
+    return true;
+  }
   if (!fb.ready || !cloudState.user || !fb.db) return false;
   const userId = cloudState.user.uid;
   const pending = readPendingFinanceSync(userId, cloudState.householdCode, cloudState.sharedSections, 'base');
@@ -2666,6 +2715,10 @@ function scheduleCloudFinanceSave(immediate = false) {
   clearTimeout(cloudSyncTimer);
   cloudSyncTimer = null;
   if (!cloudState.user) return;
+  if (isFinanceReadOnlyScope()) {
+    clearReadOnlyFinancePending(cloudState.user.uid, cloudState.householdCode, cloudState.sharedSections);
+    return;
+  }
   if (!fb.ready || !fb.db) {
     cloudState.status = 'local';
     renderAuthAndSyncUI();
@@ -3409,7 +3462,42 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
   const gen = scopeAttachGen;
   const fns = fb.fns;
   const userId = user.uid;
-  const activeShared = normalizeSharedSections(sharedSectionsInput !== null ? sharedSectionsInput : cloudState.sharedSections);
+  let activeShared = normalizeSharedSections(sharedSectionsInput !== null ? sharedSectionsInput : cloudState.sharedSections);
+  // v174: resolver meta + membresía ANTES de escuchar los datos. Sin
+  // esto, un miembro «solo ver» arrancaba como editor (rol por defecto
+  // 'owner', meta sin cargar), intentaba sembrar finance en el hogar,
+  // Firestore lo denegaba y el snapshot compartido quedaba bloqueado.
+  // Para no-titulares, las secciones de la membresía mandan: son las
+  // que evalúan las reglas de Firestore.
+  if (householdCode && isValidHouseholdCode(householdCode)) {
+    try {
+      const [metaSnap, memberSnap] = await Promise.all([
+        fns.getDoc(fns.doc(fb.db, 'households', householdCode, 'meta', 'config')),
+        fns.getDoc(fns.doc(fb.db, 'households', householdCode, 'members', userId))
+      ]);
+      if (gen !== scopeAttachGen) return;
+      if (metaSnap.exists()) {
+        const md = metaSnap.data() || {};
+        cloudState.householdMetaExists = true;
+        cloudState.householdOwnerUid = md.ownerUid || '';
+        if (md.ownerUid === userId) {
+          cloudState.householdRole = 'owner';
+        } else if (memberSnap.exists()) {
+          const member = memberSnap.data() || {};
+          if (member.role === 'owner' || member.role === 'editor' || member.role === 'viewer') {
+            cloudState.householdRole = member.role;
+          }
+          if (member.status === 'active' && member.sections) {
+            activeShared = normalizeSharedSections(member.sections);
+            cloudState.sharedSections = activeShared;
+          }
+        }
+      }
+    } catch (err) {
+      if (gen !== scopeAttachGen) return;
+      console.warn('No se pudo precargar meta/membresía del hogar:', err);
+    }
+  }
   const financeSegs = getSectionScopeSegments(userId, householdCode, 'finance', activeShared);
   const payslipsSegs = getSectionScopeSegments(userId, householdCode, 'payslips', activeShared);
   const debtsSegs = getSectionScopeSegments(userId, householdCode, 'debts', activeShared);
@@ -3450,6 +3538,12 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       }
       if (md.role === 'owner' || md.role === 'editor' || md.role === 'viewer') {
         cloudState.householdRole = md.role;
+      }
+      // v174: si pasa a solo-ver en vivo, ningún pendiente local puede
+      // seguir bloqueando el snapshot compartido de Sueldo/Presupuesto.
+      if (isFinanceReadOnlyScope(householdCode, activeShared)) {
+        clearReadOnlyFinancePending(userId, householdCode, activeShared);
+        if (typeof renderActiveTab === 'function') renderActiveTab();
       }
       renderAuthAndSyncUI();
       if (uiPrefs.activeTab === 'RESUMEN') renderResumenTab();
@@ -3502,7 +3596,9 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
   const currentRef = fns.doc(fb.db, ...financeSegs, 'financeConfigs', 'current');
   cloudUnsubs.push(fns.onSnapshot(currentRef, snap => {
     if (gen !== scopeAttachGen) return;
-    const hasPendingLocal = hasPendingFinanceSyncForScope(userId, householdCode, activeShared, 'current') || (latestFinanceSaveRev > syncedFinanceSaveRev);
+    const readOnlyFinance = isFinanceReadOnlyScope(householdCode, activeShared);
+    if (readOnlyFinance) clearReadOnlyFinancePending(userId, householdCode, activeShared);
+    const hasPendingLocal = !readOnlyFinance && (hasPendingFinanceSyncForScope(userId, householdCode, activeShared, 'current') || (latestFinanceSaveRev > syncedFinanceSaveRev));
     if (snap.exists()) {
       cloudState.currentExists = true;
       if (hasPendingLocal) {
@@ -3521,10 +3617,20 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         }
         return;
       }
-      if (cloudState.status !== 'error' && !financeCloudErrorPermanent) {
+      if (readOnlyFinance || (cloudState.status !== 'error' && !financeCloudErrorPermanent)) {
         const cloudData = snap.data();
         financeState = preserveLocalFinanceFields(cloudData, normalizeFinanceState(cloudData), financeState);
         saveLocalFinanceState();
+        if (readOnlyFinance) {
+          // v174: Sueldo debe mostrar el sueldo compartido (principal),
+          // no un borrador local de la cuenta que solo mira. Las
+          // asociaciones mes→sueldo del titular apuntan a perfiles
+          // locales suyos que acá no existen.
+          ensureSalaryProfilesInitialized();
+          const primaryProfile = salaryProfiles.find(p => p.isPrimary) || salaryProfiles[0];
+          if (primaryProfile) activeSalaryProfileId = primaryProfile.id;
+          if (cloudState.status === 'error') cloudState.error = '';
+        }
         const activeTag = document.activeElement?.tagName;
         if (firstCurrent || (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA')) {
           renderActiveTab();
@@ -3536,7 +3642,11 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
     } else if (firstCurrent) {
       cloudState.currentExists = false;
       firstCurrent = false;
-      saveConfigToCloud('current', financeState, householdCode, null, activeShared);
+      // v174: un miembro solo-ver nunca siembra el finance del hogar
+      // con sus datos locales (vacíos): espera el documento del titular.
+      if (!readOnlyFinance) {
+        saveConfigToCloud('current', financeState, householdCode, null, activeShared);
+      }
       return;
     }
     firstCurrent = false;
@@ -3562,8 +3672,10 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
   const baseRef = fns.doc(fb.db, ...financeSegs, 'financeConfigs', 'base');
   cloudUnsubs.push(fns.onSnapshot(baseRef, snap => {
     if (gen !== scopeAttachGen) return;
-    const hasPendingBase = hasPendingFinanceSyncForScope(userId, householdCode, activeShared, 'base')
-      || latestBaseSaveRev > syncedBaseSaveRev;
+    const readOnlyFinanceBase = isFinanceReadOnlyScope(householdCode, activeShared);
+    if (readOnlyFinanceBase) clearReadOnlyFinancePending(userId, householdCode, activeShared);
+    const hasPendingBase = !readOnlyFinanceBase && (hasPendingFinanceSyncForScope(userId, householdCode, activeShared, 'base')
+      || latestBaseSaveRev > syncedBaseSaveRev);
     if (snap.exists()) {
       cloudState.baseExists = true;
       if (hasPendingBase) {
@@ -3577,7 +3689,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         const normBase = preserveLocalFinanceFields(snap.data(), normalizeFinanceState(snap.data()), localBase);
         try { localStorage.setItem(KEYS.BASE, JSON.stringify(normBase)); } catch (_) {}
       }
-    } else if (firstBase && shouldSeedSection('finance')) {
+    } else if (firstBase && !readOnlyFinanceBase && shouldSeedSection('finance')) {
       cloudState.baseExists = false;
       const localBaseRaw = localStorage.getItem(KEYS.BASE) || localStorage.getItem(KEYS.LEGACY_BASE);
       if (localBaseRaw) {
