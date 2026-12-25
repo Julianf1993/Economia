@@ -445,8 +445,10 @@ function renderSimulatorTab() {
 
   const curHasBd = Boolean(simulatorState.currentUseBreakdown);
   const offHasBd = Boolean(simulatorState.offerUseBreakdown);
-  // v187: sin simulador de préstamos; pestañas internas Sueldo | Paro.
-  if (loadToolsState().simTab === 'paro') { renderParoTab(container); return; }
+  // v188: pestañas internas Sueldo | Paro | Alquiler.
+  const simTab = loadToolsState().simTab;
+  if (simTab === 'paro') { renderParoTab(container); return; }
+  if (simTab === 'rent') { renderRentTab(container); return; }
   container.innerHTML = `${buildSimulatorInnerTabs('salary')}
     <div class="salary-grid">
       <div class="stack">
@@ -1433,13 +1435,14 @@ function buildSimulatorInnerTabs(active) {
   return `<div class="sim-inner-tabs" role="tablist" aria-label="Tipo de simulador">
     <button type="button" role="tab" aria-selected="${active === 'salary'}" class="${active === 'salary' ? 'active' : ''}" data-sim-inner-tab="salary">Sueldo</button>
     <button type="button" role="tab" aria-selected="${active === 'paro'}" class="${active === 'paro' ? 'active' : ''}" data-sim-inner-tab="paro">Paro</button>
+    <button type="button" role="tab" aria-selected="${active === 'rent'}" class="${active === 'rent' ? 'active' : ''}" data-sim-inner-tab="rent">Alquiler</button>
   </div>`;
 }
 function bindSimulatorInnerTabs() {
   document.querySelectorAll('[data-sim-inner-tab]').forEach(btn => {
     btn.onclick = () => {
       const s = loadToolsState();
-      s.simTab = btn.dataset.simInnerTab === 'paro' ? 'paro' : 'salary';
+      s.simTab = ['paro','rent'].includes(btn.dataset.simInnerTab) ? btn.dataset.simInnerTab : 'salary';
       saveToolsState(s); renderSimulatorTab();
     };
   });
@@ -1541,5 +1544,116 @@ function renderParoTab(container) {
     const input = document.getElementById('paro-base');
     if (input && gross > 0) { input.value = gross; refresh(); }
     else showToast('No hay un bruto cargado en Sueldo');
+  };
+}
+
+
+// v188 · Calculadora de alquiler máximo (pestaña interna del Simulador).
+// Solo orienta con el ingreso neto que la persona decide usar: no se suma
+// al presupuesto, no se sincroniza ni se comparte con el hogar.
+function computeRentEstimate(rent) {
+  const netIncome = Math.max(0, Number(rent?.netIncome) || 0);
+  const otherIncome = Math.max(0, Number(rent?.otherIncome) || 0);
+  const income = round2(netIncome + otherIncome);
+  const percent = Math.min(60, Math.max(5, Number(rent?.percent) || 30));
+  const housingCosts = Math.max(0, Number(rent?.housingCosts) || 0);
+  const proposedRent = Math.max(0, Number(rent?.proposedRent) || 0);
+  const housingBudget = round2(income * percent / 100);
+  const maxRent = round2(Math.max(0, housingBudget - housingCosts));
+  const ranges = [25, 30, 35].map(pct => ({
+    pct,
+    maxRent: round2(Math.max(0, income * pct / 100 - housingCosts))
+  }));
+  const proposedTotal = round2(proposedRent + housingCosts);
+  const proposedPct = income > 0 ? round2(proposedTotal / income * 100) : 0;
+  const remaining = round2(income - proposedTotal);
+  const requiredIncome = proposedTotal > 0 ? round2(proposedTotal / (percent / 100)) : 0;
+  const tone = proposedRent <= 0 ? '' : (proposedPct <= 30 ? 'is-good' : (proposedPct <= 35 ? 'is-mid' : 'is-over'));
+  const verdict = proposedRent <= 0 ? '' : (proposedPct <= 30
+    ? 'Dentro de la referencia prudente del 30%.'
+    : (proposedPct <= 35 ? 'Entre el 30% y el 35%: viable si el resto del presupuesto va holgado.' : 'Por encima del 35%: deja poco margen para el resto del mes.'));
+  return { netIncome, otherIncome, income, percent, housingCosts, proposedRent, housingBudget, maxRent, ranges, proposedTotal, proposedPct, remaining, requiredIncome, tone, verdict };
+}
+function buildRentResultsHtml(rent) {
+  const r = computeRentEstimate(rent);
+  if (r.income <= 0) return `<div class="paro-empty">Escribe el ingreso neto mensual del hogar o cárgalo desde Sueldo para ver el alquiler máximo orientativo.</div>`;
+  return `<div class="paro-results rent-results">
+    <div class="paro-result-main rent-result-main"><span>Alquiler máximo al ${formatPercent(r.percent)}%</span><strong class="tabular">${formatEuro(r.maxRent)}<small>/mes</small></strong><small>De un presupuesto de vivienda de ${formatEuro(r.housingBudget)}${r.housingCosts > 0 ? `, descontando ${formatEuro(r.housingCosts)} de suministros/comunidad` : ''}.</small></div>
+    <div class="paro-result-grid rent-range-grid">
+      ${r.ranges.map(x => `<div class="${x.pct === Math.round(r.percent) ? 'is-selected' : ''}"><span>Al ${x.pct}%</span><strong class="tabular">${formatEuro(x.maxRent)}/mes</strong></div>`).join('')}
+    </div>
+    ${r.proposedRent > 0 ? `<div class="rent-proposed ${r.tone}">
+      <div><span>Alquiler que estás mirando</span><strong class="tabular">${formatEuro(r.proposedRent)}/mes · ${formatPercent(r.proposedPct)}% del ingreso</strong><small>${esc(r.verdict)}</small></div>
+      <div class="paro-result-grid">
+        <div><span>Te quedarían</span><strong class="tabular">${formatSignedEuro(r.remaining)}/mes</strong></div>
+        <div><span>Ingreso para el ${formatPercent(r.percent)}%</span><strong class="tabular">${formatEuro(r.requiredIncome)}/mes</strong></div>
+      </div>
+    </div>` : ''}
+  </div>`;
+}
+function renderRentTab(container) {
+  const state = loadToolsState();
+  const rent = state.rent;
+  if (!(Number(rent.netIncome) > 0) && typeof computeSalaryMetrics === 'function') {
+    rent.netIncome = round2(Math.max(0, computeSalaryMetrics(financeState).activeSyncedIncome || 0));
+  }
+  container.innerHTML = `${buildSimulatorInnerTabs('rent')}
+    <div class="card flat-section paro-card rent-card">
+      <div class="card-header"><div><div class="card-header-title">Alquiler máximo</div>
+      <div class="subtle-meta-text">Según el ingreso neto mensual del hogar</div></div>
+      <button class="btn btn-ghost" id="btn-rent-load-salary" type="button" style="min-height:44px">Cargar de Sueldo</button></div>
+      <div class="card-body">
+        <div class="paro-fields">
+          <div class="field-group"><label class="field-label" for="rent-net-income">Ingreso neto mensual (€)</label>
+            <input class="input" id="rent-net-income" type="number" min="0" step="0.01" inputmode="decimal" value="${rent.netIncome || ''}">
+            <small class="paro-hint">Usa el neto que entra en casa; si sois dos, suma ambos o carga el conjunto desde Sueldo.</small></div>
+          <div class="field-group"><label class="field-label" for="rent-other-income">Otros ingresos netos (€/mes)</label>
+            <input class="input" id="rent-other-income" type="number" min="0" step="0.01" inputmode="decimal" value="${rent.otherIncome || ''}"></div>
+          <div class="field-group"><label class="field-label" for="rent-percent">Porcentaje máximo para vivienda (%)</label>
+            <input class="input" id="rent-percent" type="number" min="5" max="60" step="1" inputmode="decimal" value="${rent.percent || 30}">
+            <div class="rent-percent-presets" role="group" aria-label="Porcentajes rápidos">
+              ${[25,30,35].map(pct => `<button type="button" class="choice-pill ${Number(rent.percent) === pct ? 'selected' : ''}" data-rent-percent="${pct}">${pct}%</button>`).join('')}
+            </div></div>
+          <div class="field-group"><label class="field-label" for="rent-housing-costs">Suministros y comunidad (€/mes)</label>
+            <input class="input" id="rent-housing-costs" type="number" min="0" step="0.01" inputmode="decimal" value="${rent.housingCosts || ''}">
+            <small class="paro-hint">Luz, agua, internet, comunidad… Se descuentan del máximo para no pasarte en total.</small></div>
+          <div class="field-group"><label class="field-label" for="rent-proposed">Alquiler que estás mirando (€/mes, opcional)</label>
+            <input class="input" id="rent-proposed" type="number" min="0" step="0.01" inputmode="decimal" value="${rent.proposedRent || ''}"></div>
+        </div>
+        <div id="rent-results">${buildRentResultsHtml(rent)}</div>
+        <p class="subs-note">Referencia orientativa: vivienda hasta el 30% del ingreso neto. Ajusta el porcentaje a tu presupuesto real; esta calculadora no cambia tu presupuesto ni tus totales.</p>
+      </div>
+    </div>`;
+  bindSimulatorInnerTabs();
+  const refresh = () => {
+    const s = loadToolsState();
+    s.rent = {
+      netIncome: round2(Math.max(0, parseNum(document.getElementById('rent-net-income')?.value))),
+      otherIncome: round2(Math.max(0, parseNum(document.getElementById('rent-other-income')?.value))),
+      percent: Math.min(60, Math.max(5, parseNum(document.getElementById('rent-percent')?.value) || 30)),
+      housingCosts: round2(Math.max(0, parseNum(document.getElementById('rent-housing-costs')?.value))),
+      proposedRent: round2(Math.max(0, parseNum(document.getElementById('rent-proposed')?.value)))
+    };
+    saveToolsState(s);
+    document.querySelectorAll('[data-rent-percent]').forEach(btn => btn.classList.toggle('selected', Number(btn.dataset.rentPercent) === s.rent.percent));
+    const box = document.getElementById('rent-results');
+    if (box) box.innerHTML = buildRentResultsHtml(s.rent);
+  };
+  ['rent-net-income','rent-other-income','rent-percent','rent-housing-costs','rent-proposed'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.oninput = refresh;
+  });
+  document.querySelectorAll('[data-rent-percent]').forEach(btn => {
+    btn.onclick = () => {
+      const input = document.getElementById('rent-percent');
+      if (input) input.value = btn.dataset.rentPercent;
+      refresh();
+    };
+  });
+  const loadBtn = document.getElementById('btn-rent-load-salary');
+  if (loadBtn) loadBtn.onclick = () => {
+    const net = computeSalaryMetrics(financeState).activeSyncedIncome;
+    const input = document.getElementById('rent-net-income');
+    if (input && net > 0) { input.value = round2(net); refresh(); }
+    else showToast('No hay un neto cargado en Sueldo');
   };
 }

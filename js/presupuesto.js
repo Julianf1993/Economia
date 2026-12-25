@@ -1626,16 +1626,19 @@ function getToolsStorageKey() {
   return `economia-tools-v187:${uid}`;
 }
 function loadToolsState() {
-  const fallback = { simTab:'salary', subsExpanded:false, selected:{}, custom:[], paro:{ base:0, months:36, children:0, partTime:100 } };
+  const fallback = { simTab:'salary', subsExpanded:false, selected:{}, custom:[], paro:{ base:0, months:36, children:0, partTime:100 }, rent:{ netIncome:0, otherIncome:0, percent:30, housingCosts:0, proposedRent:0 }, fiscalExpanded:false, fiscalYear:0 };
   try {
     const raw = JSON.parse(localStorage.getItem(getToolsStorageKey()) || 'null');
     if (!raw || typeof raw !== 'object') return fallback;
     return {
-      simTab: raw.simTab === 'paro' ? 'paro' : 'salary',
+      simTab: ['paro','rent'].includes(raw.simTab) ? raw.simTab : 'salary',
       subsExpanded: Boolean(raw.subsExpanded),
       selected: (raw.selected && typeof raw.selected === 'object') ? raw.selected : {},
       custom: Array.isArray(raw.custom) ? raw.custom.filter(x => x && x.id && x.name).slice(0, 30) : [],
-      paro: { ...fallback.paro, ...(raw.paro && typeof raw.paro === 'object' ? raw.paro : {}) }
+      paro: { ...fallback.paro, ...(raw.paro && typeof raw.paro === 'object' ? raw.paro : {}) },
+      rent: { ...fallback.rent, ...(raw.rent && typeof raw.rent === 'object' ? raw.rent : {}) },
+      fiscalExpanded: Boolean(raw.fiscalExpanded),
+      fiscalYear: Math.max(0, Math.round(Number(raw.fiscalYear) || 0))
     };
   } catch (_) { return fallback; }
 }

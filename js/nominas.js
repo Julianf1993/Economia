@@ -170,6 +170,7 @@ function renderPayslipsTab() {
       ${payslipYearTotalHtml}
       ${payslipMonthlyChartHtml}
       ${bestPayslipQuarterHtml}
+      ${buildFiscalSummaryHtml()}
 
       <!-- REGISTERED PAYSLIPS LIST (COLLAPSIBLE) -->
       <div class="card flat-section allow-popover-overflow">
@@ -1190,6 +1191,7 @@ function buildLegislationPanelHtml(isDarkPanel) {
 }
 
 function bindPayslipsEvents(rec, avgSummary = null) {
+  bindFiscalSummary();
   const toggleAvgBtn = document.getElementById('toggle-payslip-averages');
   if (toggleAvgBtn) {
     toggleAvgBtn.onclick = () => {
@@ -2283,3 +2285,134 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
   }
 }
 
+
+
+// v188 · Resumen fiscal anual listo para la Renta (Nóminas, desplegable).
+// Solo suma nóminas registradas del año elegido: no proyecta, no cambia
+// totales y no sustituye el certificado de retenciones ni el borrador.
+function parsePayslipPeriod(item) {
+  const label = String(item?.periodLabel || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const months = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','setiembre','octubre','noviembre','diciembre'];
+  let year = Number((label.match(/\b(19|20)\d{2}\b/) || [])[0]) || 0;
+  const monthMatch = label.match(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b/);
+  let month = monthMatch ? (monthMatch[1] === 'setiembre' ? 8 : months.indexOf(monthMatch[1])) : -1;
+  if (month < 0) {
+    const numeric = label.match(/\b(0?[1-9]|1[0-2])[\/-](19|20)\d{2}\b/);
+    if (numeric) { month = Number(numeric[1]) - 1; year = Number((numeric[0].match(/(19|20)\d{2}/) || [])[0]) || year; }
+  }
+  const created = Number(item?.createdAtMillis) || 0;
+  if (!year && created > 0) year = new Date(created).getFullYear();
+  if (month < 0 && created > 0) month = new Date(created).getMonth();
+  return { year, month };
+}
+function computeFiscalSummary(yearWanted = 0) {
+  const rows = (Array.isArray(payslips) ? payslips : []).map(item => ({ item, ...parsePayslipPeriod(item) })).filter(r => r.year > 0);
+  const years = [...new Set(rows.map(r => r.year))].sort((a, b) => b - a);
+  const currentYear = new Date().getFullYear();
+  const year = years.includes(yearWanted) ? yearWanted : (years.includes(currentYear) ? currentYear : (years[0] || currentYear));
+  const selected = rows.filter(r => r.year === year).sort((a, b) => a.month - b.month);
+  const sum = fn => round2(selected.reduce((acc, r) => acc + Math.max(0, Number(fn(r.item)) || 0), 0));
+  const gross = sum(p => p.grossSalary);
+  const socialSecurity = sum(p => p.socialSecurityAmount);
+  const withheld = round2(selected.reduce((acc, r) => {
+    const p = r.item;
+    const amount = Number(p.irpfWithheldAmount) > 0 ? Number(p.irpfWithheldAmount) : (Number(p.grossSalary) || 0) * (Number(p.irpfRateApplied) || 0) / 100;
+    return acc + Math.max(0, amount);
+  }, 0));
+  const net = sum(p => p.netSalary);
+  const monthsCovered = new Set(selected.filter(r => r.month >= 0).map(r => r.month));
+  const complete = monthsCovered.size >= 12;
+  const missingMonths = Math.max(0, 12 - monthsCovered.size);
+  const quota = complete && gross > 0 && typeof computeSpanishIrpfQuota === 'function'
+    ? computeSpanishIrpfQuota(gross, socialSecurity, taxRules) : null;
+  return {
+    years, year, count: selected.length, monthsCovered: monthsCovered.size, missingMonths, complete,
+    gross, socialSecurity, withheld, net,
+    withholdingRate: gross > 0 ? round2(withheld / gross * 100) : 0,
+    quota,
+    balance: quota === null ? null : round2(quota - withheld),
+    firstLabel: selected[0]?.item?.periodLabel || '',
+    lastLabel: selected[selected.length - 1]?.item?.periodLabel || ''
+  };
+}
+function fiscalSummaryText(f) {
+  const lines = [
+    `Resumen fiscal ${f.year} · nóminas registradas`,
+    `Nóminas: ${f.count} · meses cubiertos: ${f.monthsCovered}/12${f.complete ? ' · año completo' : ` · faltan ${f.missingMonths} meses`}`,
+    `Ingresos íntegros (bruto): ${formatEuro(f.gross)}`,
+    `Gastos deducibles · Seguridad Social: ${formatEuro(f.socialSecurity)}`,
+    `Retenciones IRPF: ${formatEuro(f.withheld)} (${formatPercent(f.withholdingRate)}% medio)`,
+    `Neto percibido registrado: ${formatEuro(f.net)}`
+  ];
+  if (f.quota !== null) {
+    lines.push(`Cuota IRPF estimada (tablas ${taxRules.taxYear}): ${formatEuro(f.quota)}`);
+    lines.push(`Resultado estimado: ${f.balance > 0 ? `${formatEuro(f.balance)} a pagar` : (f.balance < 0 ? `${formatEuro(-f.balance)} a devolver` : '0,00 €')}`);
+  } else {
+    lines.push('Resultado: aún no cerrable, faltan nóminas del año.');
+  }
+  lines.push('Orientativo: contrasta con el certificado de retenciones y el borrador de la Renta. No incluye otros ingresos, deducciones ni situaciones familiares.');
+  return lines.join('\n');
+}
+function buildFiscalSummaryHtml() {
+  const state = typeof loadToolsState === 'function' ? loadToolsState() : { fiscalExpanded:false, fiscalYear:0 };
+  const f = computeFiscalSummary(state.fiscalYear);
+  const status = f.count === 0 ? 'Sin nóminas registradas' : (f.complete ? `${f.year} completo · listo para revisar` : `${f.year} parcial · ${f.monthsCovered}/12 meses`);
+  const balanceHtml = f.balance === null
+    ? `<div class="fiscal-pending"><strong>Aún no cerrable</strong><span>Faltan ${f.missingMonths} ${f.missingMonths === 1 ? 'mes' : 'meses'} para estimar el resultado sin proyectar.</span></div>`
+    : `<div class="fiscal-balance ${f.balance > 0 ? 'is-pay' : 'is-refund'}"><span>Resultado estimado</span><strong class="tabular">${f.balance > 0 ? `${formatEuro(f.balance)} a pagar` : (f.balance < 0 ? `${formatEuro(-f.balance)} a devolver` : '0,00 €')}</strong><small>Cuota estimada ${formatEuro(f.quota)} con tablas ${taxRules.taxYear}</small></div>`;
+  return `<section class="card fiscal-card" aria-label="Resumen fiscal anual para la Renta">
+    <button type="button" class="subs-head fiscal-head" id="fiscal-toggle" aria-expanded="${state.fiscalExpanded ? 'true' : 'false'}">
+      <span><strong>Resumen fiscal anual</strong><small>${esc(status)}</small></span>
+      <span class="fiscal-head-badge">Renta</span>
+      <span class="subs-chevron ${state.fiscalExpanded ? 'open' : ''}" aria-hidden="true">⌄</span>
+    </button>
+    ${state.fiscalExpanded ? `<div class="subs-body fiscal-body">
+      <div class="fiscal-toolbar">
+        <label class="field-label" for="fiscal-year">Año</label>
+        <select class="input fiscal-year" id="fiscal-year" ${f.years.length ? '' : 'disabled'}>
+          ${(f.years.length ? f.years : [f.year]).map(y => `<option value="${y}" ${y === f.year ? 'selected' : ''}>${y}</option>`).join('')}
+        </select>
+        <span class="fiscal-coverage">${f.count} ${f.count === 1 ? 'nómina' : 'nóminas'} · ${f.monthsCovered}/12 meses</span>
+      </div>
+      ${f.count === 0 ? `<div class="paro-empty">Carga tus nóminas para armar el resumen del año.</div>` : `
+      <div class="subs-summary fiscal-summary-grid">
+        <div><span>Ingresos íntegros</span><strong class="tabular">${formatEuro(f.gross)}</strong></div>
+        <div><span>Seg. Social deducible</span><strong class="tabular">${formatEuro(f.socialSecurity)}</strong></div>
+        <div><span>Retenciones IRPF</span><strong class="tabular">${formatEuro(f.withheld)}</strong></div>
+        <div><span>Retención media</span><strong class="tabular">${formatPercent(f.withholdingRate)}%</strong></div>
+      </div>
+      ${balanceHtml}
+      <div class="fiscal-actions">
+        <button type="button" class="btn btn-tonal" id="btn-copy-fiscal">Copiar resumen</button>
+        <button type="button" class="btn btn-ghost" id="btn-download-fiscal">Descargar .txt</button>
+      </div>`}
+      <p class="subs-note">Suma solo nóminas registradas del año elegido, sin proyectar. Para la Renta contrasta ingresos, Seguridad Social y retenciones con el certificado de tu empresa y el borrador; no incluye otros ingresos ni deducciones.</p>
+    </div>` : ''}
+  </section>`;
+}
+function bindFiscalSummary() {
+  const toggle = document.getElementById('fiscal-toggle');
+  if (!toggle) return;
+  toggle.onclick = () => {
+    const s = loadToolsState(); s.fiscalExpanded = !s.fiscalExpanded; saveToolsState(s); renderPayslipsTab();
+  };
+  const yearEl = document.getElementById('fiscal-year');
+  if (yearEl) yearEl.onchange = () => {
+    const s = loadToolsState(); s.fiscalYear = Number(yearEl.value) || 0; saveToolsState(s); renderPayslipsTab();
+  };
+  const copyBtn = document.getElementById('btn-copy-fiscal');
+  if (copyBtn) copyBtn.onclick = async () => {
+    const text = fiscalSummaryText(computeFiscalSummary(loadToolsState().fiscalYear));
+    try { await navigator.clipboard.writeText(text); showToast('Resumen fiscal copiado'); }
+    catch (_) { showToast('No se pudo copiar el resumen'); }
+  };
+  const downloadBtn = document.getElementById('btn-download-fiscal');
+  if (downloadBtn) downloadBtn.onclick = () => {
+    const f = computeFiscalSummary(loadToolsState().fiscalYear);
+    const blob = new Blob([fiscalSummaryText(f)], { type:'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `resumen-fiscal-${f.year}.txt`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+}

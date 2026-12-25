@@ -14954,3 +14954,30 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 .health-part-track i{display:block;height:100%;border-radius:inherit;background:var(--primary)}
 .health-empty{color:var(--text-muted)}
 @media (max-width:560px){.subs-custom-add{grid-template-columns:1fr 96px}.subs-custom-add .btn{grid-column:1/-1;min-height:44px}.subs-plan{max-width:48%}}
+
+/* v188 · Alquiler máximo y resumen fiscal anual */
+.rent-percent-presets{display:flex;gap:.4rem;margin-top:.45rem;flex-wrap:wrap}
+.rent-percent-presets .choice-pill{min-height:40px}
+.rent-range-grid>div.is-selected{border-color:var(--primary)}
+.rent-proposed{padding:.9rem;border:1px solid var(--border);border-radius:16px;display:grid;gap:.7rem}
+.rent-proposed>div:first-child{display:grid;gap:.15rem}
+.rent-proposed span{color:var(--text-muted);font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.rent-proposed strong{font-size:1.15rem}
+.rent-proposed small{color:var(--text-muted)}
+.rent-proposed.is-good{border-color:var(--secondary,#16a34a)}
+.rent-proposed.is-mid{border-color:#d97706}
+.rent-proposed.is-over{border-color:var(--danger,#dc2626)}
+.fiscal-card{margin-top:1rem;overflow:hidden}
+.fiscal-head-badge{padding:.3rem .55rem;border:1px solid var(--border);border-radius:999px;color:var(--text-muted);font-size:.76rem;font-weight:800;white-space:nowrap}
+.fiscal-toolbar{display:flex;align-items:center;gap:.6rem;margin-top:.85rem;flex-wrap:wrap}
+.fiscal-year{width:120px;min-height:44px}
+.fiscal-coverage{color:var(--text-muted);font-size:.84rem}
+.fiscal-summary-grid{margin-top:.85rem}
+.fiscal-balance,.fiscal-pending{margin-top:.8rem;padding:.9rem;border:1px solid var(--border);border-radius:16px;display:grid;gap:.15rem}
+.fiscal-balance span,.fiscal-pending span{color:var(--text-muted)}
+.fiscal-balance strong{font-size:1.45rem}
+.fiscal-balance.is-pay{border-color:var(--danger,#dc2626)}
+.fiscal-balance.is-refund{border-color:var(--secondary,#16a34a)}
+.fiscal-actions{display:flex;gap:.55rem;margin-top:.8rem;flex-wrap:wrap}
+.fiscal-actions .btn{min-height:44px}
+@media (max-width:560px){.fiscal-actions .btn{flex:1}.fiscal-head-badge{display:none}}
