@@ -576,6 +576,7 @@ const HOME_WIDGETS = [
   { key:'hero', label:'Libre del mes', group:'Tarjetas', def:true },
   { key:'health', label:'Salud financiera 0-100', group:'Tarjetas', def:true },
   { key:'inflation', label:'Inflación en España (IPC)', group:'Tarjetas', def:true },
+  { key:'quick-edit', label:'Acceso rápido editable', group:'Tarjetas', def:true },
   { key:'debts', label:'Deudas', group:'Tarjetas', def:true },
   { key:'savings', label:'Progreso de ahorro', group:'Tarjetas', def:true },
   { key:'upcoming', label:'Próximos vencimientos', group:'Tarjetas', def:true },
@@ -602,6 +603,10 @@ function getHomeWidgetOrder() {
   if (!raw.includes('inflation')) {
     order.splice(order.indexOf('inflation'), 1);
     order.splice(Math.max(0, order.indexOf('health') + 1), 0, 'inflation');
+  }
+  if (!raw.includes('quick-edit')) {
+    order.splice(order.indexOf('quick-edit'), 1);
+    order.splice(Math.max(0, order.indexOf('inflation') + 1), 0, 'quick-edit');
   }
   return order;
 }
@@ -1020,6 +1025,7 @@ function renderResumenTab() {
 
       ${buildFinancialHealthHtml(data)}
       ${buildInflationHtml()}
+      ${buildHomeQuickEditHtml()}
 
       <!-- TWO FLAT KPI ROWS (LEFT TITLE / RIGHT VALUE) -->
       <button type="button" class="home-debt-shortcut flat-section home-reveal" data-home-widget="debts" style="--stagger:2" data-home-jump="DEUDAS">
@@ -1247,6 +1253,7 @@ function renderResumenTab() {
   const homeCustomizeBtn=document.getElementById('btn-home-customize'); if(homeCustomizeBtn)homeCustomizeBtn.onclick=openHomeCardsCustomizer;
   bindCurrencyConverter();
   bindInflationWidget();
+  bindHomeQuickEditWidget();
   const shareSumBtn = document.getElementById('btn-share-summary');
   if (shareSumBtn) {
     shareSumBtn.onclick = () => {
@@ -1595,4 +1602,293 @@ function bindInflationWidget(skipFetch) {
   if (!btn) return;
   btn.onclick = () => fetchInflation(true);
   if (!skipFetch && isHomeWidgetVisible('inflation')) fetchInflation(false);
+}
+
+// v192 · Acceso rápido editable (widget de Inicio, personalizable).
+// Solo guarda una REFERENCIA al ítem elegido (fuente + ids) por alcance;
+// el valor vive únicamente en Sueldo/Presupuesto y se edita en origen,
+// sin duplicar datos. En hogar solo-ver o con nivel «solo total» la
+// tarjeta no edita ni permite elegir sobre la vista filtrada.
+function normalizeHomeQuickEditConfig(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const source = raw.source === 'salary' || raw.source === 'budget' ? raw.source : '';
+  const kind = ['earning', 'deduction', 'category'].includes(raw.kind) ? raw.kind : '';
+  const itemId = String(raw.itemId || '').slice(0, 80);
+  const subId = String(raw.subId || '').slice(0, 80);
+  if (!source || !kind || !itemId) return null;
+  if (source === 'salary' && kind === 'category') return null;
+  if (source === 'budget' && kind !== 'category') return null;
+  if (kind === 'deduction' && subId) return null;
+  return { source, kind, itemId, subId };
+}
+function homeQuickEditScopeKey() {
+  const uid = cloudState?.user?.uid || (guestSessionActive ? 'guest' : 'anon');
+  const membership = typeof getMembershipHouseholdCode === 'function' ? getMembershipHouseholdCode() : '';
+  const own = typeof isOwnDataView === 'function' && isOwnDataView();
+  // Propio e individual comparten alcance; lo compartido va por hogar.
+  // Así un id repetido (cat_0, earn_0…) nunca edita el ítem equivocado
+  // al cambiar entre Propio y Compartido.
+  return membership && !own ? `hh:${membership}` : `own:${uid}`;
+}
+function getHomeQuickEditConfig() {
+  const map = uiPrefs.homeQuickEditByScope;
+  if (!map || typeof map !== 'object') return null;
+  return normalizeHomeQuickEditConfig(map[homeQuickEditScopeKey()]);
+}
+function setHomeQuickEditConfig(config) {
+  if (!uiPrefs.homeQuickEditByScope || typeof uiPrefs.homeQuickEditByScope !== 'object') {
+    uiPrefs.homeQuickEditByScope = {};
+  }
+  const key = homeQuickEditScopeKey();
+  const clean = normalizeHomeQuickEditConfig(config);
+  if (clean) uiPrefs.homeQuickEditByScope[key] = clean;
+  else delete uiPrefs.homeQuickEditByScope[key];
+  // Acotar alcances guardados (cuenta/hogares viejos).
+  const keys = Object.keys(uiPrefs.homeQuickEditByScope);
+  if (keys.length > 12) {
+    keys.filter(k => k !== key).slice(0, keys.length - 12)
+      .forEach(k => { delete uiPrefs.homeQuickEditByScope[k]; });
+  }
+  saveUiPrefs();
+}
+function homeQuickEditReadOnly() {
+  return typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance');
+}
+function homeQuickEditOptionGroups() {
+  const monthLabel = String(financeState?.months?.[getBudgetFocusMonthIndex()] || 'Mes actual');
+  const earningOptions = [];
+  (Array.isArray(financeState?.earnings) ? financeState.earnings : []).forEach(earn => {
+    if (!earn) return;
+    const parentName = String(earn.name || 'Devengo');
+    earningOptions.push({
+      config: { source: 'salary', kind: 'earning', itemId: String(earn.id || ''), subId: '' },
+      label: parentName
+    });
+    (Array.isArray(earn.subItems) ? earn.subItems : []).forEach(sub => {
+      if (!sub) return;
+      earningOptions.push({
+        config: { source: 'salary', kind: 'earning', itemId: String(earn.id || ''), subId: String(sub.id || '') },
+        label: `${parentName} › ${String(sub.name || 'Subítem')}`
+      });
+    });
+  });
+  const deductionOptions = (Array.isArray(financeState?.deductions) ? financeState.deductions : [])
+    .filter(Boolean)
+    .map(ded => ({
+      config: { source: 'salary', kind: 'deduction', itemId: String(ded.id || ''), subId: '' },
+      label: String(ded.name || 'Deducción')
+    }));
+  const budgetOptions = [];
+  (Array.isArray(financeState?.categories) ? financeState.categories : []).forEach(cat => {
+    if (!cat) return;
+    const parentName = String(cat.name || 'Concepto');
+    budgetOptions.push({
+      config: { source: 'budget', kind: 'category', itemId: String(cat.id || ''), subId: '' },
+      label: parentName
+    });
+    (Array.isArray(cat.subItems) ? cat.subItems : []).forEach(sub => {
+      if (!sub) return;
+      budgetOptions.push({
+        config: { source: 'budget', kind: 'category', itemId: String(cat.id || ''), subId: String(sub.id || '') },
+        label: `${parentName} › ${String(sub.name || 'Subítem')}`
+      });
+    });
+  });
+  return [
+    { label: 'Sueldo actual · Devengos', options: earningOptions },
+    { label: 'Sueldo actual · Deducciones', options: deductionOptions },
+    { label: `Presupuesto · ${monthLabel}`, options: budgetOptions }
+  ].filter(group => group.options.length > 0);
+}
+function resolveHomeQuickEditTarget(config) {
+  const clean = normalizeHomeQuickEditConfig(config);
+  if (!clean) return null;
+  if (clean.source === 'budget') {
+    const cat = (financeState?.categories || []).find(c => c && String(c.id) === clean.itemId);
+    if (!cat) return null;
+    const monthIdx = getBudgetFocusMonthIndex();
+    const monthLabel = String(financeState?.months?.[monthIdx] || 'Mes actual');
+    const subs = Array.isArray(cat.subItems) ? cat.subItems : [];
+    if (clean.subId) {
+      const sub = subs.find(s => s && String(s.id) === clean.subId);
+      if (!sub) return null;
+      return {
+        config: clean, cat, sub, monthIdx,
+        title: `${String(cat.name || 'Concepto')} › ${String(sub.name || 'Subítem')}`,
+        subtitle: `Presupuesto · ${monthLabel}`,
+        fieldLabel: 'Importe', unit: '€', max: 1e6,
+        value: clamp(round2(parseNum(sub.values?.[monthIdx] ?? 0)), 0, 1e6),
+        computed: clamp(round2(parseNum(sub.values?.[monthIdx] ?? 0)), 0, 1e6),
+        editable: true, reason: ''
+      };
+    }
+    const total = clamp(round2(parseNum(cat.values?.[monthIdx] ?? 0)), 0, 1e6);
+    return {
+      config: clean, cat, sub: null, monthIdx,
+      title: String(cat.name || 'Concepto'),
+      subtitle: `Presupuesto · ${monthLabel}`,
+      fieldLabel: 'Importe', unit: '€', max: 1e6,
+      value: total, computed: total,
+      editable: subs.length === 0,
+      reason: subs.length ? 'Es la suma de sus subítems. Elegí un subítem para editarlo desde acá.' : ''
+    };
+  }
+  if (clean.kind === 'deduction') {
+    const ded = (financeState?.deductions || []).find(d => d && String(d.id) === clean.itemId);
+    if (!ded) return null;
+    const isPct = ded.type !== 'fixed';
+    return {
+      config: clean, ded,
+      title: String(ded.name || 'Deducción'),
+      subtitle: 'Sueldo actual · Deducciones',
+      fieldLabel: isPct ? 'Porcentaje' : 'Importe', unit: isPct ? '%' : '€',
+      max: isPct ? 100 : 1e6,
+      value: clamp(round2(parseNum(ded.value ?? 0)), 0, isPct ? 100 : 1e6),
+      computed: null, editable: true, reason: ''
+    };
+  }
+  const earn = (financeState?.earnings || []).find(e => e && String(e.id) === clean.itemId);
+  if (!earn) return null;
+  const resolved = resolveEarningsCalculations(financeState.earnings, financeState.baremoGeneral);
+  const subs = earn.type !== 'quantity_rate' && Array.isArray(earn.subItems) ? earn.subItems : [];
+  const item = clean.subId ? subs.find(s => s && String(s.id) === clean.subId) : earn;
+  if (!item) return null;
+  const nodeId = String(item.id || clean.subId || clean.itemId);
+  const computed = clamp(round2(parseNum(resolved.results.get(nodeId)?.value ?? item.amount ?? 0)), 0, 1e6);
+  const title = clean.subId
+    ? `${String(earn.name || 'Devengo')} › ${String(item.name || 'Subítem')}`
+    : String(earn.name || 'Devengo');
+  const base = {
+    config: clean, earn, sub: clean.subId ? item : null, item,
+    title, subtitle: 'Sueldo actual · Devengos', computed
+  };
+  if (!clean.subId && subs.length > 0) {
+    return { ...base, fieldLabel: 'Importe', unit: '€', max: 1e6, value: computed,
+      editable: false, reason: 'Es la suma de sus subítems. Elegí un subítem para editarlo desde acá.' };
+  }
+  const calcMode = item.type === 'quantity_rate' ? 'qty_rate'
+    : (VALID_EARN_CALC_MODES.includes(item.calcMode) ? item.calcMode : 'fixed');
+  if (calcMode === 'qty_rate') {
+    return { ...base, fieldLabel: 'Cantidad', unit: `× ${formatEuro(item.rate)}`, max: 10000,
+      value: clamp(round2(parseNum(item.quantity ?? 0)), 0, 10000), editable: true, reason: '' };
+  }
+  if (calcMode !== 'fixed') {
+    return { ...base, fieldLabel: 'Importe calculado', unit: '€', max: 1e6, value: computed,
+      editable: false, reason: 'Se calcula con una referencia o fórmula. Editalo desde Sueldo.' };
+  }
+  return { ...base,
+    fieldLabel: item.baremoMode === 'mul' ? 'Importe base' : 'Importe', unit: '€', max: 1e6,
+    value: clamp(round2(parseNum(item.amount ?? 0)), 0, 1e6), editable: true,
+    reason: item.baremoMode === 'mul' ? `Con baremo suma ${formatEuro(computed)}.` : '' };
+}
+function buildHomeQuickEditHtml() {
+  const readOnly = homeQuickEditReadOnly();
+  const config = getHomeQuickEditConfig();
+  const target = config ? resolveHomeQuickEditTarget(config) : null;
+  const selectedValue = config ? JSON.stringify(config) : '';
+  const groups = homeQuickEditOptionGroups();
+  const optionsHtml = groups.map(group => `<optgroup label="${esc(group.label)}">${group.options.map(opt => {
+    const value = JSON.stringify(opt.config);
+    return `<option value="${esc(value)}" ${value === selectedValue ? 'selected' : ''}>${esc(opt.label)}</option>`;
+  }).join('')}</optgroup>`).join('');
+  let body = '';
+  if (readOnly) {
+    body = `<p class="quick-edit-note">Solo ver con tu acceso actual: la edición rápida queda desactivada.</p>`
+      + (target ? `<p class="quick-edit-current"><strong>${esc(target.title)}</strong><span class="tabular">${target.unit === '%' ? `${formatPercent(target.value)}%` : formatEuro(target.computed ?? target.value)}</span></p>` : '');
+  } else if (!target) {
+    body = `<p class="quick-edit-note">${config
+      ? 'El ítem elegido ya no existe en este alcance. Elegí otro.'
+      : 'Elegí un ítem o subítem de Sueldo o Presupuesto y editalo desde Inicio.'}</p>`;
+  } else {
+    body = `<form class="quick-edit-form" id="home-quick-edit-form">
+      <div class="quick-edit-current"><strong>${esc(target.title)}</strong><small>${esc(target.subtitle)}</small></div>
+      <label class="quick-edit-field"><span>${esc(target.fieldLabel)}</span>
+        <span class="quick-edit-input-wrap"><input class="input tabular" id="home-quick-edit-value" type="number" inputmode="decimal" step="0.01" min="0" max="${target.max}" value="${target.value}" ${target.editable ? '' : 'disabled'} aria-label="${esc(target.fieldLabel)} de ${esc(target.title)}" /><span>${esc(target.unit)}</span></span>
+      </label>
+      <button type="submit" class="btn btn-primary quick-edit-save" ${target.editable ? '' : 'disabled'}>Guardar</button>
+    </form>
+    ${target.reason ? `<p class="quick-edit-note">${esc(target.reason)}</p>` : ''}
+    ${target.editable && target.computed !== null && target.unit !== '%' && Math.abs(target.computed - target.value) > 0.005 && !target.reason
+      ? `<p class="quick-edit-note">Suma ${formatEuro(target.computed)} en Sueldo.</p>` : ''}`;
+  }
+  return `<section class="home-card flat-section home-reveal quick-edit-card" data-home-widget="quick-edit" aria-label="Acceso rápido editable">
+    <div class="home-card-head"><div class="home-card-title-group"><h2 class="home-card-title">Acceso rápido</h2></div></div>
+    <label class="quick-edit-picker"><span>Ítem</span>
+      <select class="input" id="home-quick-edit-select" ${readOnly ? 'disabled' : ''} aria-label="Elegir ítem o subítem para editar rápido">
+        <option value="" ${config ? '' : 'selected'}>Elegir ítem o subítem…</option>
+        ${optionsHtml}
+      </select>
+    </label>
+    ${body}
+  </section>`;
+}
+function bindHomeQuickEditWidget() {
+  const select = document.getElementById('home-quick-edit-select');
+  const form = document.getElementById('home-quick-edit-form');
+  if (!select && !form) return;
+  const scopeAtBind = homeQuickEditScopeKey();
+  if (select) {
+    select.onchange = () => {
+      if (homeQuickEditReadOnly() || homeQuickEditScopeKey() !== scopeAtBind) return;
+      let next = null;
+      try { next = select.value ? JSON.parse(select.value) : null; } catch (_) { next = null; }
+      setHomeQuickEditConfig(next);
+      if (typeof withScrollPreserved === 'function') withScrollPreserved(() => renderResumenTab());
+      else renderResumenTab();
+    };
+  }
+  if (form) {
+    form.onsubmit = event => {
+      event.preventDefault();
+      // Revalidar alcance y permiso al guardar: un cambio de hogar,
+      // vista o rol entre el render y el toque no debe editar otro dato.
+      if (homeQuickEditScopeKey() !== scopeAtBind) {
+        showToast('Cambió el alcance; revisá el ítem antes de guardar.');
+        renderResumenTab();
+        return;
+      }
+      if (homeQuickEditReadOnly()) {
+        showToast('Solo ver: no puedes editar con tu acceso.');
+        renderResumenTab();
+        return;
+      }
+      const target = resolveHomeQuickEditTarget(getHomeQuickEditConfig());
+      const input = document.getElementById('home-quick-edit-value');
+      if (!target || !target.editable || !input) return;
+      const raw = String(input.value || '').trim().replace(',', '.');
+      const parsed = Number(raw);
+      if (!raw || !Number.isFinite(parsed) || parsed < 0 || parsed > target.max) {
+        showToast(`Ingresá un valor entre 0 y ${target.max}.`);
+        input.focus();
+        return;
+      }
+      const nextValue = clamp(round2(parsed), 0, target.max);
+      if (Math.abs(nextValue - target.value) < 0.005) {
+        showToast('Sin cambios.');
+        return;
+      }
+      if (typeof pushUndoSnapshot === 'function') pushUndoSnapshot(financeState);
+      if (target.config.source === 'budget') {
+        if (!Array.isArray(target.cat.values)) target.cat.values = [];
+        if (target.sub) {
+          if (!Array.isArray(target.sub.values)) target.sub.values = [];
+          target.sub.values[target.monthIdx] = nextValue;
+          syncCategoryFromSubItems(target.cat, financeState.months.length);
+        } else {
+          target.cat.values[target.monthIdx] = nextValue;
+        }
+      } else if (target.config.kind === 'deduction') {
+        target.ded.value = nextValue;
+      } else {
+        const calcMode = target.item.type === 'quantity_rate' ? 'qty_rate' : target.item.calcMode;
+        if (calcMode === 'qty_rate') target.item.quantity = nextValue;
+        else target.item.amount = nextValue;
+        syncEarningsNormalizedValues(financeState.earnings, financeState.baremoGeneral);
+      }
+      saveFinanceState(true);
+      showToast(target.config.source === 'budget' ? 'Guardado en Presupuesto.' : 'Guardado en Sueldo.');
+      if (typeof withScrollPreserved === 'function') withScrollPreserved(() => renderResumenTab());
+      else renderResumenTab();
+    };
+  }
 }

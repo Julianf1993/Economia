@@ -1697,8 +1697,9 @@ function sanitizeCloudUiPrefs(raw) {
     hiddenTabsUpdatedAt: Math.max(0, Number(src.hiddenTabsUpdatedAt) || 0),
     homeCardLayout: (() => { const allowed=['hero','kpis','charts','bottom']; const raw=Array.isArray(src.homeCardLayout)?src.homeCardLayout:[]; return [...new Set(raw.filter(k=>allowed.includes(k))), ...allowed.filter(k=>!raw.includes(k))]; })(),
     homeCardVisibility: (() => { const out={}; ['hero','kpis','charts','bottom'].forEach(k=>{ if(src.homeCardVisibility && src.homeCardVisibility[k] === false) out[k]=false; }); return out; })(),
-    homeWidgetLayout: (() => { const allowed=['calendar','fx','hero','debts','savings','upcoming','chart-donut','chart-income-budget','chart-net-history','chart-free-months','chart-category-compare','chart-savings-goals','chart-debts-compare','chart-payslip-gross-net','chart-budget-months']; const raw=Array.isArray(src.homeWidgetLayout)?src.homeWidgetLayout:[]; return [...new Set(raw.filter(k=>allowed.includes(k)))].slice(0, allowed.length); })(),
-    homeWidgetVisibility: (() => { const out={}; ['calendar','fx','hero','debts','savings','upcoming','chart-donut','chart-income-budget','chart-net-history','chart-free-months','chart-category-compare','chart-savings-goals','chart-debts-compare','chart-payslip-gross-net','chart-budget-months'].forEach(k=>{ if(src.homeWidgetVisibility && k in src.homeWidgetVisibility) out[k]=src.homeWidgetVisibility[k] !== false; }); return out; })(),
+    homeWidgetLayout: (() => { const allowed=['calendar','fx','hero','health','inflation','quick-edit','debts','savings','upcoming','chart-donut','chart-income-budget','chart-net-history','chart-free-months','chart-category-compare','chart-savings-goals','chart-debts-compare','chart-payslip-gross-net','chart-budget-months']; const raw=Array.isArray(src.homeWidgetLayout)?src.homeWidgetLayout:[]; return [...new Set(raw.filter(k=>allowed.includes(k)))].slice(0, allowed.length); })(),
+    homeWidgetVisibility: (() => { const out={}; ['calendar','fx','hero','health','inflation','quick-edit','debts','savings','upcoming','chart-donut','chart-income-budget','chart-net-history','chart-free-months','chart-category-compare','chart-savings-goals','chart-debts-compare','chart-payslip-gross-net','chart-budget-months'].forEach(k=>{ if(src.homeWidgetVisibility && k in src.homeWidgetVisibility) out[k]=src.homeWidgetVisibility[k] !== false; }); return out; })(),
+    homeQuickEditByScope: (() => { const out={}; const rawMap=src.homeQuickEditByScope; if(rawMap && typeof rawMap==='object' && !Array.isArray(rawMap)){ Object.entries(rawMap).slice(0,12).forEach(([scope,cfg])=>{ if(!cfg || typeof cfg!=='object') return; const source=cfg.source==='salary'||cfg.source==='budget'?cfg.source:''; const kind=['earning','deduction','category'].includes(cfg.kind)?cfg.kind:''; const itemId=String(cfg.itemId||'').slice(0,80); const subId=String(cfg.subId||'').slice(0,80); if(!source||!kind||!itemId) return; if(source==='salary'&&kind==='category') return; if(source==='budget'&&kind!=='category') return; if(kind==='deduction'&&subId) return; out[String(scope).slice(0,120)]={source,kind,itemId,subId}; }); } return out; })(),
     privacyMode: Boolean(src.privacyMode),
     payersMode: src.payersMode === 'MULTIPLE_PAYERS' ? 'MULTIPLE_PAYERS' : 'ONE_PAYER',
     annualPeriodsOverride,
@@ -6041,6 +6042,7 @@ function attachCloudListeners(user) {
           const keepHomeWidgetVisibility = (uiPrefs.homeWidgetVisibility && typeof uiPrefs.homeWidgetVisibility === 'object') ? { ...uiPrefs.homeWidgetVisibility } : {};
           const keepHomeSavings = Boolean(uiPrefs.homeSavingsExpanded);
           const keepHomeUpcoming = Boolean(uiPrefs.homeUpcomingExpanded);
+          const keepHomeQuickEdit = (uiPrefs.homeQuickEditByScope && typeof uiPrefs.homeQuickEditByScope === 'object') ? { ...uiPrefs.homeQuickEditByScope } : {};
           const hasCloudCalSync = Object.prototype.hasOwnProperty.call(data.uiPrefs, 'calSyncEnabled')
             || Object.prototype.hasOwnProperty.call(data.uiPrefs, 'calSyncStart')
             || Object.prototype.hasOwnProperty.call(data.uiPrefs, 'calSyncEnd');
@@ -6074,7 +6076,8 @@ function attachCloudListeners(user) {
             homeSavingsExpanded: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeSavingsExpanded') ? cleanPrefs.homeSavingsExpanded : keepHomeSavings,
             homeUpcomingExpanded: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeUpcomingExpanded') ? cleanPrefs.homeUpcomingExpanded : keepHomeUpcoming,
             homeWidgetLayout: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeWidgetLayout') ? cleanPrefs.homeWidgetLayout : keepHomeWidgetLayout,
-            homeWidgetVisibility: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeWidgetVisibility') ? cleanPrefs.homeWidgetVisibility : keepHomeWidgetVisibility
+            homeWidgetVisibility: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeWidgetVisibility') ? cleanPrefs.homeWidgetVisibility : keepHomeWidgetVisibility,
+            homeQuickEditByScope: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeQuickEditByScope') ? cleanPrefs.homeQuickEditByScope : keepHomeQuickEdit
           };
         }
         saveCustomization(true);
@@ -6330,7 +6333,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v191 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v192 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
