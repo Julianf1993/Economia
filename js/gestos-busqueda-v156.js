@@ -11,7 +11,6 @@
   const reducedMotion = () => typeof prefersReducedMotion === 'function' && prefersReducedMotion();
   const appBlocked = () => document.body.classList.contains('app-gated')
     || document.body.classList.contains('app-lock-active')
-    || document.body.classList.contains('v155-focus')
     || !!document.getElementById('v117-assistant-overlay')
     || !!document.getElementById('v116-search-overlay')
     || (document.getElementById('modal-root')?.children.length > 0);

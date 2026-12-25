@@ -1,4 +1,4 @@
-/* v155 · Visual total: modo enfoque, tema desde foto, fondo según hora
+/* v155 · Visual total: tema desde foto, fondo según hora
    (optativo, apagado por defecto), iconos SVG en vez de emojis, números
    que cuentan al cambiar de mes y tilde breve al guardar.
    Solo presentación: no toca cálculos ni sincronización. Las preferencias
@@ -117,50 +117,6 @@
     if (typeof applyCustomizationStyles === 'function') applyCustomizationStyles();
   }
 
-  /* ---------- 1 · Modo enfoque ---------- */
-  let focusOn = false;
-  function markFocusKeep() {
-    $$('.v155-focus-keep').forEach(el => el.classList.remove('v155-focus-keep'));
-    if (!focusOn) return;
-    const keep = $('.home-hero-card') || $('main.container section:not(.hidden) .card, main.container section:not(.hidden) .home-card');
-    if (keep) keep.classList.add('v155-focus-keep');
-  }
-  function setFocus(on) {
-    focusOn = Boolean(on);
-    document.body.classList.toggle('v155-focus', focusOn);
-    const btn = $('#btn-v155-focus');
-    if (btn) {
-      btn.setAttribute('aria-pressed', focusOn ? 'true' : 'false');
-      btn.classList.toggle('is-on', focusOn);
-      btn.title = focusOn ? 'Salir del modo enfoque' : 'Modo enfoque: solo el importe principal';
-    }
-    const sheetToggle = $('#toggle-v155-focus');
-    if (sheetToggle) {
-      sheetToggle.classList.toggle('on', focusOn);
-      sheetToggle.setAttribute('aria-pressed', focusOn ? 'true' : 'false');
-    }
-    markFocusKeep();
-    if (focusOn) $('.v155-focus-keep')?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
-  }
-  function ensureFocusButton() {
-    if ($('#btn-v155-focus')) return;
-    const actions = $('.toolbar-actions');
-    if (!actions) return;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'btn-v155-focus';
-    btn.className = 'icon-btn v155-focus-btn';
-    btn.setAttribute('aria-pressed', 'false');
-    btn.setAttribute('aria-label', 'Modo enfoque');
-    btn.title = 'Modo enfoque: solo el importe principal';
-    btn.innerHTML = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 4"/></svg>';
-    btn.addEventListener('click', () => setFocus(!focusOn));
-    actions.insertBefore(btn, document.getElementById('btn-more-menu') || null);
-  }
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && focusOn) setFocus(false);
-  });
-
   /* ---------- 2 · Tema desde foto ---------- */
   function applyPaletteFromImage(img) {
     const size = 72;
@@ -225,13 +181,6 @@
       <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Visual</div>
       <div class="tab-pref-row">
         <div style="min-width:0">
-          <div style="font-size:0.84rem;font-weight:700">Modo enfoque</div>
-          <div style="font-size:0.73rem;color:var(--text-muted)">Un toque y solo se ve el importe principal; el resto se difumina</div>
-        </div>
-        <button type="button" class="switch-toggle ${focusOn ? 'on' : ''}" id="toggle-v155-focus" aria-pressed="${focusOn ? 'true' : 'false'}" aria-label="Modo enfoque"></button>
-      </div>
-      <div class="tab-pref-row">
-        <div style="min-width:0">
           <div style="font-size:0.84rem;font-weight:700">Fondo según la hora</div>
           <div style="font-size:0.73rem;color:var(--text-muted)">Amanecer, día, atardecer y noche, sutil. Apagado por defecto</div>
         </div>
@@ -247,7 +196,6 @@
     const reset = $('#btn-reset-customization', sheet);
     if (reset) sheet.insertBefore(group, reset);
     else sheet.appendChild(group);
-    $('#toggle-v155-focus', group).addEventListener('click', () => setFocus(!focusOn));
     $('#toggle-v155-timebg', group).addEventListener('click', e => {
       prefs.timeBg = !prefs.timeBg;
       savePrefs(prefs);
@@ -432,11 +380,9 @@
     scheduled = true;
     requestAnimationFrame(() => {
       scheduled = false;
-      ensureFocusButton();
       ensureSheetControls();
       replaceEmojis($('main.container'));
       replaceEmojis($('#modal-root'));
-      if (focusOn) markFocusKeep();
     });
   }
   function start() {

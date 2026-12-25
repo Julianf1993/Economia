@@ -14707,33 +14707,6 @@ html.is-oled .ai-chat-day-sep span { background:#0a0a0a; }
 }
 
 /* ===== v155 · Visual total ===== */
-/* 1 · Modo enfoque: solo el importe principal, resto difuminado */
-body.v155-focus main.container .card:not(.v155-focus-keep),
-body.v155-focus main.container .home-card:not(.v155-focus-keep),
-body.v155-focus main.container .summary-strip,
-body.v155-focus .main-tabs-shell {
-  opacity: .16;
-  filter: blur(5px) saturate(.7);
-  pointer-events: none;
-  transition: opacity .25s ease, filter .25s ease;
-}
-body.v155-focus .v155-focus-keep {
-  position: relative;
-  z-index: 5;
-  box-shadow: 0 18px 44px -12px color-mix(in srgb, var(--primary) 45%, transparent);
-  transition: box-shadow .25s ease;
-}
-body.v155-focus .v155-focus-keep .home-hero-top,
-body.v155-focus .v155-focus-keep .home-hero-meta,
-body.v155-focus .v155-focus-keep .home-hero-payday,
-body.v155-focus .v155-focus-keep .home-hero-ring-wrap {
-  opacity: .18;
-  filter: blur(4px);
-  pointer-events: none;
-}
-body.v155-focus .v155-focus-keep .home-hero-value { font-size: clamp(2.6rem, 11vw, 4rem); }
-.v155-focus-btn.is-on { color: var(--primary); background: var(--primary-tint); }
-
 /* 3 · Barra inferior flotante (móvil): pastilla separada del borde */
 @media (max-width: 720px) {
   .main-tabs-shell {
@@ -14863,9 +14836,6 @@ html[data-density="compact"] .field-group { margin-bottom: .55rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body.v155-focus main.container .card,
-  body.v155-focus main.container .home-card,
-  body.v155-focus .v155-focus-keep,
   .v155-save-check { transition: none; }
   .v155-save-check.show .v155-save-tick { animation: none; }
 }
