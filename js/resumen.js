@@ -402,6 +402,7 @@ function buildHomeNetHistoryHtml(history) {
   const nums=values.map(item=>Math.max(0,Number(item.amount)||0)),max=Math.max(...nums,1);
   return `<section class="home-net-history flat-section" data-home-widget="chart-net-history" aria-label="Evolución del neto en las últimas nóminas">
     <div class="home-net-history-head"><strong>Neto · últimas nóminas</strong></div>
+    <p class="home-widget-key"><strong class="tabular">${esc(formatEuro(values[values.length-1].amount))}</strong><small>${esc(values[values.length-1].label)}</small></p>
     <div class="home-net-history-bars">${values.map((item,index)=>`<div class="home-net-history-item" title="${esc(item.label)} · ${esc(formatEuro(item.amount))}">
       <span class="home-net-history-value tabular">${esc(formatEuro(item.amount))}</span><span class="home-net-history-track"><i style="height:${Math.max(4,nums[index]/max*100).toFixed(1)}%"></i></span><span class="home-net-history-label">${esc(item.label)}</span></div>`).join('')}</div></section>`;
 }
@@ -651,7 +652,8 @@ function persistHomeWidgetSize(key, size) {
 // no coincidía con el breakpoint CSS (rotación, zoom, caché mezclada),
 // un span 9/10 en la grilla de 6 columnas creaba columnas implícitas,
 // achicaba todas las pistas y las tarjetas se solapaban/desbordaban.
-/* v202 · Densidad por tamaño: chica = dato clave, mediana = resumen,
+/* v206 · Densidad por tamaño: chica = SOLO título + dato clave (cuadrada,
+   sin gráfico ni listas: si no entra, no se muestra), mediana = resumen,
    grande/completa = todo. En «Automático» manda el ancho real que le
    toca a la tarjeta (mosaico incluido), para que ninguna intente meter
    la información de la grande en un hueco chico. */
@@ -907,11 +909,18 @@ function isHomeWidgetVisible(key) {
   return widget ? widget.def : true;
 }
 
-function buildHomeChartCard(key, title, innerHtml, emptyText) {
+function buildHomeChartCard(key, title, innerHtml, emptyText, keyHtml) {
+  // v206: en tamaño chica (compact) el gráfico entero no entra ni debe
+  // entrar: queda el título y UN dato clave (.home-widget-key, visible
+  // solo en compacto; en mediana/grande manda el gráfico de siempre).
   return `<section class="home-card flat-section home-reveal" data-home-widget="${key}" aria-label="${esc(title)}">
     <div class="home-card-head"><div class="home-card-title-group"><h2 class="home-card-title"><span class="home-section-icon">${HOME_ICONS.budget}</span>${esc(title)}</h2></div></div>
+    ${innerHtml && keyHtml ? `<p class="home-widget-key">${keyHtml}</p>` : ''}
     ${innerHtml || `<div class="home-empty"><p class="home-empty-title">${esc(emptyText)}</p></div>`}
   </section>`;
+}
+function homeWidgetKeyHtml(value, label) {
+  return `<strong class="tabular">${esc(value)}</strong>${label ? `<small>${esc(label)}</small>` : ''}`;
 }
 
 function buildHomeCompareLegend(aLabel, bLabel) {
@@ -1171,7 +1180,7 @@ function buildCurrencyConverterHtml() {
     : 'Sin tipo cargado: actualizalo o escribilo a mano.';
   return `
       <details class="home-card flat-section home-reveal fx-card" data-home-widget="fx" style="--stagger:2" aria-label="Conversor de euros a pesos y dólares">
-        <summary class="fx-summary"><span class="home-card-title">💱 Euros a pesos y dólares</span><span class="fx-chevron" aria-hidden="true">⌄</span></summary>
+        <summary class="fx-summary"><span class="home-card-title">💱 Euros a pesos y dólares</span><span class="fx-key-rate tabular">${fx.arsRate > 0 ? `1 € = ${fx.arsRate.toLocaleString('es-ES', { maximumFractionDigits: 0 })} ARS` : 'Sin tipo cargado'}</span><span class="fx-chevron" aria-hidden="true">⌄</span></summary>
         <div class="fx-head"><span></span>
         <button type="button" class="btn btn-ghost fx-refresh" id="btn-fx-refresh" style="min-height:34px;padding:0.25rem 0.6rem;font-size:0.76rem">Actualizar tipo</button></div>
         <label class="fx-amount-label">Importe en euros
@@ -1404,6 +1413,7 @@ function renderResumenTab() {
             </div>
           </div>
           ${hasBars ? `
+            <p class="home-widget-key">${homeWidgetKeyHtml(formatSignedEuro(data.free), 'libre este mes')}</p>
             <div class="home-bars-visible-legend" aria-label="Leyenda del gráfico">
               <div class="home-bars-visible-legend-item"><span class="home-bars-visible-dot is-income"></span><span>Ingresos netos</span></div>
               <div class="home-bars-visible-legend-item"><span class="home-bars-visible-dot is-budget"></span><span>Presupuesto</span></div>
@@ -1418,12 +1428,12 @@ function renderResumenTab() {
             </div>
           `}
         </section>
-      ${buildHomeChartCard('chart-free-months', 'Libre por mes', buildHomeFreeMonthsHtml(data.barSeries), 'Sin datos para comparar todavía')}
-      ${buildHomeChartCard('chart-category-compare', 'Categorías: mes vs. anterior', buildHomeCategoryCompareHtml(data), 'Sin presupuesto cargado')}
-      ${buildHomeChartCard('chart-savings-goals', 'Ahorro por meta', buildHomeSavingsGoalsChartHtml(data.goals), 'Sin metas con objetivo')}
-      ${buildHomeChartCard('chart-debts-compare', 'Deudas: pagado vs. restante', buildHomeDebtsCompareHtml(data.debtList), 'Sin deudas cargadas')}
-      ${buildHomeChartCard('chart-payslip-gross-net', 'Nóminas: bruto vs. neto', buildHomePayslipGrossNetHtml(data.payslipCompare), 'Sin nóminas guardadas')}
-      ${buildHomeChartCard('chart-budget-months', 'Presupuesto por mes', buildHomeBudgetMiniBarsHtml(data.barSeries), 'Sin presupuesto cargado')}
+      ${buildHomeChartCard('chart-free-months', 'Libre por mes', buildHomeFreeMonthsHtml(data.barSeries), 'Sin datos para comparar todavía', barFocusSeries ? homeWidgetKeyHtml(formatSignedEuro(round2(barFocusSeries.income - barFocusSeries.budget)), barFocusSeries.fullLabel || barFocusSeries.label) : '')}
+      ${buildHomeChartCard('chart-category-compare', 'Categorías: mes vs. anterior', buildHomeCategoryCompareHtml(data), 'Sin presupuesto cargado', data.categoryCompare?.[0] ? homeWidgetKeyHtml(formatEuro(data.categoryCompare[0].current), data.categoryCompare[0].name) : '')}
+      ${buildHomeChartCard('chart-savings-goals', 'Ahorro por meta', buildHomeSavingsGoalsChartHtml(data.goals), 'Sin metas con objetivo', savingsTargetTotal > 0 ? homeWidgetKeyHtml(`${formatPercent(savPct)}%`, 'de tus metas') : '')}
+      ${buildHomeChartCard('chart-debts-compare', 'Deudas: pagado vs. restante', buildHomeDebtsCompareHtml(data.debtList), 'Sin deudas cargadas', data.debtList?.length ? homeWidgetKeyHtml(formatEuro(data.debtList.reduce((s, d) => s + d.remaining, 0)), 'restante') : '')}
+      ${buildHomeChartCard('chart-payslip-gross-net', 'Nóminas: bruto vs. neto', buildHomePayslipGrossNetHtml(data.payslipCompare), 'Sin nóminas guardadas', data.payslipCompare?.length ? homeWidgetKeyHtml(formatEuro(data.payslipCompare[data.payslipCompare.length - 1].net), `neto · ${data.payslipCompare[data.payslipCompare.length - 1].label}`) : '')}
+      ${buildHomeChartCard('chart-budget-months', 'Presupuesto por mes', buildHomeBudgetMiniBarsHtml(data.barSeries), 'Sin presupuesto cargado', barFocusSeries ? homeWidgetKeyHtml(formatEuro(barFocusSeries.budget), barFocusSeries.fullLabel || barFocusSeries.label) : '')}
 
       <!-- COLLAPSIBLE SAVINGS & UPCOMING SECTIONS (CLOSED BY DEFAULT) -->
         <section class="home-card flat-section home-reveal" data-home-widget="savings" style="--stagger:5">
