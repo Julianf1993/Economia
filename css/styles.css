@@ -3030,36 +3030,11 @@ body.app-gated .bg-layer-overlay {
 }
 
 /* Simulator */
-.sim-preset-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.sim-preset-chip {
-  appearance: none;
-  border: 1px solid var(--primary-border);
-  background: var(--primary-tint);
-  color: var(--primary);
-  border-radius: 999px;
-  padding: 0.32rem 0.72rem;
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.sim-preset-chip:hover {
-  background: var(--primary);
-  color: var(--on-primary);
-  border-color: var(--primary);
-}
-
 .sim-raise-custom-row {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin-top: 0.6rem;
+  margin-top: 0;
   flex-wrap: wrap;
 }
 

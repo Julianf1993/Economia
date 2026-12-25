@@ -521,14 +521,6 @@ function renderSimulatorTab() {
           </div>
           <div class="card-body">
             <div>
-              <div class="sim-preset-row">
-                <button class="sim-preset-chip" type="button" data-sim-preset="pct:5">+5%</button>
-                <button class="sim-preset-chip" type="button" data-sim-preset="pct:10">+10%</button>
-                <button class="sim-preset-chip" type="button" data-sim-preset="pct:15">+15%</button>
-                <button class="sim-preset-chip" type="button" data-sim-preset="pct:20">+20%</button>
-                <button class="sim-preset-chip" type="button" data-sim-preset="add:3000">+3.000 €/año</button>
-                <button class="sim-preset-chip" type="button" data-sim-preset="add:5000">+5.000 €/año</button>
-              </div>
               <div class="sim-raise-custom-row">
                 <label class="field-label" for="sim-off-raise-pct" style="margin:0;white-space:nowrap">Subida manual:</label>
                 <div class="sim-raise-input-wrap">
@@ -551,15 +543,7 @@ function renderSimulatorTab() {
               <div id="sim-raise-impact-hint" class="tabular" style="font-size:0.72rem;color:var(--text-muted);margin-top:0.35rem;line-height:1.35"></div>
 
               <div class="sim-baremo-offer-box">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-                  <span style="font-size:0.75rem;font-weight:700;color:var(--primary)">Suba de baremo</span>
-                  <div class="sim-bd-quick-chips">
-                    <button type="button" class="sim-bd-quick-chip" data-sim-baremo-preset="2">+2%</button>
-                    <button type="button" class="sim-bd-quick-chip" data-sim-baremo-preset="3">+3%</button>
-                    <button type="button" class="sim-bd-quick-chip" data-sim-baremo-preset="4">+4%</button>
-                    <button type="button" class="sim-bd-quick-chip" data-sim-baremo-preset="5">+5%</button>
-                  </div>
-                </div>
+                <span style="font-size:0.75rem;font-weight:700;color:var(--primary)">Suba de baremo</span>
                 <div class="sim-baremo-offer-row">
                   <div class="sim-baremo-field">
                     <label for="sim-baremo-cur-quick">Baremo actual</label>
@@ -1449,19 +1433,6 @@ function bindSimulatorEvents(cur, off) {
       applyOfferBaremoRaise(targetVal, true);
     };
   }
-  document.querySelectorAll('[data-sim-baremo-preset]').forEach(btn => {
-    btn.onclick = () => {
-      const pct = Number(btn.dataset.simBaremoPreset) || 0;
-      if (simulatorState.currentBaremoGeneral <= 0) {
-        showToast('Introduce primero el Baremo actual para aplicar una suba %');
-        document.getElementById('sim-baremo-cur-quick')?.focus();
-        return;
-      }
-      const targetB = round4(simulatorState.currentBaremoGeneral * (1 + pct / 100));
-      applyOfferBaremoRaise(targetB, true);
-    };
-  });
-
   document.querySelectorAll('[data-sim-cur-periods]').forEach(btn => {
     btn.onclick = () => {
       simulatorState.currentPeriods = Number(btn.dataset.simCurPeriods) === 14 ? 14 : 12;
@@ -1491,51 +1462,5 @@ function bindSimulatorEvents(cur, off) {
     };
   });
 
-  document.querySelectorAll('[data-sim-preset]').forEach(btn => {
-    btn.onclick = () => {
-      const [kind, valStr] = btn.dataset.simPreset.split(':');
-      const val = Number(valStr) || 0;
-      if (kind === 'pct') {
-        applyOfferPercentRaise(val, { expandBreakdown: true, notifyIfMissingBase: true });
-        return;
-      }
-      const hasCurBd = simulatorState.currentUseBreakdown && simulatorState.currentItems.length > 0;
-      const base = simulatorState.currentGrossAnnual > 0 ? simulatorState.currentGrossAnnual : simulatorState.offerGrossAnnual;
-      if (!hasCurBd && base <= 0) {
-        showToast('Introduce primero tu bruto anual actual');
-        document.getElementById('sim-cur-gross')?.focus();
-        return;
-      }
-      if (hasCurBd) {
-        const curCtx = resolveSimulatorSideContext(simulatorState.currentItems, simulatorState.currentBaremoGeneral);
-        const targetBaremo = simulatorState.offerBaremoGeneral > 0
-          ? simulatorState.offerBaremoGeneral
-          : simulatorState.currentBaremoGeneral;
-        const cloned = simulatorState.currentItems.map(it => defaultSimulatorItem({ ...it, id: uid('simi') }));
-        const antItem = cloned.find((_, idx) => curCtx.anticipoIds.has(simulatorState.currentItems[idx]?.id));
-        if (antItem && antItem.mode === 'monthly') {
-          const p = antItem.periods === 14 ? 14 : 12;
-          antItem.amount = round2(antItem.amount + val / p);
-        } else if (antItem && antItem.mode === 'annual') {
-          antItem.amount = round2(antItem.amount + val);
-        } else {
-          cloned.push(defaultSimulatorItem({ name: 'Subida oferta', kind: 'fixed', mode: 'annual', amount: val }));
-        }
-        simulatorState.offerItems = cloned;
-        simulatorState.offerBaremoGeneral = targetBaremo;
-        simulatorState.offerPeriods = simulatorState.currentPeriods;
-        simulatorState.offerUseBreakdown = true;
-        uiPrefs.simOffBreakdownExpanded = true;
-        simulatorState.offerGrossAnnual = computeSimulatorBreakdownTotals(cloned, targetBaremo).total;
-        editingSimItemKey = null;
-        saveUiPrefs();
-      } else {
-        simulatorState.offerUseBreakdown = false;
-        simulatorState.offerGrossAnnual = round2(base + val);
-      }
-      saveSimulatorState();
-      renderSimulatorTab();
-    };
-  });
 }
 
