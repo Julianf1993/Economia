@@ -353,11 +353,59 @@ function applyFinanceHalf(state, source, half) {
   }
   return state;
 }
-function restoreSalaryProfilesFromCache(cache, salaryDetailScope) {
+/* v204: los sueldos secundarios son perfiles locales de la cuenta y
+   NO viajan en financeConfigs. La caché de alcance puede ser vieja o
+   haberse escrito cuando en memoria solo estaba el principal; al
+   restaurar, reemplazar la lista por esa caché (y guardarla) borraba
+   todos los demás sueldos cargados, y el acceso rápido volvía a
+   mostrar solo el principal. Nunca truncar: fusionar la caché del
+   alcance con los secundarios que sigan en memoria, en el
+   almacenamiento local de perfiles o en la caché Propio del hogar. */
+function readPersistedSalaryProfiles() {
+  try {
+    const raw = localStorage.getItem(getSalaryProfilesStorageKey());
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr)
+      ? arr.map((p, i) => normalizeSalaryProfile(p, i)).filter(Boolean) : [];
+  } catch (_) { return []; }
+}
+function mergeRecoveredSalaryProfiles(baseProfiles, extraSources) {
+  const base = (Array.isArray(baseProfiles) ? baseProfiles : []).filter(Boolean);
+  const primary = base.find(p => p.isPrimary) || base[0] || null;
+  const byId = new Map();
+  base.forEach(p => { if (!p.isPrimary && p.id) byId.set(p.id, p); });
+  (extraSources || []).forEach(source => {
+    (Array.isArray(source) ? source : []).forEach((raw, i) => {
+      const p = normalizeSalaryProfile(raw, i);
+      if (!p || p.isPrimary || !p.id) return;
+      if (primary && p.id === primary.id) return;
+      const prev = byId.get(p.id);
+      if (!prev || (Number(p.updatedAt) || 0) > (Number(prev.updatedAt) || 0)) {
+        byId.set(p.id, { ...p, isPrimary: false });
+      }
+    });
+  });
+  return primary ? [{ ...primary, isPrimary: true }, ...byId.values()] : [...byId.values()];
+}
+function restoreSalaryProfilesFromCache(cache, salaryDetailScope, membershipCode = '') {
   ensureSalaryProfilesInitialized();
-  if (salaryDetailScope && cache && Array.isArray(cache.salaryProfiles) && cache.salaryProfiles.length) {
-    // Perfiles secundarios de este alcance.
-    salaryProfiles = cache.salaryProfiles.map((x, i) => normalizeSalaryProfile(x, i)).filter(Boolean);
+  const inMemory = [...salaryProfiles];
+  if (salaryDetailScope) {
+    const cached = cache && Array.isArray(cache.salaryProfiles) && cache.salaryProfiles.length
+      ? cache.salaryProfiles.map((x, i) => normalizeSalaryProfile(x, i)).filter(Boolean)
+      : [];
+    const ownCache = membershipCode ? readScopeCache('own', membershipCode) : null;
+    const base = cached.length ? cached : inMemory;
+    salaryProfiles = mergeRecoveredSalaryProfiles(base, [
+      inMemory,
+      readPersistedSalaryProfiles(),
+      ownCache && Array.isArray(ownCache.salaryProfiles) ? ownCache.salaryProfiles : []
+    ]);
+    if (cache && cache.primarySalary && !cached.length) {
+      const restored = normalizeSalaryProfile({ ...cache.primarySalary, isPrimary: true }, 0);
+      const primaryIdx = salaryProfiles.findIndex(x => x.isPrimary);
+      if (restored && primaryIdx >= 0) salaryProfiles[primaryIdx] = restored;
+    }
     ensureSalaryProfilesInitialized();
   } else {
     const primaryIdx = salaryProfiles.findIndex(x => x.isPrimary);
@@ -439,7 +487,7 @@ function restoreScopeState(view, membershipCode) {
       else if (!cache || financeMiss) localStorage.removeItem(KEYS.BASE);
     } catch (_) {}
     restoreSalaryProfilesFromCache(cache,
-      view === 'own' || targetLv.salary === 'detail');
+      view === 'own' || targetLv.salary === 'detail', membershipCode);
     saveLocalFinanceState();
     const userId = cloudState.user.uid;
     const pendingCurrent = readPendingFinanceSync(userId, view === 'own' ? '' : membershipCode,
@@ -518,7 +566,7 @@ function resetDroppedSharedSections(prevLevels, nextLevels, membershipCode) {
       if (own && own.baseRaw) localStorage.setItem(KEYS.BASE, own.baseRaw);
       else localStorage.removeItem(KEYS.BASE);
     } catch (_) {}
-    restoreSalaryProfilesFromCache(own, true);
+    restoreSalaryProfilesFromCache(own, true, membershipCode);
     saveLocalFinanceState();
     financeCacheMissScope = own && own.financeState ? '' : financeScopeKeyForView('own', membershipCode);
   } else if (financeWasShared && financeNowShared
@@ -6363,7 +6411,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v203 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v204 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la

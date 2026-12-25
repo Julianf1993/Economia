@@ -2202,6 +2202,34 @@ function homeQuickEditSalaryProfiles() {
       : (Array.isArray(salaryProfiles) ? salaryProfiles : []);
   } catch (_) { profiles = Array.isArray(salaryProfiles) ? salaryProfiles : []; }
   profiles = (Array.isArray(profiles) ? profiles : []).filter(Boolean);
+  // v204: si una restauración de alcance dejó en memoria solo el
+  // principal, recuperar los secundarios que sigan guardados en el
+  // dispositivo (almacenamiento de perfiles o caché Propio del hogar)
+  // y reincorporarlos a la lista global, para que el selector los
+  // muestre y guardar un ítem suyo persista en su perfil. En solo
+  // ver/solo total de un hogar ajeno no se recupera nada propio.
+  try {
+    const membership = typeof getMembershipHouseholdCode === 'function'
+      ? getMembershipHouseholdCode() : '';
+    const ownView = typeof isOwnDataView === 'function' && isOwnDataView();
+    const ownerKnown = typeof isHouseholdOwnerKnown === 'function' && isHouseholdOwnerKnown();
+    const canRecover = !membership || ownView || ownerKnown || !homeQuickEditReadOnly();
+    if (canRecover && typeof mergeRecoveredSalaryProfiles === 'function') {
+      const ownCache = membership && typeof readScopeCache === 'function'
+        ? readScopeCache('own', membership) : null;
+      const merged = mergeRecoveredSalaryProfiles(profiles, [
+        typeof readPersistedSalaryProfiles === 'function' ? readPersistedSalaryProfiles() : [],
+        ownCache && Array.isArray(ownCache.salaryProfiles) ? ownCache.salaryProfiles : []
+      ]);
+      if (merged.length > profiles.length) {
+        profiles = merged;
+        if (Array.isArray(salaryProfiles)) {
+          salaryProfiles = merged;
+          if (typeof saveSalaryProfilesLocal === 'function') saveSalaryProfilesLocal();
+        }
+      }
+    }
+  } catch (_) {}
   if (!profiles.length) {
     profiles = [{ id: '', name: 'Sueldo actual', isPrimary: true,
       baremoGeneral: financeState?.baremoGeneral,
