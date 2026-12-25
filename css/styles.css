@@ -3724,23 +3724,6 @@ body.app-gated .bg-layer-overlay {
   font-size: 0.83rem;
 }
 
-.sim-baremo-scale-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.73rem;
-  color: var(--text-muted);
-  cursor: pointer;
-  user-select: none;
-}
-
-.sim-baremo-scale-check input {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--primary);
-  cursor: pointer;
-}
-
 .sim-role-pill {
   display: inline-flex;
   align-items: center;

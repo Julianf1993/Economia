@@ -443,10 +443,6 @@ function renderSimulatorTab() {
 
   const curHasBd = Boolean(simulatorState.currentUseBreakdown);
   const offHasBd = Boolean(simulatorState.offerUseBreakdown);
-  const baremoDeltaPct = simulatorState.currentBaremoGeneral > 0 && simulatorState.offerBaremoGeneral > 0
-    ? round2(((simulatorState.offerBaremoGeneral - simulatorState.currentBaremoGeneral) / simulatorState.currentBaremoGeneral) * 100)
-    : '';
-
   container.innerHTML = `
     <div class="salary-grid">
       <div class="stack">
@@ -553,16 +549,8 @@ function renderSimulatorTab() {
                     <label for="sim-baremo-off-quick">Baremo oferta</label>
                     <input class="input tabular" id="sim-baremo-off-quick" type="number" step="any" min="0" value="${simulatorState.offerBaremoGeneral > 0 ? simulatorState.offerBaremoGeneral : ''}" placeholder="Ej. 1300" />
                   </div>
-                  <div class="sim-baremo-field" style="flex:0 1 92px;min-width:78px">
-                    <label for="sim-baremo-raise-pct">Suba (%)</label>
-                    <input class="input tabular" id="sim-baremo-raise-pct" type="number" step="0.1" min="-90" max="500" value="${baremoDeltaPct !== '' ? baremoDeltaPct : ''}" placeholder="Ej. 4" />
-                  </div>
-                  <button class="btn btn-tonal" id="btn-sim-apply-baremo" type="button" style="min-height:40px;padding:0.35rem 0.78rem;font-size:0.78rem;align-self:flex-end">Aplicar baremo</button>
+                  <button class="btn btn-tonal" id="btn-sim-apply-baremo" type="button" style="min-height:38px;padding:0.35rem 0.78rem;font-size:0.78rem;align-self:flex-end">Aplicar</button>
                 </div>
-                <label class="sim-baremo-scale-check">
-                  <input type="checkbox" id="sim-baremo-scale-base" ${simulatorState.offerScaleBaseWithBaremo !== false ? 'checked' : ''} />
-                  <span>Escalar anticipo y fijos por la suba del baremo y recalcular fórmulas</span>
-                </label>
               </div>
             </div>
 
@@ -1378,24 +1366,11 @@ function bindSimulatorEvents(cur, off) {
 
   const baremoCurQuickEl = document.getElementById('sim-baremo-cur-quick');
   const baremoOffQuickEl = document.getElementById('sim-baremo-off-quick');
-  const baremoPctQuickEl = document.getElementById('sim-baremo-raise-pct');
-  const baremoScaleCheckEl = document.getElementById('sim-baremo-scale-base');
 
-  if (baremoScaleCheckEl) {
-    baremoScaleCheckEl.onchange = () => {
-      simulatorState.offerScaleBaseWithBaremo = Boolean(baremoScaleCheckEl.checked);
-      saveSimulatorState();
-    };
-  }
   if (baremoCurQuickEl) {
     baremoCurQuickEl.oninput = e => {
       const val = clamp(round4(parseNum(e.target.value)), 0, 1e6);
       simulatorState.currentBaremoGeneral = val;
-      if (baremoPctQuickEl && document.activeElement !== baremoPctQuickEl) {
-        baremoPctQuickEl.value = (val > 0 && simulatorState.offerBaremoGeneral > 0)
-          ? String(round2(((simulatorState.offerBaremoGeneral - val) / val) * 100))
-          : '';
-      }
       if (simulatorState.currentUseBreakdown) syncSideBreakdownLive('cur');
       else { saveSimulatorState(); refreshSimulatorLiveTotals(); }
     };
@@ -1404,26 +1379,8 @@ function bindSimulatorEvents(cur, off) {
     baremoOffQuickEl.oninput = e => {
       const val = clamp(round4(parseNum(e.target.value)), 0, 1e6);
       simulatorState.offerBaremoGeneral = val;
-      if (baremoPctQuickEl && document.activeElement !== baremoPctQuickEl) {
-        baremoPctQuickEl.value = (simulatorState.currentBaremoGeneral > 0 && val > 0)
-          ? String(round2(((val - simulatorState.currentBaremoGeneral) / simulatorState.currentBaremoGeneral) * 100))
-          : '';
-      }
       if (simulatorState.offerUseBreakdown) syncSideBreakdownLive('off');
       else { saveSimulatorState(); refreshSimulatorLiveTotals(); }
-    };
-  }
-  if (baremoPctQuickEl) {
-    baremoPctQuickEl.oninput = e => {
-      const raw = String(e.target.value || '').trim();
-      if (raw === '' || raw === '-' || raw === '+') return;
-      const curB = simulatorState.currentBaremoGeneral;
-      if (curB <= 0) return;
-      const pct = clamp(parseNum(raw), -90, 500);
-      const targetB = round4(Math.max(0, curB * (1 + pct / 100)));
-      simulatorState.offerBaremoGeneral = targetB;
-      if (baremoOffQuickEl && document.activeElement !== baremoOffQuickEl) baremoOffQuickEl.value = String(targetB);
-      saveSimulatorState();
     };
   }
   const applyBaremoBtn = document.getElementById('btn-sim-apply-baremo');
