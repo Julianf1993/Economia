@@ -536,6 +536,11 @@ function openNewSalaryProfileModal() {
     document.getElementById('m-backdrop').onclick = e => { if (e.target.id === 'm-backdrop') closeModal(); };
     document.getElementById('m-ok').onclick = () => {
       sync();
+      if (makePrimary && typeof isCurrentSectionReadOnly === 'function'
+          && isCurrentSectionReadOnly('finance')) {
+        showToast('Solo ver: podés guardar el sueldo como borrador, pero no usarlo como actual con tu acceso.');
+        return;
+      }
       const created = createSalaryProfile({
         name: draftName,
         copyFromCurrent: copyMode === 'COPY',

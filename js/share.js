@@ -141,7 +141,7 @@ function isCurrentUserHouseholdOwner() {
   if (!cloudState.user || !getMembershipHouseholdCode()) return false;
   // v178: sin meta cargada no asumir titular (un viewer veía controles
   // de titular antes de precargar la membresía).
-  if (!cloudState.householdMetaExists) return false;
+  if (!cloudState.householdMetaExists && !cloudState.householdOwnerFromPointer) return false;
   return cloudState.householdOwnerUid === cloudState.user.uid;
 }
 
@@ -151,6 +151,11 @@ function isCurrentSectionReadOnly(sectionKey) {
   // v178: calendario no está en sections; su nivel manda igual.
   if (sectionKey !== 'calendar' && !isSectionShared(sectionKey)) return false;
   if (sectionKey === 'calendar' && getEffectiveShareLevels().calendar === 'none') return false;
+  // v211: el titular nunca es solo-ver, aunque la meta no haya
+  // cargado todavía o la cuota esté agotada (puntero verificado).
+  if (cloudState.householdOwnerUid === cloudState.user.uid
+      && (cloudState.householdMetaExists || cloudState.householdOwnerFromPointer
+        || cloudState.householdRole === 'owner')) return false;
   // v179: hay membresía pero meta/rol no cargaron: solo ver.
   if (!cloudState.householdMetaExists) return true;
   if (cloudState.householdOwnerUid === cloudState.user.uid) return false;

@@ -15,6 +15,7 @@
   }
   function savePrefs(prefs) {
     try { localStorage.setItem(PREF_KEY, JSON.stringify({ timeBg: prefs.timeBg === true })); } catch (_) {}
+    if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('visual');
   }
   const prefs = loadPrefs();
 

@@ -93,7 +93,7 @@
 
   const eur = v => (typeof formatEuro === 'function' ? formatEuro(v) : `${Number(v || 0).toFixed(2)} €`);
   const lsGet = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
-  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('backupReminder'); };
   const DAY = 86400000;
   let scheduled = false;
   let debtSimOpen = false, debtExtra = 50;

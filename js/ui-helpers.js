@@ -379,6 +379,7 @@ function triggerAchievementCelebration(achievementKey, message) {
   try {
     localStorage.setItem(CELEBRATIONS_SEEN_KEY, JSON.stringify(seen.slice(-120)));
   } catch (_) {}
+  if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('celebrations');
 
   showToast(message || '¡Logro completado!');
 

@@ -1,4 +1,4 @@
-/* Asistente interno v210 (sin tamaños de widgets; base v207 recuperación de sueldos; base v203 Gemini directo; base v202 widgets compactos; (sin carruseles; base v160 modo papel; base v159 calendario con clima; base v158 burbuja IA arrastrable que se pega al borde; base v157 historial visual de cambios; base v156 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
+/* Asistente interno v211 (sin tamaños de widgets; base v207 recuperación de sueldos; base v203 Gemini directo; base v202 widgets compactos; (sin carruseles; base v160 modo papel; base v159 calendario con clima; base v158 burbuja IA arrastrable que se pega al borde; base v157 historial visual de cambios; base v156 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
    v146: chat a pantalla completa, degradado según avatar, hora y separador de día, avatar animado al pensar, burbujas con acento, confirmación en tarjeta, indicador con avatar y avatar estilo imagen 3D.
    v145: dictado por voz, historial local persistente y «deshacé lo último».
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
@@ -1812,6 +1812,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     try {
       localStorage.setItem(AVATAR_CUSTOM_STORAGE_KEY, JSON.stringify(cfg));
       localStorage.setItem(AVATAR_STORAGE_KEY, cfg.base);
+      if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('assistant');
     } catch (_) {}
     return cfg;
   }
@@ -2043,6 +2044,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
   function saveChatHistory(state) {
     try { localStorage.setItem(scopedHistoryKey(CHAT_HISTORY_KEY), JSON.stringify(sanitizeChatHistory(state))); }
     catch (_) {}
+    if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('assistant');
   }
   /* Lote C: al cambiar vista/cuenta/niveles el vigilante de alcance
      limpia la pila de deshacer del asistente. */
@@ -2056,6 +2058,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
   function saveChangeHistory(state) {
     try { localStorage.setItem(scopedHistoryKey(CHANGE_HISTORY_KEY), JSON.stringify(sanitizeChangeHistory(state))); }
     catch (_) {}
+    if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('assistant');
   }
 
   function openAssistant(initialOrder = '') {
@@ -2076,7 +2079,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <span class="ai-chat-status-dot" aria-hidden="true"></span>
           </span>
           <div class="ai-chat-title">
-            <strong>Asistente IA <small>v210</small></strong>
+            <strong>Asistente IA <small>v211</small></strong>
             <p id="v142-chat-status" aria-live="polite"></p>
           </div>
           <button type="button" class="ai-chat-avatar-btn" id="v142-avatar-toggle"
@@ -2901,6 +2904,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
   }
   function saveBubblePos(pos) {
     try { localStorage.setItem(BUBBLE_POS_KEY, JSON.stringify(pos)); } catch (_) {}
+    if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('assistant');
   }
   /* Límites verticales seguros: bajo la barra superior y por encima
      de la navegación inferior; en el borde derecho, además por

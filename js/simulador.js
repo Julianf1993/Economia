@@ -9,6 +9,7 @@ function saveSimulatorState() {
     localStorage.setItem(key, JSON.stringify(simulatorState));
     if (cloudState.user) localStorage.setItem(KEYS.SIMULATOR, JSON.stringify(simulatorState));
   } catch (_) {}
+  if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('simulator');
 }
 
 function computeJobScenario(grossAnnual, bonusAnnual, periods, ssPct, irpfMode, irpfManualPct, rules) {

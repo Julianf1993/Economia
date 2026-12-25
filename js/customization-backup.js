@@ -859,6 +859,9 @@ function buildBackupPayload() {
   if (has('debts')) payload.debts = clone(debts);
   if (has('savings')) payload.savingsGoals = clone(savingsGoals);
   if (has('calendar')) payload.calendarState = clone(calendarState);
+  if (cloudState.user && typeof collectAccountSections === 'function') {
+    try { payload.accountSections = collectAccountSections(cloudState.user.uid); } catch (_) {}
+  }
   payload.scope.includedSections = included;
   payload.scope.omittedSections = omitted;
   return payload;
@@ -1176,6 +1179,13 @@ async function applyValidatedBackup(v) {
   if (v.hasUiPrefs) {
     uiPrefs = { ...defaultUiPrefs(), ...clone(parsed.uiPrefs) };
     saveUiPrefs();
+  }
+  if (parsed.accountSections && typeof parsed.accountSections === 'object'
+      && cloudState.user && typeof applyAccountSection === 'function') {
+    Object.entries(parsed.accountSections).forEach(([sec, json]) => {
+      if (sec !== 'salaryProfiles') applyAccountSection(sec, String(json ?? ''), cloudState.user.uid);
+    });
+    if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync();
   }
 
   closeModal();

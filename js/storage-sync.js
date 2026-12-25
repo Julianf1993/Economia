@@ -158,17 +158,39 @@ function firestoreQuotaCoolingDown(userId = null) {
   }
   return Date.now() < firestoreQuotaCooldownUntil;
 }
+function restoreOwnerFromPointer(user, code) {
+  if (!user || !code) return false;
+  const pointer = readHouseholdPointer(user.uid);
+  if (!pointer || pointer.code !== code) return false;
+  if (pointer.ownerUid !== user.uid && pointer.role !== 'owner') return false;
+  cloudState.householdOwnerUid = user.uid;
+  cloudState.householdRole = 'owner';
+  cloudState.householdOwnerFromPointer = true;
+  if (pointer.sharedLevels) {
+    cloudState.householdShareLevels = normalizeShareLevels(pointer.sharedLevels, pointer.sections);
+  }
+  return true;
+}
 function enterHouseholdFromPointerLocally(user) {
   if (!user) return false;
   const pointer = readHouseholdPointer(user.uid);
   if (!pointer || isHouseholdOptedOut(user.uid, pointer.code)) return false;
   const levels = normalizeShareLevels(pointer.shareLevels, pointer.sections);
+  // v211: titular verificado antes y guardado en el puntero: con cuota
+  // agotada no queda en solo-ver (no podía agregar sueldos).
+  const pointerIsOwner = pointer.ownerUid === user.uid || pointer.role === 'owner';
+  if (pointerIsOwner) {
+    cloudState.householdOwnerUid = user.uid;
+    cloudState.householdRole = 'owner';
+    cloudState.householdOwnerFromPointer = true;
+    cloudState.householdShareLevels = normalizeShareLevels(pointer.sharedLevels || pointer.shareLevels, pointer.sections);
+  }
   cloudState.profileLoaded = true;
   cloudState.membershipHouseholdCode = pointer.code;
-  cloudState.membershipShareLevels = levels;
+  cloudState.membershipShareLevels = pointerIsOwner ? detailShareLevels() : levels;
   cloudState.membershipSharedSections = shareLevelsToSections(levels);
   cloudState.householdShareLevels = levels;
-  cloudState.dataView = readStoredDataView(user.uid, pointer.code);
+  cloudState.dataView = pointerIsOwner ? 'shared' : readStoredDataView(user.uid, pointer.code);
   applyEffectiveDataScope();
   if (cloudState.dataView !== 'own') {
     try { restoreScopeState('shared', pointer.code); } catch (_) {}
@@ -184,6 +206,374 @@ function enterHouseholdFromPointerLocally(user) {
   if (typeof renderActiveTab === 'function') withScrollPreserved(() => renderActiveTab());
   return true;
 }
+
+/* =========================================================
+   v211 · TODO en la nube.
+   Antes solo viajaban finance/nóminas/deudas/ahorro/calendario/
+   apariencia/ajustes: los sueldos secundarios, simuladores,
+   suscripciones, plantillas, avatar/chat del asistente, conversor,
+   reglas IRPF, etc. vivían solo en el dispositivo (así se perdió
+   «Enero»). Ahora todo lo de CUENTA viaja en UN documento privado
+   users/{uid}/profile/accountData con secciones JSON y marca por
+   sección: 1 listener + escrituras con debounce/dedupe, sin quemar
+   cuota. Lo compartido del hogar sigue en sus documentos; los
+   sueldos secundarios del hogar viajan en
+   households/{code}/salaryProfiles/main SOLO con sueldo en detalle
+   (con solo-total/no-compartir las reglas deniegan la lectura).
+   Quedan locales a propósito: clave Gemini y bloqueo huella/PIN
+   (secretos/dispositivo), invitado sin cuenta, cachés públicas
+   (inflación/clima), pendientes/operativo y deshacer de sesión.
+   ========================================================= */
+const ACCOUNT_DATA_SECTIONS = ['salaryProfiles','simulator','tools','templates','assistant','fx','visual','mosaic','taxRules','aiAudit','payslipBreakdowns','backupReminder','navBadges','celebrations','hiddenTabs','dataView','householdOptOuts','quickEdit','uiSession'];
+let accountDataUnsub = null;
+let householdSalaryUnsub = null;
+let accountDataDirty = new Set();
+let accountDataTimer = null;
+let accountDataInFlight = false;
+let applyingAccountData = false;
+let householdSalaryTimer = null;
+let householdSalaryLastSig = '';
+function accountDataMetaKey(uid) { return `economia_account_data_meta_v211:${uid}`; }
+function readAccountDataMeta(uid) {
+  try { const p = JSON.parse(localStorage.getItem(accountDataMetaKey(uid)) || '{}'); return p && typeof p === 'object' ? p : {}; }
+  catch (_) { return {}; }
+}
+function writeAccountDataMeta(uid, meta) {
+  try { localStorage.setItem(accountDataMetaKey(uid), JSON.stringify(meta)); } catch (_) {}
+}
+function accountHash(str) {
+  let h = 0x811c9dc5; const s = String(str || '');
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return `${s.length}:${h.toString(16)}`;
+}
+function adGet(key) { try { return localStorage.getItem(key); } catch (_) { return null; } }
+function adSet(key, val) { try { if (val === null || val === undefined || val === '') localStorage.removeItem(key); else localStorage.setItem(key, String(val)); } catch (_) {} }
+function ownSalaryScopeActive() {
+  const membership = getMembershipHouseholdCode();
+  if (!membership) return true;
+  if (cloudState.dataView === 'own' && !isHouseholdOwnerKnown()) return true;
+  return isHouseholdOwnerKnown();
+}
+function collectAssistantSection() {
+  const chat = {}, changes = {};
+  try {
+    Object.keys(localStorage).forEach(k => {
+      if (k.startsWith('economia-assistant-chat-v145::')) chat[k] = adGet(k);
+      if (k.startsWith('economia-assistant-changes-v157::')) changes[k] = adGet(k);
+    });
+  } catch (_) {}
+  // Tope de tamaño del documento: recortar mensajes viejos por alcance.
+  Object.keys(chat).forEach(k => {
+    try {
+      const p = JSON.parse(chat[k] || '{}');
+      if (Array.isArray(p.messages) && p.messages.length > 60) {
+        p.messages = p.messages.slice(-60); chat[k] = JSON.stringify(p);
+      }
+    } catch (_) {}
+  });
+  return JSON.stringify({ avatar: adGet('economia-assistant-avatar-v142'),
+    avatarCustom: adGet('economia-assistant-avatar-custom-v143'),
+    bubble: adGet('economia-assistant-bubble-v158'), chat, changes });
+}
+function collectAccountSections(uid) {
+  const out = {};
+  if (ownSalaryScopeActive()) {
+    out.salaryProfiles = JSON.stringify({ profiles: salaryProfiles || [],
+      activeId: activeSalaryProfileId || '',
+      deleted: readSalaryRecoveryVault(uid).deleted || {} });
+  }
+  out.simulator = adGet(getUserStorageKey(KEYS.SIMULATOR, uid)) || adGet(KEYS.SIMULATOR) || '';
+  out.tools = adGet(`economia-tools-v187:${uid}`) || '';
+  out.templates = adGet('economia-budget-templates-v125') || '';
+  out.assistant = collectAssistantSection();
+  out.fx = adGet('economia-currency-converter-v1') || '';
+  out.visual = adGet('economia-visual-v155') || '';
+  out.mosaic = adGet('economia-home-mosaic-v158') === '1' ? '1' : '0';
+  out.taxRules = adGet(KEYS.IRPF_RULES) || '';
+  out.aiAudit = adGet(getUserStorageKey(KEYS.AI_AUDIT, uid)) || '';
+  out.payslipBreakdowns = adGet(getUserStorageKey(KEYS.PAYSLIP_BREAKDOWNS, uid)) || '';
+  out.backupReminder = JSON.stringify({ last: adGet('v123_backup_last') || '',
+    snooze: adGet('v123_backup_snooze') || '', first: adGet('v123_first_seen') || '' });
+  out.navBadges = adGet('finanzas_nav_badges_seen_v1') || '';
+  out.celebrations = adGet('finanzas_celebrations_seen_v1') || '';
+  out.hiddenTabs = adGet(hiddenTabsLocalKey(uid)) || '';
+  out.dataView = adGet(getUserStorageKey(KEYS.DATA_VIEW_LOCAL, uid)) || '';
+  out.householdOptOuts = adGet(householdOptOutKey(uid)) || '';
+  out.quickEdit = adGet('economia_home_quick_edit_v199') || '';
+  out.uiSession = JSON.stringify({ activeTab: uiPrefs.activeTab,
+    budgetFocusMonthIdx: uiPrefs.budgetFocusMonthIdx,
+    expandedEarningIds: uiPrefs.expandedEarningIds, expandedDebtIds: uiPrefs.expandedDebtIds,
+    expandedSavingsIds: uiPrefs.expandedSavingsIds, expandedPayslipIds: uiPrefs.expandedPayslipIds,
+    mobileLedgersExpanded: uiPrefs.mobileLedgersExpanded,
+    calSyncExpanded: uiPrefs.calSyncExpanded, budgetSortByAmount: uiPrefs.budgetSortByAmount,
+    homeSavingsExpanded: uiPrefs.homeSavingsExpanded, homeUpcomingExpanded: uiPrefs.homeUpcomingExpanded,
+    calendarUiState: (typeof calendarUiState !== 'undefined' ? calendarUiState : null) });
+  return out;
+}
+function mergeSalarySection(localJson, cloudJson, uid) {
+  let local = {}, cloud = {};
+  try { local = JSON.parse(localJson || '{}'); } catch (_) {}
+  try { cloud = JSON.parse(cloudJson || '{}'); } catch (_) {}
+  const deleted = { ...(cloud.deleted || {}), ...(local.deleted || {}) };
+  Object.keys(deleted).forEach(id => {
+    deleted[id] = Math.max(Number(local.deleted?.[id]) || 0, Number(cloud.deleted?.[id]) || 0);
+  });
+  // Tombstones fusionados a la bóveda antes de mergear perfiles.
+  try {
+    const vault = readSalaryRecoveryVault(uid);
+    persistSalaryRecoveryVault(vault.profiles || [], deleted, uid);
+  } catch (_) {}
+  const base = Array.isArray(local.profiles) && local.profiles.length ? local.profiles : (cloud.profiles || []);
+  const merged = mergeRecoveredSalaryProfiles(base, [cloud.profiles || [], local.profiles || []], uid);
+  return { profiles: merged, activeId: local.activeId || cloud.activeId || '', deleted };
+}
+function applyAccountSection(section, json, uid) {
+  if (typeof json !== 'string') return;
+  applyingAccountData = true;
+  try {
+    switch (section) {
+      case 'salaryProfiles': {
+        if (!ownSalaryScopeActive()) return;
+        const localJson = JSON.stringify({ profiles: salaryProfiles || [],
+          activeId: activeSalaryProfileId || '', deleted: readSalaryRecoveryVault(uid).deleted || {} });
+        const merged = mergeSalarySection(localJson, json, uid);
+        if (merged.profiles.length) {
+          salaryProfiles = merged.profiles;
+          if (merged.activeId && salaryProfiles.some(p => p.id === merged.activeId)) {
+            activeSalaryProfileId = merged.activeId;
+          }
+          ensureSalaryProfilesInitialized();
+          syncPrimarySalaryProfileFromFinanceState(false);
+          saveSalaryProfilesLocal();
+        }
+        break;
+      }
+      case 'simulator':
+        adSet(getUserStorageKey(KEYS.SIMULATOR, uid), json); adSet(KEYS.SIMULATOR, json);
+        try { if (json) simulatorState = normalizeSimulatorState(JSON.parse(json)); } catch (_) {}
+        break;
+      case 'tools': adSet(`economia-tools-v187:${uid}`, json); break;
+      case 'templates': adSet('economia-budget-templates-v125', json); break;
+      case 'assistant': {
+        const a = JSON.parse(json || '{}');
+        adSet('economia-assistant-avatar-v142', a.avatar);
+        adSet('economia-assistant-avatar-custom-v143', a.avatarCustom);
+        adSet('economia-assistant-bubble-v158', a.bubble);
+        Object.entries(a.chat || {}).forEach(([k, v]) => adSet(k, v));
+        Object.entries(a.changes || {}).forEach(([k, v]) => adSet(k, v));
+        break;
+      }
+      case 'fx': adSet('economia-currency-converter-v1', json); break;
+      case 'visual': adSet('economia-visual-v155', json); break;
+      case 'mosaic': adSet('economia-home-mosaic-v158', json === '1' ? '1' : null); break;
+      case 'taxRules':
+        adSet(KEYS.IRPF_RULES, json);
+        try { if (json) taxRules = { ...defaultIrpfTaxRules(), ...JSON.parse(json) }; } catch (_) {}
+        break;
+      case 'aiAudit': adSet(getUserStorageKey(KEYS.AI_AUDIT, uid), json); break;
+      case 'payslipBreakdowns':
+        adSet(getUserStorageKey(KEYS.PAYSLIP_BREAKDOWNS, uid), json);
+        try { if (json) payslipBreakdowns = JSON.parse(json) || {}; } catch (_) {}
+        break;
+      case 'backupReminder': {
+        const b = JSON.parse(json || '{}');
+        adSet('v123_backup_last', b.last); adSet('v123_backup_snooze', b.snooze);
+        adSet('v123_first_seen', b.first);
+        break;
+      }
+      case 'navBadges': adSet('finanzas_nav_badges_seen_v1', json); break;
+      case 'celebrations': adSet('finanzas_celebrations_seen_v1', json); break;
+      case 'hiddenTabs':
+        adSet(hiddenTabsLocalKey(uid), json);
+        applyLocalHiddenTabs(uid);
+        break;
+      case 'dataView': adSet(getUserStorageKey(KEYS.DATA_VIEW_LOCAL, uid), json); break;
+      case 'householdOptOuts': adSet(householdOptOutKey(uid), json); break;
+      case 'quickEdit': adSet('economia_home_quick_edit_v199', json); break;
+      case 'uiSession': {
+        const s = JSON.parse(json || '{}');
+        ['budgetFocusMonthIdx','expandedEarningIds','expandedDebtIds','expandedSavingsIds',
+         'expandedPayslipIds','mobileLedgersExpanded','calSyncExpanded','budgetSortByAmount',
+         'homeSavingsExpanded','homeUpcomingExpanded'].forEach(k => {
+          if (s[k] !== undefined) uiPrefs[k] = s[k];
+        });
+        if (s.calendarUiState && typeof calendarUiState !== 'undefined') {
+          try { Object.assign(calendarUiState, s.calendarUiState); } catch (_) {}
+        }
+        saveUiPrefs(true);
+        break;
+      }
+    }
+  } catch (err) { console.warn('accountData apply', section, err?.message || err); }
+  finally { applyingAccountData = false; }
+}
+function scheduleAccountDataSync(section) {
+  if (applyingAccountData || !cloudState.user) return;
+  if (section) accountDataDirty.add(section);
+  clearTimeout(accountDataTimer);
+  accountDataTimer = setTimeout(flushAccountDataSync, 2500);
+}
+async function flushAccountDataSync() {
+  const user = cloudState.user;
+  if (!user || !fb.ready || !fb.db || accountDataInFlight) return;
+  if (firestoreQuotaCoolingDown(user.uid)) {
+    clearTimeout(accountDataTimer);
+    accountDataTimer = setTimeout(flushAccountDataSync, 60000);
+    return;
+  }
+  const uid = user.uid;
+  const sections = collectAccountSections(uid);
+  const meta = readAccountDataMeta(uid);
+  const payloadSections = {}, payloadTimes = {};
+  const now = Date.now();
+  ACCOUNT_DATA_SECTIONS.forEach(sec => {
+    if (!(sec in sections)) return;
+    const hash = accountHash(sections[sec]);
+    const rec = meta[sec] || {};
+    if (accountDataDirty.has(sec) || rec.syncedHash !== hash) {
+      payloadSections[sec] = sections[sec];
+      payloadTimes[sec] = Math.max(now, Number(rec.at) || 0);
+      meta[sec] = { hash, at: payloadTimes[sec], syncedHash: rec.syncedHash || '' };
+    }
+  });
+  if (!Object.keys(payloadSections).length) { accountDataDirty.clear(); return; }
+  writeAccountDataMeta(uid, meta);
+  accountDataInFlight = true;
+  try {
+    const fns = fb.fns;
+    await fns.setDoc(fns.doc(fb.db, 'users', uid, 'profile', 'accountData'), {
+      userId: uid, sections: payloadSections, sectionUpdatedAt: payloadTimes,
+      updatedAt: fns.serverTimestamp()
+    }, { merge: true });
+    const meta2 = readAccountDataMeta(uid);
+    Object.keys(payloadSections).forEach(sec => {
+      if (meta2[sec] && meta2[sec].hash === accountHash(payloadSections[sec])) {
+        meta2[sec].syncedHash = meta2[sec].hash;
+      }
+      accountDataDirty.delete(sec);
+    });
+    writeAccountDataMeta(uid, meta2);
+  } catch (err) {
+    // Cuota o reglas v211 sin desplegar: queda pendiente local, sin tormenta.
+    noteFirestoreQuotaError(err, uid);
+    console.warn('accountData sync pendiente:', err?.code || err);
+    clearTimeout(accountDataTimer);
+    accountDataTimer = setTimeout(flushAccountDataSync, 600000);
+  } finally { accountDataInFlight = false; }
+}
+function attachAccountDataListener(user) {
+  if (accountDataUnsub) { try { accountDataUnsub(); } catch (_) {} accountDataUnsub = null; }
+  if (!fb.ready || !fb.db || !user) return;
+  const fns = fb.fns, uid = user.uid;
+  accountDataUnsub = fns.onSnapshot(fns.doc(fb.db, 'users', uid, 'profile', 'accountData'), snap => {
+    if (!cloudState.user || cloudState.user.uid !== uid) return;
+    if (!snap.exists()) { scheduleAccountDataSync(); return; } // migración: subir todo
+    const data = snap.data() || {};
+    const cloudSections = data.sections || {}, cloudTimes = data.sectionUpdatedAt || {};
+    const meta = readAccountDataMeta(uid);
+    let applied = false, needUpload = false;
+    ACCOUNT_DATA_SECTIONS.forEach(sec => {
+      if (!(sec in cloudSections)) { needUpload = true; return; }
+      const cloudJson = String(cloudSections[sec] ?? '');
+      const cloudAt = Number(cloudTimes[sec]) || 0;
+      const rec = meta[sec] || {};
+      const localDirty = accountDataDirty.has(sec)
+        || (rec.hash && rec.syncedHash && rec.hash !== rec.syncedHash);
+      if (localDirty && (Number(rec.at) || 0) > cloudAt) { needUpload = true; return; }
+      if (rec.syncedHash === accountHash(cloudJson)) return; // eco propio
+      if (sec === 'salaryProfiles' || cloudAt >= (Number(rec.at) || 0) || !rec.at) {
+        applyAccountSection(sec, cloudJson, uid);
+        meta[sec] = { hash: accountHash(cloudJson), at: cloudAt, syncedHash: accountHash(cloudJson) };
+        applied = true;
+      } else needUpload = true;
+    });
+    writeAccountDataMeta(uid, meta);
+    if (applied && typeof renderActiveTab === 'function') {
+      withScrollPreserved(() => renderActiveTab());
+    }
+    if (needUpload) scheduleAccountDataSync();
+  }, err => {
+    console.warn('accountData listener:', err?.code || err);
+    noteFirestoreQuotaError(err, uid);
+  });
+}
+/* Sueldos secundarios del hogar: solo detalle de sueldo. */
+function householdSalaryEditable() {
+  const code = getMembershipHouseholdCode();
+  if (!code || cloudState.dataView === 'own') return false;
+  if (isHouseholdOwnerKnown()) return true;
+  return cloudState.householdRole === 'editor'
+    && getMembershipShareLevels().salary === 'detail';
+}
+function scheduleHouseholdSalarySync() {
+  if (applyingAccountData || !householdSalaryEditable()) return;
+  clearTimeout(householdSalaryTimer);
+  householdSalaryTimer = setTimeout(flushHouseholdSalarySync, 2500);
+}
+async function flushHouseholdSalarySync() {
+  const user = cloudState.user, code = getMembershipHouseholdCode();
+  if (!user || !code || !fb.ready || !fb.db || !householdSalaryEditable()) return;
+  if (firestoreQuotaCoolingDown(user.uid)) {
+    clearTimeout(householdSalaryTimer);
+    householdSalaryTimer = setTimeout(flushHouseholdSalarySync, 60000);
+    return;
+  }
+  const dataJson = JSON.stringify({ profiles: salaryProfiles || [],
+    deleted: readSalaryRecoveryVault(user.uid).deleted || {} });
+  const sig = `${code}|${accountHash(dataJson)}`;
+  if (sig === householdSalaryLastSig) return;
+  try {
+    const fns = fb.fns;
+    await fns.setDoc(fns.doc(fb.db, 'households', code, 'salaryProfiles', 'main'), {
+      userId: user.uid, updatedBy: user.uid, dataJson,
+      updatedAtMs: Date.now(), updatedAt: fns.serverTimestamp()
+    }, { merge: true });
+    householdSalaryLastSig = sig;
+  } catch (err) {
+    noteFirestoreQuotaError(err, user.uid);
+    console.warn('salaryProfiles hogar pendiente:', err?.code || err);
+  }
+}
+function attachHouseholdSalaryListener(user, membershipCode) {
+  if (householdSalaryUnsub) { try { householdSalaryUnsub(); } catch (_) {} householdSalaryUnsub = null; }
+  if (!fb.ready || !fb.db || !user || !membershipCode) return;
+  const canRead = isHouseholdOwnerKnown()
+    || getMembershipShareLevels().salary === 'detail';
+  if (!canRead || cloudState.dataView === 'own') return; // solo-total: ni leer
+  const fns = fb.fns, uid = user.uid;
+  householdSalaryUnsub = fns.onSnapshot(
+    fns.doc(fb.db, 'households', membershipCode, 'salaryProfiles', 'main'), snap => {
+      if (!cloudState.user || cloudState.user.uid !== uid
+          || getMembershipHouseholdCode() !== membershipCode) return;
+      if (!snap.exists()) { scheduleHouseholdSalarySync(); return; }
+      const data = snap.data() || {};
+      const cloudJson = String(data.dataJson || '');
+      if (!cloudJson) return;
+      const localJson = JSON.stringify({ profiles: salaryProfiles || [],
+        activeId: activeSalaryProfileId || '',
+        deleted: readSalaryRecoveryVault(uid).deleted || {} });
+      const merged = mergeSalarySection(localJson, cloudJson, uid);
+      const before = accountHash(JSON.stringify(salaryProfiles || []));
+      if (merged.profiles.length) {
+        applyingAccountData = true;
+        salaryProfiles = merged.profiles;
+        ensureSalaryProfilesInitialized();
+        syncPrimarySalaryProfileFromFinanceState(false);
+        saveSalaryProfilesLocal();
+        applyingAccountData = false;
+      }
+      householdSalaryLastSig = `${membershipCode}|${accountHash(JSON.stringify({
+        profiles: salaryProfiles || [], deleted: merged.deleted }))}`;
+      if (accountHash(JSON.stringify(salaryProfiles || [])) !== before
+          && typeof renderActiveTab === 'function') {
+        withScrollPreserved(() => renderActiveTab());
+      }
+    }, err => {
+      console.warn('salaryProfiles hogar listener:', err?.code || err);
+      noteFirestoreQuotaError(err, uid);
+    });
+}
+
 function scheduleHouseholdListenerRetry(user, membershipCode) {
   if (!user || householdListenerRetryCount >= 2) return;
   if (firestoreQuotaCoolingDown(user.uid)) return;
@@ -233,6 +623,7 @@ function rememberDataView(userId, view, membershipCode) {
       localStorage.removeItem(getUserStorageKey(KEYS.DATA_VIEW_LOCAL, userId));
     }
   } catch (_) {}
+  scheduleAccountDataSync('dataView');
 }
 function applyEffectiveDataScope() {
   const membership = getMembershipHouseholdCode();
@@ -1180,6 +1571,10 @@ function saveSalaryProfilesLocal(options = {}) {
       return true;
     }
     localStorage.setItem(key, JSON.stringify(salaryProfiles));
+    if (!applyingAccountData) {
+      if (ownSalaryScopeActive()) scheduleAccountDataSync('salaryProfiles');
+      scheduleHouseholdSalarySync();
+    }
     return true;
   } catch (err) {
     console.error('Error guardando sueldos localmente:', err);
@@ -1878,6 +2273,7 @@ function savePayslipBreakdowns(options = {}) {
     } else {
       localStorage.setItem(KEYS.GUEST_PAYSLIP_BREAKDOWNS, serialized);
     }
+    if (!options.fromCloud) scheduleAccountDataSync('payslipBreakdowns');
     // El desglose viaja dentro del documento de la nómina: cambiarlo
     // encola el upsert de esa nómina hasta confirmación de nube.
     if (!options.fromCloud && cloudState.user && cloudState.user.uid
@@ -1910,10 +2306,12 @@ function saveAiAuditReport(report) {
       if (cloudState.user) localStorage.removeItem(KEYS.AI_AUDIT);
     }
   } catch (_) {}
+  scheduleAccountDataSync('aiAudit');
 }
 
 function saveTaxRules() {
   try { localStorage.setItem(KEYS.IRPF_RULES, JSON.stringify(taxRules)); } catch (_) {}
+  scheduleAccountDataSync('taxRules');
 }
 
 const CLOUD_CUSTOMIZATION_COLOR_KEYS = [
@@ -2421,6 +2819,8 @@ function saveUiPrefs(skipCloud = false) {
   if (!skipCloud && cloudState.user && cloudState.user.uid) {
     appearanceCloudErrorAt = 0;
     scheduleAppearanceCloudSave(false);
+    scheduleAccountDataSync('uiSession');
+    scheduleAccountDataSync('hiddenTabs');
   }
 }
 
@@ -3183,6 +3583,7 @@ function writeHouseholdOptOuts(userId, codes) {
     if (clean.length) localStorage.setItem(householdOptOutKey(userId), JSON.stringify(clean));
     else localStorage.removeItem(householdOptOutKey(userId));
   } catch (_) {}
+  scheduleAccountDataSync('householdOptOuts');
 }
 function setHouseholdOptOut(userId, code) {
   if (!code) { writeHouseholdOptOuts(userId, []); return; }
@@ -3193,11 +3594,18 @@ function clearHouseholdOptOut(userId, code) {
   writeHouseholdOptOuts(userId,
     readHouseholdOptOuts(userId).filter(c => c !== normalizeHouseholdCode(code)));
 }
-function rememberHouseholdPointer(userId, code, sections, levels = null) {
+function rememberHouseholdPointer(userId, code, sections, levels = null, extra = null) {
   if (!userId || !isValidHouseholdCode(code)) return;
   try {
+    const prev = readHouseholdPointer(userId);
+    const same = prev && prev.code === code ? prev : {};
     localStorage.setItem(getUserStorageKey(KEYS.HOUSEHOLD_POINTER, userId),
-      JSON.stringify({ code, sections: normalizeSharedSections(sections), shareLevels: levels ? normalizeShareLevels(levels, sections) : undefined, at: Date.now() }));
+      JSON.stringify({ code, sections: normalizeSharedSections(sections),
+        shareLevels: levels ? normalizeShareLevels(levels, sections) : same.shareLevels,
+        role: extra?.role || same.role || '',
+        ownerUid: extra?.ownerUid || same.ownerUid || '',
+        sharedLevels: extra?.sharedLevels ? normalizeShareLevels(extra.sharedLevels) : same.sharedLevels,
+        at: Date.now() }));
   } catch (_) {}
 }
 
@@ -3207,7 +3615,10 @@ function readHouseholdPointer(userId) {
     const parsed = JSON.parse(localStorage.getItem(getUserStorageKey(KEYS.HOUSEHOLD_POINTER, userId)) || 'null');
     const code = normalizeHouseholdCode(parsed?.code);
     return isValidHouseholdCode(code)
-      ? { code, sections: normalizeSharedSections(parsed.sections), shareLevels: normalizeShareLevels(parsed.shareLevels, parsed.sections) }
+      ? { code, sections: normalizeSharedSections(parsed.sections),
+          shareLevels: normalizeShareLevels(parsed.shareLevels, parsed.sections),
+          role: String(parsed.role || ''), ownerUid: String(parsed.ownerUid || ''),
+          sharedLevels: parsed.sharedLevels ? normalizeShareLevels(parsed.sharedLevels) : null }
       : null;
   } catch (_) { return null; }
 }
@@ -5433,6 +5844,8 @@ function clearCloudListeners() {
   clearTimeout(calendarCloudTimer);
   calendarCloudTimer = null;
   calendarCloudExists = false;
+  if (accountDataUnsub) { try { accountDataUnsub(); } catch (_) {} accountDataUnsub = null; }
+  if (householdSalaryUnsub) { try { householdSalaryUnsub(); } catch (_) {} householdSalaryUnsub = null; }
   clearDataListeners();
 }
 
@@ -5457,6 +5870,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
   // v175: householdCode/activeShared son el alcance efectivo; la
   // membresía se sigue escuchando aunque la vista sea Propio.
   const membershipCode = getMembershipHouseholdCode() || householdCode || '';
+  if (membershipCode) restoreOwnerFromPointer(user, membershipCode);
   // v174: resolver meta + membresía ANTES de escuchar los datos. Sin
   // esto, un miembro «solo ver» arrancaba como editor (rol por defecto
   // 'owner', meta sin cargar), intentaba sembrar finance en el hogar,
@@ -5477,7 +5891,12 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         const md = metaSnap.data() || {};
         cloudState.householdMetaExists = true;
         cloudState.householdOwnerUid = md.ownerUid || '';
+        cloudState.householdOwnerFromPointer = false;
         cloudState.householdShareLevels = normalizeShareLevels(md.shareLevels, md.sections);
+        rememberHouseholdPointer(userId, membershipCode, getMembershipSharedSections(),
+          getMembershipShareLevels(), { ownerUid: md.ownerUid || '',
+            role: md.ownerUid === userId ? 'owner' : cloudState.householdRole,
+            sharedLevels: cloudState.householdShareLevels });
         if (md.ownerUid === userId) {
           cloudState.householdRole = 'owner';
           if (cloudState.dataView === 'own') {
@@ -5557,6 +5976,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       lastDataAttachErrorAt = Date.now(); scheduleHouseholdListenerRetry(user, membershipCode);
     }
   }
+  attachHouseholdSalaryListener(user, membershipCode);
   const financeSegs = getSectionScopeSegments(userId, householdCode, 'finance', activeShared);
   const payslipsSegs = getSectionScopeSegments(userId, householdCode, 'payslips', activeShared);
   const debtsSegs = getSectionScopeSegments(userId, householdCode, 'debts', activeShared);
@@ -6249,6 +6669,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
 function attachCloudListeners(user) {
   clearCloudListeners();
   if (!fb.ready || !fb.db || !user) return;
+  attachAccountDataListener(user);
   const fns = fb.fns;
   const userId = user.uid;
   const settingsRef = fns.doc(fb.db, 'users', userId, 'profile', 'settings');
@@ -6280,7 +6701,7 @@ function attachCloudListeners(user) {
       renderAuthAndSyncUI();
       return;
     }
-    if (nextCode) sessionHadHouseholdCode = true;
+    if (nextCode) { sessionHadHouseholdCode = true; restoreOwnerFromPointer(user, nextCode); }
     else householdLeaveSavePendingCode = '';
     if (!nextCode && getMembershipHouseholdCode()) {
       const pointer = readHouseholdPointer(userId);
@@ -6744,7 +7165,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v210 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v211 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la

@@ -262,6 +262,7 @@ function readNavBadgesState() {
 
 function writeNavBadgesState(state) {
   try { localStorage.setItem(NAV_BADGES_KEY, JSON.stringify(state)); } catch (_) {}
+  if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('navBadges');
 }
 
 function getTodayIsoLocalShort() {
@@ -542,7 +543,9 @@ function renderActiveTab(opts = {}) {
          (abría el editor de categoría) y cualquier aria-expanded
          dejaban editar en solo-ver. Mirar sí: cambiar de mes,
          filtros, orden (incl. Ahorros), expandir/contraer, buscar. */
-      const mirar = el.dataset.homeJump || el.type === 'search'
+      const mirar = el.id === 'btn-new-salary-profile'
+        || el.closest('[data-sal-profile-switch]')
+        || el.dataset.homeJump || el.type === 'search'
         || el.closest('[data-budget-month-select], .budget-month-chip')
         || el.closest('[data-sav-filter], #btn-reset-sav-filter, #savings-sort-select, [data-budget-sort-amount], #btn-budget-sort-amount, [data-debt-sort], [data-budget-view]')
         || el.closest('[data-earn-toggle], [data-debt-toggle], [data-debt-toggle-head], [data-debt-toggle-area], [data-payslip-toggle], [data-sav-toggle], [data-ledger-toggle]')
@@ -824,7 +827,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const errEl = document.getElementById('entry-gate-error');
         if (errEl) { errEl.textContent = detail; errEl.classList.remove('hidden'); }
         const diagEl = document.getElementById('entry-gate-diagnostic');
-        if (diagEl) diagEl.textContent = `Diagnóstico v210 · error al ingresar · ${code}`;
+        if (diagEl) diagEl.textContent = `Diagnóstico v211 · error al ingresar · ${code}`;
         safeBoot('toast-google', () => showToast(detail));
       } finally {
         gateGoogleBtn.disabled = false;
@@ -859,7 +862,7 @@ document.addEventListener('DOMContentLoaded', () => {
   } catch (_) {}
   try { renderEntryGateDiagnostic(); } catch (err) {
     const diagEl = document.getElementById('entry-gate-diagnostic');
-    if (diagEl) diagEl.textContent = `Diagnóstico v210 · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
+    if (diagEl) diagEl.textContent = `Diagnóstico v211 · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
   }
   const gateGuestBtn = document.getElementById('gate-btn-guest');
   if (gateGuestBtn) {

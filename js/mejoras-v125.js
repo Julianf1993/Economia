@@ -175,8 +175,10 @@
     catch (_) { return []; }
   };
   const saveTemplates = list => {
-    try { localStorage.setItem(TEMPLATES_KEY, JSON.stringify(list.slice(0, MAX_TEMPLATES))); return true; }
+    try { localStorage.setItem(TEMPLATES_KEY, JSON.stringify(list.slice(0, MAX_TEMPLATES))); }
     catch (_) { return false; }
+    if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('templates');
+    return true;
   };
 
   function applyTemplatePlan(template, plan) {

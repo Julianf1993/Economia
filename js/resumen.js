@@ -703,6 +703,7 @@ function setHomeMosaicEnabled(on) {
     if (on) localStorage.setItem(HOME_MOSAIC_KEY, '1');
     else localStorage.removeItem(HOME_MOSAIC_KEY);
   } catch (_) {}
+  if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('mosaic');
 }
 
 function openHomeCardsCustomizer() {
@@ -836,7 +837,7 @@ function loadFxState() {
     };
   } catch (_) { return { amount: 100, arsRate: 0, usdRate: 0, rateDate: '', source: '', manual: false }; }
 }
-function saveFxState(state) { try { localStorage.setItem(FX_STORAGE_KEY, JSON.stringify(state)); } catch (_) {} }
+function saveFxState(state) { try { localStorage.setItem(FX_STORAGE_KEY, JSON.stringify(state)); } catch (_) {} if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('fx'); }
 function formatFxMoney(value, code) {
   if (!(value > 0)) return '—';
   return new Intl.NumberFormat('es-ES', { style: 'currency', currency: code, maximumFractionDigits: code === 'ARS' ? 0 : 2 }).format(value);
@@ -1801,6 +1802,7 @@ function rememberHomeQuickEditLocal(scope, config) {
     localStorage.setItem(HOME_QUICK_EDIT_LOCAL_KEY,
       JSON.stringify({ uid, scope, config, at: Date.now() }));
   } catch (_) {}
+  if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('quickEdit');
 }
 function readHomeQuickEditLocal() {
   try {

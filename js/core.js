@@ -1036,7 +1036,7 @@ function getUiScopeKey() {
 function isUiScopeResolved() {
   if (!cloudState.user) return true; // invitado / sin sesión: alcance local
   if (!cloudState.profileLoaded) return false;
-  if (getMembershipHouseholdCode() && !cloudState.householdMetaExists) return false;
+  if (getMembershipHouseholdCode() && !cloudState.householdMetaExists && !cloudState.householdOwnerFromPointer) return false;
   return true;
 }
 const SHARE_LEVEL_RANK = { none: 0, summary: 1, detail: 2 };
@@ -1058,7 +1058,10 @@ function uiScopeDowngraded(prevKey, nextKey) {
   return false;
 }
 function isHouseholdOwnerKnown() {
-  return Boolean(cloudState.user && cloudState.householdMetaExists
+  // v211: titular verificado y guardado en el puntero local cuenta
+  // aunque la meta no cargue (cuota agotada); las reglas mandan igual.
+  return Boolean(cloudState.user
+    && (cloudState.householdMetaExists || cloudState.householdOwnerFromPointer)
     && cloudState.householdOwnerUid === cloudState.user.uid);
 }
 function isOwnDataView() {
@@ -1104,6 +1107,7 @@ let cloudState = {
   householdMetaExists: false,
   householdOwnerUid: '',
   householdRole: 'viewer',
+  householdOwnerFromPointer: false,
   sharedSections: noSharedSections(),
   profileLoaded: false,
   activeScope: null,

@@ -719,8 +719,57 @@ service cloud.firestore {
                 (data.uiPrefs.homeWidgetVisibility is map && data.uiPrefs.homeWidgetVisibility.size() <= 30))));
     }
 
+
+    // v211: todo lo de cuenta en un documento privado por secciones JSON.
+    function isValidAccountData(data, userId) {
+      return data.keys().hasOnly(['userId', 'sections', 'sectionUpdatedAt', 'createdAt', 'updatedAt']) &&
+             (!('userId' in data) || data.userId == userId) &&
+             data.sections is map && data.sections.keys().size() <= 19 &&
+             data.sections.keys().hasOnly(['salaryProfiles', 'simulator', 'tools', 'templates', 'assistant', 'fx', 'visual', 'mosaic', 'taxRules', 'aiAudit', 'payslipBreakdowns', 'backupReminder', 'navBadges', 'celebrations', 'hiddenTabs', 'dataView', 'householdOptOuts', 'quickEdit', 'uiSession']) &&
+             (!('salaryProfiles' in data.sections) || (data.sections.salaryProfiles is string && data.sections.salaryProfiles.size() <= 400000)) &&
+               (!('simulator' in data.sections) || (data.sections.simulator is string && data.sections.simulator.size() <= 200000)) &&
+               (!('tools' in data.sections) || (data.sections.tools is string && data.sections.tools.size() <= 200000)) &&
+               (!('templates' in data.sections) || (data.sections.templates is string && data.sections.templates.size() <= 200000)) &&
+               (!('assistant' in data.sections) || (data.sections.assistant is string && data.sections.assistant.size() <= 400000)) &&
+               (!('fx' in data.sections) || (data.sections.fx is string && data.sections.fx.size() <= 200000)) &&
+               (!('visual' in data.sections) || (data.sections.visual is string && data.sections.visual.size() <= 200000)) &&
+               (!('mosaic' in data.sections) || (data.sections.mosaic is string && data.sections.mosaic.size() <= 200000)) &&
+               (!('taxRules' in data.sections) || (data.sections.taxRules is string && data.sections.taxRules.size() <= 200000)) &&
+               (!('aiAudit' in data.sections) || (data.sections.aiAudit is string && data.sections.aiAudit.size() <= 200000)) &&
+               (!('payslipBreakdowns' in data.sections) || (data.sections.payslipBreakdowns is string && data.sections.payslipBreakdowns.size() <= 200000)) &&
+               (!('backupReminder' in data.sections) || (data.sections.backupReminder is string && data.sections.backupReminder.size() <= 200000)) &&
+               (!('navBadges' in data.sections) || (data.sections.navBadges is string && data.sections.navBadges.size() <= 200000)) &&
+               (!('celebrations' in data.sections) || (data.sections.celebrations is string && data.sections.celebrations.size() <= 200000)) &&
+               (!('hiddenTabs' in data.sections) || (data.sections.hiddenTabs is string && data.sections.hiddenTabs.size() <= 200000)) &&
+               (!('dataView' in data.sections) || (data.sections.dataView is string && data.sections.dataView.size() <= 200000)) &&
+               (!('householdOptOuts' in data.sections) || (data.sections.householdOptOuts is string && data.sections.householdOptOuts.size() <= 200000)) &&
+               (!('quickEdit' in data.sections) || (data.sections.quickEdit is string && data.sections.quickEdit.size() <= 200000)) &&
+               (!('uiSession' in data.sections) || (data.sections.uiSession is string && data.sections.uiSession.size() <= 200000)) &&
+             data.sectionUpdatedAt is map && data.sectionUpdatedAt.keys().size() <= 19 &&
+             data.sectionUpdatedAt.keys().hasOnly(['salaryProfiles', 'simulator', 'tools', 'templates', 'assistant', 'fx', 'visual', 'mosaic', 'taxRules', 'aiAudit', 'payslipBreakdowns', 'backupReminder', 'navBadges', 'celebrations', 'hiddenTabs', 'dataView', 'householdOptOuts', 'quickEdit', 'uiSession']) &&
+             (!('salaryProfiles' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.salaryProfiles is number && data.sectionUpdatedAt.salaryProfiles >= 0)) &&
+               (!('simulator' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.simulator is number && data.sectionUpdatedAt.simulator >= 0)) &&
+               (!('tools' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.tools is number && data.sectionUpdatedAt.tools >= 0)) &&
+               (!('templates' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.templates is number && data.sectionUpdatedAt.templates >= 0)) &&
+               (!('assistant' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.assistant is number && data.sectionUpdatedAt.assistant >= 0)) &&
+               (!('fx' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.fx is number && data.sectionUpdatedAt.fx >= 0)) &&
+               (!('visual' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.visual is number && data.sectionUpdatedAt.visual >= 0)) &&
+               (!('mosaic' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.mosaic is number && data.sectionUpdatedAt.mosaic >= 0)) &&
+               (!('taxRules' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.taxRules is number && data.sectionUpdatedAt.taxRules >= 0)) &&
+               (!('aiAudit' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.aiAudit is number && data.sectionUpdatedAt.aiAudit >= 0)) &&
+               (!('payslipBreakdowns' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.payslipBreakdowns is number && data.sectionUpdatedAt.payslipBreakdowns >= 0)) &&
+               (!('backupReminder' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.backupReminder is number && data.sectionUpdatedAt.backupReminder >= 0)) &&
+               (!('navBadges' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.navBadges is number && data.sectionUpdatedAt.navBadges >= 0)) &&
+               (!('celebrations' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.celebrations is number && data.sectionUpdatedAt.celebrations >= 0)) &&
+               (!('hiddenTabs' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.hiddenTabs is number && data.sectionUpdatedAt.hiddenTabs >= 0)) &&
+               (!('dataView' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.dataView is number && data.sectionUpdatedAt.dataView >= 0)) &&
+               (!('householdOptOuts' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.householdOptOuts is number && data.sectionUpdatedAt.householdOptOuts >= 0)) &&
+               (!('quickEdit' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.quickEdit is number && data.sectionUpdatedAt.quickEdit >= 0)) &&
+               (!('uiSession' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.uiSession is number && data.sectionUpdatedAt.uiSession >= 0));
+    }
+
     match /users/{userId}/profile/{docId} {
-      allow get: if isOwner(userId) && docId in ['settings', 'appearance'];
+      allow get: if isOwner(userId) && docId in ['settings', 'appearance', 'accountData'];
       allow list: if isOwner(userId);
 
       allow create: if isOwner(userId) &&
@@ -733,6 +782,9 @@ service cloud.firestore {
                         (docId == 'appearance' &&
                          incoming().keys().hasOnly(['userId', 'customization', 'uiPrefs', 'createdAt', 'updatedAt']) &&
                          isValidAppearanceData(incoming(), userId) &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time) ||
+                        (docId == 'accountData' &&
+                         isValidAccountData(incoming(), userId) &&
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time));
 
       allow update: if isOwner(userId) &&
@@ -745,9 +797,13 @@ service cloud.firestore {
                         (docId == 'appearance' &&
                          isValidAppearanceData(incoming(), userId) &&
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
-                         incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'customization', 'uiPrefs', 'createdAt', 'updatedAt'])));
+                         incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'customization', 'uiPrefs', 'createdAt', 'updatedAt'])) ||
+                        (docId == 'accountData' &&
+                         isValidAccountData(incoming(), userId) &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'sections', 'sectionUpdatedAt', 'createdAt', 'updatedAt'])));
 
-      allow delete: if isOwner(userId) && docId in ['settings', 'appearance'];
+      allow delete: if isOwner(userId) && docId in ['settings', 'appearance', 'accountData'];
     }
 
     match /users/{userId}/calendar/{docId} {
@@ -1623,6 +1679,22 @@ service cloud.firestore {
                      incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                      isValidHouseholdFinanceConfig(incoming()) &&
                      isValidFinanceViewShape(viewId, incoming());
+      allow delete: if isHouseholdOwner(householdId);
+    }
+
+    // v211: sueldos secundarios del hogar. Solo sueldo en DETALLE lee;
+    // con solo-total o no-compartir ni siquiera se puede leer el doc.
+    match /households/{householdId}/salaryProfiles/{docId} {
+      allow get: if docId == 'main' && canAccessHouseholdSection(householdId, 'salary', false);
+      allow list: if false;
+      allow create, update: if docId == 'main' &&
+                       canAccessHouseholdSection(householdId, 'salary', true) &&
+                       incoming().keys().hasOnly(['userId', 'updatedBy', 'dataJson', 'updatedAtMs', 'updatedAt']) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().updatedBy == request.auth.uid &&
+                       incoming().dataJson is string && incoming().dataJson.size() <= 400000 &&
+                       incoming().updatedAtMs is number && incoming().updatedAtMs >= 0 &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
       allow delete: if isHouseholdOwner(householdId);
     }
 

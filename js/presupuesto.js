@@ -1647,6 +1647,7 @@ function loadToolsState() {
 }
 function saveToolsState(state) {
   try { localStorage.setItem(getToolsStorageKey(), JSON.stringify(state)); } catch (_) {}
+  if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('tools');
 }
 function computeSubscriptionTotal(state) {
   let total = 0; let count = 0;
