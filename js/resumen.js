@@ -1464,11 +1464,13 @@ function buildFinancialHealthHtml(data) {
 }
 
 
-// v191 · Inflación en España (widget de Inicio, personalizable).
+// v193 · Inflación en España (widget de Inicio, personalizable).
 // Último dato oficial mensual del IPC (INE, API pública sin clave), con
 // Eurostat como respaldo si el INE no responde. Caché local de 12 h: el
 // IPC es mensual, así que «en tiempo real» = último dato publicado.
-const INFLATION_STORAGE_KEY = 'economia-inflation-es-v191';
+// OJO: la serie IPC251856 (base 2021) terminó en diciembre de 2025; la
+// vigente es IPC290750 (base 2025). Usar la vieja mostraba 2025 en 2026.
+const INFLATION_STORAGE_KEY = 'economia-inflation-es-v193';
 let inflationFetchInFlight = false;
 function loadInflationState() {
   try {
@@ -1494,10 +1496,20 @@ function inflationMonthLabel(year, month) {
 }
 function inflationShortMonth(year, month) {
   const d = new Date(Number(year), Number(month) - 1, 1);
-  return d.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '');
+  const mon = d.toLocaleDateString('es-ES', { month: 'short' }).replace('.', '');
+  return `${mon} ${String(Number(year)).slice(-2)}`;
+}
+function inflationPeriodKey(year, month) { return Number(year) * 100 + Number(month); }
+function inflationIsStale(year, month) {
+  // El IPC definitivo llega a mitad del mes siguiente: a 25 de diciembre
+  // lo último es noviembre. Si el último período tiene más de 3 meses,
+  // la serie quedó congelada (p. ej. cambio de base) y no hay que usarla.
+  const now = new Date();
+  const months = (now.getFullYear() - Number(year)) * 12 + (now.getMonth() + 1 - Number(month));
+  return months > 3;
 }
 async function fetchInflationFromIne() {
-  const resp = await fetch('https://servicios.ine.es/wstempus/js/ES/DATOS_SERIE/IPC251856?nult=13');
+  const resp = await fetch('https://servicios.ine.es/wstempus/js/ES/DATOS_SERIE/IPC290750?nult=13');
   if (!resp.ok) throw new Error('INE ' + resp.status);
   const data = await resp.json();
   const rows = (Array.isArray(data?.Data) ? data.Data : [])
@@ -1505,13 +1517,14 @@ async function fetchInflationFromIne() {
     .sort((a, b) => (Number(a.Anyo) * 100 + Number(a.FK_Periodo)) - (Number(b.Anyo) * 100 + Number(b.FK_Periodo)));
   if (!rows.length) throw new Error('INE sin datos');
   const last = rows[rows.length - 1];
+  if (inflationIsStale(last.Anyo, last.FK_Periodo)) throw new Error('INE serie desactualizada');
   const prev = rows.length > 1 ? rows[rows.length - 2] : null;
   return {
     annual: Number(last.Valor),
     previous: prev ? Number(prev.Valor) : null,
     periodLabel: inflationMonthLabel(last.Anyo, last.FK_Periodo),
     series: rows.slice(-12).map(x => ({ label: inflationShortMonth(x.Anyo, x.FK_Periodo), value: Number(x.Valor) })),
-    source: 'INE · IPC general, variación anual',
+    source: 'INE · IPC general (base 2025), variación anual',
     fetchedAt: new Date().toISOString()
   };
 }
@@ -1532,6 +1545,7 @@ async function fetchInflationFromEurostat() {
   const last = rows[rows.length - 1];
   const prev = rows.length > 1 ? rows[rows.length - 2] : null;
   const [y, m] = last.key.split('-').map(Number);
+  if (inflationIsStale(y, m)) throw new Error('Eurostat serie desactualizada');
   return {
     annual: last.value,
     previous: prev ? prev.value : null,
