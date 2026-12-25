@@ -284,7 +284,7 @@ function openCustomizationSheet() {
       `;
     } else if (customSheetTab === 'TABS') {
       const hhMembership = getMembershipHouseholdCode();
-      const hhOwnView = Boolean(hhMembership && cloudState.dataView === 'own');
+      const hhOwnView = Boolean(hhMembership && typeof isOwnDataView === 'function' && isOwnDataView());
       const hhPointer = (!hhMembership && cloudState.user && typeof readHouseholdPointer === 'function')
         ? readHouseholdPointer(cloudState.user.uid) : null;
       const hhSharedLabels = hhMembership
@@ -302,7 +302,7 @@ function openCustomizationSheet() {
                   ? `<strong style="color:var(--text-main)">Sos miembro del hogar ${esc(hhPointer.code)}</strong>, pero esta sesión quedó en modo individual. Tocá el botón para reparar el acceso.`
                   : 'Modo individual: todavía no estás en ningún hogar compartido.'}
           </div>
-          ${hhMembership ? `<div class="data-view-toggle" role="group" aria-label="Ver datos compartidos o propios" style="align-self:flex-start">
+          ${hhMembership && cloudState.householdMetaExists && cloudState.householdOwnerUid !== cloudState.user?.uid ? `<div class="data-view-toggle" role="group" aria-label="Ver datos compartidos o propios" style="align-self:flex-start">
             <button type="button" data-tabs-data-view="shared" aria-pressed="${hhOwnView ? 'false' : 'true'}">Compartido</button>
             <button type="button" data-tabs-data-view="own" aria-pressed="${hhOwnView ? 'true' : 'false'}">Propio</button>
           </div>` : ''}

@@ -920,6 +920,20 @@ function renderCalendarTab() {
   ensureCalendarSemanticTags();
   const container = document.getElementById('tab-calendario');
   if (!container) return;
+  // v178: calendario compartido solo-ver: bloquear edición en la UI
+  // (navegar meses sigue permitido).
+  if (!container.dataset.calReadOnlyGuard) {
+    container.dataset.calReadOnlyGuard = '1';
+    container.addEventListener('click', e => {
+      if (typeof isCurrentSectionReadOnly !== 'function' || !isCurrentSectionReadOnly('calendar')) return;
+      const btn = e.target.closest('button, input, select, textarea, [contenteditable]');
+      if (!btn) return;
+      if (btn.classList.contains('cal-month-arrow')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      showToast('Solo ver: el calendario compartido no se puede editar con tu acceso.');
+    }, true);
+  }
 
   const year = calendarUiState.year;
   const month = calendarUiState.month;

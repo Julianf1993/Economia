@@ -280,7 +280,28 @@ function computeHomeSummaryData() {
   // Upcoming items (debts + calendar notes)
   const upcomingAll = collectUpcomingHomeItems(50);
   const upcoming = upcomingAll.slice(0, 5);
-  const debtSummary = typeof computeAllDebtsSummary === 'function' ? computeAllDebtsSummary() : { totalRemaining: 0 };
+  let debtSummary = typeof computeAllDebtsSummary === 'function' ? computeAllDebtsSummary() : { totalRemaining: 0 };
+  // v178: en «solo total» las listas vienen vacías a propósito; Inicio
+  // muestra los totales del resumen, no 0.
+  const hhLevels = (typeof getEffectiveShareLevels === 'function' && typeof isOwnDataView === 'function' && !isOwnDataView())
+    ? getEffectiveShareLevels() : null;
+  const hhSummary = (typeof householdSummary !== 'undefined' && householdSummary) ? householdSummary : null;
+  let savingsCount = goals.length;
+  let savingsOverviewOut = savingsOverview;
+  if (hhLevels && hhSummary) {
+    if (hhLevels.debts === 'summary' && hhSummary.debts) {
+      debtSummary = { activeCount: Number(hhSummary.debts.count) || 0,
+        totalRemaining: Number(hhSummary.debts.totalRemaining) || 0,
+        totalPaid: 0, totalOriginal: Number(hhSummary.debts.totalRemaining) || 0, globalPct: 0 };
+    }
+    if (hhLevels.savings === 'summary' && hhSummary.savings) {
+      savingsCount = Number(hhSummary.savings.count) || 0;
+      savingsOverviewOut = { ...savingsOverview,
+        totalSaved: Number(hhSummary.savings.totalSaved) || 0,
+        withTargetSum: Number(hhSummary.savings.totalTarget) || 0,
+        withTargetSaved: Number(hhSummary.savings.totalSaved) || 0 };
+    }
+  }
   const nextDebtInstallment = upcomingAll.find(item => item.isDebt) || null;
   const nextPayday = findNextHomePayday();
   const nextDebtDue = upcoming.find(item => item.isDebt) || null;
@@ -292,10 +313,19 @@ function computeHomeSummaryData() {
   const recordedPayslips = (Array.isArray(payslips) ? payslips : []).filter(item => Number(item?.netSalary) > 0.005).slice()
     .sort((a,b)=>(Number(a.createdAtMillis)||0)-(Number(b.createdAtMillis)||0));
   const latestPayslipRaw = recordedPayslips[recordedPayslips.length - 1] || null;
-  const latestPayslip = latestPayslipRaw ? {
+  let latestPayslip = latestPayslipRaw ? {
     label: String(latestPayslipRaw.periodLabel || 'Última nómina').trim().slice(0, 24),
     amount: round2(Number(latestPayslipRaw.netSalary) || 0)
   } : null;
+  if (!latestPayslip && typeof getEffectiveShareLevels === 'function'
+      && typeof isOwnDataView === 'function' && !isOwnDataView()
+      && getEffectiveShareLevels().payslips === 'summary'
+      && typeof householdSummary !== 'undefined' && householdSummary?.payslips?.count > 0) {
+    latestPayslip = {
+      label: String(householdSummary.payslips.lastPeriod || 'Última nómina').trim().slice(0, 24),
+      amount: round2(Number(householdSummary.payslips.lastNet) || 0)
+    };
+  }
   const netHistory = recordedPayslips.slice(-6)
     .map(item=>({label:String(item.periodLabel||'Nómina').trim().slice(0,12),amount:round2(Number(item.netSalary)||0)}));
   const payslipCompare = recordedPayslips.slice(-6)
@@ -332,7 +362,8 @@ function computeHomeSummaryData() {
     categoryCompareLabels:{current:monthLabel,prev:prevIdx>=0?((months[prevIdx]||'').trim()||'Mes anterior'):'Sin mes anterior'},
     debtList,
     latestPayslip,
-    savingsOverview,
+    savingsOverview: savingsOverviewOut,
+    savingsCount,
     goals,
     nearestSavingsGoal,
     debtSummary,
@@ -1045,7 +1076,7 @@ function renderResumenTab() {
           <div class="card-header collapsible ${savExpanded ? 'open' : ''}" id="toggle-home-savings" role="button" tabindex="0" aria-expanded="${savExpanded ? 'true' : 'false'}">
             <div style="display:flex;align-items:center;gap:0.45rem;min-width:0">
               <h2 class="home-card-title"><span class="home-section-icon">${HOME_ICONS.savings}</span>Progreso de ahorro</h2>
-              <span class="subtle-meta-text tabular">${data.goals.length}</span>
+              <span class="subtle-meta-text tabular">${data.savingsCount ?? data.goals.length}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
               <span class="header-inline-total tabular">${savTotalText}</span>

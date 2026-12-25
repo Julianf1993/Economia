@@ -403,7 +403,10 @@ function buildTabSkeletonHtml(tabKey) {
   `;
 }
 
+let lastRenderedTabForScroll = '';
 function renderActiveTab() {
+  const prevScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+  const sameTabRerender = lastRenderedTabForScroll === uiPrefs.activeTab;
   const sectionIds = {
     RESUMEN: 'tab-resumen',
     SUELDO: 'tab-sueldo',
@@ -466,6 +469,34 @@ function renderActiveTab() {
     activeEl.classList.add('tab-enter');
   } else {
     lastRenderedWasSkeleton = false;
+  }
+  // v178: pestañas compartidas solo-ver no aceptan edición en pantalla
+  // (antes el cambio vivía en local y revertía al sincronizar).
+  if (activeEl && !activeEl.dataset.readOnlyTabGuard) {
+    activeEl.dataset.readOnlyTabGuard = '1';
+    const sectionByTab = { SUELDO: 'finance', PRESUPUESTO: 'finance', NOMINAS: 'payslips', DEUDAS: 'debts', AHORROS: 'savings' };
+    const guard = e => {
+      const sec = sectionByTab[uiPrefs.activeTab];
+      if (!sec || typeof isCurrentSectionReadOnly !== 'function' || !isCurrentSectionReadOnly(sec)) return;
+      const el = e.target.closest('button, input, select, textarea, [contenteditable]');
+      if (!el) return;
+      if (el.dataset.homeJump || el.classList.contains('cal-month-arrow')
+          || el.closest('.card-header.collapsible') || el.type === 'search'
+          || el.closest('[data-budget-month-select], .budget-month-chip, .month-header-btn')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.type === 'focusin') el.blur();
+      else showToast('Solo ver: esta sección compartida no se puede editar con tu acceso.');
+    };
+    activeEl.addEventListener('click', guard, true);
+    activeEl.addEventListener('focusin', guard, true);
+  }
+  lastRenderedTabForScroll = uiPrefs.activeTab;
+  // v178: un snapshot en vivo no debe subir la página al repintar la
+  // misma pestaña (pasaba en todas menos Presupuesto).
+  if (sameTabRerender && prevScrollY > 0 && Math.abs((window.scrollY || 0) - prevScrollY) > 1
+      && !document.body.classList.contains('app-lock-active')) {
+    window.scrollTo({ top: prevScrollY, left: 0, behavior: 'auto' });
   }
   refreshNavBadges();
   if (typeof refreshQuickFabVisibility === 'function') refreshQuickFabVisibility();

@@ -833,7 +833,7 @@ function defaultSharedSections() {
 }
 
 function normalizeSharedSections(raw) {
-  if (!raw || typeof raw !== 'object') return defaultSharedSections();
+  if (!raw || typeof raw !== 'object') return noSharedSections();
   const out = {};
   SHAREABLE_SECTIONS.forEach(sec => {
     // v177 fail-closed: una clave ausente o inválida NO comparte.
@@ -884,11 +884,12 @@ function normalizeShareLevels(raw, legacySections = null) {
   if (!raw || typeof raw !== 'object') {
     return legacySections ? sectionsToShareLevels(legacySections) : defaultShareLevels();
   }
-  const legacy = legacySections ? sectionsToShareLevels(legacySections) : null;
+  const hasAnyLevel = SHAREABLE_TABS.some(t => SHARE_LEVELS.includes(raw[t.key]));
+  const legacy = (!hasAnyLevel && legacySections) ? sectionsToShareLevels(legacySections) : null;
   const out = {};
   SHAREABLE_TABS.forEach(t => {
-    // Fail-closed: nivel ausente/inválido en un mapa presente = none,
-    // salvo que el documento legado diga lo contrario para esa pestaña.
+    // Fail-closed: si el mapa trae algún nivel, el ausente/inválido es
+    // none. El legado solo deriva niveles cuando no hay ninguno.
     out[t.key] = SHARE_LEVELS.includes(raw[t.key]) ? raw[t.key] : (legacy ? legacy[t.key] : 'none');
   });
   return out;
@@ -922,6 +923,15 @@ function countSharedSections(raw) {
 }
 
 function isSectionShared(sectionKey, sharedOverride = null) {
+  // v178: el override puede ser mapa de niveles; antes 'detail' !== true
+  // y la siembra escribía en la cuenta propia en vez del hogar.
+  if (sharedOverride && typeof sharedOverride === 'object'
+      && SHAREABLE_TABS.some(t => SHARE_LEVELS.includes(sharedOverride[t.key]))) {
+    const lv = normalizeShareLevels(sharedOverride);
+    if (sectionKey === 'finance') return lv.salary !== 'none' || lv.budget !== 'none';
+    if (sectionKey === 'loans') return lv.simulator !== 'none';
+    return lv[sectionKey] !== 'none' && lv[sectionKey] !== undefined;
+  }
   const map = sharedOverride !== null ? normalizeSharedSections(sharedOverride) : normalizeSharedSections(cloudState.sharedSections);
   if (!Object.prototype.hasOwnProperty.call(map, sectionKey)) return false;
   return Boolean(map[sectionKey]);
@@ -943,8 +953,15 @@ function getEffectiveShareLevels() {
 function getShareLevel(tabKey) {
   return getEffectiveShareLevels()[tabKey] || 'none';
 }
+function isHouseholdOwnerKnown() {
+  return Boolean(cloudState.user && cloudState.householdMetaExists
+    && cloudState.householdOwnerUid === cloudState.user.uid);
+}
 function isOwnDataView() {
-  return cloudState.dataView === 'own' && Boolean(getMembershipHouseholdCode());
+  // v178: el titular siempre ve lo suyo en el alcance del hogar; la
+  // vista Propio es solo para quien recibe lo compartido.
+  return cloudState.dataView === 'own' && Boolean(getMembershipHouseholdCode())
+    && !isHouseholdOwnerKnown();
 }
 function noSharedSections() {
   const out = {};

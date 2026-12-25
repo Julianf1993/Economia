@@ -15264,3 +15264,28 @@ html[data-full-theme="paper"] textarea {
   .data-view-toggle button { padding: 0.28rem 0.45rem; font-size: 0.68rem; }
   .household-chip { padding: 0.3rem 0.45rem; }
 }
+
+/* v178: barra superior sin solapes en móvil. La pastilla Hogar queda
+   solo con icono en pantallas chicas (el código largo empujaba todo
+   sobre el logo €) y el título cede espacio con elipsis. */
+.topbar-row { min-width: 0; }
+.topbar .brand { flex: 1 1 auto; min-width: 0; }
+.topbar .brand-text { flex: 1 1 auto; min-width: 0; }
+.topbar .toolbar-actions { flex: 0 1 auto; min-width: 0; }
+.household-chip { max-width: 11rem; }
+#household-chip-label { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .household-chip {
+    width: 38px;
+    min-width: 38px;
+    padding: 0;
+    justify-content: center;
+  }
+  #household-chip-label { display: none; }
+  .brand-title { max-width: none; }
+  .data-view-toggle button {
+    min-height: 32px;
+    padding: 0.26rem 0.42rem;
+    font-size: 0.66rem;
+  }
+}

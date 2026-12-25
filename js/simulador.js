@@ -431,12 +431,8 @@ function bindCopySimBtn(cur, off) {
 }
 
 function renderSimulatorTab() {
-  // v177: «solo total» -> panel resumen, nunca la lista (vacía) de detalle.
-  if (typeof summaryTabForUiTab === 'function' && summaryTabForUiTab('SIMULADOR')) {
-    const _el = document.getElementById('tab-simulador');
-    if (_el) _el.innerHTML = renderHouseholdSummaryPanel(summaryTabForUiTab('SIMULADOR'));
-    return;
-  }
+  // v178: el simulador de salario es privado y sigue disponible aunque
+  // las simulaciones guardadas del hogar estén en «solo total».
   const container = document.getElementById('tab-simulador');
   if (!container) return;
   if (simulatorState.currentUseBreakdown) {
@@ -449,7 +445,13 @@ function renderSimulatorTab() {
 
   const curHasBd = Boolean(simulatorState.currentUseBreakdown);
   const offHasBd = Boolean(simulatorState.offerUseBreakdown);
+  const simSummaryBanner = (typeof getEffectiveShareLevels === 'function'
+    && typeof isOwnDataView === 'function' && !isOwnDataView()
+    && getEffectiveShareLevels().simulator === 'summary')
+    ? `<div class="alert-box alert-info" style="margin-bottom:10px">Simulaciones guardadas del hogar: <strong>${Number(householdSummary?.simulator?.count) || 0}</strong> (solo total). Tu simulador de salario sigue siendo privado.</div>`
+    : '';
   container.innerHTML = `
+    ${simSummaryBanner}
     <div class="salary-grid">
       <div class="stack">
         <!-- CURRENT JOB CARD -->
