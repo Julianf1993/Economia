@@ -5240,6 +5240,11 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       householdListenerRetryCount = 0;
       if (metaSnap.exists()) {
         const md = metaSnap.data() || {};
+        // v199: sin meta la UI arranca solo-ver (fail-closed); al
+        // llegar la meta hay que repintar, si no Inicio queda sin
+        // formulario de acceso rápido hasta reseleccionar el ítem.
+        const metaJustResolved = !cloudState.householdMetaExists
+          || cloudState.householdOwnerUid !== (md.ownerUid || '');
         cloudState.householdMetaExists = true;
         cloudState.householdOwnerUid = md.ownerUid || '';
         cloudState.householdShareLevels = normalizeShareLevels(md.shareLevels, md.sections);
@@ -5264,6 +5269,9 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
             }
             return;
           }
+        }
+        if (metaJustResolved && typeof renderActiveTab === 'function') {
+          withScrollPreserved(() => renderActiveTab());
         }
       } else {
         // v179: meta borrada en vivo. Receptor: salir (antes quedaba
@@ -6080,7 +6088,12 @@ function attachCloudListeners(user) {
             homeWidgetLayout: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeWidgetLayout') ? cleanPrefs.homeWidgetLayout : keepHomeWidgetLayout,
             homeWidgetVisibility: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeWidgetVisibility') ? cleanPrefs.homeWidgetVisibility : keepHomeWidgetVisibility,
             homeWidgetSizes: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeWidgetSizes') ? cleanPrefs.homeWidgetSizes : keepHomeWidgetSizes,
-            homeQuickEditByScope: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeQuickEditByScope') ? cleanPrefs.homeQuickEditByScope : keepHomeQuickEdit
+            // v199: la elección de acceso rápido local manda sobre una
+            // foto de la nube anterior a elegirla; reemplazar el mapa
+            // entero la borraba al reabrir (y se persistía local).
+            homeQuickEditByScope: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeQuickEditByScope')
+              ? { ...cleanPrefs.homeQuickEditByScope, ...keepHomeQuickEdit }
+              : keepHomeQuickEdit
           };
         }
         saveCustomization(true);
@@ -6088,7 +6101,11 @@ function attachCloudListeners(user) {
         if (data.uiPrefs && (Math.max(0, Number(uiPrefs.hiddenTabsUpdatedAt) || 0) >
             Math.max(0, Number(data.uiPrefs.hiddenTabsUpdatedAt) || 0) ||
             JSON.stringify(sanitizeHiddenTabsMap(uiPrefs.hiddenTabs)) !==
-            JSON.stringify(sanitizeHiddenTabsMap(data.uiPrefs.hiddenTabs)))) {
+            JSON.stringify(sanitizeHiddenTabsMap(data.uiPrefs.hiddenTabs)) ||
+            // v199: si la elección local de acceso rápido no estaba en
+            // la foto de la nube, subirla para que la nube se ponga al día.
+            JSON.stringify(uiPrefs.homeQuickEditByScope || {}) !==
+            JSON.stringify(sanitizeCloudUiPrefs(data.uiPrefs).homeQuickEditByScope || {}))) {
           scheduleAppearanceCloudSave(false);
         }
         applyCustomizationStyles();
@@ -6336,7 +6353,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v198 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v199 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la

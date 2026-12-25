@@ -2009,17 +2009,98 @@ function homeQuickEditFind(list, id, prefix) {
 }
 function homeQuickEditScopeKey() {
   const uid = cloudState?.user?.uid || (guestSessionActive ? 'guest' : 'anon');
-  const membership = typeof getMembershipHouseholdCode === 'function' ? getMembershipHouseholdCode() : '';
+  let membership = typeof getMembershipHouseholdCode === 'function' ? getMembershipHouseholdCode() : '';
   const own = typeof isOwnDataView === 'function' && isOwnDataView();
+  // v199: al reabrir, la membresía todavía no cargó (profile/settings
+  // llega async) y el alcance caía a own:<uid>: la elección guardada
+  // bajo hh:<código> no se encontraba y la tarjeta quedaba sin
+  // formulario hasta reseleccionar. El puntero local del hogar (el
+  // mismo que usa la recuperación de membresía) da un alcance estable
+  // desde el primer render. Si la vista guardada es Propio, manda
+  // Propio; un hogar del que se salió (opt-out) no se resucita.
+  if (!membership && !own && cloudState?.user?.uid
+      && typeof readHouseholdPointer === 'function') {
+    const pointer = readHouseholdPointer(uid);
+    const optedOut = pointer && typeof isHouseholdOptedOut === 'function'
+      && isHouseholdOptedOut(uid, pointer.code);
+    const storedOwn = pointer && typeof readStoredDataView === 'function'
+      && readStoredDataView(uid, pointer.code) === 'own';
+    if (pointer && !optedOut && !storedOwn) membership = pointer.code;
+  }
   // Propio e individual comparten alcance; lo compartido va por hogar.
   // Así un id repetido (cat_0, earn_0…) nunca edita el ítem equivocado
   // al cambiar entre Propio y Compartido.
   return membership && !own ? `hh:${membership}` : `own:${uid}`;
 }
+// v199: respaldo local dedicado de la última elección. uiPrefs puede
+// ser pisado por una foto de apariencia de la nube anterior a la
+// elección (cierre antes de que suba, otra sesión), y esa foto se
+// persistía localmente: la selección se perdía al reabrir. Este
+// respaldo vive fuera de uiPrefs y solo lo escribe elegir un ítem.
+const HOME_QUICK_EDIT_LOCAL_KEY = 'economia_home_quick_edit_v199';
+function rememberHomeQuickEditLocal(scope, config) {
+  try {
+    if (!config) { localStorage.removeItem(HOME_QUICK_EDIT_LOCAL_KEY); return; }
+    const uid = cloudState?.user?.uid || (guestSessionActive ? 'guest' : 'anon');
+    localStorage.setItem(HOME_QUICK_EDIT_LOCAL_KEY,
+      JSON.stringify({ uid, scope, config, at: Date.now() }));
+  } catch (_) {}
+}
+function readHomeQuickEditLocal() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(HOME_QUICK_EDIT_LOCAL_KEY) || 'null');
+    if (!parsed || typeof parsed !== 'object') return null;
+    const config = normalizeHomeQuickEditConfig(parsed.config);
+    if (!config) return null;
+    const uid = cloudState?.user?.uid || (guestSessionActive ? 'guest' : 'anon');
+    const savedUid = String(parsed.uid || '');
+    // Otra cuenta real en el mismo dispositivo: no heredar su elección.
+    const provisional = v => v === 'anon' || v === 'guest' || !v;
+    if (!provisional(savedUid) && !provisional(uid) && savedUid !== uid) return null;
+    return { scope: String(parsed.scope || ''), config };
+  } catch (_) { return null; }
+}
 function getHomeQuickEditConfig() {
+  if (!uiPrefs.homeQuickEditByScope || typeof uiPrefs.homeQuickEditByScope !== 'object') {
+    uiPrefs.homeQuickEditByScope = {};
+  }
   const map = uiPrefs.homeQuickEditByScope;
-  if (!map || typeof map !== 'object') return null;
-  return normalizeHomeQuickEditConfig(map[homeQuickEditScopeKey()]);
+  const key = homeQuickEditScopeKey();
+  const exact = normalizeHomeQuickEditConfig(map[key]);
+  if (exact) return exact;
+  // v199: migración de alcances provisorios. La elección pudo quedar
+  // guardada bajo own:<uid>/own:anon si se eligió antes de que la
+  // membresía resolviera, o bajo hh:<código> si al reabrir el perfil
+  // todavía no cargó o falló y la app arrancó en individual. Se
+  // adopta en el alcance actual y se persiste, para que el
+  // formulario de edición esté desde el primer render al reabrir.
+  // No se adopta entre Propio y Compartido ya resueltos: son
+  // selecciones separadas a propósito.
+  const uid = cloudState?.user?.uid || (guestSessionActive ? 'guest' : 'anon');
+  const membership = typeof getMembershipHouseholdCode === 'function' ? getMembershipHouseholdCode() : '';
+  const ownView = typeof isOwnDataView === 'function' && isOwnDataView();
+  const candidates = [];
+  const backup = readHomeQuickEditLocal();
+  if (backup) candidates.push(backup);
+  Object.entries(map).forEach(([scope, cfg]) => {
+    const config = normalizeHomeQuickEditConfig(cfg);
+    if (config) candidates.push({ scope, config });
+  });
+  const adoptable = candidates.find(({ scope }) => {
+    if (scope === key) return true;
+    if (key.startsWith('hh:')) {
+      return scope === `own:${uid}` || scope === 'own:anon' || scope === 'own:guest';
+    }
+    // Alcance propio/individual: solo si no hay una vista Propio
+    // resuelta dentro de un hogar (ahí la elección es otra).
+    if (ownView && membership) return false;
+    return scope.startsWith('hh:');
+  });
+  if (!adoptable) return null;
+  map[key] = adoptable.config;
+  rememberHomeQuickEditLocal(key, adoptable.config);
+  saveUiPrefs();
+  return adoptable.config;
 }
 function setHomeQuickEditConfig(config) {
   if (!uiPrefs.homeQuickEditByScope || typeof uiPrefs.homeQuickEditByScope !== 'object') {
@@ -2029,6 +2110,8 @@ function setHomeQuickEditConfig(config) {
   const clean = normalizeHomeQuickEditConfig(config);
   if (clean) uiPrefs.homeQuickEditByScope[key] = clean;
   else delete uiPrefs.homeQuickEditByScope[key];
+  // v199: respaldo local inmediato, fuera de uiPrefs (ver arriba).
+  rememberHomeQuickEditLocal(key, clean);
   // Acotar alcances guardados (cuenta/hogares viejos).
   const keys = Object.keys(uiPrefs.homeQuickEditByScope);
   if (keys.length > 12) {
