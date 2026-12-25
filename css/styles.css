@@ -2748,6 +2748,21 @@ body.app-gated .bg-layer-overlay {
   line-height: 1.4;
 }
 
+.entry-error {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.65rem 0.8rem;
+  border-radius: 12px;
+  border: 1px solid rgba(220, 38, 38, 0.45);
+  background: rgba(220, 38, 38, 0.12);
+  color: #fca5a5;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
 /* Compact Customization Sheet */
 .sheet-tabs {
   display: grid;

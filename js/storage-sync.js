@@ -6498,8 +6498,8 @@ function enterAppSession(via) {
      onAuthStateChanged dos veces.
    - timeout de SDK: sin red, la puerta queda usable (invitado).
    - persistencia local explícita: la sesión sobrevive recargas/SW.
-   - PWA instalada: redirect, no popup (en standalone Android el popup
-     se cierra solo y el error se tragaba en silencio: "no puedo entrar").
+   - v182: popup primero también en standalone; el redirect de v181
+     perdía el resultado por el authDomain cross-origin.
    - un null transitorio no echa a la puerta a quien ya estaba adentro. */
 let firebaseInitPromise = null;
 let explicitGoogleSignOut = false;
@@ -6510,6 +6510,57 @@ function isStandalonePwaForAuth() {
     return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
       || window.navigator.standalone === true;
   } catch (_) { return false; }
+}
+
+/* v182: Google en PWA instalada.
+   La app vive en julianf1993.github.io y el authDomain es
+   gen-lang-client-0615511421.firebaseapp.com (cross-origin). Con
+   signInWithRedirect, Chrome particiona el storage de terceros y el
+   resultado del redirect se pierde al volver: getRedirectResult
+   devuelve null y la puerta reaparece sin explicación. Por eso el
+   camino principal vuelve a ser signInWithPopup (también en
+   standalone: abre el handler y la credencial vuelve por mensaje a
+   este origen, donde queda persistida en el IndexedDB de la PWA).
+   El redirect queda solo como último recurso si el popup está
+   bloqueado, marcado en localStorage para detectar la vuelta sin
+   sesión y mostrar el error en la puerta, no en un toast tapado. */
+const GOOGLE_REDIRECT_PENDING_KEY = 'finanzas_google_redirect_pending_v1';
+
+function showEntryGateError(message) {
+  const el = document.getElementById('entry-gate-error');
+  if (!el) return;
+  if (message) {
+    el.textContent = message;
+    el.classList.remove('hidden');
+  } else {
+    el.textContent = '';
+    el.classList.add('hidden');
+  }
+}
+
+function describeGoogleAuthError(err) {
+  const code = err?.code || '';
+  const host = window.location.hostname;
+  switch (code) {
+    case 'auth/unauthorized-domain':
+      return `Google rechazó el dominio «${host}» (${code}). Hay que agregarlo en Firebase Console → Authentication → Settings → Authorized domains. Tus datos locales no se tocaron; podés entrar como invitado.`;
+    case 'auth/popup-blocked':
+      return `El navegador bloqueó la ventana de Google (${code}). Permití ventanas emergentes para este sitio y probá de nuevo.`;
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return `La ventana de Google se cerró antes de terminar (${code}). Probá de nuevo y completá la elección de cuenta sin volver atrás.`;
+    case 'auth/operation-not-allowed':
+      return `El acceso con Google está deshabilitado en Firebase (${code}): Authentication → Sign-in method → Google.`;
+    case 'auth/web-storage-unsupported':
+      return `Este navegador/PWA no permite guardar la sesión (${code}). Revisá que las cookies y el almacenamiento del sitio estén permitidos.`;
+    case 'auth/network-request-failed':
+      return `Sin conexión con Google/Firebase (${code}). Revisá la red y probá de nuevo; como invitado entrás igual con lo local.`;
+    case 'auth/app-not-authorized':
+    case 'auth/invalid-api-key':
+      return `Firebase rechazó la configuración de la app (${code}). Hay que revisar la clave/API y la app web del proyecto.`;
+    default:
+      return `Google no completó el inicio de sesión${code ? ` (${code})` : ''}. ${err?.message || ''} Tus datos no se tocaron; probá de nuevo o entrá como invitado.`;
+  }
 }
 
 async function initFirebaseCloud() {
@@ -6547,13 +6598,40 @@ async function initFirebaseCloud() {
         fns: { ...authMod, ...fsMod }
       };
 
-      authMod.getRedirectResult(auth).catch(err => {
+      /* Resultado de un redirect anterior (solo si marcamos el intento).
+         Si vuelve null sin sesión, el resultado se perdió por el
+         authDomain cross-origin: error visible en la puerta y el
+         próximo intento va por popup. */
+      let redirectPendingAt = 0;
+      try { redirectPendingAt = Number(localStorage.getItem(GOOGLE_REDIRECT_PENDING_KEY)) || 0; } catch (_) {}
+      const redirectWasPending = redirectPendingAt > 0 && (Date.now() - redirectPendingAt) < 15 * 60 * 1000;
+      authMod.getRedirectResult(auth).then(result => {
+        if (result?.user) {
+          try { localStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY); } catch (_) {}
+          showEntryGateError('');
+          return;
+        }
+        if (!redirectWasPending) return;
+        // Dar tiempo a que onAuthStateChanged emita una sesión persistida.
+        setTimeout(() => {
+          try { localStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY); } catch (_) {}
+          if (!auth.currentUser && !cloudState.user && !guestSessionActive) {
+            clearTimeout(initialAuthCheckTimer);
+            initialAuthCheckTimer = null;
+            setAuthHint(false);
+            try { showEntryGate('choose'); } catch (_) {}
+            showEntryGateError('Google volvió sin sesión: el redirect se pierde porque el dominio de acceso de Firebase es distinto al de la app. Tocá «Iniciar sesión con Google» de nuevo: ahora abre ventana emergente y la sesión queda guardada en la app instalada. Tus datos no se tocaron.');
+          }
+        }, 2500);
+      }).catch(err => {
         console.warn('Redirect de Google:', err);
+        try { localStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY); } catch (_) {}
         clearTimeout(initialAuthCheckTimer);
         initialAuthCheckTimer = null;
         if (!cloudState.user && !guestSessionActive) {
+          setAuthHint(false);
           try { showEntryGate('choose'); } catch (_) {}
-          try { showToast('Google no completó el inicio de sesión. Probá de nuevo o entrá como invitado.'); } catch (_) {}
+          showEntryGateError(describeGoogleAuthError(err));
         }
       });
 
@@ -6566,6 +6644,8 @@ async function initFirebaseCloud() {
           explicitGoogleSignOut = false;
           try { window.AppLocalLock?.onGoogleAuthenticated?.(); } catch (_) {}
           setAuthHint(true);
+          showEntryGateError('');
+          try { localStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY); } catch (_) {}
           financeCloudErrorPermanent = false;
           lastFinanceCloudErrorAt = 0;
           sessionHadHouseholdCode = false;
@@ -6685,67 +6765,72 @@ async function initFirebaseCloud() {
 }
 
 async function handleGoogleSignIn() {
+  showEntryGateError('');
   if (window.location.protocol === 'file:') {
-    showToast('El inicio de sesión con Google requiere abrir la web desde GitHub Pages o un servidor HTTPS/localhost.');
+    showEntryGateError('El inicio de sesión con Google requiere abrir la web desde GitHub Pages o un servidor HTTPS/localhost.');
     return;
   }
   if (!fb.ready) {
     showToast('Conectando con Firebase...');
     await initFirebaseCloud();
     if (!fb.ready) {
-      showToast('Sin conexión con los servidores de Firebase. Puedes entrar como invitado con tus datos locales.');
+      showEntryGateError('Sin conexión con los servidores de Firebase. Podés entrar como invitado con tus datos locales y probar Google de nuevo con red.');
       return;
     }
   }
-  if (cloudState.user) {
+  if (cloudState.user || fb.auth?.currentUser) {
     enterAppSession('google');
     return;
   }
   const provider = new fb.fns.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   const goRedirect = async () => {
-    setAuthHint(true);
+    /* Último recurso: marcar el intento para detectar la vuelta sin
+       sesión. No poner AUTH_HINT=1 antes de tiempo: eso dejaba la
+       puerta en "verificando" sin sesión real. */
+    try { localStorage.setItem(GOOGLE_REDIRECT_PENDING_KEY, String(Date.now())); } catch (_) {}
     await fb.fns.signInWithRedirect(fb.auth, provider);
   };
   try {
     cloudState.status = 'syncing';
     renderAuthAndSyncUI();
-    if (isStandalonePwaForAuth()) {
-      await goRedirect();
-      return;
-    }
-    await fb.fns.signInWithPopup(fb.auth, provider);
+    /* v182: popup primero, también en la PWA instalada. El redirect
+       pierde el resultado por el authDomain cross-origin
+       (firebaseapp.com vs github.io) con el storage particionado. */
+    const result = await fb.fns.signInWithPopup(fb.auth, provider);
+    try { localStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY); } catch (_) {}
+    showEntryGateError('');
     // Si ya había sesión del mismo usuario, onAuthStateChanged puede no
     // reemitir: la recuperación de huella se avisa también acá.
     try { window.AppLocalLock?.onGoogleAuthenticated?.(); } catch (_) {}
+    if (result?.user && !cloudState.user) {
+      // El listener entra solo; esto solo cubre que no reemita.
+      setTimeout(() => {
+        if (fb.auth?.currentUser && document.body.classList.contains('app-gated')) {
+          enterAppSession('google');
+        }
+      }, 1200);
+    }
     showToast('Sesión iniciada. Sincronizando con la nube...');
   } catch (err) {
     cloudState.status = cloudState.user ? 'synced' : 'local';
     renderAuthAndSyncUI();
     const code = err?.code || '';
     if (code === 'auth/popup-blocked'
-        || code === 'auth/operation-not-supported-in-this-environment'
-        || (isStandalonePwaForAuth()
-          && (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request'))) {
+        || code === 'auth/operation-not-supported-in-this-environment') {
       try {
         await goRedirect();
       } catch (err2) {
-        setAuthHint(false);
-        showToast(err2?.message || 'No se pudo iniciar sesión con Google.');
+        try { localStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY); } catch (_) {}
+        showEntryGateError(describeGoogleAuthError(err2));
+        showToast(describeGoogleAuthError(err2));
       }
-    } else if (code === 'auth/unauthorized-domain') {
-      showConfirmDialog({
-        title: 'Dominio pendiente de autorizar en Firebase',
-        message: `Para usar Google Sign-In desde «${window.location.hostname}», añade este dominio en Firebase Console → Authentication → Settings → Authorized domains. Mientras tanto puedes entrar como invitado y usar exportación JSON.`,
-        confirmLabel: 'Entendido',
-        isDestructive: false,
-        onConfirm: () => {}
-      });
-    } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-      try { sessionStorage.removeItem('finanzas_local_lock_google_recovery_v1'); } catch (_) {}
-      showToast('Google cerró la ventana de acceso. Probá de nuevo o entrá como invitado.');
     } else {
-      showToast(err?.message || 'Error al iniciar sesión con Google.');
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        try { sessionStorage.removeItem('finanzas_local_lock_google_recovery_v1'); } catch (_) {}
+      }
+      showEntryGateError(describeGoogleAuthError(err));
+      showToast(describeGoogleAuthError(err));
     }
   }
 }
