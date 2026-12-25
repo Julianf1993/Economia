@@ -402,7 +402,6 @@ function buildHomeNetHistoryHtml(history) {
   const nums=values.map(item=>Math.max(0,Number(item.amount)||0)),max=Math.max(...nums,1);
   return `<section class="home-net-history flat-section" data-home-widget="chart-net-history" aria-label="Evolución del neto en las últimas nóminas">
     <div class="home-net-history-head"><strong>Neto · últimas nóminas</strong></div>
-    <p class="home-widget-key"><strong class="tabular">${esc(formatEuro(values[values.length-1].amount))}</strong><small>${esc(values[values.length-1].label)}</small></p>
     <div class="home-net-history-bars">${values.map((item,index)=>`<div class="home-net-history-item" title="${esc(item.label)} · ${esc(formatEuro(item.amount))}">
       <span class="home-net-history-value tabular">${esc(formatEuro(item.amount))}</span><span class="home-net-history-track"><i style="height:${Math.max(4,nums[index]/max*100).toFixed(1)}%"></i></span><span class="home-net-history-label">${esc(item.label)}</span></div>`).join('')}</div></section>`;
 }
@@ -592,292 +591,6 @@ const HOME_WIDGETS = [
   { key:'chart-budget-months', label:'Presupuesto por mes', group:'Gráficos comparativos', def:false }
 ];
 const HOME_WIDGET_KEYS = HOME_WIDGETS.map(w => w.key);
-// v197 · Tamaño por tarjeta tipo widget. «auto» conserva el tamaño
-// actual (normal/mosaico); el resto manda en ambos modos.
-const HOME_WIDGET_SIZES = [
-  { key:'auto', label:'Automático' },
-  { key:'small', label:'Chica' },
-  { key:'medium', label:'Mediana' },
-  { key:'large', label:'Grande' },
-  { key:'xlarge', label:'Muy grande' },
-  { key:'full', label:'Ancho completo' }
-];
-function getHomeWidgetSize(key) {
-  const sizes = uiPrefs.homeWidgetSizes;
-  const size = sizes && typeof sizes === 'object' ? sizes[key] : '';
-  return HOME_WIDGET_SIZES.some(x => x.key === size) ? size : 'auto';
-}
-
-/* v198 · Cambiar el tamaño como un widget: mantener presionada una
-   tarjeta entra en modo edición, con asas en las cuatro esquinas.
-   Arrastrar un asa ajusta el ancho a la grilla (span 2–6 en teléfono,
-   proporcional en escritorio) y se guarda en uiPrefs.homeWidgetSizes,
-   igual que el selector de «Personalizar Inicio». La altura queda
-   natural: así el contenido nunca se recorta ni se solapa. Salir con
-   «Listo», tocando fuera de la tarjeta o con Escape. */
-const HOME_WIDGET_RESIZE_ORDER = ['small', 'medium', 'large', 'xlarge', 'full'];
-let homeWidgetEditKey = '';
-let homeWidgetPressPending = false;
-let homeWidgetSuppressClickUntil = 0;
-let homeWidgetEditDocBound = false;
-
-function homeWidgetSizeLabel(size) {
-  const found = HOME_WIDGET_SIZES.find(x => x.key === size);
-  return found ? found.label : size;
-}
-// Ancho deseado (fracción del contenedor) -> tamaño de grilla más cercano.
-function homeWidgetSizeForRatio(ratio) {
-  const r = Number(ratio) || 0;
-  if (r <= 2.5 / 6) return 'small';
-  if (r <= 3.5 / 6) return 'medium';
-  if (r <= 4.5 / 6) return 'large';
-  if (r <= 5.5 / 6) return 'xlarge';
-  return 'full';
-}
-function homeWidgetEffectiveSize(card, wrap) {
-  const explicit = card.dataset.homeSize;
-  if (HOME_WIDGET_RESIZE_ORDER.includes(explicit)) return explicit;
-  const wrapW = wrap ? wrap.getBoundingClientRect().width : 0;
-  const cardW = card.getBoundingClientRect().width;
-  return wrapW > 0 ? homeWidgetSizeForRatio(cardW / wrapW) : 'full';
-}
-function persistHomeWidgetSize(key, size) {
-  if (!HOME_WIDGET_KEYS.includes(key) || !HOME_WIDGET_RESIZE_ORDER.includes(size)) return;
-  uiPrefs.homeWidgetSizes = { ...(uiPrefs.homeWidgetSizes || {}), [key]: size };
-  uiPrefs.homeWidgetSizesUpdatedAt = Date.now();
-  saveUiPrefs();
-}
-// v205 · El span lo manda SOLO el CSS (data-home-size). Antes JS
-// escribía grid-column en línea según window.innerWidth: si ese ancho
-// no coincidía con el breakpoint CSS (rotación, zoom, caché mezclada),
-// un span 9/10 en la grilla de 6 columnas creaba columnas implícitas,
-// achicaba todas las pistas y las tarjetas se solapaban/desbordaban.
-/* v206 · Densidad por tamaño: chica = SOLO título + dato clave (cuadrada,
-   sin gráfico ni listas: si no entra, no se muestra), mediana = resumen,
-   grande/completa = todo. En «Automático» manda el ancho real que le
-   toca a la tarjeta (mosaico incluido), para que ninguna intente meter
-   la información de la grande en un hueco chico. */
-function homeWidgetDensityFor(el, size) {
-  if (size === 'small') return 'compact';
-  if (size === 'medium') return 'summary';
-  if (size === 'large' || size === 'xlarge' || size === 'full') return 'full';
-  const key = el?.dataset?.homeWidget || '';
-  const mosaic = Boolean(el?.closest?.('.home-wrap')?.classList.contains('is-mosaic'));
-  const wide = typeof window !== 'undefined' && window.innerWidth >= 900;
-  const mosaicSmall = ['fx','health','inflation','debts','chart-net-history'].includes(key);
-  if (wide) {
-    if (mosaic) return mosaicSmall ? 'compact' : 'summary';
-    return ['calendar','fx','hero'].includes(key) ? 'full' : 'summary';
-  }
-  if (mosaic && mosaicSmall) return 'summary';
-  return 'full';
-}
-function applyHomeWidgetSizeToEl(el, size) {
-  if (!el) return;
-  const valid = HOME_WIDGET_SIZES.some(x => x.key === size) ? size : 'auto';
-  el.dataset.homeSize = valid;
-  el.dataset.homeDensity = homeWidgetDensityFor(el, valid);
-  // Nunca span en línea: lo define el CSS según el breakpoint real.
-  el.style.gridColumn = '';
-  el.style.gridRow = '';
-  el.style.width = '';
-  el.style.maxWidth = '';
-}
-let homeWidgetSpanWide = null;
-function bindHomeWidgetSpanResize() {
-  if (typeof window === 'undefined' || window.__homeWidgetSpanResizeBound) return;
-  window.__homeWidgetSpanResizeBound = true;
-  homeWidgetSpanWide = window.innerWidth >= 900;
-  window.addEventListener('resize', () => {
-    const wide = window.innerWidth >= 900;
-    if (wide === homeWidgetSpanWide) return;
-    homeWidgetSpanWide = wide;
-    document.querySelectorAll('#tab-resumen .home-wrap>[data-home-widget]').forEach(el => {
-      applyHomeWidgetSizeToEl(el, el.dataset.homeSize || 'auto');
-    });
-  });
-}
-function updateHomeWidgetEditBar(wrap, saved) {
-  const bar = wrap ? wrap.querySelector('.home-widget-edit-bar') : null;
-  if (!bar || !homeWidgetEditKey) return;
-  const card = wrap.querySelector(`[data-home-widget="${homeWidgetEditKey}"]`);
-  const widget = HOME_WIDGETS.find(w => w.key === homeWidgetEditKey);
-  const size = card ? homeWidgetEffectiveSize(card, wrap) : getHomeWidgetSize(homeWidgetEditKey);
-  const label = bar.querySelector('.home-widget-edit-label');
-  if (label) label.textContent = `${widget ? widget.label : 'Tarjeta'} · ${homeWidgetSizeLabel(size)}${saved ? ' · guardado' : ' · arrastrá una esquina'}`;
-}
-function exitHomeWidgetEdit() {
-  if (!homeWidgetEditKey) return;
-  homeWidgetEditKey = '';
-  document.querySelectorAll('#tab-resumen .home-wrap.is-widget-editing').forEach(wrap => {
-    wrap.classList.remove('is-widget-editing');
-    wrap.querySelectorAll('.home-widget-resize-handle, .home-widget-edit-bar').forEach(el => el.remove());
-    wrap.querySelectorAll('.is-widget-edit-selected').forEach(el => el.classList.remove('is-widget-edit-selected', 'is-widget-resizing'));
-  });
-}
-function applyHomeWidgetEditUi(wrap) {
-  if (!wrap || !homeWidgetEditKey) return;
-  const card = wrap.querySelector(`[data-home-widget="${homeWidgetEditKey}"]:not(.home-custom-hidden)`);
-  if (!card) { homeWidgetEditKey = ''; return; }
-  wrap.classList.add('is-widget-editing');
-  card.classList.add('is-widget-edit-selected');
-  if (!card.querySelector('.home-widget-resize-handle')) {
-    [['tl', 'left'], ['tr', 'right'], ['bl', 'left'], ['br', 'right']].forEach(([corner, side]) => {
-      const handle = document.createElement('span');
-      handle.className = `home-widget-resize-handle is-${corner}`;
-      handle.dataset.resizeSide = side;
-      handle.setAttribute('role', 'button');
-      handle.setAttribute('tabindex', '0');
-      handle.setAttribute('aria-label', `Cambiar tamaño de la tarjeta, esquina ${corner === 'tl' ? 'superior izquierda' : corner === 'tr' ? 'superior derecha' : corner === 'bl' ? 'inferior izquierda' : 'inferior derecha'}. Arrastrá o usá las flechas.`);
-      card.appendChild(handle);
-    });
-  }
-  if (!wrap.querySelector('.home-widget-edit-bar')) {
-    const bar = document.createElement('div');
-    bar.className = 'home-widget-edit-bar';
-    bar.setAttribute('role', 'toolbar');
-    bar.setAttribute('aria-label', 'Editar tamaño de tarjeta');
-    bar.innerHTML = '<span class="home-widget-edit-label"></span><button type="button" class="home-widget-edit-done">Listo</button>';
-    bar.querySelector('.home-widget-edit-done').addEventListener('click', e => {
-      e.preventDefault();
-      e.stopPropagation();
-      exitHomeWidgetEdit();
-    });
-    wrap.appendChild(bar);
-  }
-  updateHomeWidgetEditBar(wrap, false);
-}
-function enterHomeWidgetEdit(wrap, card) {
-  if (!wrap || !card || !HOME_WIDGET_KEYS.includes(card.dataset.homeWidget)) return;
-  homeWidgetEditKey = card.dataset.homeWidget;
-  homeWidgetSuppressClickUntil = Date.now() + 700;
-  applyHomeWidgetEditUi(wrap);
-  try { if (navigator.vibrate) navigator.vibrate(15); } catch (_) {}
-  const handle = card.querySelector('.home-widget-resize-handle.is-br');
-  if (handle && window.matchMedia && window.matchMedia('(hover: hover)').matches) handle.focus({ preventScroll: true });
-}
-function bindHomeWidgetEditDocument() {
-  if (homeWidgetEditDocBound) return;
-  homeWidgetEditDocBound = true;
-  // Tocar fuera de la tarjeta en edición (y de la barra) sale del modo.
-  document.addEventListener('pointerdown', e => {
-    if (!homeWidgetEditKey) return;
-    if (e.target.closest('.home-widget-edit-bar')) return;
-    const selected = e.target.closest(`#tab-resumen [data-home-widget="${homeWidgetEditKey}"]`);
-    if (selected) return;
-    homeWidgetSuppressClickUntil = Date.now() + 500;
-    exitHomeWidgetEdit();
-  }, true);
-  // En edición, los toques dentro de Inicio no activan botones/enlaces:
-  // solo sirven las asas y «Listo».
-  document.addEventListener('click', e => {
-    const suppress = Date.now() < homeWidgetSuppressClickUntil
-      || (homeWidgetEditKey && e.target.closest('#tab-resumen .home-wrap')
-        && !e.target.closest('.home-widget-resize-handle, .home-widget-edit-bar'));
-    if (suppress) { e.preventDefault(); e.stopPropagation(); }
-  }, true);
-  document.addEventListener('keydown', e => {
-    if (homeWidgetEditKey && e.key === 'Escape') exitHomeWidgetEdit();
-  });
-}
-function bindHomeWidgetResize(wrap) {
-  if (!wrap) return;
-  bindHomeWidgetEditDocument();
-  applyHomeWidgetEditUi(wrap);
-
-  // Arrastrar un asa: pointer capture, ajuste en vivo a la grilla y
-  // guardado al soltar.
-  wrap.addEventListener('pointerdown', e => {
-    const handle = e.target.closest('.home-widget-resize-handle');
-    if (!handle || !homeWidgetEditKey) return;
-    const card = handle.closest('[data-home-widget]');
-    if (!card) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const side = handle.dataset.resizeSide === 'left' ? 'left' : 'right';
-    const startX = e.clientX;
-    const startW = card.getBoundingClientRect().width;
-    const wrapW = wrap.getBoundingClientRect().width;
-    let size = homeWidgetEffectiveSize(card, wrap);
-    card.classList.add('is-widget-resizing');
-    try { handle.setPointerCapture(e.pointerId); } catch (_) {}
-    const onMove = ev => {
-      if (ev.pointerId !== e.pointerId || !(wrapW > 0)) return;
-      const dx = ev.clientX - startX;
-      const desired = side === 'right' ? startW + dx : startW - dx;
-      const next = homeWidgetSizeForRatio(desired / wrapW);
-      if (next !== size) {
-        size = next;
-        applyHomeWidgetSizeToEl(card, size);
-        updateHomeWidgetEditBar(wrap, false);
-        try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) {}
-      }
-    };
-    const onEnd = ev => {
-      if (ev.pointerId !== e.pointerId) return;
-      handle.removeEventListener('pointermove', onMove);
-      handle.removeEventListener('pointerup', onEnd);
-      handle.removeEventListener('pointercancel', onEnd);
-      card.classList.remove('is-widget-resizing');
-      applyHomeWidgetSizeToEl(card, size);
-      persistHomeWidgetSize(card.dataset.homeWidget, size);
-      updateHomeWidgetEditBar(wrap, true);
-    };
-    handle.addEventListener('pointermove', onMove);
-    handle.addEventListener('pointerup', onEnd);
-    handle.addEventListener('pointercancel', onEnd);
-  }, true);
-
-  // Flechas del teclado sobre un asa: un escalón por tecla.
-  wrap.addEventListener('keydown', e => {
-    const handle = e.target.closest('.home-widget-resize-handle');
-    if (!handle || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
-    const card = handle.closest('[data-home-widget]');
-    if (!card) return;
-    e.preventDefault();
-    const idx = HOME_WIDGET_RESIZE_ORDER.indexOf(homeWidgetEffectiveSize(card, wrap));
-    const nextIdx = Math.min(HOME_WIDGET_RESIZE_ORDER.length - 1, Math.max(0, idx + (e.key === 'ArrowRight' ? 1 : -1)));
-    const size = HOME_WIDGET_RESIZE_ORDER[nextIdx];
-    applyHomeWidgetSizeToEl(card, size);
-    persistHomeWidgetSize(card.dataset.homeWidget, size);
-    updateHomeWidgetEditBar(wrap, true);
-  });
-
-  // Mantener presionado (~500 ms, sin moverse) entra en modo edición.
-  // Campos de texto y la lista de acceso rápido quedan fuera para no
-  // pelear con su uso normal; el scroll cancela por movimiento.
-  wrap.addEventListener('pointerdown', e => {
-    if (homeWidgetEditKey) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (e.target.closest('input, select, textarea, [contenteditable="true"], .quick-edit-list')) return;
-    const card = e.target.closest('[data-home-widget]');
-    if (!card || card.classList.contains('home-custom-hidden')) return;
-    const pointerId = e.pointerId;
-    const startX = e.clientX;
-    const startY = e.clientY;
-    homeWidgetPressPending = true;
-    let timer = setTimeout(() => { cleanup(); enterHomeWidgetEdit(wrap, card); }, 500);
-    const cleanup = () => {
-      clearTimeout(timer);
-      timer = null;
-      homeWidgetPressPending = false;
-      document.removeEventListener('pointermove', onMove, true);
-      document.removeEventListener('pointerup', cleanup, true);
-      document.removeEventListener('pointercancel', cleanup, true);
-    };
-    const onMove = ev => {
-      if (ev.pointerId !== pointerId) return;
-      if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 12) cleanup();
-    };
-    document.addEventListener('pointermove', onMove, true);
-    document.addEventListener('pointerup', cleanup, true);
-    document.addEventListener('pointercancel', cleanup, true);
-  });
-  wrap.addEventListener('contextmenu', e => {
-    if (homeWidgetEditKey || homeWidgetPressPending) e.preventDefault();
-  });
-}
-
 function getHomeWidgetOrder() {
   const raw = Array.isArray(uiPrefs.homeWidgetLayout) ? uiPrefs.homeWidgetLayout.filter(k => HOME_WIDGET_KEYS.includes(k)) : [];
   const order = [...new Set(raw)];
@@ -909,18 +622,11 @@ function isHomeWidgetVisible(key) {
   return widget ? widget.def : true;
 }
 
-function buildHomeChartCard(key, title, innerHtml, emptyText, keyHtml) {
-  // v206: en tamaño chica (compact) el gráfico entero no entra ni debe
-  // entrar: queda el título y UN dato clave (.home-widget-key, visible
-  // solo en compacto; en mediana/grande manda el gráfico de siempre).
+function buildHomeChartCard(key, title, innerHtml, emptyText) {
   return `<section class="home-card flat-section home-reveal" data-home-widget="${key}" aria-label="${esc(title)}">
     <div class="home-card-head"><div class="home-card-title-group"><h2 class="home-card-title"><span class="home-section-icon">${HOME_ICONS.budget}</span>${esc(title)}</h2></div></div>
-    ${innerHtml && keyHtml ? `<p class="home-widget-key">${keyHtml}</p>` : ''}
     ${innerHtml || `<div class="home-empty"><p class="home-empty-title">${esc(emptyText)}</p></div>`}
   </section>`;
-}
-function homeWidgetKeyHtml(value, label) {
-  return `<strong class="tabular">${esc(value)}</strong>${label ? `<small>${esc(label)}</small>` : ''}`;
 }
 
 function buildHomeCompareLegend(aLabel, bLabel) {
@@ -1005,39 +711,12 @@ function openHomeCardsCustomizer() {
   let mosaic = isHomeMosaicEnabled();
   let order = getHomeWidgetOrder();
   const visibility = {};
-  const sizes = {};
-  HOME_WIDGET_KEYS.forEach(k => { visibility[k] = isHomeWidgetVisible(k); sizes[k] = getHomeWidgetSize(k); });
-  // v200: el tamaño se aplica al elegirlo (antes solo al tocar
-  // «Guardar», al final de una lista larga: parecía no hacer nada).
-  // Cancelar o tocar fuera revierte a los tamaños de apertura.
-  const sizesAtOpen = { ...sizes };
-  const applySizeNow = (k, value) => {
-    sizes[k] = value;
-    uiPrefs.homeWidgetSizes = { ...(uiPrefs.homeWidgetSizes || {}), [k]: value };
-    uiPrefs.homeWidgetSizesUpdatedAt = Date.now();
-    saveUiPrefs();
-    document.querySelectorAll(`#tab-resumen .home-wrap>[data-home-widget="${k}"]`).forEach(el => applyHomeWidgetSizeToEl(el, value));
-  };
-  const mosaicAtOpen = mosaic;
-  const applyMosaicNow = on => {
-    mosaic = Boolean(on);
-    const wrap = document.querySelector('#tab-resumen .home-wrap');
-    if (wrap) wrap.classList.toggle('is-mosaic', mosaic);
-    // La densidad «Automático» depende del modo: recalcular todas.
-    HOME_WIDGET_KEYS.forEach(k => {
-      document.querySelectorAll(`#tab-resumen .home-wrap>[data-home-widget="${k}"]`)
-        .forEach(el => applyHomeWidgetSizeToEl(el, sizes[k]));
-    });
-  };
-  const revertSizes = () => {
-    HOME_WIDGET_KEYS.forEach(k => { if (sizes[k] !== sizesAtOpen[k]) applySizeNow(k, sizesAtOpen[k]); });
-    if (mosaic !== mosaicAtOpen) applyMosaicNow(mosaicAtOpen);
-  };
+  HOME_WIDGET_KEYS.forEach(k => { visibility[k] = isHomeWidgetVisible(k); });
   const byKey = Object.fromEntries(HOME_WIDGETS.map(w => [w.key, w]));
 
   root.innerHTML = `<div class="modal-backdrop" id="home-cards-backdrop"><div class="modal-card home-cards-modal" role="dialog" aria-modal="true" aria-label="Personalizar Inicio">
     <div class="modal-title">Personalizar Inicio</div>
-    <p class="modal-sub">Marcá qué tarjetas y gráficos se ven, ordenalos con las flechas y elegí el tamaño de cada uno como un widget (se aplica al instante). También podés mantener presionada una tarjeta en Inicio y arrastrar sus esquinas. Los gráficos comparativos vienen apagados: activalos si los querés.</p>
+    <p class="modal-sub">Marcá qué tarjetas y gráficos se ven y ordenalos con las flechas. Los gráficos comparativos vienen apagados: activalos si los querés.</p>
     <div class="home-card-sort-row home-mosaic-toggle-row">
       <label><input type="checkbox" id="home-mosaic-toggle" ${mosaic ? 'checked' : ''} /> Inicio en mosaico <small>tipo galería, tamaños según importancia</small></label>
     </div>
@@ -1057,7 +736,6 @@ function openHomeCardsCustomizer() {
       lastGroup = w.group;
       return `${groupHead}<div class="home-card-sort-row" data-home-sort="${k}">
         <label><input type="checkbox" data-home-visible="${k}" ${visibility[k] ? 'checked' : ''} /> ${esc(w.label)}</label>
-        <select class="home-card-size-select" data-home-size-select="${k}" aria-label="Tamaño de ${esc(w.label)}">${HOME_WIDGET_SIZES.map(x => `<option value="${x.key}" ${sizes[k] === x.key ? 'selected' : ''}>${x.label}</option>`).join('')}</select>
         <span class="home-card-sort-move">
           <button type="button" class="home-card-move-btn" data-home-move="-1" data-home-key="${k}" ${idx === 0 ? 'disabled' : ''} aria-label="Subir ${esc(w.label)}">↑</button>
           <button type="button" class="home-card-move-btn" data-home-move="1" data-home-key="${k}" ${idx === order.length - 1 ? 'disabled' : ''} aria-label="Bajar ${esc(w.label)}">↓</button>
@@ -1065,9 +743,6 @@ function openHomeCardsCustomizer() {
     }).join('');
     slot.querySelectorAll('[data-home-visible]').forEach(box => {
       box.onchange = () => { visibility[box.dataset.homeVisible] = box.checked; };
-    });
-    slot.querySelectorAll('[data-home-size-select]').forEach(sel => {
-      sel.onchange = () => applySizeNow(sel.dataset.homeSizeSelect, sel.value);
     });
     slot.querySelectorAll('[data-home-move]').forEach(btn => {
       btn.onclick = () => {
@@ -1082,23 +757,20 @@ function openHomeCardsCustomizer() {
   renderList();
 
   const backdrop = document.getElementById('home-cards-backdrop');
-  backdrop.onclick = e => { if (e.target === backdrop) { revertSizes(); closeModal(); } };
-  document.getElementById('home-cards-cancel').onclick = () => { revertSizes(); closeModal(); };
+  backdrop.onclick = e => { if (e.target === backdrop) closeModal(); };
+  document.getElementById('home-cards-cancel').onclick = () => closeModal();
   const mosaicToggle = document.getElementById('home-mosaic-toggle');
-  if (mosaicToggle) mosaicToggle.onchange = () => applyMosaicNow(mosaicToggle.checked);
+  if (mosaicToggle) mosaicToggle.onchange = () => { mosaic = mosaicToggle.checked; };
   document.getElementById('home-cards-reset').onclick = () => {
     order = HOME_WIDGET_KEYS.slice();
     HOME_WIDGETS.forEach(w => { visibility[w.key] = w.def; });
+    mosaic = false;
     if (mosaicToggle) mosaicToggle.checked = false;
-    applyMosaicNow(false);
-    HOME_WIDGET_KEYS.forEach(k => applySizeNow(k, 'auto'));
     renderList();
   };
   document.getElementById('home-cards-save').onclick = () => {
     uiPrefs.homeWidgetLayout = order.slice();
     uiPrefs.homeWidgetVisibility = { ...visibility };
-    uiPrefs.homeWidgetSizes = { ...sizes };
-    uiPrefs.homeWidgetSizesUpdatedAt = Date.now();
     setHomeMosaicEnabled(mosaic);
     saveUiPrefs();
     closeModal();
@@ -1145,10 +817,7 @@ function buildHomeCalendarPreviewHtml() {
     const isToday = iso === todayIso;
     return `<button type="button" class="home-calendar-day ${marked ? 'is-marked' : ''} ${isToday ? 'is-today' : ''}" data-home-jump="CALENDARIO" ${isToday ? 'aria-current="date"' : ''} style="--home-day-color:${esc(color || 'var(--primary)')}" title="${esc(title)}${dayTags.length ? ' · ' + esc(dayTags.map(tag => tag.name).join(', ')) : ''}"><span>${esc(weekday)}</span><strong class="tabular">${date.getDate()}</strong><i aria-hidden="true"></i></button>`;
   }).join('');
-  const todayDay = days[todayIso] || {};
-  const todayTags = Array.isArray(todayDay.tagIds) ? todayDay.tagIds.map(id => tagsById.get(id)).filter(Boolean) : [];
-  const todayMark = todayTags.map(tag => tag.name).join(' · ') || String(todayDay.note || '').trim();
-  return `<div class="home-calendar-preview" data-home-widget="calendar"><div class="home-calendar-preview-head"><strong>Esta semana</strong>${todayMark ? `<span class="home-calendar-today-mark">Hoy · ${esc(todayMark)}</span>` : ''}<span class="home-calendar-worked-pill" title="Días con etiqueta de trabajo en el mes actual">${workedDaysThisMonth} trabajados este mes</span><button type="button" class="home-next-worked-pill" data-home-jump="CALENDARIO" title="Abrir calendario en el próximo día marcado como trabajado">Próximo día marcado · ${esc(nextWorkedLabel)}</button><button type="button" data-home-jump="CALENDARIO">Ver calendario →</button></div><div class="home-calendar-preview-days">${previewDays}</div></div>`;
+  return `<div class="home-calendar-preview" data-home-widget="calendar"><div class="home-calendar-preview-head"><strong>Esta semana</strong><span class="home-calendar-worked-pill" title="Días con etiqueta de trabajo en el mes actual">${workedDaysThisMonth} trabajados este mes</span><button type="button" class="home-next-worked-pill" data-home-jump="CALENDARIO" title="Abrir calendario en el próximo día marcado como trabajado">Próximo día marcado · ${esc(nextWorkedLabel)}</button><button type="button" data-home-jump="CALENDARIO">Ver calendario →</button></div><div class="home-calendar-preview-days">${previewDays}</div></div>`;
 }
 
 // v114 · Conversor EUR -> ARS/USD (tipo editable, guardado local; API pública sin clave)
@@ -1180,7 +849,7 @@ function buildCurrencyConverterHtml() {
     : 'Sin tipo cargado: actualizalo o escribilo a mano.';
   return `
       <details class="home-card flat-section home-reveal fx-card" data-home-widget="fx" style="--stagger:2" aria-label="Conversor de euros a pesos y dólares">
-        <summary class="fx-summary"><span class="home-card-title">💱 Euros a pesos y dólares</span><span class="fx-key-rate tabular">${fx.arsRate > 0 ? `1 € = ${fx.arsRate.toLocaleString('es-ES', { maximumFractionDigits: 0 })} ARS` : 'Sin tipo cargado'}</span><span class="fx-chevron" aria-hidden="true">⌄</span></summary>
+        <summary class="fx-summary"><span class="home-card-title">💱 Euros a pesos y dólares</span><span class="fx-chevron" aria-hidden="true">⌄</span></summary>
         <div class="fx-head"><span></span>
         <button type="button" class="btn btn-ghost fx-refresh" id="btn-fx-refresh" style="min-height:34px;padding:0.25rem 0.6rem;font-size:0.76rem">Actualizar tipo</button></div>
         <label class="fx-amount-label">Importe en euros
@@ -1299,7 +968,6 @@ function renderResumenTab() {
     ? 'Carga tu sueldo y tu presupuesto planeado para ver cuánto te queda libre.'
     : `${isFreePositive ? `Te quedan ${formatEuro(data.free)} libres.` : `El presupuesto supera tus ingresos en ${formatEuro(Math.abs(data.free))}.`} ${paydayClosingText}`;
 
-  const barFocusSeries = data.barSeries.find(item => item.isFocus) || data.barSeries[data.barSeries.length - 1] || null;
   const savExpanded = Boolean(uiPrefs.homeSavingsExpanded);
   const upExpanded = Boolean(uiPrefs.homeUpcomingExpanded);
 
@@ -1413,7 +1081,6 @@ function renderResumenTab() {
             </div>
           </div>
           ${hasBars ? `
-            <p class="home-widget-key">${homeWidgetKeyHtml(formatSignedEuro(data.free), 'libre este mes')}</p>
             <div class="home-bars-visible-legend" aria-label="Leyenda del gráfico">
               <div class="home-bars-visible-legend-item"><span class="home-bars-visible-dot is-income"></span><span>Ingresos netos</span></div>
               <div class="home-bars-visible-legend-item"><span class="home-bars-visible-dot is-budget"></span><span>Presupuesto</span></div>
@@ -1428,12 +1095,12 @@ function renderResumenTab() {
             </div>
           `}
         </section>
-      ${buildHomeChartCard('chart-free-months', 'Libre por mes', buildHomeFreeMonthsHtml(data.barSeries), 'Sin datos para comparar todavía', barFocusSeries ? homeWidgetKeyHtml(formatSignedEuro(round2(barFocusSeries.income - barFocusSeries.budget)), barFocusSeries.fullLabel || barFocusSeries.label) : '')}
-      ${buildHomeChartCard('chart-category-compare', 'Categorías: mes vs. anterior', buildHomeCategoryCompareHtml(data), 'Sin presupuesto cargado', data.categoryCompare?.[0] ? homeWidgetKeyHtml(formatEuro(data.categoryCompare[0].current), data.categoryCompare[0].name) : '')}
-      ${buildHomeChartCard('chart-savings-goals', 'Ahorro por meta', buildHomeSavingsGoalsChartHtml(data.goals), 'Sin metas con objetivo', savingsTargetTotal > 0 ? homeWidgetKeyHtml(`${formatPercent(savPct)}%`, 'de tus metas') : '')}
-      ${buildHomeChartCard('chart-debts-compare', 'Deudas: pagado vs. restante', buildHomeDebtsCompareHtml(data.debtList), 'Sin deudas cargadas', data.debtList?.length ? homeWidgetKeyHtml(formatEuro(data.debtList.reduce((s, d) => s + d.remaining, 0)), 'restante') : '')}
-      ${buildHomeChartCard('chart-payslip-gross-net', 'Nóminas: bruto vs. neto', buildHomePayslipGrossNetHtml(data.payslipCompare), 'Sin nóminas guardadas', data.payslipCompare?.length ? homeWidgetKeyHtml(formatEuro(data.payslipCompare[data.payslipCompare.length - 1].net), `neto · ${data.payslipCompare[data.payslipCompare.length - 1].label}`) : '')}
-      ${buildHomeChartCard('chart-budget-months', 'Presupuesto por mes', buildHomeBudgetMiniBarsHtml(data.barSeries), 'Sin presupuesto cargado', barFocusSeries ? homeWidgetKeyHtml(formatEuro(barFocusSeries.budget), barFocusSeries.fullLabel || barFocusSeries.label) : '')}
+      ${buildHomeChartCard('chart-free-months', 'Libre por mes', buildHomeFreeMonthsHtml(data.barSeries), 'Sin datos para comparar todavía')}
+      ${buildHomeChartCard('chart-category-compare', 'Categorías: mes vs. anterior', buildHomeCategoryCompareHtml(data), 'Sin presupuesto cargado')}
+      ${buildHomeChartCard('chart-savings-goals', 'Ahorro por meta', buildHomeSavingsGoalsChartHtml(data.goals), 'Sin metas con objetivo')}
+      ${buildHomeChartCard('chart-debts-compare', 'Deudas: pagado vs. restante', buildHomeDebtsCompareHtml(data.debtList), 'Sin deudas cargadas')}
+      ${buildHomeChartCard('chart-payslip-gross-net', 'Nóminas: bruto vs. neto', buildHomePayslipGrossNetHtml(data.payslipCompare), 'Sin nóminas guardadas')}
+      ${buildHomeChartCard('chart-budget-months', 'Presupuesto por mes', buildHomeBudgetMiniBarsHtml(data.barSeries), 'Sin presupuesto cargado')}
 
       <!-- COLLAPSIBLE SAVINGS & UPCOMING SECTIONS (CLOSED BY DEFAULT) -->
         <section class="home-card flat-section home-reveal" data-home-widget="savings" style="--stagger:5">
@@ -1567,11 +1234,8 @@ function renderResumenTab() {
       const visible = isHomeWidgetVisible(key);
       el.style.order = String(order.indexOf(key));
       el.classList.toggle('home-custom-hidden', !visible);
-      applyHomeWidgetSizeToEl(el, getHomeWidgetSize(key));
       if (visible) visibleCount++;
     });
-    bindHomeWidgetResize(homeWrap);
-    bindHomeWidgetSpanResize();
     const emptyBox = document.getElementById('home-widgets-empty');
     if (emptyBox) {
       emptyBox.style.order = '99';
@@ -2006,13 +1670,11 @@ async function fetchInflation(force) {
     } else if (card) {
       const order = card.style.order;
       const hidden = card.classList.contains('home-custom-hidden');
-      const size = card.dataset.homeSize || getHomeWidgetSize('inflation');
       card.outerHTML = buildInflationHtml();
       const fresh = document.querySelector('[data-home-widget="inflation"]');
       if (fresh) {
         fresh.style.order = order;
         fresh.classList.toggle('home-custom-hidden', hidden);
-        applyHomeWidgetSizeToEl(fresh, size);
       }
       bindInflationWidget(true);
     }

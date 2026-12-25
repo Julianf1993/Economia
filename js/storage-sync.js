@@ -1894,8 +1894,6 @@ function sanitizeCloudUiPrefs(raw) {
     homeCardVisibility: (() => { const out={}; ['hero','kpis','charts','bottom'].forEach(k=>{ if(src.homeCardVisibility && src.homeCardVisibility[k] === false) out[k]=false; }); return out; })(),
     homeWidgetLayout: (() => { const allowed=['calendar','fx','hero','health','inflation','quick-edit','debts','savings','upcoming','chart-donut','chart-income-budget','chart-net-history','chart-free-months','chart-category-compare','chart-savings-goals','chart-debts-compare','chart-payslip-gross-net','chart-budget-months']; const raw=Array.isArray(src.homeWidgetLayout)?src.homeWidgetLayout:[]; return [...new Set(raw.filter(k=>allowed.includes(k)))].slice(0, allowed.length); })(),
     homeWidgetVisibility: (() => { const out={}; ['calendar','fx','hero','health','inflation','quick-edit','debts','savings','upcoming','chart-donut','chart-income-budget','chart-net-history','chart-free-months','chart-category-compare','chart-savings-goals','chart-debts-compare','chart-payslip-gross-net','chart-budget-months'].forEach(k=>{ if(src.homeWidgetVisibility && k in src.homeWidgetVisibility) out[k]=src.homeWidgetVisibility[k] !== false; }); return out; })(),
-    homeWidgetSizes: (() => { const out={}; const allowedSizes=['auto','small','medium','large','xlarge','full']; ['calendar','fx','hero','health','inflation','quick-edit','debts','savings','upcoming','chart-donut','chart-income-budget','chart-net-history','chart-free-months','chart-category-compare','chart-savings-goals','chart-debts-compare','chart-payslip-gross-net','chart-budget-months'].forEach(k=>{ const v=src.homeWidgetSizes && src.homeWidgetSizes[k]; if(allowedSizes.includes(v)) out[k]=v; }); return out; })(),
-    homeWidgetSizesUpdatedAt: Math.max(0, Number(src.homeWidgetSizesUpdatedAt) || 0),
     homeQuickEditByScope: (() => { const out={}; const rawMap=src.homeQuickEditByScope; if(rawMap && typeof rawMap==='object' && !Array.isArray(rawMap)){ Object.entries(rawMap).slice(0,12).forEach(([scope,cfg])=>{ if(!cfg || typeof cfg!=='object') return; const source=cfg.source==='salary'||cfg.source==='budget'?cfg.source:''; const kind=['earning','deduction','category'].includes(cfg.kind)?cfg.kind:''; const itemId=String(cfg.itemId||'').slice(0,80); const subId=String(cfg.subId||'').slice(0,80); if(!source||!kind||!itemId) return; if(source==='salary'&&kind==='category') return; if(source==='budget'&&kind!=='category') return; if(kind==='deduction'&&subId) return; out[String(scope).slice(0,120)]={source,kind,itemId,subId,salaryProfileId:source==='salary'?String(cfg.salaryProfileId||'').slice(0,80):''}; }); } return out; })(),
     privacyMode: Boolean(src.privacyMode),
     payersMode: src.payersMode === 'MULTIPLE_PAYERS' ? 'MULTIPLE_PAYERS' : 'ONE_PAYER',
@@ -2414,10 +2412,16 @@ function loadPreferencesFromStorage(uidOverride = null) {
       const parsedUi = JSON.parse(rawUi);
       const alreadyMigrated = Boolean(parsedUi && parsedUi.homeTabMigrated);
       uiPrefs = { ...defaultUiPrefs(), ...parsedUi };
+      // v208: tamaños de widgets dados de baja; purgar lo guardado.
+      const hadHomeWidgetSizes = Boolean(parsedUi && ('homeWidgetSizes' in parsedUi || 'homeWidgetSizesUpdatedAt' in parsedUi));
+      delete uiPrefs.homeWidgetSizes;
+      delete uiPrefs.homeWidgetSizesUpdatedAt;
       if (!alreadyMigrated) {
         uiPrefs.startupTab = 'RESUMEN';
         uiPrefs.activeTab = 'RESUMEN';
         uiPrefs.homeTabMigrated = true;
+        saveUiPrefs(true);
+      } else if (hadHomeWidgetSizes) {
         saveUiPrefs(true);
       }
     }
@@ -6248,8 +6252,6 @@ function attachCloudListeners(user) {
           const keepHomeWidgetVisibility = (uiPrefs.homeWidgetVisibility && typeof uiPrefs.homeWidgetVisibility === 'object') ? { ...uiPrefs.homeWidgetVisibility } : {};
           const keepHomeSavings = Boolean(uiPrefs.homeSavingsExpanded);
           const keepHomeUpcoming = Boolean(uiPrefs.homeUpcomingExpanded);
-          const keepHomeWidgetSizes = (uiPrefs.homeWidgetSizes && typeof uiPrefs.homeWidgetSizes === 'object') ? { ...uiPrefs.homeWidgetSizes } : {};
-          const keepHomeWidgetSizesAt = Math.max(0, Number(uiPrefs.homeWidgetSizesUpdatedAt) || 0);
           const keepHomeQuickEdit = (uiPrefs.homeQuickEditByScope && typeof uiPrefs.homeQuickEditByScope === 'object') ? { ...uiPrefs.homeQuickEditByScope } : {};
           const hasCloudCalSync = Object.prototype.hasOwnProperty.call(data.uiPrefs, 'calSyncEnabled')
             || Object.prototype.hasOwnProperty.call(data.uiPrefs, 'calSyncStart')
@@ -6285,12 +6287,6 @@ function attachCloudListeners(user) {
             homeUpcomingExpanded: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeUpcomingExpanded') ? cleanPrefs.homeUpcomingExpanded : keepHomeUpcoming,
             homeWidgetLayout: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeWidgetLayout') ? cleanPrefs.homeWidgetLayout : keepHomeWidgetLayout,
             homeWidgetVisibility: Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeWidgetVisibility') ? cleanPrefs.homeWidgetVisibility : keepHomeWidgetVisibility,
-            // v200: manda el tamaño más nuevo; una foto vieja de la
-            // nube ya no revierte lo elegido en este dispositivo.
-            homeWidgetSizes: (Object.prototype.hasOwnProperty.call(data.uiPrefs, 'homeWidgetSizes')
-              && (cleanPrefs.homeWidgetSizesUpdatedAt || 0) >= keepHomeWidgetSizesAt)
-              ? cleanPrefs.homeWidgetSizes : keepHomeWidgetSizes,
-            homeWidgetSizesUpdatedAt: Math.max(cleanPrefs.homeWidgetSizesUpdatedAt || 0, keepHomeWidgetSizesAt),
             // v199: la elección de acceso rápido local manda sobre una
             // foto de la nube anterior a elegirla; reemplazar el mapa
             // entero la borraba al reabrir (y se persistía local).
@@ -6308,10 +6304,7 @@ function attachCloudListeners(user) {
             // v199: si la elección local de acceso rápido no estaba en
             // la foto de la nube, subirla para que la nube se ponga al día.
             JSON.stringify(uiPrefs.homeQuickEditByScope || {}) !==
-            JSON.stringify(sanitizeCloudUiPrefs(data.uiPrefs).homeQuickEditByScope || {}) ||
-            // v200: tamaños locales más nuevos que la foto: subirlos.
-            JSON.stringify(uiPrefs.homeWidgetSizes || {}) !==
-            JSON.stringify(sanitizeCloudUiPrefs(data.uiPrefs).homeWidgetSizes || {}))) {
+            JSON.stringify(sanitizeCloudUiPrefs(data.uiPrefs).homeQuickEditByScope || {}))) {
           scheduleAppearanceCloudSave(false);
         }
         applyCustomizationStyles();
@@ -6559,7 +6552,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v207 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v208 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
