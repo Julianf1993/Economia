@@ -151,6 +151,14 @@ function isCurrentSectionReadOnly(sectionKey) {
   // v178: calendario no está en sections; su nivel manda igual.
   if (sectionKey !== 'calendar' && !isSectionShared(sectionKey)) return false;
   if (sectionKey === 'calendar' && getEffectiveShareLevels().calendar === 'none') return false;
+  // v214: último recurso sin meta (cuota/enfriamiento): restaurar
+  // titularidad desde puntero/caché antes de decidir solo-ver.
+  if (!cloudState.householdMetaExists && !cloudState.householdOwnerFromPointer
+      && typeof restoreOwnerFromPointer === 'function') {
+    restoreOwnerFromPointer(cloudState.user,
+      (typeof getMembershipHouseholdCode === 'function' && getMembershipHouseholdCode())
+        || cloudState.householdCode);
+  }
   // v211: el titular nunca es solo-ver, aunque la meta no haya
   // cargado todavía o la cuota esté agotada (puntero verificado).
   if (cloudState.householdOwnerUid === cloudState.user.uid

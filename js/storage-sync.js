@@ -163,20 +163,43 @@ function pointerProvesOwnership(user, pointer) {
   if (pointer.ownerUid === user.uid || pointer.role === 'owner') return true;
   if (pointer.ownerUid && pointer.ownerUid !== user.uid) return false;
   if (pointer.role === 'viewer' || pointer.role === 'editor') return false;
-  // v213: puntero viejo (anterior a v211) sin rol/titular. Prueba
-  // local segura: la caché del alcance compartido se escribió con
-  // detalle en TODAS las pestañas (lo que ve el titular) mientras
-  // el puntero guarda niveles menores (lo que comparte, p. ej.
-  // 5 de 6). Un invitado cachea exactamente sus niveles de acceso,
-  // nunca más detalle del que recibe: no se le abre la edición.
+  // v214: puntero viejo (anterior a v211) sin rol/titular. La prueba
+  // v213 (caché con detalle en TODAS las pestañas) no aplicó: al
+  // arrancar sin meta, membershipShareLevels quedaba en lo compartido
+  // y cacheCurrentScopeState reescribía cache.levels con esos niveles,
+  // borrando la prueba. Prueba segura por CONTENIDO: una pestaña que
+  // se comparte en «solo total» (summary) pero cuya caché compartida
+  // guarda el detalle (ítems de sueldo, nóminas, deudas, metas,
+  // categorías o días de calendario). Un invitado en solo-total solo
+  // recibe el total filtrado y sus listas se limpian: nunca cachea
+  // ese detalle. No se usa «none»: ahí la caché puede traer lo propio.
   try {
     const cache = readScopeCache('shared', pointer.code);
-    if (!cache || !cache.levels) return false;
-    const cached = normalizeShareLevels(cache.levels);
+    if (!cache) return false;
     const shared = normalizeShareLevels(pointer.sharedLevels || pointer.shareLevels, pointer.sections);
-    const cacheAllDetail = SHAREABLE_TABS.every(t => cached[t.key] === 'detail');
-    const sharedAllDetail = SHAREABLE_TABS.every(t => shared[t.key] === 'detail');
-    return cacheAllDetail && !sharedAllDetail;
+    const cached = cache.levels ? normalizeShareLevels(cache.levels) : null;
+    if (cached && SHAREABLE_TABS.some(t => shared[t.key] === 'summary' && cached[t.key] === 'detail')) return true;
+    const fin = cache.financeState || {};
+    const detailedSalary = (Array.isArray(fin.earnings)
+        && fin.earnings.some(e => e && e.id !== 'earn_total'))
+      || (Array.isArray(fin.deductions) && fin.deductions.length > 0)
+      || Number(fin.baremoGeneral) > 0
+      || (Array.isArray(fin.partnerSalaries) && fin.partnerSalaries.length > 0);
+    if (shared.salary === 'summary' && detailedSalary) return true;
+    const detailedBudget = (Array.isArray(fin.categories)
+        && fin.categories.some(c => c && c.id !== 'cat_total' && c.id !== 'cat_none'))
+      || (Array.isArray(fin.monthNotes) && fin.monthNotes.some(n => String(n || '').trim()))
+      || (Array.isArray(fin.monthSalaryProfileIds) && fin.monthSalaryProfileIds.some(Boolean));
+    if (shared.budget === 'summary' && detailedBudget) return true;
+    if (shared.payslips === 'summary'
+        && ((Array.isArray(cache.payslips) && cache.payslips.length > 0)
+          || (cache.payslipBreakdowns && Object.keys(cache.payslipBreakdowns).length > 0))) return true;
+    if (shared.debts === 'summary' && Array.isArray(cache.debts) && cache.debts.length > 0) return true;
+    if (shared.savings === 'summary' && Array.isArray(cache.savingsGoals) && cache.savingsGoals.length > 0) return true;
+    if (shared.calendar === 'summary' && cache.calendarState
+        && ((cache.calendarState.days && Object.keys(cache.calendarState.days).length > 0)
+          || (Array.isArray(cache.calendarState.tags) && cache.calendarState.tags.length > 0))) return true;
+    return false;
   } catch (_) { return false; }
 }
 function restoreOwnerFromPointer(user, code) {
@@ -194,8 +217,15 @@ function restoreOwnerFromPointer(user, code) {
   cloudState.householdOwnerUid = user.uid;
   cloudState.householdRole = 'owner';
   cloudState.householdOwnerFromPointer = true;
-  if (pointer.sharedLevels) {
-    cloudState.householdShareLevels = normalizeShareLevels(pointer.sharedLevels, pointer.sections);
+  cloudState.householdShareLevels = normalizeShareLevels(
+    pointer.sharedLevels || pointer.shareLevels, pointer.sections);
+  // v214: si este hogar ya es la membresía en pantalla, el titular
+  // trabaja en detalle (no en los niveles que comparte).
+  if (getMembershipHouseholdCode() === code) {
+    cloudState.membershipShareLevels = detailShareLevels();
+    cloudState.membershipSharedSections = shareLevelsToSections(cloudState.membershipShareLevels);
+    cloudState.dataView = 'shared';
+    applyEffectiveDataScope();
   }
   return true;
 }
@@ -5907,7 +5937,12 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
   lastDataAttachAt = Date.now();
   clearDataListeners();
   if (!fb.ready || !fb.db || !user) return;
-  if (firestoreQuotaCoolingDown(user.uid) && getMembershipHouseholdCode()) return;
+  if (firestoreQuotaCoolingDown(user.uid) && getMembershipHouseholdCode()) {
+    // v214: con enfriamiento se salía antes de restaurar al titular
+    // y quedaba solo-ver. Restaurar desde puntero/caché, sin lecturas.
+    restoreOwnerFromPointer(user, getMembershipHouseholdCode());
+    return;
+  }
   const gen = scopeAttachGen;
   const fns = fb.fns;
   const userId = user.uid;
@@ -6776,7 +6811,8 @@ function attachCloudListeners(user) {
       renderAuthAndSyncUI();
       return;
     }
-    if (nextCode) { sessionHadHouseholdCode = true; restoreOwnerFromPointer(user, nextCode); }
+    let restoredOwnerFromPointer = false;
+    if (nextCode) { sessionHadHouseholdCode = true; restoredOwnerFromPointer = restoreOwnerFromPointer(user, nextCode); }
     else householdLeaveSavePendingCode = '';
     if (!nextCode && getMembershipHouseholdCode()) {
       const pointer = readHouseholdPointer(userId);
@@ -6835,6 +6871,13 @@ function attachCloudListeners(user) {
       cloudState.membershipShareLevels = nextLevels;
       cloudState.membershipSharedSections = nextShared;
       cloudState.dataView = nextView;
+      if (restoredOwnerFromPointer) {
+        // v214: settings trae lo que el titular COMPARTE; su acceso
+        // es detalle en todo. Sin esto volvía a solo-ver al arrancar.
+        cloudState.membershipShareLevels = detailShareLevels();
+        cloudState.membershipSharedSections = shareLevelsToSections(cloudState.membershipShareLevels);
+        cloudState.dataView = 'shared';
+      }
       applyEffectiveDataScope();
       // Al abrir (o cambiar de hogar) con vista Propio, lo local puede ser
       // lo compartido de la sesión anterior: restaurar la caché propia o
@@ -7240,7 +7283,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v213 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v214 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
