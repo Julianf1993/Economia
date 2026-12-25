@@ -283,10 +283,12 @@ function openCustomizationSheet() {
         <button class="btn btn-ghost btn-block" id="btn-reset-customization" style="color:var(--rose)">Restablecer apariencia original</button>
       `;
     } else if (customSheetTab === 'TABS') {
-      const hhPointer = (!cloudState.householdCode && cloudState.user && typeof readHouseholdPointer === 'function')
+      const hhMembership = getMembershipHouseholdCode();
+      const hhOwnView = Boolean(hhMembership && cloudState.dataView === 'own');
+      const hhPointer = (!hhMembership && cloudState.user && typeof readHouseholdPointer === 'function')
         ? readHouseholdPointer(cloudState.user.uid) : null;
-      const hhSharedLabels = cloudState.householdCode
-        ? SHAREABLE_SECTIONS.filter(sec => normalizeSharedSections(cloudState.sharedSections)[sec.key]).map(sec => sec.label)
+      const hhSharedLabels = hhMembership
+        ? SHAREABLE_SECTIONS.filter(sec => getMembershipSharedSections()[sec.key]).map(sec => sec.label)
         : [];
       bodyHtml = `
         <div class="field-group">
@@ -294,12 +296,16 @@ function openCustomizationSheet() {
           <div style="font-size:0.82rem;color:var(--text-muted);line-height:1.45">
             ${!cloudState.user
               ? 'Estás como invitado: el hogar compartido necesita iniciar sesión con Google.'
-              : cloudState.householdCode
-                ? `<strong style="color:var(--text-main)">Hogar activo · ${esc(cloudState.householdCode)}</strong><br>Secciones compartidas: ${esc(hhSharedLabels.join(', ') || 'ninguna (todo individual)')}. Las secciones no compartidas se ven con tus propios datos.`
+              : hhMembership
+                ? `<strong style="color:var(--text-main)">${hhOwnView ? 'Hogar oculto · viendo lo propio' : 'Hogar activo'} · ${esc(hhMembership)}</strong><br>Secciones compartidas: ${esc(hhSharedLabels.join(', ') || 'ninguna (todo individual)')}. ${hhOwnView ? 'Estás viendo tus datos propios, editables; lo compartido no se mezcla.' : 'Las secciones no compartidas se ven con tus propios datos.'}`
                 : hhPointer
                   ? `<strong style="color:var(--text-main)">Sos miembro del hogar ${esc(hhPointer.code)}</strong>, pero esta sesión quedó en modo individual. Tocá el botón para reparar el acceso.`
                   : 'Modo individual: todavía no estás en ningún hogar compartido.'}
           </div>
+          ${hhMembership ? `<div class="data-view-toggle" role="group" aria-label="Ver datos compartidos o propios" style="align-self:flex-start">
+            <button type="button" data-tabs-data-view="shared" aria-pressed="${hhOwnView ? 'false' : 'true'}">Compartido</button>
+            <button type="button" data-tabs-data-view="own" aria-pressed="${hhOwnView ? 'true' : 'false'}">Propio</button>
+          </div>` : ''}
           <button type="button" class="btn btn-tonal" id="btn-tabs-household" style="min-height:48px">${hhPointer ? 'Reparar acceso al hogar' : 'Abrir Hogar compartido'}</button>
         </div>
 
@@ -649,6 +655,11 @@ function openCustomizationSheet() {
     } else if (customSheetTab === 'TABS') {
       const hhBtn = document.getElementById('btn-tabs-household');
       if (hhBtn) hhBtn.onclick = () => { if (typeof openHouseholdModal === 'function') openHouseholdModal(); };
+      document.querySelectorAll('[data-tabs-data-view]').forEach(b => b.onclick = async () => {
+        b.disabled = true;
+        if (typeof setDataView === 'function') await setDataView(b.dataset.tabsDataView);
+        drawSheet();
+      });
       document.querySelectorAll('[data-startup-tab]').forEach(b => b.onclick = () => {
         uiPrefs.startupTab = b.dataset.startupTab;
         uiPrefs.homeTabMigrated = true;
@@ -1095,7 +1106,7 @@ async function applyValidatedBackup(v) {
 function openBackupImportPreviewModal(v) {
   const root = document.getElementById('modal-root');
   const targetText = cloudState.user
-    ? `Tu sesión con Google (${esc(cloudState.user.email || 'cuenta actual')}${cloudState.householdCode ? ' · hogar compartido' : ''}) y la nube se actualizarán con estos datos.`
+    ? `Tu sesión con Google (${esc(cloudState.user.email || 'cuenta actual')}${cloudState.householdCode ? ' · hogar compartido' : (getMembershipHouseholdCode() ? ' · datos propios, hogar oculto' : '')}) y la nube se actualizarán con estos datos.`
     : 'Los datos locales de tu sesión como invitado serán reemplazados por esta copia.';
 
   root.innerHTML = `

@@ -15,6 +15,8 @@ const KEYS = {
   APPEARANCE_PENDING: 'finanzas_appearance_pending_v1',
   HOUSEHOLD_POINTER: 'finanzas_household_pointer_v1',
   HIDDEN_TABS_LOCAL: 'finanzas_hidden_tabs_local_v1',
+  DATA_VIEW_LOCAL: 'finanzas_data_view_local_v1',
+  SCOPE_CACHE_LOCAL: 'finanzas_scope_cache_v1',
   SIMULATOR: 'finanzas_simulator_v1',
   DEBTS: 'finanzas_debts_v1',
   SAVINGS: 'finanzas_savings_v1',
@@ -834,6 +836,21 @@ function isSectionShared(sectionKey, sharedOverride = null) {
   return Boolean(map[sectionKey]);
 }
 
+function getMembershipHouseholdCode() {
+  return cloudState.membershipHouseholdCode || cloudState.householdCode || '';
+}
+function getMembershipSharedSections() {
+  return normalizeSharedSections(cloudState.membershipSharedSections || cloudState.sharedSections);
+}
+function isOwnDataView() {
+  return cloudState.dataView === 'own' && Boolean(getMembershipHouseholdCode());
+}
+function noSharedSections() {
+  const out = {};
+  SHAREABLE_SECTIONS.forEach(sec => { out[sec.key] = false; });
+  return out;
+}
+
 function normalizeFontScale(raw) {
   const s = String(raw || '').trim().toUpperCase();
   if (s === 'SM' || s === 'MD' || s === 'LG') return s;
@@ -849,6 +866,11 @@ let cloudState = {
   currentExists: false,
   baseExists: false,
   householdCode: '',
+  // v175: householdCode/sharedSections son el alcance EFECTIVO en pantalla.
+  // La membresía se guarda aparte para poder ver lo propio sin salir del hogar.
+  membershipHouseholdCode: '',
+  membershipSharedSections: defaultSharedSections(),
+  dataView: 'shared',
   householdMetaExists: false,
   householdOwnerUid: '',
   householdRole: 'owner',

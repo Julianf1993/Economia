@@ -114,16 +114,17 @@ function extractPendingInviteFromUrl() {
 }
 
 function isHouseholdMetaProtected() {
-  return Boolean(cloudState.user && cloudState.householdCode && cloudState.householdMetaExists);
+  return Boolean(cloudState.user && getMembershipHouseholdCode() && cloudState.householdMetaExists);
 }
 
 function isCurrentUserHouseholdOwner() {
-  if (!cloudState.user || !cloudState.householdCode) return false;
+  if (!cloudState.user || !getMembershipHouseholdCode()) return false;
   if (!cloudState.householdMetaExists) return true;
   return cloudState.householdOwnerUid === cloudState.user.uid;
 }
 
 function isCurrentSectionReadOnly(sectionKey) {
+  // v175: en vista Propio householdCode efectivo es '' y todo es editable.
   if (!cloudState.user || !cloudState.householdCode) return false;
   if (!isSectionShared(sectionKey)) return false;
   if (!cloudState.householdMetaExists) return false;
@@ -222,7 +223,7 @@ async function createHouseholdInvite({ role, sections, singleUse, expiresHours }
   if (!fb.ready || !fb.db || !cloudState.user) {
     throw new Error('Debes iniciar sesión con Google para crear invitaciones.');
   }
-  const householdCode = cloudState.householdCode;
+  const householdCode = getMembershipHouseholdCode();
   if (!isValidHouseholdCode(householdCode)) {
     throw new Error('Primero activa un Espacio Compartido / Hogar.');
   }
@@ -420,12 +421,12 @@ function renderInviteShareResultModal(invite) {
 }
 
 function openCreateInviteModal() {
-  if (!cloudState.user || !cloudState.householdCode) {
+  if (!cloudState.user || !getMembershipHouseholdCode()) {
     showToast('Activa primero un Espacio Compartido / Hogar.');
     return;
   }
   const root = document.getElementById('modal-root');
-  const activeShared = normalizeSharedSections(cloudState.sharedSections);
+  const activeShared = getMembershipSharedSections();
   const draftSections = { ...activeShared };
   let draftRole = 'viewer';
   let draftSingleUse = true;
@@ -568,6 +569,7 @@ async function acceptPendingInvite(token, inviteData) {
       rememberHouseholdPointer(user.uid, householdId, memberSections);
     }
     if (typeof writeHouseholdIndex === 'function') writeHouseholdIndex(user.uid, householdId, memberSections);
+    if (typeof rememberDataView === 'function') rememberDataView(user.uid, 'shared', householdId);
     cloudState.pendingTransitionMode = 'switch_to_household';
     pendingInviteToken = '';
     pendingInvitePromptShown = false;
@@ -614,6 +616,7 @@ async function acceptPendingInvite(token, inviteData) {
   if (!existingSettings.createdAt) settingsPayload.createdAt = fns.serverTimestamp();
   batch.set(settingsRef, settingsPayload, { merge: true });
 
+  if (typeof rememberDataView === 'function') rememberDataView(user.uid, 'shared', householdId);
   cloudState.pendingTransitionMode = 'switch_to_household';
   await batch.commit();
   if (typeof writeHouseholdIndex === 'function') writeHouseholdIndex(user.uid, householdId, cleanSections);
@@ -771,7 +774,7 @@ async function hydrateHouseholdAccessPanel(householdCode) {
   if (!cloudState.householdMetaExists || !isCurrentUserHouseholdOwner()) {
     const roleText = cloudState.householdMetaExists ? getRoleLabelEs(cloudState.householdRole) : 'Titular / legado';
     panel.innerHTML = cloudState.householdMetaExists
-      ? `<div class="hh-role-note">Tu acceso en este espacio: <strong>${esc(roleText)}</strong> · Secciones: ${esc(formatSectionsSummaryEs(cloudState.sharedSections))}</div>`
+      ? `<div class="hh-role-note">Tu acceso en este espacio: <strong>${esc(roleText)}</strong> · Secciones: ${esc(formatSectionsSummaryEs(getMembershipSharedSections()))}</div>`
       : '';
     return;
   }

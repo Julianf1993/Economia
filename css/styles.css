@@ -15230,3 +15230,37 @@ html[data-full-theme="paper"] textarea {
   .household-chip { padding: 0.3rem 0.5rem; font-size: 0.7rem; }
   .brand-title { max-width: 34vw; }
 }
+
+/* v175: interruptor Compartido/Propio (ocultar lo compartido sin salir del hogar) */
+.data-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  flex-shrink: 0;
+}
+.data-view-toggle.hidden { display: none; }
+.data-view-toggle button {
+  min-height: 34px;
+  padding: 0.3rem 0.6rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.data-view-toggle button[aria-pressed="true"] {
+  background: var(--primary);
+  color: #fff;
+}
+.data-view-toggle button:disabled { opacity: 0.55; cursor: wait; }
+@media (max-width: 560px) {
+  .data-view-toggle button { padding: 0.28rem 0.45rem; font-size: 0.68rem; }
+  .household-chip { padding: 0.3rem 0.45rem; }
+}
