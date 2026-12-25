@@ -353,7 +353,7 @@ function applyFinanceHalf(state, source, half) {
   }
   return state;
 }
-/* v204: los sueldos secundarios son perfiles locales de la cuenta y
+/* v205: los sueldos secundarios son perfiles locales de la cuenta y
    NO viajan en financeConfigs. La caché de alcance puede ser vieja o
    haberse escrito cuando en memoria solo estaba el principal; al
    restaurar, reemplazar la lista por esa caché (y guardarla) borraba
@@ -6411,7 +6411,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v204 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v205 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la

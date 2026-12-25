@@ -15522,3 +15522,92 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 #tab-resumen .home-wrap>[data-home-density="compact"] .home-budget-history-mini{margin:0;padding:.5rem}
 #tab-resumen .home-wrap>[data-home-density="compact"] .home-budget-history-head{display:block}
 #tab-resumen .home-wrap>[data-home-density="compact"] .home-bar-svg{width:100%;height:auto}
+
+/* v205 · Repaso completo de tamaños/widgets de Inicio.
+   Causa del desarme: el span en línea que escribía JS según
+   window.innerWidth podía no coincidir con el breakpoint CSS y crear
+   columnas implícitas (span 9/10 en grilla de 6), achicando todas las
+   pistas; además grid-auto-flow:dense rellenaba huecos junto al
+   encabezado y el contenido con overflow:visible se salía de su
+   tarjeta sobre las vecinas. Ahora: span solo por CSS según
+   data-home-size, flujo por filas en orden, encabezado siempre
+   entero y ninguna tarjeta deja escapar su contenido. */
+#tab-resumen .home-wrap{
+  display:grid !important;
+  grid-template-columns:repeat(6,minmax(0,1fr)) !important;
+  grid-auto-flow:row !important;
+  grid-auto-rows:auto;
+  align-items:start;
+  justify-items:stretch;
+  gap:.8rem;
+  width:100%;min-width:0;max-width:100%;
+  box-sizing:border-box;
+}
+#tab-resumen .home-wrap.is-mosaic{gap:.7rem}
+#tab-resumen .home-wrap>.home-head,
+#tab-resumen .home-wrap>.home-widgets-empty{
+  grid-column:1/-1 !important;grid-row:auto;
+  min-width:0;max-width:100%;width:auto;box-sizing:border-box;
+}
+#tab-resumen .home-wrap>[data-home-widget]{
+  grid-column:1/-1;grid-row:auto;
+  min-width:0;max-width:100%;width:auto !important;
+  height:auto;min-height:0;align-self:start;
+  box-sizing:border-box;overflow:hidden;
+}
+/* Automático en mosaico (teléfono): las chicas comparten fila. */
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="fx"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="health"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="inflation"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="debts"],
+#tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-net-history"]{grid-column:span 3}
+/* Tamaño elegido: manda sobre modo y tarjeta, siempre dentro de la grilla. */
+#tab-resumen .home-wrap>[data-home-widget][data-home-size="small"]{grid-column:span 2 !important}
+#tab-resumen .home-wrap>[data-home-widget][data-home-size="medium"]{grid-column:span 3 !important}
+#tab-resumen .home-wrap>[data-home-widget][data-home-size="large"]{grid-column:span 4 !important}
+#tab-resumen .home-wrap>[data-home-widget][data-home-size="xlarge"]{grid-column:span 5 !important}
+#tab-resumen .home-wrap>[data-home-widget][data-home-size="full"]{grid-column:1/-1 !important}
+@media (min-width:900px){
+  #tab-resumen .home-wrap{grid-template-columns:repeat(12,minmax(0,1fr)) !important;gap:1rem}
+  #tab-resumen .home-wrap>[data-home-widget]{grid-column:span 6}
+  #tab-resumen .home-wrap:not(.is-mosaic)>[data-home-widget="calendar"],
+  #tab-resumen .home-wrap:not(.is-mosaic)>[data-home-widget="fx"],
+  #tab-resumen .home-wrap:not(.is-mosaic)>[data-home-widget="hero"]{grid-column:1/-1}
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="fx"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="health"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="inflation"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="debts"],
+  #tab-resumen .home-wrap.is-mosaic>[data-home-widget="chart-net-history"]{grid-column:span 3}
+  #tab-resumen .home-wrap>[data-home-widget][data-home-size="small"]{grid-column:span 3 !important}
+  #tab-resumen .home-wrap>[data-home-widget][data-home-size="medium"]{grid-column:span 6 !important}
+  #tab-resumen .home-wrap>[data-home-widget][data-home-size="large"]{grid-column:span 9 !important}
+  #tab-resumen .home-wrap>[data-home-widget][data-home-size="xlarge"]{grid-column:span 10 !important}
+  #tab-resumen .home-wrap>[data-home-widget][data-home-size="full"]{grid-column:1/-1 !important}
+}
+/* El contenido nunca se sale de su tarjeta. */
+#tab-resumen .home-wrap>[data-home-widget] :where(div,section,button,label,span,strong,p,h2,small,input,select){min-width:0;max-width:100%}
+#tab-resumen .home-wrap>[data-home-widget] :where(svg,img,canvas){max-width:100%;height:auto}
+#tab-resumen .home-wrap>[data-home-widget] input{box-sizing:border-box}
+/* Excepciones que necesitan verse fuera: desplegable de acceso rápido
+   (en flujo, crece la tarjeta) y asas del modo edición. */
+#tab-resumen .home-wrap>[data-home-widget="quick-edit"],
+#tab-resumen .home-wrap>[data-home-widget].is-widget-edit-selected{overflow:visible}
+#tab-resumen .home-wrap>[data-home-widget].is-widget-edit-selected{animation:none;transform:none}
+/* Encabezado en teléfono: cada bloque a todo el ancho, sin pisarse. */
+@media (max-width:899px){
+  #tab-resumen .home-head{display:flex;flex-wrap:wrap;align-items:flex-start;gap:.55rem .7rem}
+  #tab-resumen .home-head>*{flex:1 1 100%;min-width:0;max-width:100%;box-sizing:border-box}
+  #tab-resumen .home-head>.home-head-actions{flex:0 1 auto;display:flex;flex-wrap:wrap;gap:.5rem}
+  #tab-resumen .home-greeting-copy{min-width:0}
+  #tab-resumen .home-greeting-copy strong{overflow-wrap:anywhere}
+}
+/* Compactas muy angostas (span 2): dato clave legible, sin desborde. */
+#tab-resumen .home-wrap>[data-home-density="compact"]{padding:.65rem !important}
+#tab-resumen .home-wrap>[data-home-widget="calendar"][data-home-density="compact"]{padding:.55rem !important}
+#tab-resumen .home-wrap>[data-home-widget="calendar"][data-home-density="compact"] .home-calendar-preview-days{gap:.1rem}
+#tab-resumen .home-wrap>[data-home-widget="calendar"][data-home-density="compact"] .home-calendar-day{min-height:32px;padding:.12rem 0;border-radius:6px}
+#tab-resumen .home-wrap>[data-home-widget="calendar"][data-home-density="compact"] .home-calendar-day>span{display:none}
+#tab-resumen .home-wrap>[data-home-widget="calendar"][data-home-density="compact"] .home-calendar-day>strong{font-size:.68rem}
+#tab-resumen .home-wrap>[data-home-widget="health"][data-home-density="compact"] .health-score{width:56px;height:56px}
+#tab-resumen .home-wrap>[data-home-widget="inflation"][data-home-density="summary"] .inflation-bars{gap:.12rem}
+#tab-resumen .home-wrap>[data-home-widget="inflation"][data-home-density="summary"] .inflation-bar small{max-width:100%;overflow:hidden;text-overflow:ellipsis}

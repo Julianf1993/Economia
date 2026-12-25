@@ -646,10 +646,11 @@ function persistHomeWidgetSize(key, size) {
   uiPrefs.homeWidgetSizesUpdatedAt = Date.now();
   saveUiPrefs();
 }
-// v200 · Respaldo en línea del span: si el CSS servido quedó viejo
-// (caché mezclada), el tamaño elegido igual se aplica. La grilla es
-// de 6 columnas en teléfono y 12 en escritorio (>=900px).
-const HOME_WIDGET_SPANS = { small:[2,3], medium:[3,6], large:[4,9], xlarge:[5,10] };
+// v205 · El span lo manda SOLO el CSS (data-home-size). Antes JS
+// escribía grid-column en línea según window.innerWidth: si ese ancho
+// no coincidía con el breakpoint CSS (rotación, zoom, caché mezclada),
+// un span 9/10 en la grilla de 6 columnas creaba columnas implícitas,
+// achicaba todas las pistas y las tarjetas se solapaban/desbordaban.
 /* v202 · Densidad por tamaño: chica = dato clave, mediana = resumen,
    grande/completa = todo. En «Automático» manda el ancho real que le
    toca a la tarjeta (mosaico incluido), para que ninguna intente meter
@@ -671,13 +672,14 @@ function homeWidgetDensityFor(el, size) {
 }
 function applyHomeWidgetSizeToEl(el, size) {
   if (!el) return;
-  el.dataset.homeSize = size;
-  el.dataset.homeDensity = homeWidgetDensityFor(el, size);
-  if (size === 'full') { el.style.gridColumn = '1 / -1'; return; }
-  const spans = HOME_WIDGET_SPANS[size];
-  if (!spans) { el.style.gridColumn = ''; return; }
-  const wide = typeof window !== 'undefined' && window.innerWidth >= 900;
-  el.style.gridColumn = `span ${wide ? spans[1] : spans[0]}`;
+  const valid = HOME_WIDGET_SIZES.some(x => x.key === size) ? size : 'auto';
+  el.dataset.homeSize = valid;
+  el.dataset.homeDensity = homeWidgetDensityFor(el, valid);
+  // Nunca span en línea: lo define el CSS según el breakpoint real.
+  el.style.gridColumn = '';
+  el.style.gridRow = '';
+  el.style.width = '';
+  el.style.maxWidth = '';
 }
 let homeWidgetSpanWide = null;
 function bindHomeWidgetSpanResize() {
@@ -1007,8 +1009,20 @@ function openHomeCardsCustomizer() {
     saveUiPrefs();
     document.querySelectorAll(`#tab-resumen .home-wrap>[data-home-widget="${k}"]`).forEach(el => applyHomeWidgetSizeToEl(el, value));
   };
+  const mosaicAtOpen = mosaic;
+  const applyMosaicNow = on => {
+    mosaic = Boolean(on);
+    const wrap = document.querySelector('#tab-resumen .home-wrap');
+    if (wrap) wrap.classList.toggle('is-mosaic', mosaic);
+    // La densidad «Automático» depende del modo: recalcular todas.
+    HOME_WIDGET_KEYS.forEach(k => {
+      document.querySelectorAll(`#tab-resumen .home-wrap>[data-home-widget="${k}"]`)
+        .forEach(el => applyHomeWidgetSizeToEl(el, sizes[k]));
+    });
+  };
   const revertSizes = () => {
     HOME_WIDGET_KEYS.forEach(k => { if (sizes[k] !== sizesAtOpen[k]) applySizeNow(k, sizesAtOpen[k]); });
+    if (mosaic !== mosaicAtOpen) applyMosaicNow(mosaicAtOpen);
   };
   const byKey = Object.fromEntries(HOME_WIDGETS.map(w => [w.key, w]));
 
@@ -1062,12 +1076,13 @@ function openHomeCardsCustomizer() {
   backdrop.onclick = e => { if (e.target === backdrop) { revertSizes(); closeModal(); } };
   document.getElementById('home-cards-cancel').onclick = () => { revertSizes(); closeModal(); };
   const mosaicToggle = document.getElementById('home-mosaic-toggle');
-  if (mosaicToggle) mosaicToggle.onchange = () => { mosaic = mosaicToggle.checked; };
+  if (mosaicToggle) mosaicToggle.onchange = () => applyMosaicNow(mosaicToggle.checked);
   document.getElementById('home-cards-reset').onclick = () => {
     order = HOME_WIDGET_KEYS.slice();
-    HOME_WIDGETS.forEach(w => { visibility[w.key] = w.def; sizes[w.key] = 'auto'; });
-    mosaic = false;
+    HOME_WIDGETS.forEach(w => { visibility[w.key] = w.def; });
     if (mosaicToggle) mosaicToggle.checked = false;
+    applyMosaicNow(false);
+    HOME_WIDGET_KEYS.forEach(k => applySizeNow(k, 'auto'));
     renderList();
   };
   document.getElementById('home-cards-save').onclick = () => {
