@@ -109,7 +109,10 @@ function extractPendingInviteFromUrl() {
       try { sessionStorage.setItem('economia_pending_invite', raw); } catch (_) {}
       return raw;
     }
+    // v179: token inválido en la URL no cae al guardado en sesión.
+    clearPendingInviteToken();
     showToast('El enlace de invitación no tiene un formato válido.');
+    return '';
   } catch (_) {}
   // v178: recuperar tras redirect de Google / recarga.
   try {
@@ -120,6 +123,7 @@ function extractPendingInviteFromUrl() {
 }
 function clearPendingInviteToken() {
   pendingInviteToken = '';
+  pendingInvitePromptShown = false;
   try { sessionStorage.removeItem('economia_pending_invite'); } catch (_) {}
 }
 
@@ -140,7 +144,9 @@ function isCurrentSectionReadOnly(sectionKey) {
   if (!cloudState.user || !cloudState.householdCode) return false;
   // v178: calendario no está en sections; su nivel manda igual.
   if (sectionKey !== 'calendar' && !isSectionShared(sectionKey)) return false;
-  if (!cloudState.householdMetaExists) return false;
+  if (sectionKey === 'calendar' && getEffectiveShareLevels().calendar === 'none') return false;
+  // v179: hay membresía pero meta/rol no cargaron: solo ver.
+  if (!cloudState.householdMetaExists) return true;
   if (cloudState.householdOwnerUid === cloudState.user.uid) return false;
   if (cloudState.householdRole === 'viewer') return true;
   // v177: con nivel «solo total» no se edita lo que no se ve en detalle.
@@ -245,19 +251,24 @@ async function ensureHouseholdMetaAndOwner(householdCode) {
     return data;
   }
 
-  // v178: si ya hay membresía propia no titular, este hogar existe y
-  // no se puede reclamar creando la meta.
+  // v179: sin meta solo reclama el titular legado (su documento de
+  // miembro role=owner). Sin ese documento el hogar puede existir con
+  // miembros/datos ajenos: no se reclama a ciegas.
   const existingMemberSnap = await fns.getDoc(memberRef);
-  if (existingMemberSnap.exists() && existingMemberSnap.data()?.role !== 'owner') {
+  if (!existingMemberSnap.exists() || existingMemberSnap.data()?.role !== 'owner'
+      || existingMemberSnap.data()?.status !== 'active') {
     throw new Error('Este espacio compartido está protegido. Pide un enlace de invitación o código QR al titular.');
   }
+  const claimLevels = normalizeShareLevels(
+    existingMemberSnap.data().shareLevels, existingMemberSnap.data().sections);
+  cloudState.householdShareLevels = claimLevels;
   const batch = fns.writeBatch(fb.db);
   const ownerLabel = getOwnerDisplayLabel(user);
   batch.set(metaRef, {
     ownerUid: user.uid,
     ownerLabel,
-    shareLevels: normalizeShareLevels(cloudState.householdShareLevels),
-    sections: shareLevelsToSections(cloudState.householdShareLevels),
+    shareLevels: claimLevels,
+    sections: shareLevelsToSections(claimLevels),
     createdAt: fns.serverTimestamp(),
     updatedAt: fns.serverTimestamp()
   });
@@ -266,12 +277,12 @@ async function ensureHouseholdMetaAndOwner(householdCode) {
     displayName: ownerLabel,
     email: String(user.email || '').slice(0, 120),
     role: 'owner',
-    sections: shareLevelsToSections(cloudState.householdShareLevels),
-    shareLevels: normalizeShareLevels(cloudState.householdShareLevels),
+    sections: shareLevelsToSections(claimLevels),
+    shareLevels: claimLevels,
     inviteToken: '',
     status: 'active',
     accessCustomized: false,
-    joinedAt: fns.serverTimestamp(),
+    joinedAt: existingMemberSnap.data().joinedAt || fns.serverTimestamp(),
     updatedAt: fns.serverTimestamp()
   });
   await batch.commit();
@@ -318,6 +329,8 @@ async function createHouseholdInvite({ role, sections, shareLevels, singleUse, e
     sections: cleanSections,
     shareLevels: cleanLevels,
     accessCustomized: getShareLevelsSignature(cleanLevels) !== getShareLevelsSignature(normalizeShareLevels(cloudState.householdShareLevels)),
+    ...(getShareLevelsSignature(cleanLevels) !== getShareLevelsSignature(normalizeShareLevels(cloudState.householdShareLevels))
+      ? { accessCeilingLevels: cleanLevels } : {}),
     singleUse: safeSingle,
     maxUses: safeMaxUses,
     usedCount: 0,
@@ -337,6 +350,8 @@ async function createHouseholdInvite({ role, sections, shareLevels, singleUse, e
     sections: cleanSections,
     shareLevels: cleanLevels,
     accessCustomized: getShareLevelsSignature(cleanLevels) !== getShareLevelsSignature(normalizeShareLevels(cloudState.householdShareLevels)),
+    ...(getShareLevelsSignature(cleanLevels) !== getShareLevelsSignature(normalizeShareLevels(cloudState.householdShareLevels))
+      ? { accessCeilingLevels: cleanLevels } : {}),
     singleUse: safeSingle,
     maxUses: safeMaxUses,
     expiresAt: expiresAtDate
@@ -408,8 +423,33 @@ async function updateHouseholdMemberAccess(householdCode, memberUid, updates) {
     payload.sections = normalizeSharedSections(updates.sections);
     payload.shareLevels = sectionsToShareLevels(payload.sections);
     payload.accessCustomized = updates.accessCustomized !== false;
-  } else if (typeof updates.accessCustomized === 'boolean') {
-    payload.accessCustomized = updates.accessCustomized;
+  } else {
+    // v179: revocar/cambiar rol a un miembro legado sin shareLevels
+    // incluía solo status y las reglas lo denegaban por inconsistente.
+    try {
+      const curSnap = await fns.getDoc(ref);
+      if (curSnap.exists()) {
+        const cur = curSnap.data() || {};
+        payload.shareLevels = normalizeShareLevels(cur.shareLevels, cur.sections);
+        payload.sections = shareLevelsToSections(payload.shareLevels);
+        if (typeof updates.accessCustomized === 'boolean') {
+          payload.accessCustomized = updates.accessCustomized;
+        } else if (typeof cur.accessCustomized === 'boolean') {
+          payload.accessCustomized = cur.accessCustomized;
+        }
+        if (payload.accessCustomized && cur.accessCeilingLevels) {
+          payload.accessCeilingLevels = normalizeShareLevels(cur.accessCeilingLevels, cur.sections);
+        }
+      }
+    } catch (_) { /* las reglas permiten pasar a revoked sin esto */ }
+    if (typeof updates.accessCustomized === 'boolean' && !('accessCustomized' in payload)) {
+      payload.accessCustomized = updates.accessCustomized;
+    }
+  }
+  if (payload.accessCustomized && payload.shareLevels && !payload.accessCeilingLevels) {
+    payload.accessCeilingLevels = payload.shareLevels;
+  } else if (payload.accessCustomized === false && typeof fns.deleteField === 'function') {
+    payload.accessCeilingLevels = fns.deleteField();
   }
   await fns.updateDoc(ref, payload);
 }
@@ -499,8 +539,11 @@ async function applyHouseholdShareLevelsLive(nextLevelsInput) {
   // editar el global: nunca sube por encima de lo personalizado, pero
   // sí baja (privacidad). Quien no está personalizado sigue al global.
   const rank = { none: 0, summary: 1, detail: 2 };
+  const ceilingOf = current => normalizeShareLevels(
+    current?.accessCeilingLevels || current?.shareLevels, current?.sections);
   const cappedLevels = current => {
-    const cur = normalizeShareLevels(current?.shareLevels, current?.sections);
+    // v179: el techo personalizado sobrevive a una bajada global.
+    const cur = ceilingOf(current);
     const out = {};
     SHAREABLE_TABS.forEach(t => {
       out[t.key] = rank[cur[t.key]] <= rank[nextLevels[t.key]] ? cur[t.key] : nextLevels[t.key];
@@ -510,12 +553,15 @@ async function applyHouseholdShareLevelsLive(nextLevelsInput) {
   members.forEach(m => {
     if (!m.id) return;
     if (m.role !== 'owner' && m.status !== 'active') return;
-    const levels = (m.role !== 'owner' && m.accessCustomized) ? cappedLevels(m) : nextLevels;
+    const customized = Boolean(m.role !== 'owner' && m.accessCustomized);
+    const levels = customized ? cappedLevels(m) : nextLevels;
     batchUpdate(fns.doc(fb.db, 'households', householdCode, 'members', m.id), {
       sections: shareLevelsToSections(levels),
       shareLevels: levels,
-      accessCustomized: Boolean(m.role !== 'owner' && m.accessCustomized
-        && getShareLevelsSignature(levels) !== getShareLevelsSignature(nextLevels)),
+      // v179: no perder la marca aunque hoy coincida con el global.
+      accessCustomized: customized,
+      ...(customized ? { accessCeilingLevels: ceilingOf(m) }
+        : (typeof fns.deleteField === 'function' ? { accessCeilingLevels: fns.deleteField() } : {})),
       updatedAt: fns.serverTimestamp()
     });
   });
@@ -528,6 +574,9 @@ async function applyHouseholdShareLevelsLive(nextLevelsInput) {
     batchUpdate(fns.doc(fb.db, 'householdInvites', inv.token), {
       sections: shareLevelsToSections(levels),
       shareLevels: levels,
+      accessCustomized: Boolean(inv.accessCustomized),
+      ...(inv.accessCustomized ? { accessCeilingLevels: ceilingOf(inv) }
+        : (typeof fns.deleteField === 'function' ? { accessCeilingLevels: fns.deleteField() } : {})),
       updatedAt: fns.serverTimestamp()
     });
   });
@@ -571,8 +620,7 @@ function renderHouseholdSummaryPanel(tabKey) {
     body = summaryStatRows([
       ['Nóminas guardadas', String(data.count || 0)],
       ['Última nómina', data.lastPeriod || '—'],
-      ['Neto de la última', fmt(data.lastNet || 0)],
-      ['Bruto de la última', fmt(data.lastGross || 0)]
+      ['Neto de la última', fmt(data.lastNet || 0)]
     ]);
   } else if (tabKey === 'debts') {
     body = summaryStatRows([
@@ -896,6 +944,9 @@ async function acceptPendingInvite(token, inviteData) {
       sections: freshSections,
       shareLevels: freshLevels,
       accessCustomized: Boolean(freshInvite.accessCustomized),
+      ...(freshInvite.accessCustomized
+        ? { accessCeilingLevels: normalizeShareLevels(freshInvite.accessCeilingLevels || freshInvite.shareLevels, freshInvite.sections) }
+        : (typeof fns.deleteField === 'function' ? { accessCeilingLevels: fns.deleteField() } : {})),
       inviteToken: token,
       status: 'active',
       updatedAt: fns.serverTimestamp()
@@ -970,6 +1021,7 @@ function showInviteUnavailableModal(message) {
   document.getElementById('inv-err-backdrop').onclick = e => { if (e.target.id === 'inv-err-backdrop') closeModal(); };
 }
 
+let pendingInviteRetryCount = 0;
 async function processPendingInviteIfReady() {
   if (!pendingInviteToken || pendingInvitePromptShown) return;
   const token = pendingInviteToken;
@@ -1001,10 +1053,23 @@ async function processPendingInviteIfReady() {
       closeModal();
       await handleGoogleSignIn();
     };
+    document.getElementById('inv-auth-backdrop').onclick = e => {
+      if (e.target.id !== 'inv-auth-backdrop') return;
+      clearPendingInviteToken();
+      closeModal();
+    };
     return;
   }
 
-  if (!fb.ready || !fb.db) return;
+  if (!fb.ready || !fb.db) {
+    // v179: reintentar si Firebase todavía no está listo.
+    if (pendingInviteRetryCount < 20) {
+      pendingInviteRetryCount += 1;
+      setTimeout(() => processPendingInviteIfReady(), 800);
+    }
+    return;
+  }
+  pendingInviteRetryCount = 0;
   pendingInvitePromptShown = true;
 
   try {
@@ -1061,6 +1126,11 @@ async function processPendingInviteIfReady() {
     `;
 
     const errBox = document.getElementById('inv-acc-err');
+    document.getElementById('inv-acc-backdrop').onclick = e => {
+      if (e.target.id !== 'inv-acc-backdrop') return;
+      clearPendingInviteToken();
+      closeModal();
+    };
     document.getElementById('inv-acc-decline').onclick = () => {
       clearPendingInviteToken();
       closeModal();
@@ -1218,14 +1288,16 @@ async function hydrateHouseholdAccessPanel(householdCode) {
           message: 'Perderá inmediatamente el acceso. Si tiene un enlace de invitación de varios usos vigente, podría volver a entrar: cancelá también las invitaciones activas.',
           confirmLabel: 'Quitar acceso',
           isDestructive: true,
+          // v179: el confirm reemplaza el modal Hogar; reabrirlo.
+          onCancel: () => { if (typeof openHouseholdModal === 'function') openHouseholdModal(); },
           onConfirm: async () => {
             try {
               await removeHouseholdMember(householdCode, memberUid);
               showToast('Acceso revocado correctamente');
-              hydrateHouseholdAccessPanel(householdCode);
             } catch (err) {
               showToast(err?.message || 'No se pudo quitar el acceso.');
             }
+            if (typeof openHouseholdModal === 'function') openHouseholdModal();
           }
         });
       };

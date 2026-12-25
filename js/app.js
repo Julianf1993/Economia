@@ -478,11 +478,16 @@ function renderActiveTab() {
     const guard = e => {
       const sec = sectionByTab[uiPrefs.activeTab];
       if (!sec || typeof isCurrentSectionReadOnly !== 'function' || !isCurrentSectionReadOnly(sec)) return;
-      const el = e.target.closest('button, input, select, textarea, [contenteditable]');
+      // v179: superficies editables que no son botón (fila devengo div).
+      const el = e.target.closest('button, input, select, textarea, [contenteditable], [data-earn-row-edit]');
       if (!el) return;
+      // Mirar sí: filtros, ordenar, expandir/contraer, cambiar de mes.
       if (el.dataset.homeJump || el.classList.contains('cal-month-arrow')
           || el.closest('.card-header.collapsible') || el.type === 'search'
-          || el.closest('[data-budget-month-select], .budget-month-chip, .month-header-btn')) return;
+          || el.closest('[data-budget-month-select], .budget-month-chip, .month-header-btn')
+          || el.closest('[data-sav-filter], #btn-reset-sav-filter, [data-budget-sort-amount], #btn-budget-sort-amount, [data-debt-sort], [data-budget-view]')
+          || el.closest('[data-earn-toggle], [data-cat-toggle], [data-debt-toggle], [data-debt-toggle-head], [data-debt-toggle-area], [data-payslip-toggle], [data-sav-toggle], [data-ledger-toggle], [data-overflow-toggle]')
+          || el.getAttribute('aria-expanded') !== null) return;
       e.preventDefault();
       e.stopPropagation();
       if (e.type === 'focusin') el.blur();
@@ -764,10 +769,6 @@ document.addEventListener('DOMContentLoaded', () => {
           saveLoanSimulations();
           saveCalendarState(false, true);
           renderActiveTab();
-          if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
-          else if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
-          else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
-          else if (uiPrefs.activeTab === 'CALENDARIO') renderCalendarTab();
           showToast('Datos de invitado restablecidos a 0');
         }
       });

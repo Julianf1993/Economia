@@ -1102,6 +1102,10 @@ function openAddSubDebtModal(debtId) {
 }
 
 function openEditDebtModal(debtId) {
+  if (typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('debts')) {
+    showToast('Solo ver: esta sección compartida no se puede editar con tu acceso.');
+    return;
+  }
   const debt = debts.find(item => item.id === debtId);
   if (!debt) return;
   const hasSubs = Array.isArray(debt.subDebts) && debt.subDebts.length > 0;

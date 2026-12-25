@@ -481,7 +481,7 @@ function closeModal() {
   });
 }
 
-function showConfirmDialog({ title, message, confirmLabel = 'Confirmar', isDestructive = true, onConfirm }) {
+function showConfirmDialog({ title, message, confirmLabel = 'Confirmar', isDestructive = true, onConfirm, onCancel }) {
   const root = document.getElementById('modal-root');
   root.innerHTML = `
     <div class="modal-backdrop" id="confirm-backdrop">
@@ -495,8 +495,9 @@ function showConfirmDialog({ title, message, confirmLabel = 'Confirmar', isDestr
       </div>
     </div>
   `;
-  document.getElementById('confirm-cancel').onclick = closeModal;
-  document.getElementById('confirm-backdrop').onclick = e => { if (e.target.id === 'confirm-backdrop') closeModal(); };
+  const cancelConfirm = () => { closeModal(); if (typeof onCancel === 'function') onCancel(); };
+  document.getElementById('confirm-cancel').onclick = cancelConfirm;
+  document.getElementById('confirm-backdrop').onclick = e => { if (e.target.id === 'confirm-backdrop') cancelConfirm(); };
   document.getElementById('confirm-ok').onclick = () => { closeModal(); onConfirm(); };
 }
 

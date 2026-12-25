@@ -535,6 +535,9 @@ body.privacy-mode .input.tabular:not(:focus) {
   top: calc(100% + 6px);
   right: 0;
   min-width: 264px;
+  max-height: min(78vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -2442,6 +2445,7 @@ table.budget-table tfoot .sticky-col-cell {
   gap: 0.9rem;
   max-height: 90vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .sheet-card {

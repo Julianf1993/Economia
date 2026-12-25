@@ -34,13 +34,6 @@ service cloud.firestore {
       return token is string && token.size() >= 24 && token.size() <= 64 && token.matches('^[A-Za-z0-9_\\-]+$');
     }
 
-    function isHouseholdMember(householdId) {
-      return isSignedIn() &&
-             isValidHouseholdCode(householdId) &&
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)/profile/settings) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)/profile/settings).data.householdCode == householdId;
-    }
-
     function hasHouseholdMeta(householdId) {
       return exists(/databases/$(database)/documents/households/$(householdId)/meta/config);
     }
@@ -50,6 +43,22 @@ service cloud.firestore {
              isValidHouseholdCode(householdId) &&
              hasHouseholdMeta(householdId) &&
              get(/databases/$(database)/documents/households/$(householdId)/meta/config).data.ownerUid == request.auth.uid;
+    }
+
+    // v179: reclamo de hogar sin meta. Sin datos sondables es hogar
+    // nuevo legítimo; con datos solo reclama el titular legado
+    // (doc propio owner+active). Residual: si solo quedan otros
+    // miembros sin datos, las reglas no pueden enumerarlos.
+    function householdHasClaimableData(householdId) {
+      return exists(/databases/$(database)/documents/households/$(householdId)/financeConfigs/current) ||
+             exists(/databases/$(database)/documents/households/$(householdId)/calendar/main) ||
+             exists(/databases/$(database)/documents/households/$(householdId)/summaries/salary);
+    }
+
+    function isLegacyOwnerMember(householdId) {
+      return exists(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid)).data.role == 'owner' &&
+             get(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid)).data.status == 'active';
     }
 
     function isHouseholdOwnerAfter(householdId) {
@@ -81,9 +90,12 @@ service cloud.firestore {
       return 'sections' in m && m.sections is map && key in m.sections && m.sections[key] == true;
     }
     function memberLevel(m, tab) {
-      return ('shareLevels' in m && m.shareLevels is map && tab in m.shareLevels &&
-              m.shareLevels[tab] in ['none', 'summary', 'detail'])
-        ? m.shareLevels[tab]
+      // v179: el fallback legado solo si shareLevels está ausente por
+      // completo; presente parcial => ausente/inválido es none.
+      return ('shareLevels' in m)
+        ? ((m.shareLevels is map && tab in m.shareLevels &&
+            m.shareLevels[tab] in ['none', 'summary', 'detail'])
+            ? m.shareLevels[tab] : 'none')
         : (
             (tab == 'salary' || tab == 'budget')
               ? (legacySection(m, 'finance') ? 'detail' : 'none')
@@ -118,20 +130,6 @@ service cloud.firestore {
             : memberLevel(m, sectionKey) == 'detail');
     }
 
-    function memberHasAnyShared(m) {
-      return memberLevel(m, 'salary') != 'none' || memberLevel(m, 'budget') != 'none' ||
-             memberLevel(m, 'payslips') != 'none' || memberLevel(m, 'debts') != 'none' ||
-             memberLevel(m, 'savings') != 'none' || memberLevel(m, 'calendar') != 'none' ||
-             memberLevel(m, 'simulator') != 'none';
-    }
-
-    function memberHasAnyDetail(m) {
-      return memberLevel(m, 'salary') == 'detail' || memberLevel(m, 'budget') == 'detail' ||
-             memberLevel(m, 'payslips') == 'detail' || memberLevel(m, 'debts') == 'detail' ||
-             memberLevel(m, 'savings') == 'detail' || memberLevel(m, 'calendar') == 'detail' ||
-             memberLevel(m, 'simulator') == 'detail';
-    }
-
     function activeMemberDoc(householdId) {
       return get(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid)).data;
     }
@@ -150,19 +148,19 @@ service cloud.firestore {
     }
     function isValidSummaryData(tab, d) {
       return d is map && (
-        (tab == 'salary' && d.keys().hasOnly(['net', 'ownNet', 'jointNet']) &&
-          d.net is number && d.ownNet is number && d.jointNet is number) ||
-        (tab == 'budget' && d.keys().hasOnly(['months']) && d.months is list && d.months.size() <= 24 && (d.months.size() == 0 || (d.months[0] is map && d.months[0].keys().hasOnly(['label', 'total']) && d.months[0].label is string && d.months[0].label.size() <= 40 && d.months[0].total is number))) ||
-        (tab == 'payslips' && d.keys().hasOnly(['count', 'lastPeriod', 'lastNet', 'lastGross']) &&
-          d.count is int && d.count >= 0 && d.lastPeriod is string && d.lastPeriod.size() <= 80 &&
-          d.lastNet is number && d.lastGross is number) ||
-        (tab == 'debts' && d.keys().hasOnly(['count', 'totalRemaining', 'totalMonthly']) &&
-          d.count is int && d.count >= 0 && d.totalRemaining is number && d.totalMonthly is number) ||
-        (tab == 'savings' && d.keys().hasOnly(['count', 'totalSaved', 'totalTarget']) &&
-          d.count is int && d.count >= 0 && d.totalSaved is number && d.totalTarget is number) ||
-        (tab == 'calendar' && d.keys().hasOnly(['markedDays', 'tagCounts']) &&
-          d.markedDays is int && d.markedDays >= 0 && d.tagCounts is map && d.tagCounts.size() <= 100) ||
-        (tab == 'simulator' && d.keys().hasOnly(['count']) && d.count is int && d.count >= 0)
+        (tab == 'salary' && d.keys().hasAll(['net']) && d.keys().hasOnly(['net']) &&
+          d.net is number && d.net >= -10000000 && d.net <= 10000000) ||
+        (tab == 'budget' && d.keys().hasAll(['months']) && d.keys().hasOnly(['months']) && d.months is list && d.months.size() <= 24 && (d.months.size() == 0 || (d.months[0] is map && d.months[0].keys().hasAll(['label', 'total']) && d.months[0].keys().hasOnly(['label', 'total']) && d.months[0].label is string && d.months[0].label.size() <= 40 && d.months[0].total is number && d.months[0].total >= 0 && d.months[0].total <= 100000000))) ||
+        (tab == 'payslips' && d.keys().hasAll(['count', 'lastPeriod', 'lastNet']) && d.keys().hasOnly(['count', 'lastPeriod', 'lastNet']) &&
+          d.count is int && d.count >= 0 && d.count <= 10000 && d.lastPeriod is string && d.lastPeriod.size() <= 80 &&
+          d.lastNet is number && d.lastNet >= 0 && d.lastNet <= 1000000) ||
+        (tab == 'debts' && d.keys().hasAll(['count', 'totalRemaining', 'totalMonthly']) && d.keys().hasOnly(['count', 'totalRemaining', 'totalMonthly']) &&
+          d.count is int && d.count >= 0 && d.count <= 10000 && d.totalRemaining is number && d.totalRemaining >= 0 && d.totalRemaining <= 1000000000 && d.totalMonthly is number && d.totalMonthly >= 0 && d.totalMonthly <= 1000000000) ||
+        (tab == 'savings' && d.keys().hasAll(['count', 'totalSaved', 'totalTarget']) && d.keys().hasOnly(['count', 'totalSaved', 'totalTarget']) &&
+          d.count is int && d.count >= 0 && d.count <= 10000 && d.totalSaved is number && d.totalSaved >= 0 && d.totalSaved <= 1000000000 && d.totalTarget is number && d.totalTarget >= 0 && d.totalTarget <= 1000000000) ||
+        (tab == 'calendar' && d.keys().hasAll(['markedDays', 'tagCounts']) && d.keys().hasOnly(['markedDays', 'tagCounts']) &&
+          d.markedDays is int && d.markedDays >= 0 && d.markedDays <= 2000 && d.tagCounts is map && d.tagCounts.size() <= 50) ||
+        (tab == 'simulator' && d.keys().hasAll(['count']) && d.keys().hasOnly(['count']) && d.count is int && d.count >= 0 && d.count <= 10000)
       );
     }
 
@@ -195,7 +193,9 @@ service cloud.firestore {
       let m = get(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid)).data;
       return m.status == 'active' &&
              memberHasDetail(m, sectionKey) &&
-             (!needWrite || m.role in ['owner', 'editor']);
+             // v179: role=owner en el doc no da escritura; el titular
+             // entra por la meta, el resto solo editor.
+             (!needWrite || m.role == 'editor');
     }
 
     function canAccessHouseholdSection(householdId, sectionKey, needWrite) {
@@ -220,6 +220,18 @@ service cloud.firestore {
              inv.usedCount < inv.maxUses &&
              req.role == inv.role &&
              req.sections == inv.sections &&
+             // v179: marca y techo personalizados atados a la invitación.
+             (('accessCustomized' in req && req.accessCustomized is bool)
+               ? req.accessCustomized
+               : false) ==
+             (('accessCustomized' in inv && inv.accessCustomized is bool)
+               ? inv.accessCustomized
+               : false) &&
+             ((('accessCustomized' in inv && inv.accessCustomized == true)
+               ? (('accessCeilingLevels' in req) &&
+                  req.accessCeilingLevels ==
+                    (('accessCeilingLevels' in inv) ? inv.accessCeilingLevels : inv.shareLevels))
+               : !('accessCeilingLevels' in req))) &&
              ('shareLevels' in req) &&
              (('shareLevels' in inv)
                ? req.shareLevels == inv.shareLevels
@@ -604,7 +616,7 @@ service cloud.firestore {
       let req = incoming();
       return isOwner(userId) &&
              configId in ['current', 'base'] &&
-             req.keys().size() <= 13 &&
+             req.keys().hasOnly(['incomeMode', 'salary', 'baremoGeneral', 'earnings', 'deductions', 'partnerSalaries', 'months', 'monthNotes', 'monthSalaryProfileIds', 'categories', 'userId', 'createdAt', 'updatedAt']) &&
              (!('createdAt' in req) || (req.createdAt is timestamp && req.createdAt <= request.time)) &&
              req.updatedAt is timestamp && req.updatedAt <= request.time &&
              isValidFinanceConfig(req, userId);
@@ -618,7 +630,7 @@ service cloud.firestore {
              (!('userId' in req) || !('userId' in cur) || req.userId == cur.userId) &&
              (!('createdAt' in req) || !('createdAt' in cur) || req.createdAt == cur.createdAt) &&
              req.updatedAt is timestamp && req.updatedAt <= request.time &&
-             req.keys().size() <= 13 &&
+             req.keys().hasOnly(['incomeMode', 'salary', 'baremoGeneral', 'earnings', 'deductions', 'partnerSalaries', 'months', 'monthNotes', 'monthSalaryProfileIds', 'categories', 'userId', 'createdAt', 'updatedAt']) &&
              isValidFinanceConfig(req, userId);
     }
 
@@ -759,9 +771,11 @@ service cloud.firestore {
       allow get: if isSignedIn() &&
                     isValidHouseholdCode(householdId) &&
                     docId == 'config' && (
+                      // Inexistente: flujo de crear/reclamar lo necesita.
                       resource == null ||
                       existing().ownerUid == request.auth.uid ||
-                      exists(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid))
+                      (exists(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid)) &&
+                       get(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid)).data.status == 'active')
                     );
       allow list: if false;
       allow create: if isSignedIn() &&
@@ -774,7 +788,9 @@ service cloud.firestore {
                        incoming().ownerUid == request.auth.uid &&
                        incoming().ownerLabel is string && incoming().ownerLabel.size() <= 80 &&
                        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
-                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (!householdHasClaimableData(householdId) ||
+                        isLegacyOwnerMember(householdId));
       allow update: if isHouseholdOwner(householdId) &&
                        docId == 'config' &&
                        incoming().ownerUid == existing().ownerUid &&
@@ -802,7 +818,8 @@ service cloud.firestore {
                        ]) &&
                        incoming().keys().hasOnly([
                          'userId', 'displayName', 'email', 'role', 'sections', 'shareLevels',
-                         'inviteToken', 'status', 'joinedAt', 'updatedAt', 'accessCustomized'
+                         'inviteToken', 'status', 'joinedAt', 'updatedAt', 'accessCustomized',
+                         'accessCeilingLevels'
                        ]) &&
                        incoming().userId == memberUid &&
                        incoming().displayName is string && incoming().displayName.size() <= 80 &&
@@ -811,6 +828,8 @@ service cloud.firestore {
                        ('shareLevels' in incoming()) &&
                        isConsistentSectionsLevels(incoming().sections, incoming().shareLevels) &&
                        (!('accessCustomized' in incoming()) || incoming().accessCustomized is bool) &&
+                       (!('accessCeilingLevels' in incoming()) ||
+                        isValidShareLevels(incoming().accessCeilingLevels)) &&
                        incoming().joinedAt is timestamp && incoming().joinedAt <= request.time &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time && (
                          (
@@ -828,15 +847,21 @@ service cloud.firestore {
                          isHouseholdOwner(householdId) &&
                          existing().role != 'owner' &&
                          incoming().userId == existing().userId &&
-                         incoming().joinedAt == existing().joinedAt &&
-                         incoming().inviteToken == existing().inviteToken &&
+                         (!('joinedAt' in existing()) || incoming().joinedAt == existing().joinedAt) &&
+                         (!('inviteToken' in existing()) || incoming().inviteToken == existing().inviteToken) &&
                          incoming().role in ['viewer', 'editor'] &&
                          incoming().status in ['active', 'revoked'] &&
-                         ('shareLevels' in incoming()) &&
-                         isConsistentSectionsLevels(incoming().sections, incoming().shareLevels) &&
+                         // v179: revocar un legado sin shareLevels no exige
+                         // consistencia; el resto sí.
+                         ((('shareLevels' in incoming()) &&
+                           isConsistentSectionsLevels(incoming().sections, incoming().shareLevels)) ||
+                          (incoming().status == 'revoked' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))) &&
                          (!('accessCustomized' in incoming()) || incoming().accessCustomized is bool) &&
+                         (!('accessCeilingLevels' in incoming()) ||
+                          isValidShareLevels(incoming().accessCeilingLevels)) &&
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
-                         incoming().diff(existing()).affectedKeys().hasOnly(['role', 'sections', 'shareLevels', 'status', 'accessCustomized', 'updatedAt']) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['role', 'sections', 'shareLevels', 'status', 'accessCustomized', 'accessCeilingLevels', 'updatedAt']) &&
                          (existing().status != 'revoked' || incoming().status != 'active' ||
                           (hasHouseholdMeta(householdId) &&
                            incoming().shareLevels == get(/databases/$(database)/documents/households/$(householdId)/meta/config).data.shareLevels))
@@ -852,8 +877,9 @@ service cloud.firestore {
                          ('shareLevels' in incoming()) &&
                          isConsistentSectionsLevels(incoming().sections, incoming().shareLevels) &&
                          (!('accessCustomized' in incoming()) || incoming().accessCustomized is bool) &&
+                         !('accessCeilingLevels' in incoming()) &&
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
-                         incoming().diff(existing()).affectedKeys().hasOnly(['sections', 'shareLevels', 'accessCustomized', 'updatedAt'])
+                         incoming().diff(existing()).affectedKeys().hasOnly(['sections', 'shareLevels', 'accessCustomized', 'accessCeilingLevels', 'updatedAt'])
                        ) || (
                          // v177: volver con invitación nueva (revocado o con
                          // acceso distinto) consumiéndola en la misma escritura
@@ -865,9 +891,11 @@ service cloud.firestore {
                          ('shareLevels' in incoming()) &&
                          isConsistentSectionsLevels(incoming().sections, incoming().shareLevels) &&
                          (!('accessCustomized' in incoming()) || incoming().accessCustomized is bool) &&
+                         (!('accessCeilingLevels' in incoming()) ||
+                          isValidShareLevels(incoming().accessCeilingLevels)) &&
                          incoming().joinedAt == existing().joinedAt &&
                          (!('email' in request.auth.token) || incoming().email == request.auth.token.email) &&
-                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'role', 'sections', 'shareLevels', 'inviteToken', 'status', 'accessCustomized', 'updatedAt']) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'role', 'sections', 'shareLevels', 'inviteToken', 'status', 'accessCustomized', 'accessCeilingLevels', 'updatedAt']) &&
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                          canRedeemMemberCreate(householdId, memberUid)
                        );
@@ -930,7 +958,8 @@ service cloud.firestore {
                        incoming().keys().hasOnly([
                          'householdId', 'ownerUid', 'ownerLabel', 'role', 'sections', 'shareLevels',
                          'singleUse', 'maxUses', 'usedCount', 'status', 'lastAcceptedBy',
-                         'expiresAt', 'createdAt', 'updatedAt', 'accessCustomized'
+                         'expiresAt', 'createdAt', 'updatedAt', 'accessCustomized',
+                         'accessCeilingLevels'
                        ]) &&
                        incoming().ownerUid == request.auth.uid &&
                        incoming().ownerLabel is string && incoming().ownerLabel.size() <= 80 &&
@@ -940,6 +969,12 @@ service cloud.firestore {
                        ('shareLevels' in incoming()) &&
                        isConsistentSectionsLevels(incoming().sections, incoming().shareLevels) &&
                        (!('accessCustomized' in incoming()) || incoming().accessCustomized is bool) &&
+                       // v179: techo solo si personalizada, y al crear
+                       // coincide con los niveles elegidos.
+                       ((('accessCustomized' in incoming() && incoming().accessCustomized == true)
+                         ? (('accessCeilingLevels' in incoming()) &&
+                            incoming().accessCeilingLevels == incoming().shareLevels)
+                         : !('accessCeilingLevels' in incoming()))) &&
                        incoming().singleUse is bool &&
                        incoming().maxUses is int && incoming().maxUses >= 1 && incoming().maxUses <= 20 &&
                        (!incoming().singleUse || incoming().maxUses == 1) &&
@@ -980,7 +1015,9 @@ service cloud.firestore {
                            incoming().lastAcceptedBy == existing().lastAcceptedBy &&
                            ('shareLevels' in incoming()) &&
                            isConsistentSectionsLevels(incoming().sections, incoming().shareLevels) &&
-                           incoming().diff(existing()).affectedKeys().hasOnly(['sections', 'shareLevels', 'accessCustomized', 'updatedAt'])
+                           (!('accessCeilingLevels' in incoming()) ||
+                            isValidShareLevels(incoming().accessCeilingLevels)) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['sections', 'shareLevels', 'accessCustomized', 'accessCeilingLevels', 'updatedAt'])
                          ) ||
                          (
                            existing().status == 'active' &&
@@ -1005,7 +1042,7 @@ service cloud.firestore {
       return canAccessHouseholdSection(householdId, 'finance', true) &&
              configId in ['current', 'base'] &&
              (!('userId' in req) || req.userId == request.auth.uid) &&
-             req.keys().size() <= 13 &&
+             req.keys().hasOnly(['incomeMode', 'salary', 'baremoGeneral', 'earnings', 'deductions', 'partnerSalaries', 'months', 'monthNotes', 'monthSalaryProfileIds', 'categories', 'userId', 'createdAt', 'updatedAt']) &&
              (!('createdAt' in req) || (req.createdAt is timestamp && req.createdAt <= request.time)) &&
              req.updatedAt is timestamp && req.updatedAt <= request.time &&
              isValidHouseholdFinanceConfig(req);
@@ -1019,7 +1056,7 @@ service cloud.firestore {
              (!('userId' in req) || !('userId' in cur) || req.userId == cur.userId) &&
              (!('createdAt' in req) || !('createdAt' in cur) || req.createdAt == cur.createdAt) &&
              req.updatedAt is timestamp && req.updatedAt <= request.time &&
-             req.keys().size() <= 13 &&
+             req.keys().hasOnly(['incomeMode', 'salary', 'baremoGeneral', 'earnings', 'deductions', 'partnerSalaries', 'months', 'monthNotes', 'monthSalaryProfileIds', 'categories', 'userId', 'createdAt', 'updatedAt']) &&
              isValidHouseholdFinanceConfig(req);
     }
 
@@ -1184,14 +1221,26 @@ service cloud.firestore {
       return (!salaryNone || (d.earnings.size() == 0 && d.deductions.size() == 0 &&
                 d.partnerSalaries.size() == 0 && d.baremoGeneral == 0 &&
                 d.salary.conceptoAdicional == 0 && d.salary.montoFijo == 0 &&
+                d.salary.diasNocturnidad == 0 && d.salary.valorNocturnidad == 0 &&
+                d.salary.diasFestivos == 0 && d.salary.valorFestivos == 0 &&
                 d.salary.incentivos == 0 && d.salary.pctIrpf == 0 && d.salary.sueldoNovia == 0)) &&
              (!salarySummary || (d.earnings.size() == 1 && d.deductions.size() == 0 &&
                 d.partnerSalaries.size() == 0 && d.baremoGeneral == 0 &&
+                d.earnings[0].name == 'Total a ingresar' && d.earnings[0].type == 'fixed' &&
+                d.earnings[0].quantity == 0 && d.earnings[0].rate == 0 &&
+                d.salary.montoFijo == 0 && d.salary.diasNocturnidad == 0 &&
+                d.salary.valorNocturnidad == 0 && d.salary.diasFestivos == 0 &&
+                d.salary.valorFestivos == 0 && d.salary.incentivos == 0 &&
                 d.salary.pctIrpf == 0 && d.salary.sueldoNovia == 0 &&
                 !('subItems' in d.earnings[0]))) &&
-             (!budgetNone || (d.categories.size() == 1 && d.categories[0].name == 'Sin compartir')) &&
+             (!budgetNone || (d.categories.size() == 1 && d.categories[0].name == 'Sin compartir' &&
+                !('subItems' in d.categories[0]) &&
+                (d.categories[0].values.size() == 0 || d.categories[0].values[0] == 0) &&
+                (!('monthNotes' in d) || d.monthNotes.size() == 0 || d.monthNotes[0] == ''))) &&
              (!budgetSummary || (d.categories.size() == 1 && d.categories[0].name == 'Presupuesto total' &&
-                !('subItems' in d.categories[0])));
+                d.categories[0].values.size() == d.months.size() &&
+                !('subItems' in d.categories[0]) &&
+                (!('monthNotes' in d) || d.monthNotes.size() == 0 || d.monthNotes[0] == '')));
     }
 
     // v177: finance filtrado por combinación sueldo_presupuesto. Cada
@@ -1208,7 +1257,7 @@ service cloud.firestore {
                        'summary_detail', 'detail_none', 'detail_summary'
                      ] &&
                      canWriteFinanceView(householdId) &&
-                     incoming().keys().size() <= 14 &&
+                     incoming().keys().hasOnly(['incomeMode', 'salary', 'baremoGeneral', 'earnings', 'deductions', 'partnerSalaries', 'months', 'monthNotes', 'monthSalaryProfileIds', 'categories', 'userId', 'createdAt', 'updatedAt', 'updatedBy']) &&
                      (!('userId' in incoming()) || incoming().userId == request.auth.uid) &&
                      incoming().updatedBy == request.auth.uid &&
                      incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&

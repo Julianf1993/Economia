@@ -288,13 +288,17 @@ function computeHomeSummaryData() {
   const hhSummary = (typeof householdSummary !== 'undefined' && householdSummary) ? householdSummary : null;
   let savingsCount = goals.length;
   let savingsOverviewOut = savingsOverview;
+  let debtsSummaryOnly = false;
+  let savingsSummaryOnly = false;
   if (hhLevels && hhSummary) {
     if (hhLevels.debts === 'summary' && hhSummary.debts) {
+      debtsSummaryOnly = true;
       debtSummary = { activeCount: Number(hhSummary.debts.count) || 0,
         totalRemaining: Number(hhSummary.debts.totalRemaining) || 0,
         totalPaid: 0, totalOriginal: Number(hhSummary.debts.totalRemaining) || 0, globalPct: 0 };
     }
     if (hhLevels.savings === 'summary' && hhSummary.savings) {
+      savingsSummaryOnly = true;
       savingsCount = Number(hhSummary.savings.count) || 0;
       savingsOverviewOut = { ...savingsOverview,
         totalSaved: Number(hhSummary.savings.totalSaved) || 0,
@@ -364,6 +368,8 @@ function computeHomeSummaryData() {
     latestPayslip,
     savingsOverview: savingsOverviewOut,
     savingsCount,
+    debtsSummaryOnly,
+    savingsSummaryOnly,
     goals,
     nearestSavingsGoal,
     debtSummary,
@@ -1001,13 +1007,13 @@ function renderResumenTab() {
         <span class="home-debt-shortcut-right">
           <strong class="tabular">${formatEuro(data.debtSummary.totalRemaining)}</strong>
           <small>restante</small>
-          <span class="home-debt-paid-mini" aria-label="${formatEuro(data.debtSummary.totalPaid)} pagadas de ${formatEuro(data.debtSummary.totalOriginal)}">
+          ${data.debtsSummaryOnly ? '' : `<span class="home-debt-paid-mini" aria-label="${formatEuro(data.debtSummary.totalPaid)} pagadas de ${formatEuro(data.debtSummary.totalOriginal)}">
             <svg viewBox="0 0 24 24" role="img" aria-label="${formatPercent(data.debtSummary.globalPct || 0)}% pagado">
               <circle class="home-debt-paid-track" cx="12" cy="12" r="9"></circle>
               <circle class="home-debt-paid-fill" cx="12" cy="12" r="9" style="stroke-dasharray:56.55;stroke-dashoffset:${(56.55 * (1 - clamp(Number(data.debtSummary.globalPct) || 0, 0, 100) / 100)).toFixed(2)}"></circle>
             </svg>
             <small>${formatEuro(data.debtSummary.totalPaid)} pagadas · ${formatPercent(data.debtSummary.globalPct || 0)}%</small>
-          </span>
+          </span>`}
           ${HOME_ICONS.chevron}
         </span>
       </button>
@@ -1096,7 +1102,12 @@ function renderResumenTab() {
           <div class="accordion-body ${savExpanded ? '' : 'is-collapsed'}" id="home-savings-collapse">
             <div class="accordion-inner">
               <div class="home-collapse-content">
-                ${data.goals.length === 0 ? `
+                ${data.goals.length === 0 && data.savingsSummaryOnly ? `
+                  <div class="home-empty">
+                    <p class="home-empty-title">${data.savingsCount} meta${data.savingsCount === 1 ? '' : 's'} · ${formatEuro(data.savingsOverview.totalSaved)} ahorrados${data.savingsOverview.withTargetSum > 0 ? ` de ${formatEuro(data.savingsOverview.withTargetSum)}` : ''}</p>
+                    <p class="subtle-meta-text">Solo total compartido; el detalle está en Ahorros.</p>
+                  </div>
+                ` : data.goals.length === 0 ? `
                   <div class="home-empty">
                     <p class="home-empty-title">Todavía no creaste objetivos</p>
                     <button type="button" class="btn btn-tonal" data-home-jump="AHORROS">Crear objetivo</button>

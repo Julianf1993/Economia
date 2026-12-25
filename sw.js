@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-25-hogar-auditoria-v178';
+const SW_ASSET_VERSION = '2026-12-25-hogar-auditoria2-v179';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
@@ -248,7 +248,7 @@ self.addEventListener('fetch', event => {
           }
           return resp;
         })
-        .catch(async () => (await caches.match(req)) || (await caches.match('./js/asistente-v117.js')))
+        .catch(async () => (await caches.match(req, { ignoreSearch: true })) || (await caches.match('./js/asistente-v117.js', { ignoreSearch: true })))
     );
     return;
   }
@@ -256,7 +256,8 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const activeName = await getActiveCacheName();
     const cache = await caches.open(activeName);
-    const cached = (await cache.match(req)) || (await caches.match(req));
+    // v179: el precache guarda sin ?v= y la página pide con ?v=179.
+    const cached = (await cache.match(req, { ignoreSearch: true })) || (await caches.match(req, { ignoreSearch: true }));
     const networkFetch = fetch(req)
       .then(resp => {
         if (resp && resp.ok && resp.type === 'basic') {

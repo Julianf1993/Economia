@@ -94,6 +94,54 @@ function getFinanceScopeKey(userId, householdCode, sectionKey = 'finance', share
    rol en el hogar sea «solo ver». La elección se guarda local por cuenta
    y por código de hogar. */
 let dataViewSwitchInFlight = false;
+// v179: salir desde otro dispositivo no se resucita reparando settings.
+let sessionHadHouseholdCode = false;
+let householdLeaveSavePendingCode = '';
+let householdLeaveSaveInFlight = false;
+let householdListenerRetryCount = 0;
+let householdListenerRetryTimer = null;
+let calendarFirstLoadDone = false;
+// v179: publicar resumen/vistas solo tras la primera carga del alcance.
+let householdFirstLoadScope = '';
+let householdFirstLoadPending = new Set();
+function householdPublishScopeKey() {
+  const code = getMembershipHouseholdCode();
+  return code ? `households:${code}|${getShareLevelsSignature(getMembershipShareLevels())}|${cloudState.dataView}` : '';
+}
+function noteHouseholdFirstLoad(part) {
+  if (!householdFirstLoadPending.has(part)) return;
+  householdFirstLoadPending.delete(part);
+  if (householdFirstLoadPending.size === 0
+      && householdFirstLoadScope === householdPublishScopeKey()
+      && typeof scheduleHouseholdSummaryPublish === 'function') {
+    scheduleHouseholdSummaryPublish(true);
+  }
+}
+// v179: un snapshot repinta sin mover el scroll de la pestaña.
+function withScrollPreserved(fn) {
+  const y = window.scrollY || document.documentElement.scrollTop || 0;
+  const out = fn();
+  if (y > 0 && Math.abs((window.scrollY || 0) - y) > 1
+      && !document.body.classList.contains('app-lock-active')
+      && !document.body.classList.contains('app-gated')) {
+    window.scrollTo({ top: y, left: 0, behavior: 'auto' });
+  }
+  return out;
+}
+function scheduleHouseholdListenerRetry(user, membershipCode) {
+  if (!user || !membershipCode || householdListenerRetryCount >= 6) return;
+  householdListenerRetryCount += 1;
+  clearTimeout(householdListenerRetryTimer);
+  const delay = Math.min(30000, 2000 * Math.pow(2, householdListenerRetryCount - 1));
+  householdListenerRetryTimer = setTimeout(() => {
+    householdListenerRetryTimer = null;
+    if (cloudState.user && cloudState.user.uid === user.uid
+        && getMembershipHouseholdCode() === membershipCode) {
+      attachDataListeners(user, cloudState.householdCode,
+        'update_shared_sections', cloudState.sharedSections);
+    }
+  }, delay);
+}
 
 function readStoredDataView(userId, membershipCode) {
   if (!userId || !membershipCode) return 'shared';
@@ -163,11 +211,14 @@ function cacheCurrentScopeState(view, membershipCode) {
       primarySalary: primary ? clone(primary) : null,
       activeSalaryProfileId: activeSalaryProfileId || null,
       payslips: clone(payslips || []),
-      payslipBreakdowns: clone(payslipBreakdowns || {}),
+      // v179: en solo-total no cachear detalle de nóminas/calendario.
+      payslipBreakdowns: (view !== 'own' && getMembershipShareLevels().payslips === 'summary')
+        ? {} : clone(payslipBreakdowns || {}),
       debts: clone(debts || []),
       savingsGoals: clone(savingsGoals || []),
       loanSimulations: clone(loanSimulations || []),
-      calendarState: clone(calendarState || null),
+      calendarState: (view !== 'own' && getMembershipShareLevels().calendar === 'summary')
+        ? null : clone(calendarState || null),
       latestFinanceSaveRev, syncedFinanceSaveRev,
       latestBaseSaveRev, syncedBaseSaveRev,
       financeCloudErrorPermanent, lastFinanceCloudErrorAt
@@ -178,10 +229,16 @@ function cacheCurrentScopeState(view, membershipCode) {
 function pruneOldSharedScopeCaches(userId, membershipCode) {
   if (!userId || !membershipCode) return;
   try {
-    const keep = scopeCacheStorageKey(userId, 'shared', membershipCode);
+    // v179: la clave real es _household_<CODE>_<sig> (antes se buscaba
+    // _shared_ y nunca podaba). Conservar firma vigente + vista Propio.
+    const keep = new Set([
+      scopeCacheStorageKey(userId, 'shared', membershipCode),
+      scopeCacheStorageKey(userId, 'own', membershipCode)
+    ]);
     const prefix = getUserStorageKey(KEYS.SCOPE_CACHE_LOCAL, userId);
     Object.keys(localStorage)
-      .filter(k => k.startsWith(prefix) && k.includes('_shared_') && k !== keep)
+      .filter(k => k.startsWith(prefix) && !keep.has(k)
+        && (k.includes(`_household_${membershipCode}_`) || k.includes('_shared_')))
       .forEach(k => localStorage.removeItem(k));
   } catch (_) {}
 }
@@ -242,8 +299,10 @@ function restoreScopeState(view, membershipCode) {
   }
   if (shared.payslips) {
     payslips = ((view !== 'own' && lv.payslips === 'summary') || !cache || !Array.isArray(cache.payslips)) ? [] : cache.payslips;
-    payslipBreakdowns = cache && cache.payslipBreakdowns && typeof cache.payslipBreakdowns === 'object'
-      ? cache.payslipBreakdowns : {};
+    payslipBreakdowns = (view !== 'own' && lv.payslips === 'summary')
+      ? {}
+      : (cache && cache.payslipBreakdowns && typeof cache.payslipBreakdowns === 'object'
+        ? cache.payslipBreakdowns : {});
     savePayslips({ fromCloud: true });
     savePayslipBreakdowns({ fromCloud: true });
   }
@@ -262,7 +321,10 @@ function restoreScopeState(view, membershipCode) {
     saveLoanSimulations({ fromCloud: true });
   }
   if (lv.calendar !== 'none' || view === 'own') {
-    if (cache && cache.calendarState) {
+    if (view !== 'own' && lv.calendar === 'summary') {
+      // v179: solo-total no restaura días/notas desde la caché.
+      calendarState = defaultCalendarState();
+    } else if (cache && cache.calendarState) {
       calendarState = normalizeCalendarState(cache.calendarState);
     } else if (view === 'own') {
       try {
@@ -336,14 +398,48 @@ function resetDroppedSharedSections(prevLevels, nextLevels, membershipCode) {
 function leaveHouseholdToIndividual(userId, membershipCode, message) {
   if (message) showToast(message);
   if (membershipCode) setHouseholdOptOut(userId, membershipCode);
+  const wasOwnView = cloudState.dataView === 'own';
+  const levels = getMembershipShareLevels();
+  const sections = getMembershipSharedSections();
   cloudState.pendingTransitionMode = 'switch_to_individual';
   rememberDataView(userId, 'shared', membershipCode);
   householdSummary = null;
-  // Volver a lo propio antes de borrar cachés: lo compartido no debe
-  // quedar en pantalla ni sembrarse en la cuenta individual.
-  try { restoreScopeState('own', membershipCode); } catch (_) {}
+  clearTimeout(householdSummaryPublishTimer);
+  householdSummaryPublishTimer = null;
+  // v179: en vista Propio ya se ve lo propio; restaurar la caché vieja
+  // revertía ediciones. Solo restaurar si se veía lo compartido.
+  if (!wasOwnView && membershipCode) {
+    try { restoreScopeState('own', membershipCode); } catch (_) {}
+  }
+  // v179: transición local inmediata aunque falle guardar settings:
+  // cortar listeners del hogar y pasar a individual ya.
+  cloudState.membershipHouseholdCode = '';
+  cloudState.membershipShareLevels = noShareLevels();
+  cloudState.membershipSharedSections = noSharedSections();
+  cloudState.householdMetaExists = false;
+  cloudState.householdOwnerUid = '';
+  cloudState.householdRole = 'viewer';
+  cloudState.dataView = 'shared';
+  applyEffectiveDataScope();
+  cloudState.activeScope = `users:${userId}`;
+  householdFirstLoadScope = '';
+  householdFirstLoadPending = new Set();
   clearScopeCaches(userId, membershipCode);
-  saveUserHouseholdCode('', defaultSharedSections()).catch(() => {});
+  if (cloudState.user && cloudState.user.uid === userId) {
+    attachDataListeners(cloudState.user, '', 'switch_to_individual', noSharedSections());
+    renderAuthAndSyncUI();
+    if (typeof renderActiveTab === 'function') withScrollPreserved(() => renderActiveTab());
+  }
+  // Niveles reales: salir no convierte summary en detail en settings.
+  householdLeaveSavePendingCode = membershipCode || '';
+  saveUserHouseholdCode('', sections, levels)
+    .then(() => {
+      if (householdLeaveSavePendingCode === membershipCode) {
+        householdLeaveSavePendingCode = '';
+      }
+    })
+    .catch(err =>
+      console.warn('No se pudo guardar la salida del hogar:', err?.code || err));
 }
 
 function renderDataViewToggle() {
@@ -1578,7 +1674,10 @@ async function flushCalendarToCloud() {
       });
       calendarCloudExists = true;
     }
-    if (hhCode && isHouseholdOwnerScope(hhCode)) {
+    // v179: titular con calendario en «no compartir» no lo publica
+    // en el hogar (antes viajaba igual y pisaba lo propio al volver).
+    if (hhCode && isHouseholdOwnerScope(hhCode)
+        && normalizeShareLevels(cloudState.householdShareLevels).calendar !== 'none') {
       await fns.setDoc(fns.doc(fb.db, 'households', hhCode, 'calendar', 'main'), {
         userId, tags: payload.tags, days: payload.days, updatedAt: fns.serverTimestamp()
       }, { merge: true }).catch(err => console.warn('Calendario del hogar no publicado:', err?.code || err));
@@ -1945,9 +2044,11 @@ function loadUserSessionData(user) {
   purgeSettledDebts(false);
   loadSalaryProfilesFromStorage(false);
   latestFinanceSaveRev = Math.max(latestFinanceSaveRev, maxPendingFinanceRev(user.uid, 'current'));
-  syncedFinanceSaveRev = 0;
+  // v179: el pendiente persistido por alcance manda; rev>synced de otro
+  // alcance no debe disparar subida del estado local al hogar.
+  syncedFinanceSaveRev = latestFinanceSaveRev;
   latestBaseSaveRev = Math.max(latestBaseSaveRev, maxPendingFinanceRev(user.uid, 'base'));
-  syncedBaseSaveRev = 0;
+  syncedBaseSaveRev = latestBaseSaveRev;
   latestCalendarSaveRev = Math.max(latestCalendarSaveRev, readPendingDocSyncRev(KEYS.CALENDAR_PENDING, user.uid));
   syncedCalendarSaveRev = 0;
   latestAppearanceSaveRev = Math.max(latestAppearanceSaveRev, readPendingDocSyncRev(KEYS.APPEARANCE_PENDING, user.uid));
@@ -2184,11 +2285,13 @@ function buildHouseholdSummary() {
       tagCounts[name] = (tagCounts[name] || 0) + 1;
     });
   });
+  const cappedTagCounts = {};
+  Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 50)
+    .forEach(([name, count]) => { cappedTagCounts[name] = Math.round(count); });
   return {
+    // v179: solo el neto total; ownNet/jointNet exponían el reparto.
     salary: {
-      net: round2(sm.activeSyncedIncome || 0),
-      ownNet: round2(sm.tuNeto || 0),
-      jointNet: round2(sm.totalNetoConjunto || 0)
+      net: round2(sm.activeSyncedIncome || 0)
     },
     budget: {
       months: months.slice(0, 24).map((m, i) => ({
@@ -2199,8 +2302,7 @@ function buildHouseholdSummary() {
     payslips: {
       count: (payslips || []).length,
       lastPeriod: lastPay ? String(lastPay.periodLabel || '').slice(0, 80) : '',
-      lastNet: lastPay ? round2(Number(lastPay.netSalary) || 0) : 0,
-      lastGross: lastPay ? round2(Number(lastPay.grossSalary) || 0) : 0
+      lastNet: lastPay ? round2(Number(lastPay.netSalary) || 0) : 0
     },
     debts: {
       count: activeDebts.length,
@@ -2215,7 +2317,7 @@ function buildHouseholdSummary() {
     },
     calendar: {
       markedDays: Object.keys(calendarState?.days || {}).length,
-      tagCounts
+      tagCounts: cappedTagCounts
     },
     simulator: { count: (loanSimulations || []).length }
   };
@@ -2258,6 +2360,10 @@ function canPublishHouseholdSummary() {
   if (!fb.ready || !fb.db || !cloudState.user) return false;
   const code = getMembershipHouseholdCode();
   if (!code || cloudState.dataView === 'own') return false;
+  // v179: nada de publicar desde estado no cargado de este alcance.
+  if (!cloudState.profileLoaded || !cloudState.householdMetaExists) return false;
+  if (householdFirstLoadScope !== householdPublishScopeKey()
+      || householdFirstLoadPending.size > 0) return false;
   if (isHouseholdOwnerScope(code)) return true;
   // Editor: solo si tiene detalle en algo (republica ese campo).
   return cloudState.householdRole === 'editor'
@@ -2291,8 +2397,10 @@ async function publishHouseholdSummaryAndViews() {
     // v178: un documento por pestaña. El legado summaries/current
     // contenía los totales de todo y se borra al publicar.
     if (isOwner) batch.delete(fns.doc(fb.db, 'households', code, 'summaries', 'current'));
+    const sharedLevels = normalizeShareLevels(cloudState.householdShareLevels);
     SHAREABLE_TABS.forEach(t => {
-      if (isOwner || myLevels[t.key] === 'detail') {
+      // v179: pestaña en «no compartir» no publica ni su total.
+      if ((isOwner && sharedLevels[t.key] !== 'none') || myLevels[t.key] === 'detail') {
         batch.set(fns.doc(fb.db, 'households', code, 'summaries', t.key),
           { data: summary[t.key], updatedAt: fns.serverTimestamp(), updatedBy: userId });
       }
@@ -2552,14 +2660,21 @@ async function recoverHouseholdMembershipIfNeeded(user, force = false) {
   householdRecoveryInFlight = true;
   try {
     const fns = fb.fns;
-    const memberSnap = await fns.getDoc(
-      fns.doc(fb.db, 'households', pointer.code, 'members', user.uid));
+    const [memberSnap, metaSnap] = await Promise.all([
+      fns.getDoc(fns.doc(fb.db, 'households', pointer.code, 'members', user.uid)),
+      fns.getDoc(fns.doc(fb.db, 'households', pointer.code, 'meta', 'config'))
+        .catch(() => ({ exists: () => false, data: () => ({}) }))
+    ]);
     if (!memberSnap.exists() || memberSnap.data()?.status !== 'active') {
       clearHouseholdPointer(user.uid);
       return false;
     }
     const member = memberSnap.data() || {};
-    const isOwnerMember = member.role === 'owner';
+    // v179: role=owner en el documento no basta si la meta dice otro
+    // titular; sin meta solo vale el titular legado.
+    const isOwnerMember = metaSnap.exists()
+      ? (metaSnap.data()?.ownerUid === user.uid)
+      : member.role === 'owner';
     const levels = isOwnerMember ? detailShareLevels()
       : normalizeShareLevels(member.shareLevels, member.sections || pointer.sections);
     if (isOwnerMember) {
@@ -2644,6 +2759,7 @@ function renderHouseholdChip() {
     lbl.textContent = 'Hogar · individual';
     chip.title = 'Modo individual: pulsa para crear o unirte a un Hogar compartido';
   }
+  chip.setAttribute('aria-label', chip.title);
   renderDataViewToggle();
 }
 
@@ -2847,11 +2963,21 @@ async function saveUserHouseholdCode(newCode, sharedSections = null, shareLevels
             sections: shareLevelsToSections(metaLevels),
             shareLevels: metaLevels,
             accessCustomized: false,
+            ...(typeof fns.deleteField === 'function'
+              ? { accessCeilingLevels: fns.deleteField() } : {}),
             updatedAt: fns.serverTimestamp()
           }, { merge: true });
           await batch.commit();
         }
       } else {
+        // v179: sin meta, si ya hay membresía propia no titular el
+        // hogar existe: no reclamarlo. Las reglas además bloquean
+        // reclamar si hay datos y no sos el titular legado.
+        const ownMemberSnap = await fns.getDoc(
+          fns.doc(fb.db, 'households', cleanCode, 'members', userId));
+        if (ownMemberSnap.exists() && ownMemberSnap.data()?.role !== 'owner') {
+          throw new Error('Este espacio compartido está protegido. Pide un enlace de invitación o código QR al titular.');
+        }
         const batch = fns.writeBatch(fb.db);
         const ownerLabel = typeof getOwnerDisplayLabel === 'function' ? getOwnerDisplayLabel(cloudState.user) : 'Titular';
         batch.set(metaRef, {
@@ -2916,7 +3042,7 @@ function openHouseholdModal() {
   if (!cloudState.user) {
     root.innerHTML = `
       <div class="modal-backdrop" id="m-backdrop">
-        <div class="modal-card">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-label="Espacio Compartido / Hogar" style="overscroll-behavior:contain">
           <div class="modal-title">Espacio Compartido / Hogar</div>
           <p style="font-size:0.86rem;color:var(--text-muted);line-height:1.45">
             Sincroniza en tiempo real las secciones que elijas (sueldo y presupuesto, nóminas, deudas, ahorros o préstamos) con otra persona usando cuentas de Google distintas. Para crear o introducir un Código de Hogar primero inicia sesión con Google.
@@ -2966,7 +3092,7 @@ function openHouseholdModal() {
 
   root.innerHTML = `
     <div class="modal-backdrop" id="m-backdrop">
-      <div class="modal-card" style="max-width:480px;max-height:90vh;overflow-y:auto">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Espacio Compartido / Hogar" style="max-width:480px;max-height:90vh;overflow-y:auto;overscroll-behavior:contain">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
           <div>
             <div class="modal-title">Espacio Compartido / Hogar</div>
@@ -3051,7 +3177,7 @@ function openHouseholdModal() {
 
         <div id="household-modal-err" class="alert-box alert-error hidden"></div>
 
-        <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap">
+        <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg-card);padding-top:8px;z-index:2">
           ${activeCode
             ? `<button class="btn" id="btn-leave-household" type="button" style="min-height:48px;color:var(--rose);border-color:color-mix(in srgb, var(--rose) 35%, transparent)">Salir del espacio compartido</button>`
             : `<span></span>`}
@@ -3103,12 +3229,20 @@ function openHouseholdModal() {
 
   syncShareUi();
   document.querySelectorAll('[data-modal-data-view]').forEach(btn => {
+    btn.disabled = dataViewSwitchInFlight;
     btn.onclick = async () => {
+      if (dataViewSwitchInFlight) return;
       btn.disabled = true;
       await setDataView(btn.dataset.modalDataView);
       openHouseholdModal();
     };
   });
+  if (!window.__hhModalEscapeBound) {
+    window.__hhModalEscapeBound = true;
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && document.getElementById('m-backdrop')) closeModal();
+    });
+  }
 
   document.getElementById('m-cancel').onclick = closeModal;
   document.getElementById('m-close-x').onclick = closeModal;
@@ -3271,22 +3405,32 @@ function openHouseholdModal() {
       leaveBtn.disabled = true;
       leaveBtn.textContent = 'Saliendo...';
       try {
-        cloudState.pendingTransitionMode = 'switch_to_individual';
-        rememberDataView(cloudState.user.uid, 'shared', activeCode);
-        // v177: salir de verdad. Antes la membresía seguía activa y el
-        // descubrimiento volvía a meter a la persona sola. Miembro: se
-        // borra su documento de membresía. Titular: el hogar queda para
-        // los demás, pero esta cuenta no reingresa sola (opt-out local).
-        setHouseholdOptOut(cloudState.user.uid, activeCode);
-        householdSummary = null;
-        // v178: volver a lo propio antes de borrar cachés.
-        try { restoreScopeState('own', activeCode); } catch (_) {}
-        clearScopeCaches(cloudState.user.uid, activeCode);
-        const iAmOwner = cloudState.householdOwnerUid === cloudState.user.uid;
+        // v179: titular solo con meta cargada/verificada; sin meta no
+        // se decide a ciegas (un receptor podía figurar titular).
+        let iAmOwner = Boolean(cloudState.householdMetaExists
+          && cloudState.householdOwnerUid === cloudState.user.uid);
+        if (!cloudState.householdMetaExists && fb.ready && fb.db) {
+          const deniedSnap = { exists: () => false, data: () => ({}) };
+          const [metaSnap, memberSnap] = await Promise.all([
+            fb.fns.getDoc(fb.fns.doc(fb.db, 'households', activeCode, 'meta', 'config')).catch(() => deniedSnap),
+            fb.fns.getDoc(fb.fns.doc(fb.db, 'households', activeCode, 'members', cloudState.user.uid)).catch(() => deniedSnap)
+          ]);
+          iAmOwner = metaSnap.exists()
+            ? metaSnap.data()?.ownerUid === cloudState.user.uid
+            : (memberSnap.exists() && memberSnap.data()?.role === 'owner'
+              && memberSnap.data()?.status === 'active');
+          if (metaSnap.exists()) {
+            cloudState.householdMetaExists = true;
+            cloudState.householdOwnerUid = metaSnap.data()?.ownerUid || '';
+          }
+        }
         if (!iAmOwner && fb.ready && fb.db) {
           await fb.fns.deleteDoc(fb.fns.doc(fb.db, 'households', activeCode, 'members', cloudState.user.uid));
         }
-        await saveUserHouseholdCode('', initialShared);
+        // Transición local inmediata + guardar settings con niveles
+        // reales (leaveHouseholdToIndividual); si guardar falla, esta
+        // sesión ya quedó en individual y sin listeners del hogar.
+        leaveHouseholdToIndividual(cloudState.user.uid, activeCode, '');
         closeModal();
         showToast(iAmOwner
           ? 'Saliste del hogar en esta cuenta. El espacio sigue existiendo para las demás personas.'
@@ -3452,6 +3596,9 @@ async function flushCurrentFinanceToCloud() {
       if (cloudState.householdCode !== flushHousehold) break; // v175: cambió la vista
       const revAtStart = latestFinanceSaveRev;
       const pending = readPendingFinanceSync(userId, cloudState.householdCode, cloudState.sharedSections, 'current');
+      // v179: sin pendiente de ESTE alcance no subir el estado local
+      // (podía ser de otro alcance y sembrarse en el hogar).
+      if (!pending) break;
       const revToClear = Math.max(revAtStart, pending?.rev || 0, 1);
       latestFinanceSaveRev = Math.max(latestFinanceSaveRev, revToClear);
       const snapshot = clone(financeState);
@@ -4153,7 +4300,7 @@ async function flushAllPendingCloudOps(forceRetry = false) {
     calendarCloudErrorAt = 0;
   }
   const canRetryFinance = !financeCloudErrorPermanent && (forceRetry || Date.now() - lastFinanceCloudErrorAt > 15000);
-  const hasPendingFinance = cloudSyncTimer || hasPendingFinanceSyncForScope(userId, activeHousehold, cloudState.sharedSections, 'current') || latestFinanceSaveRev > syncedFinanceSaveRev;
+  const hasPendingFinance = hasPendingFinanceSyncForScope(userId, activeHousehold, cloudState.sharedSections, 'current');
   if (canRetryFinance && (hasPendingFinance || (forceRetry && cloudState.status === 'error'))) {
     await flushCurrentFinanceToCloud();
   }
@@ -4250,8 +4397,11 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
   // que evalúan las reglas de Firestore.
   if (membershipCode && isValidHouseholdCode(membershipCode)) {
     try {
+      // v179: meta solo la leen titular/miembro activo; a un revocado
+      // le deniega y eso no debe impedir salir limpio.
+      const deniedSnap = { exists: () => false, data: () => ({}) };
       const [metaSnap, memberSnap] = await Promise.all([
-        fns.getDoc(fns.doc(fb.db, 'households', membershipCode, 'meta', 'config')),
+        fns.getDoc(fns.doc(fb.db, 'households', membershipCode, 'meta', 'config')).catch(() => deniedSnap),
         fns.getDoc(fns.doc(fb.db, 'households', membershipCode, 'members', userId))
       ]);
       if (gen !== scopeAttachGen) return;
@@ -4273,6 +4423,11 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
             householdCode = membershipCode;
             restoreScopeState('shared', membershipCode);
           }
+          // v179: alcance efectivo y activeScope alineados con la UI
+          // (antes escribía en la cuenta propia viendo Compartido).
+          applyEffectiveDataScope();
+          householdCode = cloudState.householdCode;
+          cloudState.activeScope = `households:${membershipCode}|${getShareLevelsSignature(detailShareLevels())}|shared`;
           // El titular siempre ve su detalle; lo que comparte es otra cosa.
           cloudState.membershipShareLevels = detailShareLevels();
           cloudState.membershipSharedSections = shareLevelsToSections(cloudState.membershipShareLevels);
@@ -4289,9 +4444,8 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
           }
         } else if (memberSnap.exists() && memberSnap.data()?.status === 'active') {
           const member = memberSnap.data() || {};
-          if (member.role === 'owner' || member.role === 'editor' || member.role === 'viewer') {
-            cloudState.householdRole = member.role;
-          }
+          // v179: role=owner sin ser titular de la meta no da escritura.
+          cloudState.householdRole = member.role === 'editor' ? 'editor' : 'viewer';
           cloudState.membershipShareLevels = normalizeShareLevels(member.shareLevels, member.sections);
           cloudState.membershipSharedSections = shareLevelsToSections(cloudState.membershipShareLevels);
           if (!md.shareLevels) cloudState.householdShareLevels = getMembershipShareLevels();
@@ -4328,6 +4482,11 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
     } catch (err) {
       if (gen !== scopeAttachGen) return;
       console.warn('No se pudo precargar meta/membresía del hogar:', err);
+      // v179 fail-closed hasta reintentar: solo ver, sin sembrar.
+      cloudState.householdMetaExists = false;
+      cloudState.householdOwnerUid = '';
+      cloudState.householdRole = 'viewer';
+      scheduleHouseholdListenerRetry(user, membershipCode);
     }
   }
   const financeSegs = getSectionScopeSegments(userId, householdCode, 'finance', activeShared);
@@ -4338,6 +4497,22 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
   const isInHousehold = key => Boolean(householdCode && isValidHouseholdCode(householdCode) && activeShared[key]);
   const activeLevels = isOwnDataView() ? noShareLevels() : getMembershipShareLevels();
   const iAmOwner = Boolean(membershipCode && cloudState.householdOwnerUid === userId);
+  // v179: primera carga de este alcance antes de publicar resumen.
+  householdFirstLoadScope = membershipCode ? householdPublishScopeKey() : '';
+  householdFirstLoadPending = new Set(membershipCode ? [
+    'finance',
+    ...(activeLevels.payslips !== 'summary' || iAmOwner ? ['payslips'] : []),
+    ...(activeLevels.debts !== 'summary' || iAmOwner ? ['debts'] : []),
+    ...(activeLevels.simulator !== 'summary' || iAmOwner ? ['loans'] : []),
+    ...(activeLevels.savings !== 'summary' || iAmOwner ? ['savings'] : []),
+    ...(!calendarFirstLoadDone ? ['calendarOwn'] : []),
+    ...(cloudState.dataView !== 'own' && (activeLevels.calendar === 'detail'
+      || (iAmOwner && normalizeShareLevels(cloudState.householdShareLevels).calendar !== 'none'))
+      ? ['hhCalendar'] : [])
+  ] : []);
+  if (membershipCode && cloudState.dataView !== 'own') {
+    pruneOldSharedScopeCaches(userId, membershipCode);
+  }
   const financeInHousehold = isInHousehold('finance');
   const financeBothDetail = activeLevels.salary === 'detail' && activeLevels.budget === 'detail';
   // v177: sin detalle+detalle, el miembro lee la vista filtrada, nunca
@@ -4373,6 +4548,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
     const metaRef = fns.doc(fb.db, 'households', membershipCode, 'meta', 'config');
     cloudUnsubs.push(fns.onSnapshot(metaRef, metaSnap => {
       if (gen !== scopeAttachGen) return;
+      householdListenerRetryCount = 0;
       if (metaSnap.exists()) {
         const md = metaSnap.data() || {};
         cloudState.householdMetaExists = true;
@@ -4383,26 +4559,59 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         if (md.ownerUid === userId) {
           cloudState.householdRole = 'owner';
           if (cloudState.dataView === 'own') {
-            // v178: titular que quedó en Propio: sus datos son los del
-            // hogar. Guardar la caché propia y volver a Compartido.
+            // v179: volver a Compartido de verdad: alcance efectivo,
+            // activeScope y listeners del hogar (antes la UI decía
+            // Compartido pero se escribía en la cuenta propia).
             cacheCurrentScopeState('own', membershipCode);
             cloudState.dataView = 'shared';
             rememberDataView(userId, 'shared', membershipCode);
-            householdCode = membershipCode;
             restoreScopeState('shared', membershipCode);
+            cloudState.membershipShareLevels = detailShareLevels();
+            cloudState.membershipSharedSections = shareLevelsToSections(detailShareLevels());
+            applyEffectiveDataScope();
+            cloudState.activeScope = `households:${membershipCode}|${getShareLevelsSignature(getMembershipShareLevels())}|shared`;
+            attachDataListeners(user, cloudState.householdCode,
+              'update_shared_sections', cloudState.sharedSections);
+            if (typeof renderActiveTab === 'function') {
+              withScrollPreserved(() => renderActiveTab());
+            }
+            return;
           }
         }
       } else {
+        // v179: meta borrada en vivo. Receptor: salir (antes quedaba
+        // editable). Titular: solo ver hasta recrearla.
+        const wasOwner = cloudState.householdOwnerUid === userId;
         cloudState.householdMetaExists = false;
+        cloudState.householdRole = 'viewer';
+        if (!wasOwner) {
+          leaveHouseholdToIndividual(userId, membershipCode,
+            'El espacio compartido ya no existe. Volviste al modo individual.');
+          return;
+        }
         cloudState.householdOwnerUid = '';
-        cloudState.householdRole = 'owner';
+        if (typeof ensureHouseholdMetaAndOwner === 'function') {
+          ensureHouseholdMetaAndOwner(membershipCode)
+            .then(() => {
+              if (getMembershipHouseholdCode() === membershipCode) {
+                attachDataListeners(user, cloudState.householdCode,
+                  'update_shared_sections', cloudState.sharedSections);
+              }
+            })
+            .catch(() => scheduleHouseholdListenerRetry(user, membershipCode));
+        }
       }
       renderAuthAndSyncUI();
-    }, () => {}));
+    }, err => {
+      if (gen !== scopeAttachGen) return;
+      console.warn('Listener meta del hogar error:', err?.code || err);
+      scheduleHouseholdListenerRetry(user, membershipCode);
+    }));
 
     const myMemberRef = fns.doc(fb.db, 'households', membershipCode, 'members', userId);
     cloudUnsubs.push(fns.onSnapshot(myMemberRef, memSnap => {
       if (gen !== scopeAttachGen) return;
+      householdListenerRetryCount = 0;
       if (!memSnap.exists()) {
         // v178: documento de miembro borrado = acceso quitado (salvo titular).
         if (cloudState.householdOwnerUid && cloudState.householdOwnerUid !== userId) {
@@ -4430,9 +4639,8 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         cloudState.membershipShareLevels = normalizeShareLevels(md.shareLevels, md.sections);
         cloudState.membershipSharedSections = shareLevelsToSections(cloudState.membershipShareLevels);
       }
-      if (md.role === 'owner' || md.role === 'editor' || md.role === 'viewer') {
-        cloudState.householdRole = iAmOwnerNow ? 'owner' : md.role;
-      }
+      cloudState.householdRole = iAmOwnerNow ? 'owner'
+        : (md.role === 'editor' ? 'editor' : 'viewer');
       const levelsChanged = !iAmOwnerNow
         && prevLevelsSig !== getShareLevelsSignature(getMembershipShareLevels());
       const roleChanged = prevMemberRole !== cloudState.householdRole;
@@ -4453,7 +4661,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         // ajustes no re-alcance con niveles viejos.
         saveUserHouseholdCode(membershipCode, getMembershipSharedSections(), getMembershipShareLevels()).catch(() => {});
         if (levelsChanged) showToast('El titular cambió qué se comparte. Se actualizó en vivo.');
-        if (typeof renderActiveTab === 'function') renderActiveTab();
+        if (typeof renderActiveTab === 'function') withScrollPreserved(() => renderActiveTab());
         renderAuthAndSyncUI();
         return;
       }
@@ -4461,12 +4669,16 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         clearReadOnlyFinancePending(userId, householdCode, activeShared);
       }
       renderAuthAndSyncUI();
-      if (uiPrefs.activeTab === 'RESUMEN') renderResumenTab();
-    }, () => {}));
+      if (uiPrefs.activeTab === 'RESUMEN') withScrollPreserved(() => renderResumenTab());
+    }, err => {
+      if (gen !== scopeAttachGen) return;
+      console.warn('Listener membresía del hogar error:', err?.code || err);
+      scheduleHouseholdListenerRetry(user, membershipCode);
+    }));
   } else {
     cloudState.householdMetaExists = false;
     cloudState.householdOwnerUid = '';
-    cloudState.householdRole = 'owner';
+    cloudState.householdRole = 'viewer';
   }
 
   if (!iAmOwner && cloudState.dataView !== 'own') {
@@ -4502,12 +4714,14 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
   }
 
   const shouldSeedSection = key => {
-    // v178: un miembro solo-ver nunca siembra el hogar con lo suyo.
-    if (membershipCode && !iAmOwner && cloudState.householdRole === 'viewer'
-        && cloudState.dataView !== 'own' && isInHousehold(key)) return false;
-    if (transitionMode === 'initial') return true;
-    if (transitionMode === 'switch_to_household') return isInHousehold(key) && shouldSeedHousehold;
-    return false;
+    // v179: el hogar solo lo siembra el titular. Un receptor editor
+    // sembraba sus datos propios si el documento del hogar no existía.
+    if (isInHousehold(key)) {
+      if (!iAmOwner) return false;
+      return transitionMode === 'initial'
+        || (transitionMode === 'switch_to_household' && shouldSeedHousehold);
+    }
+    return transitionMode === 'initial';
   };
 
   let firstCurrent = true;
@@ -4524,11 +4738,13 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
     if (gen !== scopeAttachGen) return;
     const readOnlyFinance = isFinanceReadOnlyScope(householdCode, activeShared);
     if (readOnlyFinance) clearReadOnlyFinancePending(userId, householdCode, activeShared);
-    const hasPendingLocal = !readOnlyFinance && (hasPendingFinanceSyncForScope(userId, householdCode, activeShared, 'current') || (latestFinanceSaveRev > syncedFinanceSaveRev));
+    // v179: pendiente solo de este alcance.
+    const hasPendingLocal = !readOnlyFinance && hasPendingFinanceSyncForScope(userId, householdCode, activeShared, 'current');
     if (snap.exists()) {
       cloudState.currentExists = true;
       if (hasPendingLocal) {
         firstCurrent = false;
+        noteHouseholdFirstLoad('finance');
         const canAutoRetry = !currentCloudWriteInFlight && !financeCloudErrorPermanent && (Date.now() - lastFinanceCloudErrorAt > 15000);
         if (canAutoRetry) {
           flushCurrentFinanceToCloud();
@@ -4565,7 +4781,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         }
         const activeTag = document.activeElement?.tagName;
         if (!financeSnapshotUnchanged && (firstCurrent || (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA'))) {
-          renderActiveTab();
+          withScrollPreserved(() => renderActiveTab());
         } else if (!financeSnapshotUnchanged) {
           if (uiPrefs.activeTab === 'SUELDO') refreshSalaryLiveTotals();
           else if (uiPrefs.activeTab === 'PRESUPUESTO') refreshBudgetLiveTotals();
@@ -4574,14 +4790,15 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
     } else if (firstCurrent) {
       cloudState.currentExists = false;
       firstCurrent = false;
-      // v174: un miembro solo-ver nunca siembra el finance del hogar
-      // con sus datos locales (vacíos): espera el documento del titular.
-      if (!readOnlyFinance && !useFilteredFinance && transitionMode !== 'switch_to_individual') {
+      noteHouseholdFirstLoad('finance');
+      // v179: solo el titular siembra finance del hogar.
+      if (!readOnlyFinance && !useFilteredFinance && shouldSeedSection('finance')) {
         saveConfigToCloud('current', financeState, householdCode, null, activeShared);
       }
       return;
     }
     firstCurrent = false;
+    noteHouseholdFirstLoad('finance');
     if (!hasPendingLocal && !currentCloudWriteInFlight && cloudState.status !== 'error' && !financeCloudErrorPermanent) {
       cloudState.status = 'synced';
       cloudState.error = '';
@@ -4613,7 +4830,9 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       financeState = mergeOwnFinanceParts(financeState);
       saveLocalFinanceState();
       const activeTag = document.activeElement?.tagName;
-      if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA') renderActiveTab();
+      if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA') {
+        withScrollPreserved(() => renderActiveTab());
+      }
     }, () => {}));
   }
   const baseRef = fns.doc(fb.db, ...financeSegs, 'financeConfigs', 'base');
@@ -4621,8 +4840,8 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
     if (gen !== scopeAttachGen) return;
     const readOnlyFinanceBase = isFinanceReadOnlyScope(householdCode, activeShared);
     if (readOnlyFinanceBase) clearReadOnlyFinancePending(userId, householdCode, activeShared);
-    const hasPendingBase = !readOnlyFinanceBase && (hasPendingFinanceSyncForScope(userId, householdCode, activeShared, 'base')
-      || latestBaseSaveRev > syncedBaseSaveRev);
+    const hasPendingBase = !readOnlyFinanceBase
+      && hasPendingFinanceSyncForScope(userId, householdCode, activeShared, 'base');
     if (snap.exists()) {
       cloudState.baseExists = true;
       if (hasPendingBase) {
@@ -4704,12 +4923,13 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       });
       if (breakdownsChanged) savePayslipBreakdowns({ fromCloud: true });
       savePayslips({ fromCloud: true });
-      if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
+      if (uiPrefs.activeTab === 'NOMINAS') withScrollPreserved(() => renderPayslipsTab());
       if (hasPendingPayslips && !collectionsFlushInFlight) {
         flushPendingCollectionOps('payslips', householdCode, activeShared);
       }
     }
     firstPayslips = false;
+    noteHouseholdFirstLoad('payslips');
   }, err => {
     console.warn('Snapshot payslips error:', err);
   }));
@@ -4761,7 +4981,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       const activeTag = document.activeElement?.tagName;
       if (uiPrefs.activeTab === 'DEUDAS') {
         if (firstDebts || (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA')) {
-          renderDebtsTab();
+          withScrollPreserved(() => renderDebtsTab());
         } else {
           refreshDebtLiveTotals();
         }
@@ -4771,6 +4991,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       }
     }
     firstDebts = false;
+    noteHouseholdFirstLoad('debts');
   }, err => {
     console.warn('Snapshot debts error:', err);
   }));
@@ -4807,6 +5028,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       }
     }
     firstLoans = false;
+    noteHouseholdFirstLoad('loans');
   }, err => {
     console.warn('Snapshot loanSimulations error:', err);
   }));
@@ -4857,13 +5079,14 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       saveSavingsGoals({ fromCloud: true });
       const activeTag = document.activeElement?.tagName;
       if (uiPrefs.activeTab === 'AHORROS' && (firstSavings || (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA'))) {
-        renderSavingsTab();
+        withScrollPreserved(() => renderSavingsTab());
       }
       if (hasPendingSavings && !collectionsFlushInFlight) {
         flushPendingCollectionOps('savings', householdCode, activeShared);
       }
     }
     firstSavings = false;
+    noteHouseholdFirstLoad('savings');
   }, err => {
     console.warn('Snapshot savingsGoals error:', err);
   }));
@@ -4883,18 +5106,27 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
         const relevant = uiPrefs.activeTab === 'RESUMEN'
           || (typeof summaryTabForUiTab === 'function' && summaryTabForUiTab(uiPrefs.activeTab));
-        if (relevant && typeof renderActiveTab === 'function') renderActiveTab();
+        if (relevant && typeof renderActiveTab === 'function') {
+          withScrollPreserved(() => renderActiveTab());
+        }
       }, err => console.warn('Snapshot resumen hogar error:', err?.code || err)));
     });
-    if (activeLevels.calendar === 'detail' || iAmOwner) {
+    // v179: titular solo escucha el calendario del hogar si lo
+    // comparte (nivel != none); en none pisaba su calendario propio.
+    if (activeLevels.calendar === 'detail'
+        || (iAmOwner && normalizeShareLevels(cloudState.householdShareLevels).calendar !== 'none')) {
       const hhCalRef = fns.doc(fb.db, 'households', membershipCode, 'calendar', 'main');
       cloudUnsubs.push(fns.onSnapshot(hhCalRef, snap => {
-        if (gen !== scopeAttachGen || !snap.exists()) return;
+        if (gen !== scopeAttachGen) return;
+        noteHouseholdFirstLoad('hhCalendar');
+        if (!snap.exists()) return;
         const data = snap.data() || {};
         const nextCal = normalizeCalendarState({ tags: data.tags, days: data.days });
         if (stableCollectionJson(nextCal) === stableCollectionJson(calendarState)) return;
-        const hasPendingCal = latestCalendarSaveRev > syncedCalendarSaveRev;
-        if (hasPendingCal && !iAmOwner) return;
+        // v179: respetar pendientes también del titular.
+        const hasPendingCal = latestCalendarSaveRev > syncedCalendarSaveRev
+          || readCalendarPendingQueue(userId).length > 0;
+        if (hasPendingCal) return;
         calendarState = nextCal;
         if (iAmOwner) {
           // Un editor cambió el calendario: reflejarlo en el propio sin
@@ -4902,12 +5134,13 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
           saveCalendarState(false, true);
           scheduleCalendarCloudSave(false);
         }
-        if (uiPrefs.activeTab === 'CALENDARIO') renderCalendarTab();
+        if (uiPrefs.activeTab === 'CALENDARIO') {
+          withScrollPreserved(() => renderCalendarTab());
+        }
       }, err => console.warn('Snapshot calendario hogar error:', err?.code || err)));
     }
-    // El titular republica resumen/vistas al entrar: así un miembro en
-    // «solo total» recibe datos aunque el titular no edite nada hoy.
-    if (iAmOwner) scheduleHouseholdSummaryPublish(true);
+    // v179: el titular republica al completar la primera carga del
+    // alcance (noteHouseholdFirstLoad), no desde estado sin cargar.
   }
 }
 
@@ -4931,13 +5164,31 @@ function attachCloudListeners(user) {
     const nextView = nextCode ? readStoredDataView(userId, nextCode) : 'shared';
     const nextScope = nextCode ? `households:${nextCode}|${nextSig}|${nextView}` : `users:${userId}`;
 
+    // v179: salida local cuyo guardado falló: settings todavía trae
+    // el código, pero no se vuelve al hogar; se reintenta limpiar.
+    if (nextCode && householdLeaveSavePendingCode === nextCode
+        && !getMembershipHouseholdCode()) {
+      if (!householdLeaveSaveInFlight) {
+        householdLeaveSaveInFlight = true;
+        saveUserHouseholdCode('', nextShared, nextLevels)
+          .then(() => { householdLeaveSavePendingCode = ''; })
+          .catch(() => {})
+          .finally(() => { householdLeaveSaveInFlight = false; });
+      }
+      renderAuthAndSyncUI();
+      return;
+    }
+    if (nextCode) sessionHadHouseholdCode = true;
+    else householdLeaveSavePendingCode = '';
     if (!nextCode && getMembershipHouseholdCode()) {
       const pointer = readHouseholdPointer(userId);
-      if (pointer && pointer.code === getMembershipHouseholdCode()
+      // v179: si en esta sesión ya hubo código, settings vacío es una
+      // salida (este u otro dispositivo): no reparar/resucitar.
+      if (!sessionHadHouseholdCode && pointer
+          && pointer.code === getMembershipHouseholdCode()
           && readHouseholdOptOut(userId) !== pointer.code) {
-        // Settings vino vacío pero la membresía existe y ya estamos en el
-        // hogar: no salir a modo individual, reparar el puntero en la nube.
-        saveUserHouseholdCode(pointer.code, getMembershipSharedSections()).catch(err =>
+        saveUserHouseholdCode(pointer.code, getMembershipSharedSections(),
+          getMembershipShareLevels()).catch(err =>
           console.warn('No se pudo reparar profile/settings del hogar:', err));
         renderAuthAndSyncUI();
         return;
@@ -4954,6 +5205,20 @@ function attachCloudListeners(user) {
           ))
         : 'initial';
       cloudState.pendingTransitionMode = 'initial';
+      // v179: cachear el alcance saliente y limpiar lo que el nuevo
+      // alcance no comparte ANTES de escuchar (A->B o a individual sin
+      // caché mezclaba datos del hogar anterior).
+      const prevView = cloudState.dataView === 'own' ? 'own' : 'shared';
+      const prevLevels = getMembershipShareLevels();
+      if (prevMembership && (membershipChanged
+          || getShareLevelsSignature(prevLevels) !== nextSig)) {
+        cacheCurrentScopeState(prevView, prevMembership);
+        if (!nextCode && prevView !== 'own') {
+          try { restoreScopeState('own', prevMembership); } catch (_) {}
+        } else if (prevView !== 'own') {
+          resetDroppedSharedSections(prevLevels, nextLevels, prevMembership);
+        }
+      }
       cloudState.profileLoaded = true;
       cloudState.membershipHouseholdCode = nextCode;
       cloudState.membershipShareLevels = nextLevels;
@@ -4966,8 +5231,13 @@ function attachCloudListeners(user) {
       // En vista Compartido con caché del hogar, restaurarla; sin caché se
       // conserva el comportamiento inicial de migración al hogar.
       if (nextCode && (firstProfileLoad || membershipChanged)) {
-        if (nextView === 'own') restoreScopeState('own', nextCode);
-        else if (readScopeCache('shared', nextCode)
+        if (nextView === 'own') {
+          // Ya en Propio: no revertir a la caché de otro hogar.
+          if (firstProfileLoad || prevView !== 'own') restoreScopeState('own', nextCode);
+        } else if (!firstProfileLoad) {
+          // Cambio de hogar sin caché: resetear lo compartido entrante.
+          restoreScopeState('shared', nextCode);
+        } else if (readScopeCache('shared', nextCode)
           && !hasPendingFinanceSyncForScope(userId, nextCode, nextShared, 'current')
           && !hasPendingFinanceSyncForScope(userId, nextCode, nextShared, 'base')
           && !hasAnyPendingCollectionOps(userId, nextCode, nextShared)) {
@@ -4977,7 +5247,7 @@ function attachCloudListeners(user) {
       cloudState.activeScope = nextScope;
       cloudState.status = 'syncing';
       renderAuthAndSyncUI();
-      if (typeof renderActiveTab === 'function') renderActiveTab();
+      if (typeof renderActiveTab === 'function') withScrollPreserved(() => renderActiveTab());
       attachDataListeners(user, cloudState.householdCode, transitionMode, cloudState.sharedSections);
     }
     if (nextCode) rememberHouseholdPointer(userId, nextCode, nextShared, nextLevels);
@@ -4987,13 +5257,14 @@ function attachCloudListeners(user) {
     if (!cloudState.profileLoaded) {
       cloudState.profileLoaded = true;
       cloudState.membershipHouseholdCode = '';
-      cloudState.membershipSharedSections = defaultSharedSections();
+      cloudState.membershipShareLevels = noShareLevels();
+      cloudState.membershipSharedSections = noSharedSections();
       cloudState.dataView = 'shared';
       applyEffectiveDataScope();
       cloudState.activeScope = `users:${userId}`;
       renderAuthAndSyncUI();
-      if (typeof renderActiveTab === 'function') renderActiveTab();
-      attachDataListeners(user, '', 'initial', defaultSharedSections());
+      if (typeof renderActiveTab === 'function') withScrollPreserved(() => renderActiveTab());
+      attachDataListeners(user, '', 'initial', noSharedSections());
     }
     recoverHouseholdMembershipIfNeeded(user);
     // Un error del listener lo termina: sin reintento, la app queda en
@@ -5095,7 +5366,7 @@ function attachCloudListeners(user) {
         applyCustomizationStyles();
         applyPrivacyModeUi();
         applyTabVisibility();
-        renderActiveTab();
+        withScrollPreserved(() => renderActiveTab());
         if (window._redrawCustomSheet && document.getElementById('sheet-backdrop')) {
           window._redrawCustomSheet();
         }
@@ -5117,6 +5388,8 @@ function attachCloudListeners(user) {
       calendarCloudExists = true;
       if (hasPendingCalendarSync(userId) || calendarCloudTimer || calendarCloudInFlight || latestCalendarSaveRev > syncedCalendarSaveRev) {
         firstCalendar = false;
+        calendarFirstLoadDone = true;
+        noteHouseholdFirstLoad('calendarOwn');
         if (!calendarCloudInFlight && (Date.now() - calendarCloudErrorAt > 15000)) {
           flushCalendarToCloud();
         }
@@ -5129,7 +5402,12 @@ function attachCloudListeners(user) {
           && cloudState.dataView !== 'own'
           && getMembershipShareLevels().calendar !== 'none'
           && !isHouseholdOwnerScope(getMembershipHouseholdCode()));
-        if (sharedCalActive) { firstCalendar = false; return; }
+        if (sharedCalActive) {
+          firstCalendar = false;
+          calendarFirstLoadDone = true;
+          noteHouseholdFirstLoad('calendarOwn');
+          return;
+        }
         const data = snap.data() || {};
         calendarState = normalizeCalendarState(data);
         saveCalendarState(false, true);
@@ -5138,7 +5416,7 @@ function attachCloudListeners(user) {
         }
         const activeTag = document.activeElement?.tagName;
         if (uiPrefs.activeTab === 'CALENDARIO' && (firstCalendar || (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA'))) {
-          renderCalendarTab();
+          withScrollPreserved(() => renderCalendarTab());
         }
       }
     } else if (firstCalendar) {
@@ -5146,6 +5424,8 @@ function attachCloudListeners(user) {
       flushCalendarToCloud();
     }
     firstCalendar = false;
+    calendarFirstLoadDone = true;
+    noteHouseholdFirstLoad('calendarOwn');
   }, err => {
     console.warn('Snapshot calendar/main error:', err);
   });
@@ -5233,11 +5513,8 @@ function enterAppSession(via) {
       setTimeout(() => { if (typeof openAddDebtModal === 'function') openAddDebtModal(); }, 60);
     }
   } else {
+    // v179: renderActiveTab ya pinta la pestaña activa (doble render fuera).
     renderActiveTab();
-    if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
-    else if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
-    else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
-    else if (uiPrefs.activeTab === 'CALENDARIO') renderCalendarTab();
   }
 }
 
@@ -5272,6 +5549,11 @@ async function initFirebaseCloud() {
         setAuthHint(true);
         financeCloudErrorPermanent = false;
         lastFinanceCloudErrorAt = 0;
+        sessionHadHouseholdCode = false;
+        householdLeaveSavePendingCode = '';
+        calendarFirstLoadDone = false;
+        householdFirstLoadScope = '';
+        householdFirstLoadPending = new Set();
         cloudState = {
           status: 'syncing',
           user,
@@ -5280,12 +5562,15 @@ async function initFirebaseCloud() {
           baseExists: false,
           householdCode: '',
           membershipHouseholdCode: '',
-          membershipSharedSections: defaultSharedSections(),
+          membershipSharedSections: noSharedSections(),
+          membershipShareLevels: noShareLevels(),
+          householdShareLevels: noShareLevels(),
+          shareLevels: noShareLevels(),
           dataView: 'shared',
           householdMetaExists: false,
           householdOwnerUid: '',
-          householdRole: 'owner',
-          sharedSections: defaultSharedSections(),
+          householdRole: 'viewer',
+          sharedSections: noSharedSections(),
           profileLoaded: false,
           activeScope: null,
           pendingTransitionMode: 'initial'
@@ -5310,12 +5595,15 @@ async function initFirebaseCloud() {
           baseExists: false,
           householdCode: '',
           membershipHouseholdCode: '',
-          membershipSharedSections: defaultSharedSections(),
+          membershipSharedSections: noSharedSections(),
+          membershipShareLevels: noShareLevels(),
+          householdShareLevels: noShareLevels(),
+          shareLevels: noShareLevels(),
           dataView: 'shared',
           householdMetaExists: false,
           householdOwnerUid: '',
-          householdRole: 'owner',
-          sharedSections: defaultSharedSections(),
+          householdRole: 'viewer',
+          sharedSections: noSharedSections(),
           profileLoaded: false,
           activeScope: null,
           pendingTransitionMode: 'initial'
@@ -5433,9 +5721,15 @@ function handleGoogleSignOut() {
         cloudState.user = null;
         cloudState.householdCode = '';
         cloudState.membershipHouseholdCode = '';
-        cloudState.membershipSharedSections = defaultSharedSections();
+        cloudState.membershipSharedSections = noSharedSections();
+        cloudState.membershipShareLevels = noShareLevels();
+        cloudState.householdShareLevels = noShareLevels();
+        cloudState.shareLevels = noShareLevels();
+        cloudState.householdMetaExists = false;
+        cloudState.householdOwnerUid = '';
+        cloudState.householdRole = 'viewer';
         cloudState.dataView = 'shared';
-        cloudState.sharedSections = defaultSharedSections();
+        cloudState.sharedSections = noSharedSections();
         customization = defaultCustomization();
         loadPreferencesFromStorage(null);
         loadGuestSessionData(true);
@@ -5444,10 +5738,6 @@ function handleGoogleSignOut() {
         applyPrivacyModeUi();
         applyTabVisibility();
         renderActiveTab();
-        if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
-        else if (uiPrefs.activeTab === 'NOMINAS') renderPayslipsTab();
-        else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
-        else if (uiPrefs.activeTab === 'CALENDARIO') renderCalendarTab();
         showToast('Sesión cerrada.');
       } catch (err) {
         showToast(err?.message || 'No se pudo cerrar sesión');

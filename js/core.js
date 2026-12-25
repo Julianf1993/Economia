@@ -868,7 +868,8 @@ function shareLevelsToSections(levels) {
   };
 }
 function sectionsToShareLevels(sections) {
-  if (!sections || typeof sections !== 'object') return defaultShareLevels();
+  // v179 fail-closed: sin mapa legado no se comparte nada.
+  if (!sections || typeof sections !== 'object') return noShareLevels();
   const s = normalizeSharedSections(sections);
   return {
     salary: s.finance ? 'detail' : 'none',
@@ -882,7 +883,7 @@ function sectionsToShareLevels(sections) {
 }
 function normalizeShareLevels(raw, legacySections = null) {
   if (!raw || typeof raw !== 'object') {
-    return legacySections ? sectionsToShareLevels(legacySections) : defaultShareLevels();
+    return legacySections ? sectionsToShareLevels(legacySections) : noShareLevels();
   }
   const hasAnyLevel = SHAREABLE_TABS.some(t => SHARE_LEVELS.includes(raw[t.key]));
   const legacy = (!hasAnyLevel && legacySections) ? sectionsToShareLevels(legacySections) : null;
@@ -987,17 +988,19 @@ let cloudState = {
   // v175: householdCode/sharedSections son el alcance EFECTIVO en pantalla.
   // La membresía se guarda aparte para poder ver lo propio sin salir del hogar.
   membershipHouseholdCode: '',
-  membershipSharedSections: defaultSharedSections(),
+  membershipSharedSections: noSharedSections(),
   // v177: niveles de acceso de ESTA cuenta (titular = detalle en todo) y
   // niveles que el titular comparte con los miembros (meta del hogar).
-  membershipShareLevels: defaultShareLevels(),
-  householdShareLevels: defaultShareLevels(),
-  shareLevels: defaultShareLevels(),
+  // v179 fail-closed hasta resolver membresía (la precarga corrige
+  // al titular a detalle; antes un receptor arrancaba como owner).
+  membershipShareLevels: noShareLevels(),
+  householdShareLevels: noShareLevels(),
+  shareLevels: noShareLevels(),
   dataView: 'shared',
   householdMetaExists: false,
   householdOwnerUid: '',
-  householdRole: 'owner',
-  sharedSections: defaultSharedSections(),
+  householdRole: 'viewer',
+  sharedSections: noSharedSections(),
   profileLoaded: false,
   activeScope: null,
   pendingTransitionMode: 'initial'

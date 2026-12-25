@@ -2683,10 +2683,21 @@ function openEarningModal({ idx = null, initialSubId = null, startSplit = false,
 }
 
 function openEditEarningModal(idx) {
+  // v179: solo-ver no abre el editor (salvo borrador propio).
+  if (typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance')
+      && !(typeof isEditingDraftSalary === 'function' && isEditingDraftSalary())) {
+    showToast('Solo ver: esta sección compartida no se puede editar con tu acceso.');
+    return;
+  }
   openEarningModal({ idx });
 }
 
 function openEditDeductionModal(idx) {
+  if (typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance')
+      && !(typeof isEditingDraftSalary === 'function' && isEditingDraftSalary())) {
+    showToast('Solo ver: esta sección compartida no se puede editar con tu acceso.');
+    return;
+  }
   const editState = getEditingSalaryState();
   const current = editState.deductions[idx];
   if (!current) return;

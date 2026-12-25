@@ -655,10 +655,14 @@ function openCustomizationSheet() {
     } else if (customSheetTab === 'TABS') {
       const hhBtn = document.getElementById('btn-tabs-household');
       if (hhBtn) hhBtn.onclick = () => { if (typeof openHouseholdModal === 'function') openHouseholdModal(); };
-      document.querySelectorAll('[data-tabs-data-view]').forEach(b => b.onclick = async () => {
-        b.disabled = true;
-        if (typeof setDataView === 'function') await setDataView(b.dataset.tabsDataView);
-        drawSheet();
+      document.querySelectorAll('[data-tabs-data-view]').forEach(b => {
+        b.disabled = typeof dataViewSwitchInFlight !== 'undefined' && dataViewSwitchInFlight;
+        b.onclick = async () => {
+          if (typeof dataViewSwitchInFlight !== 'undefined' && dataViewSwitchInFlight) return;
+          document.querySelectorAll('[data-tabs-data-view]').forEach(x => { x.disabled = true; });
+          if (typeof setDataView === 'function') await setDataView(b.dataset.tabsDataView);
+          drawSheet();
+        };
       });
       document.querySelectorAll('[data-startup-tab]').forEach(b => b.onclick = () => {
         uiPrefs.startupTab = b.dataset.startupTab;
