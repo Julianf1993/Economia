@@ -3747,7 +3747,8 @@ function openHouseholdModal() {
 
   root.innerHTML = `
     <div class="modal-backdrop" id="m-backdrop">
-      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Espacio Compartido / Hogar" style="max-width:480px;max-height:90vh;overflow-y:auto;overscroll-behavior:contain">
+      <div class="modal-card hh-modal-card" role="dialog" aria-modal="true" aria-label="Espacio Compartido / Hogar">
+       <div class="hh-modal-scroll">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
           <div>
             <div class="modal-title">Espacio Compartido / Hogar</div>
@@ -3830,15 +3831,18 @@ function openHouseholdModal() {
         </div>
         ` : ''}
 
-        <div id="household-modal-err" class="alert-box alert-error hidden"></div>
+       </div>
 
-        <div class="modal-actions" style="justify-content:space-between;flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg-card);padding-top:8px;z-index:2">
-          ${activeCode
-            ? `<button class="btn" id="btn-leave-household" type="button" style="min-height:48px;color:var(--rose);border-color:color-mix(in srgb, var(--rose) 35%, transparent)">Salir del espacio compartido</button>`
-            : `<span></span>`}
-          <div style="display:flex;gap:8px">
-            <button class="btn btn-ghost" id="m-cancel" type="button" style="min-height:48px">Cancelar</button>
-            <button class="btn btn-primary" id="btn-activate-household" type="button" style="min-height:48px">${activeCode ? 'Guardar cambios' : 'Activar Hogar'}</button>
+        <div class="hh-modal-footer">
+          <div id="household-modal-err" class="alert-box alert-error hidden"></div>
+          <div class="modal-actions hh-modal-actions">
+            ${activeCode
+              ? `<button class="btn" id="btn-leave-household" type="button" style="min-height:48px;color:var(--rose);border-color:color-mix(in srgb, var(--rose) 35%, transparent)">Salir del espacio compartido</button>`
+              : `<span></span>`}
+            <div class="hh-modal-actions-main">
+              <button class="btn btn-ghost" id="m-cancel" type="button" style="min-height:48px">Cancelar</button>
+              <button class="btn btn-primary" id="btn-activate-household" type="button" style="min-height:48px">${activeCode ? 'Guardar cambios' : 'Activar Hogar'}</button>
+            </div>
           </div>
         </div>
       </div>
@@ -6571,7 +6575,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v184 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v185 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la

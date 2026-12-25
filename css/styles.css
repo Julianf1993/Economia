@@ -15351,3 +15351,71 @@ html[data-full-theme="paper"] textarea {
   padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
 }
 .toast { bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
+
+/* ── v185: modal Hogar con pie fijo ──
+   La tarjeta ya no scrollea entera: el contenido vive en
+   .hh-modal-scroll y Salir/Cancelar/Guardar quedan en un pie
+   fijo abajo de todo, fuera de la zona de scroll, así nunca
+   se mueven ni tapan (ni son tapados por) el contenido. */
+.modal-card.hh-modal-card {
+  max-width: 480px;
+  max-height: 90vh;
+  max-height: 90dvh;
+  overflow: hidden;
+  padding: 0;
+  gap: 0;
+}
+.hh-modal-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.25rem 1.25rem 1rem;
+}
+.hh-modal-footer {
+  flex: 0 0 auto;
+  background: var(--bg-card);
+  border-top: 1px solid var(--border);
+  padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.hh-modal-footer .modal-actions { margin-top: 0; }
+.hh-modal-actions {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.hh-modal-actions-main {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+@media (max-width: 720px) {
+  .modal-card.hh-modal-card {
+    max-height: 92vh;
+    max-height: 92dvh;
+    padding: 0;
+  }
+  .hh-modal-scroll { padding: 1rem 1rem 0.9rem; }
+  .hh-modal-footer {
+    padding: 0.7rem 1rem calc(0.7rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-width: 560px) {
+  .hh-modal-actions {
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+  }
+  .hh-modal-actions #btn-leave-household { width: 100%; }
+  .hh-modal-actions-main {
+    margin-left: 0;
+    width: 100%;
+  }
+  .hh-modal-actions-main .btn { flex: 1 1 0; }
+}
