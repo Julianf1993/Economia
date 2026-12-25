@@ -223,6 +223,7 @@ function shareLevelsFromSignature(sig) {
   return out;
 }
 function clearScopeCaches(userId, membershipCode) {
+  harvestSalaryProfilesToRecoveryVault(userId);
   // Lote B: salir/revocar borra solo la caché compartida de ese hogar;
   // la Propio (única por cuenta) se conserva siempre.
   if (!userId) return;
@@ -245,12 +246,26 @@ function cacheCurrentScopeState(view, membershipCode) {
   if (!userId || !membershipCode) return false;
   try {
     const primary = (salaryProfiles || []).find(x => x.isPrimary) || null;
-    localStorage.setItem(scopeCacheStorageKey(userId, view, membershipCode), JSON.stringify({
+    const scopeKey = scopeCacheStorageKey(userId, view, membershipCode);
+    let previousScopeProfiles = [];
+    try {
+      const previousScope = JSON.parse(localStorage.getItem(scopeKey) || 'null');
+      if (previousScope && Array.isArray(previousScope.salaryProfiles)) {
+        previousScopeProfiles = previousScope.salaryProfiles;
+      }
+    } catch (_) {}
+    // v207: una caché de alcance nunca debe pisar una copia con más
+    // sueldos secundarios por otra truncada.
+    const cachedSalaryProfiles = mergeRecoveredSalaryProfiles(salaryProfiles || [], [
+      previousScopeProfiles,
+      ...collectLocalSalaryProfileCopies(userId)
+    ]);
+    localStorage.setItem(scopeKey, JSON.stringify({
       at: Date.now(),
       // Lote B: niveles con los que se escribió + perfiles secundarios
       // de sueldo de ESTE alcance (antes viajaban entre alcances).
       levels: view === 'own' ? detailShareLevels() : getMembershipShareLevels(),
-      salaryProfiles: clone(salaryProfiles || []),
+      salaryProfiles: clone(cachedSalaryProfiles),
       financeState: clone(financeState),
       baseRaw: localStorage.getItem(KEYS.BASE) || null,
       primarySalary: primary ? clone(primary) : null,
@@ -280,6 +295,7 @@ function cacheOwnScopeBeforeEnter(membershipCode) {
 }
 function pruneOldSharedScopeCaches(userId, membershipCode) {
   if (!userId || !membershipCode) return;
+  harvestSalaryProfilesToRecoveryVault(userId);
   try {
     // Lote B: conservar clave estable compartida + Propio; podar las
     // legadas con firma de niveles de este hogar (ya migradas al leer).
@@ -353,14 +369,33 @@ function applyFinanceHalf(state, source, half) {
   }
   return state;
 }
-/* v205: los sueldos secundarios son perfiles locales de la cuenta y
-   NO viajan en financeConfigs. La caché de alcance puede ser vieja o
-   haberse escrito cuando en memoria solo estaba el principal; al
-   restaurar, reemplazar la lista por esa caché (y guardarla) borraba
-   todos los demás sueldos cargados, y el acceso rápido volvía a
-   mostrar solo el principal. Nunca truncar: fusionar la caché del
-   alcance con los secundarios que sigan en memoria, en el
-   almacenamiento local de perfiles o en la caché Propio del hogar. */
+/* v205/v207: los sueldos secundarios son perfiles locales de la
+   cuenta y NO viajan en financeConfigs. Una restauración con una
+   copia truncada (solo el principal) podía sobrescribir después el
+   almacenamiento principal y las cachés de alcance, borrando en
+   cascada sueldos como «Enero». Nunca truncar: antes de guardar se
+   fusionan todas las copias locales de la cuenta (principal, bóveda
+   de recuperación y cachés de alcance propias/compartidas/legadas).
+   Solo un borrado explícito o restaurar una copia deja tombstone. */
+function salaryRecoveryStorageKey(userIdOverride = null) {
+  const uid = userIdOverride || (cloudState && cloudState.user && cloudState.user.uid);
+  return uid
+    ? `${getUserStorageKey(KEYS.SALARY_PROFILES, uid)}_recovery_v207`
+    : `${KEYS.GUEST_SALARY_PROFILES}_recovery_v207`;
+}
+function readSalaryRecoveryVault(userIdOverride = null) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(salaryRecoveryStorageKey(userIdOverride)) || 'null');
+    if (!parsed || typeof parsed !== 'object') return { profiles: [], deleted: {} };
+    return {
+      profiles: Array.isArray(parsed.profiles) ? parsed.profiles : [],
+      deleted: parsed.deleted && typeof parsed.deleted === 'object' ? parsed.deleted : {}
+    };
+  } catch (_) { return { profiles: [], deleted: {} }; }
+}
+function salaryProfileDeletedAt(id, userIdOverride = null) {
+  return Number(readSalaryRecoveryVault(userIdOverride).deleted?.[id]) || 0;
+}
 function readPersistedSalaryProfiles() {
   try {
     const raw = localStorage.getItem(getSalaryProfilesStorageKey());
@@ -369,15 +404,44 @@ function readPersistedSalaryProfiles() {
       ? arr.map((p, i) => normalizeSalaryProfile(p, i)).filter(Boolean) : [];
   } catch (_) { return []; }
 }
-function mergeRecoveredSalaryProfiles(baseProfiles, extraSources) {
-  const base = (Array.isArray(baseProfiles) ? baseProfiles : []).filter(Boolean);
+function collectLocalSalaryProfileCopies(userIdOverride = null) {
+  const sources = [];
+  const uid = userIdOverride || (cloudState && cloudState.user && cloudState.user.uid);
+  try {
+    sources.push(readSalaryRecoveryVault(uid).profiles);
+    if (!uid || uid === (cloudState && cloudState.user && cloudState.user.uid)) {
+      sources.push(readPersistedSalaryProfiles());
+    } else {
+      const raw = localStorage.getItem(getUserStorageKey(KEYS.SALARY_PROFILES, uid));
+      const arr = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(arr)) sources.push(arr);
+    }
+    if (uid) {
+      const prefix = getUserStorageKey(KEYS.SCOPE_CACHE_LOCAL, uid);
+      Object.keys(localStorage).filter(k => k.startsWith(prefix)).forEach(k => {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(k) || 'null');
+          if (parsed && Array.isArray(parsed.salaryProfiles)) sources.push(parsed.salaryProfiles);
+        } catch (_) {}
+      });
+    }
+  } catch (_) {}
+  return sources;
+}
+function mergeRecoveredSalaryProfiles(baseProfiles, extraSources, userIdOverride = null) {
+  const deleted = readSalaryRecoveryVault(userIdOverride).deleted;
+  const alive = p => p && p.id && !(Number(deleted[p.id]) >= (Number(p.updatedAt) || 0)
+    && Number(deleted[p.id]) > 0);
+  const base = (Array.isArray(baseProfiles) ? baseProfiles : [])
+    .map((p, i) => normalizeSalaryProfile(p, i)).filter(Boolean)
+    .filter(p => p.isPrimary || alive(p));
   const primary = base.find(p => p.isPrimary) || base[0] || null;
   const byId = new Map();
   base.forEach(p => { if (!p.isPrimary && p.id) byId.set(p.id, p); });
   (extraSources || []).forEach(source => {
     (Array.isArray(source) ? source : []).forEach((raw, i) => {
       const p = normalizeSalaryProfile(raw, i);
-      if (!p || p.isPrimary || !p.id) return;
+      if (!p || p.isPrimary || !p.id || !alive(p)) return;
       if (primary && p.id === primary.id) return;
       const prev = byId.get(p.id);
       if (!prev || (Number(p.updatedAt) || 0) > (Number(prev.updatedAt) || 0)) {
@@ -385,7 +449,68 @@ function mergeRecoveredSalaryProfiles(baseProfiles, extraSources) {
       }
     });
   });
-  return primary ? [{ ...primary, isPrimary: true }, ...byId.values()] : [...byId.values()];
+  const secondaries = [...byId.values()]
+    .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))
+    .slice(0, 23);
+  return primary ? [{ ...primary, isPrimary: true }, ...secondaries] : secondaries;
+}
+function persistSalaryRecoveryVault(profiles, deletedOverride = null, userIdOverride = null) {
+  try {
+    const uid = userIdOverride || (cloudState && cloudState.user && cloudState.user.uid);
+    const vault = readSalaryRecoveryVault(uid);
+    const deleted = deletedOverride || vault.deleted;
+    const merged = mergeRecoveredSalaryProfiles(profiles || [], [vault.profiles], uid)
+      .filter(p => !p.isPrimary);
+    // mergeRecovered lee tombstones del disco; si vienen nuevos en
+    // deletedOverride, aplicarlos también antes de escribir.
+    const alive = merged.filter(p => !(Number(deleted[p.id]) > 0
+      && Number(deleted[p.id]) >= (Number(p.updatedAt) || 0)));
+    localStorage.setItem(salaryRecoveryStorageKey(uid), JSON.stringify({
+      at: Date.now(), profiles: alive, deleted
+    }));
+    return true;
+  } catch (_) { return false; }
+}
+function harvestSalaryProfilesToRecoveryVault(userIdOverride = null) {
+  try {
+    const uid = userIdOverride || (cloudState && cloudState.user && cloudState.user.uid);
+    const sources = collectLocalSalaryProfileCopies(uid);
+    const current = uid && uid !== (cloudState && cloudState.user && cloudState.user.uid)
+      ? [] : (salaryProfiles || []);
+    const merged = mergeRecoveredSalaryProfiles(current, sources, uid);
+    persistSalaryRecoveryVault(merged, null, uid);
+    return merged;
+  } catch (_) { return []; }
+}
+function canMergeRecoveredSalaryProfiles() {
+  try {
+    const membership = typeof getMembershipHouseholdCode === 'function'
+      ? getMembershipHouseholdCode() : '';
+    if (!membership) return true;
+    if (cloudState.dataView === 'own') return true;
+    return typeof isHouseholdOwnerKnown === 'function' && isHouseholdOwnerKnown();
+  } catch (_) { return true; }
+}
+function markSalaryProfilesDeleted(ids) {
+  const clean = (Array.isArray(ids) ? ids : [ids]).filter(Boolean);
+  if (!clean.length) return;
+  const vault = readSalaryRecoveryVault();
+  const deleted = { ...vault.deleted };
+  clean.forEach(id => { deleted[id] = Date.now(); });
+  persistSalaryRecoveryVault(salaryProfiles || [], deleted);
+}
+function markSalaryProfilesReplaced(nextProfiles) {
+  const nextIds = new Set((nextProfiles || []).map(p => p && p.id).filter(Boolean));
+  const known = mergeRecoveredSalaryProfiles(salaryProfiles || [],
+    collectLocalSalaryProfileCopies());
+  const removed = known.filter(p => !p.isPrimary && !nextIds.has(p.id)).map(p => p.id);
+  if (removed.length) markSalaryProfilesDeleted(removed);
+  // Lo que sí viene en la copia vuelve aunque hubiera tombstone viejo.
+  const vault = readSalaryRecoveryVault();
+  const deleted = { ...vault.deleted };
+  let cleared = false;
+  nextIds.forEach(id => { if (deleted[id]) { delete deleted[id]; cleared = true; } });
+  if (cleared) persistSalaryRecoveryVault(nextProfiles || [], deleted);
 }
 function restoreSalaryProfilesFromCache(cache, salaryDetailScope, membershipCode = '') {
   ensureSalaryProfilesInitialized();
@@ -398,8 +523,8 @@ function restoreSalaryProfilesFromCache(cache, salaryDetailScope, membershipCode
     const base = cached.length ? cached : inMemory;
     salaryProfiles = mergeRecoveredSalaryProfiles(base, [
       inMemory,
-      readPersistedSalaryProfiles(),
-      ownCache && Array.isArray(ownCache.salaryProfiles) ? ownCache.salaryProfiles : []
+      ownCache && Array.isArray(ownCache.salaryProfiles) ? ownCache.salaryProfiles : [],
+      ...collectLocalSalaryProfileCopies()
     ]);
     if (cache && cache.primarySalary && !cached.length) {
       const restored = normalizeSalaryProfile({ ...cache.primarySalary, isPrimary: true }, 0);
@@ -420,12 +545,8 @@ function restoreSalaryProfilesFromCache(cache, salaryDetailScope, membershipCode
         updatedAt: Date.now()
       };
     }
-    if (salaryDetailScope) {
-      // Sin secundarios en la caché de este alcance, los de memoria son
-      // del alcance anterior: no viajan.
-      const primary = salaryProfiles.find(x => x.isPrimary) || salaryProfiles[0];
-      salaryProfiles = primary ? [primary] : salaryProfiles;
-    }
+    // v207: en solo-total/sin compartir no se truncan los secundarios
+    // propios ni se sobrescribe su copia local con la vista ajena.
     ensureSalaryProfilesInitialized();
   }
   const primary = salaryProfiles.find(x => x.isPrimary);
@@ -962,9 +1083,25 @@ function normalizeSalaryProfile(raw, idx = 0) {
   };
 }
 
-function saveSalaryProfilesLocal() {
+function saveSalaryProfilesLocal(options = {}) {
   try {
     const key = getSalaryProfilesStorageKey();
+    const allowShrink = Boolean(options && options.allowShrink);
+    const recoverable = collectLocalSalaryProfileCopies();
+    const knownSecondaries = mergeRecoveredSalaryProfiles([], recoverable)
+      .filter(p => !p.isPrimary);
+    const currentIds = new Set((salaryProfiles || []).map(p => p && p.id).filter(Boolean));
+    const wouldLose = knownSecondaries.some(p => !currentIds.has(p.id));
+    if (!allowShrink && wouldLose && canMergeRecoveredSalaryProfiles()) {
+      // v207: guardar nunca borra secundarios por una lista truncada.
+      salaryProfiles = mergeRecoveredSalaryProfiles(salaryProfiles || [], recoverable);
+    }
+    persistSalaryRecoveryVault(salaryProfiles || []);
+    if (!allowShrink && wouldLose && !canMergeRecoveredSalaryProfiles()) {
+      // Vista compartida ajena: conservar intacta la copia propia en
+      // vez de pisarla con el principal/vista de otro alcance.
+      return true;
+    }
     localStorage.setItem(key, JSON.stringify(salaryProfiles));
     return true;
   } catch (err) {
@@ -1017,7 +1154,10 @@ function syncPrimarySalaryProfileFromFinanceState(save = false) {
 function loadSalaryProfilesFromStorage(reset = false) {
   const key = getSalaryProfilesStorageKey();
   if (reset) {
-    try { localStorage.removeItem(key); } catch (_) {}
+    try {
+      localStorage.removeItem(key);
+      localStorage.removeItem(salaryRecoveryStorageKey());
+    } catch (_) {}
     salaryProfiles = [];
     activeSalaryProfileId = null;
   } else {
@@ -1032,6 +1172,12 @@ function loadSalaryProfilesFromStorage(reset = false) {
     } catch (_) {
       salaryProfiles = [];
     }
+  }
+  if (!reset) {
+    // v207: si la copia principal quedó truncada, recuperar secundarios
+    // de la bóveda o de cualquier caché de alcance de esta cuenta.
+    salaryProfiles = mergeRecoveredSalaryProfiles(salaryProfiles,
+      collectLocalSalaryProfileCopies());
   }
   ensureSalaryProfilesInitialized();
   syncPrimarySalaryProfileFromFinanceState(true);
@@ -1171,6 +1317,7 @@ function deleteSalaryProfile(profileId) {
   const idx = salaryProfiles.findIndex(p => p.id === profileId);
   if (idx === -1) return false;
   const removed = salaryProfiles[idx];
+  markSalaryProfilesDeleted([removed.id]);
   salaryProfiles.splice(idx, 1);
   if (removed.isPrimary) {
     const nextPrimary = salaryProfiles[0];
@@ -1187,7 +1334,7 @@ function deleteSalaryProfile(profileId) {
       const primary = salaryProfiles.find(p => p.isPrimary) || salaryProfiles[0];
       activeSalaryProfileId = primary.id;
     }
-    saveSalaryProfilesLocal();
+    saveSalaryProfilesLocal({ allowShrink: true });
   }
   return true;
 }
@@ -2290,6 +2437,7 @@ function loadGuestSessionData(forceReset = false) {
       localStorage.removeItem(KEYS.GUEST_AI_AUDIT);
       localStorage.removeItem(KEYS.GUEST_CALENDAR);
       localStorage.removeItem(KEYS.GUEST_SALARY_PROFILES);
+      localStorage.removeItem(`${KEYS.GUEST_SALARY_PROFILES}_recovery_v207`);
     } catch (_) {}
   }
 
@@ -6411,7 +6559,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v206 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v207 · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la

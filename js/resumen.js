@@ -2243,8 +2243,9 @@ function homeQuickEditSalaryProfiles() {
       const ownCache = membership && typeof readScopeCache === 'function'
         ? readScopeCache('own', membership) : null;
       const merged = mergeRecoveredSalaryProfiles(profiles, [
-        typeof readPersistedSalaryProfiles === 'function' ? readPersistedSalaryProfiles() : [],
-        ownCache && Array.isArray(ownCache.salaryProfiles) ? ownCache.salaryProfiles : []
+        ownCache && Array.isArray(ownCache.salaryProfiles) ? ownCache.salaryProfiles : [],
+        ...(typeof collectLocalSalaryProfileCopies === 'function'
+          ? collectLocalSalaryProfileCopies() : [])
       ]);
       if (merged.length > profiles.length) {
         profiles = merged;
