@@ -45,14 +45,40 @@ service cloud.firestore {
              get(/databases/$(database)/documents/households/$(householdId)/meta/config).data.ownerUid == request.auth.uid;
     }
 
-    // v179: reclamo de hogar sin meta. Sin datos sondables es hogar
-    // nuevo legítimo; con datos solo reclama el titular legado
-    // (doc propio owner+active). Residual: si solo quedan otros
-    // miembros sin datos, las reglas no pueden enumerarlos.
+    // v179: reclamo de hogar sin meta. Solo reclama el titular legado
+    // (doc propio owner+active) o, si no lo es, un código de alta
+    // entropía (el generado HOGAR- + 10 o más del alfabeto sin
+    // ambiguos) sin ningún dato sondable. Se sondan todos los docs
+    // fijos: finance current/base, calendario, summaries de las 7
+    // pestañas + current legado y las 7 combinaciones financeViews.
+    // Son 18 exists + el doc de miembro: entra en el límite de 20
+    // accesos de un batch (meta+miembro), no en una escritura suelta.
+    // Residual: colecciones con ids libres y miembros ajenos sin
+    // docs fijos no se pueden enumerar; el código corto queda
+    // protegido porque sin titular legado no se reclama.
+    function isHighEntropyHouseholdCode(code) {
+      return code is string && code.matches('^HOGAR-[A-HJ-NP-Z2-9]{10,26}$');
+    }
+
     function householdHasClaimableData(householdId) {
       return exists(/databases/$(database)/documents/households/$(householdId)/financeConfigs/current) ||
+             exists(/databases/$(database)/documents/households/$(householdId)/financeConfigs/base) ||
              exists(/databases/$(database)/documents/households/$(householdId)/calendar/main) ||
-             exists(/databases/$(database)/documents/households/$(householdId)/summaries/salary);
+             exists(/databases/$(database)/documents/households/$(householdId)/summaries/salary) ||
+             exists(/databases/$(database)/documents/households/$(householdId)/summaries/budget) ||
+             exists(/databases/$(database)/documents/households/$(householdId)/summaries/payslips) ||
+             exists(/databases/$(database)/documents/households/$(householdId)/summaries/debts) ||
+             exists(/databases/$(database)/documents/households/$(householdId)/summaries/savings) ||
+             exists(/databases/$(database)/documents/households/$(householdId)/summaries/calendar) ||
+             exists(/databases/$(database)/documents/households/$(householdId)/summaries/simulator) ||
+             exists(/databases/$(database)/documents/households/$(householdId)/summaries/current) ||
+             exists(/databases/$(database)/documents/households/$(householdId)/financeViews/none_summary) ||
+             exists(/databases/$(database)/documents/households/$(householdId)/financeViews/none_detail) ||
+             exists(/databases/$(database)/documents/households/$(householdId)/financeViews/summary_none) ||
+             exists(/databases/$(database)/documents/households/$(householdId)/financeViews/summary_summary) ||
+             exists(/databases/$(database)/documents/households/$(householdId)/financeViews/summary_detail) ||
+             exists(/databases/$(database)/documents/households/$(householdId)/financeViews/detail_none) ||
+             exists(/databases/$(database)/documents/households/$(householdId)/financeViews/detail_summary);
     }
 
     function isLegacyOwnerMember(householdId) {
@@ -146,11 +172,97 @@ service cloud.firestore {
         )
       );
     }
+    // v179: sin bucles en reglas: cada elemento de los arrays cortos
+    // se acota por índice, no solo el primero.
+    function isValidBudgetSummaryMonths(list) {
+      return list is list && list.size() <= 24 &&
+             (list.size() <= 0 || (list[0] is map && list[0].keys().hasAll(['label', 'total']) && list[0].keys().hasOnly(['label', 'total']) && list[0].label is string && list[0].label.size() <= 40 && list[0].total is number && list[0].total >= 0 && list[0].total <= 100000000)) &&
+             (list.size() <= 1 || (list[1] is map && list[1].keys().hasAll(['label', 'total']) && list[1].keys().hasOnly(['label', 'total']) && list[1].label is string && list[1].label.size() <= 40 && list[1].total is number && list[1].total >= 0 && list[1].total <= 100000000)) &&
+             (list.size() <= 2 || (list[2] is map && list[2].keys().hasAll(['label', 'total']) && list[2].keys().hasOnly(['label', 'total']) && list[2].label is string && list[2].label.size() <= 40 && list[2].total is number && list[2].total >= 0 && list[2].total <= 100000000)) &&
+             (list.size() <= 3 || (list[3] is map && list[3].keys().hasAll(['label', 'total']) && list[3].keys().hasOnly(['label', 'total']) && list[3].label is string && list[3].label.size() <= 40 && list[3].total is number && list[3].total >= 0 && list[3].total <= 100000000)) &&
+             (list.size() <= 4 || (list[4] is map && list[4].keys().hasAll(['label', 'total']) && list[4].keys().hasOnly(['label', 'total']) && list[4].label is string && list[4].label.size() <= 40 && list[4].total is number && list[4].total >= 0 && list[4].total <= 100000000)) &&
+             (list.size() <= 5 || (list[5] is map && list[5].keys().hasAll(['label', 'total']) && list[5].keys().hasOnly(['label', 'total']) && list[5].label is string && list[5].label.size() <= 40 && list[5].total is number && list[5].total >= 0 && list[5].total <= 100000000)) &&
+             (list.size() <= 6 || (list[6] is map && list[6].keys().hasAll(['label', 'total']) && list[6].keys().hasOnly(['label', 'total']) && list[6].label is string && list[6].label.size() <= 40 && list[6].total is number && list[6].total >= 0 && list[6].total <= 100000000)) &&
+             (list.size() <= 7 || (list[7] is map && list[7].keys().hasAll(['label', 'total']) && list[7].keys().hasOnly(['label', 'total']) && list[7].label is string && list[7].label.size() <= 40 && list[7].total is number && list[7].total >= 0 && list[7].total <= 100000000)) &&
+             (list.size() <= 8 || (list[8] is map && list[8].keys().hasAll(['label', 'total']) && list[8].keys().hasOnly(['label', 'total']) && list[8].label is string && list[8].label.size() <= 40 && list[8].total is number && list[8].total >= 0 && list[8].total <= 100000000)) &&
+             (list.size() <= 9 || (list[9] is map && list[9].keys().hasAll(['label', 'total']) && list[9].keys().hasOnly(['label', 'total']) && list[9].label is string && list[9].label.size() <= 40 && list[9].total is number && list[9].total >= 0 && list[9].total <= 100000000)) &&
+             (list.size() <= 10 || (list[10] is map && list[10].keys().hasAll(['label', 'total']) && list[10].keys().hasOnly(['label', 'total']) && list[10].label is string && list[10].label.size() <= 40 && list[10].total is number && list[10].total >= 0 && list[10].total <= 100000000)) &&
+             (list.size() <= 11 || (list[11] is map && list[11].keys().hasAll(['label', 'total']) && list[11].keys().hasOnly(['label', 'total']) && list[11].label is string && list[11].label.size() <= 40 && list[11].total is number && list[11].total >= 0 && list[11].total <= 100000000)) &&
+             (list.size() <= 12 || (list[12] is map && list[12].keys().hasAll(['label', 'total']) && list[12].keys().hasOnly(['label', 'total']) && list[12].label is string && list[12].label.size() <= 40 && list[12].total is number && list[12].total >= 0 && list[12].total <= 100000000)) &&
+             (list.size() <= 13 || (list[13] is map && list[13].keys().hasAll(['label', 'total']) && list[13].keys().hasOnly(['label', 'total']) && list[13].label is string && list[13].label.size() <= 40 && list[13].total is number && list[13].total >= 0 && list[13].total <= 100000000)) &&
+             (list.size() <= 14 || (list[14] is map && list[14].keys().hasAll(['label', 'total']) && list[14].keys().hasOnly(['label', 'total']) && list[14].label is string && list[14].label.size() <= 40 && list[14].total is number && list[14].total >= 0 && list[14].total <= 100000000)) &&
+             (list.size() <= 15 || (list[15] is map && list[15].keys().hasAll(['label', 'total']) && list[15].keys().hasOnly(['label', 'total']) && list[15].label is string && list[15].label.size() <= 40 && list[15].total is number && list[15].total >= 0 && list[15].total <= 100000000)) &&
+             (list.size() <= 16 || (list[16] is map && list[16].keys().hasAll(['label', 'total']) && list[16].keys().hasOnly(['label', 'total']) && list[16].label is string && list[16].label.size() <= 40 && list[16].total is number && list[16].total >= 0 && list[16].total <= 100000000)) &&
+             (list.size() <= 17 || (list[17] is map && list[17].keys().hasAll(['label', 'total']) && list[17].keys().hasOnly(['label', 'total']) && list[17].label is string && list[17].label.size() <= 40 && list[17].total is number && list[17].total >= 0 && list[17].total <= 100000000)) &&
+             (list.size() <= 18 || (list[18] is map && list[18].keys().hasAll(['label', 'total']) && list[18].keys().hasOnly(['label', 'total']) && list[18].label is string && list[18].label.size() <= 40 && list[18].total is number && list[18].total >= 0 && list[18].total <= 100000000)) &&
+             (list.size() <= 19 || (list[19] is map && list[19].keys().hasAll(['label', 'total']) && list[19].keys().hasOnly(['label', 'total']) && list[19].label is string && list[19].label.size() <= 40 && list[19].total is number && list[19].total >= 0 && list[19].total <= 100000000)) &&
+             (list.size() <= 20 || (list[20] is map && list[20].keys().hasAll(['label', 'total']) && list[20].keys().hasOnly(['label', 'total']) && list[20].label is string && list[20].label.size() <= 40 && list[20].total is number && list[20].total >= 0 && list[20].total <= 100000000)) &&
+             (list.size() <= 21 || (list[21] is map && list[21].keys().hasAll(['label', 'total']) && list[21].keys().hasOnly(['label', 'total']) && list[21].label is string && list[21].label.size() <= 40 && list[21].total is number && list[21].total >= 0 && list[21].total <= 100000000)) &&
+             (list.size() <= 22 || (list[22] is map && list[22].keys().hasAll(['label', 'total']) && list[22].keys().hasOnly(['label', 'total']) && list[22].label is string && list[22].label.size() <= 40 && list[22].total is number && list[22].total >= 0 && list[22].total <= 100000000)) &&
+             (list.size() <= 23 || (list[23] is map && list[23].keys().hasAll(['label', 'total']) && list[23].keys().hasOnly(['label', 'total']) && list[23].label is string && list[23].label.size() <= 40 && list[23].total is number && list[23].total >= 0 && list[23].total <= 100000000));
+    }
+
+    // tagCounts como lista {name, count}: en un mapa las reglas no
+    // pueden recorrer valores y un count podía ser texto libre.
+    function isValidTagCounts(list) {
+      return list is list && list.size() <= 50 &&
+             (list.size() <= 0 || (list[0] is map && list[0].keys().hasAll(['name', 'count']) && list[0].keys().hasOnly(['name', 'count']) && list[0].name is string && list[0].name.size() >= 1 && list[0].name.size() <= 40 && list[0].count is int && list[0].count >= 0 && list[0].count <= 24000)) &&
+             (list.size() <= 1 || (list[1] is map && list[1].keys().hasAll(['name', 'count']) && list[1].keys().hasOnly(['name', 'count']) && list[1].name is string && list[1].name.size() >= 1 && list[1].name.size() <= 40 && list[1].count is int && list[1].count >= 0 && list[1].count <= 24000)) &&
+             (list.size() <= 2 || (list[2] is map && list[2].keys().hasAll(['name', 'count']) && list[2].keys().hasOnly(['name', 'count']) && list[2].name is string && list[2].name.size() >= 1 && list[2].name.size() <= 40 && list[2].count is int && list[2].count >= 0 && list[2].count <= 24000)) &&
+             (list.size() <= 3 || (list[3] is map && list[3].keys().hasAll(['name', 'count']) && list[3].keys().hasOnly(['name', 'count']) && list[3].name is string && list[3].name.size() >= 1 && list[3].name.size() <= 40 && list[3].count is int && list[3].count >= 0 && list[3].count <= 24000)) &&
+             (list.size() <= 4 || (list[4] is map && list[4].keys().hasAll(['name', 'count']) && list[4].keys().hasOnly(['name', 'count']) && list[4].name is string && list[4].name.size() >= 1 && list[4].name.size() <= 40 && list[4].count is int && list[4].count >= 0 && list[4].count <= 24000)) &&
+             (list.size() <= 5 || (list[5] is map && list[5].keys().hasAll(['name', 'count']) && list[5].keys().hasOnly(['name', 'count']) && list[5].name is string && list[5].name.size() >= 1 && list[5].name.size() <= 40 && list[5].count is int && list[5].count >= 0 && list[5].count <= 24000)) &&
+             (list.size() <= 6 || (list[6] is map && list[6].keys().hasAll(['name', 'count']) && list[6].keys().hasOnly(['name', 'count']) && list[6].name is string && list[6].name.size() >= 1 && list[6].name.size() <= 40 && list[6].count is int && list[6].count >= 0 && list[6].count <= 24000)) &&
+             (list.size() <= 7 || (list[7] is map && list[7].keys().hasAll(['name', 'count']) && list[7].keys().hasOnly(['name', 'count']) && list[7].name is string && list[7].name.size() >= 1 && list[7].name.size() <= 40 && list[7].count is int && list[7].count >= 0 && list[7].count <= 24000)) &&
+             (list.size() <= 8 || (list[8] is map && list[8].keys().hasAll(['name', 'count']) && list[8].keys().hasOnly(['name', 'count']) && list[8].name is string && list[8].name.size() >= 1 && list[8].name.size() <= 40 && list[8].count is int && list[8].count >= 0 && list[8].count <= 24000)) &&
+             (list.size() <= 9 || (list[9] is map && list[9].keys().hasAll(['name', 'count']) && list[9].keys().hasOnly(['name', 'count']) && list[9].name is string && list[9].name.size() >= 1 && list[9].name.size() <= 40 && list[9].count is int && list[9].count >= 0 && list[9].count <= 24000)) &&
+             (list.size() <= 10 || (list[10] is map && list[10].keys().hasAll(['name', 'count']) && list[10].keys().hasOnly(['name', 'count']) && list[10].name is string && list[10].name.size() >= 1 && list[10].name.size() <= 40 && list[10].count is int && list[10].count >= 0 && list[10].count <= 24000)) &&
+             (list.size() <= 11 || (list[11] is map && list[11].keys().hasAll(['name', 'count']) && list[11].keys().hasOnly(['name', 'count']) && list[11].name is string && list[11].name.size() >= 1 && list[11].name.size() <= 40 && list[11].count is int && list[11].count >= 0 && list[11].count <= 24000)) &&
+             (list.size() <= 12 || (list[12] is map && list[12].keys().hasAll(['name', 'count']) && list[12].keys().hasOnly(['name', 'count']) && list[12].name is string && list[12].name.size() >= 1 && list[12].name.size() <= 40 && list[12].count is int && list[12].count >= 0 && list[12].count <= 24000)) &&
+             (list.size() <= 13 || (list[13] is map && list[13].keys().hasAll(['name', 'count']) && list[13].keys().hasOnly(['name', 'count']) && list[13].name is string && list[13].name.size() >= 1 && list[13].name.size() <= 40 && list[13].count is int && list[13].count >= 0 && list[13].count <= 24000)) &&
+             (list.size() <= 14 || (list[14] is map && list[14].keys().hasAll(['name', 'count']) && list[14].keys().hasOnly(['name', 'count']) && list[14].name is string && list[14].name.size() >= 1 && list[14].name.size() <= 40 && list[14].count is int && list[14].count >= 0 && list[14].count <= 24000)) &&
+             (list.size() <= 15 || (list[15] is map && list[15].keys().hasAll(['name', 'count']) && list[15].keys().hasOnly(['name', 'count']) && list[15].name is string && list[15].name.size() >= 1 && list[15].name.size() <= 40 && list[15].count is int && list[15].count >= 0 && list[15].count <= 24000)) &&
+             (list.size() <= 16 || (list[16] is map && list[16].keys().hasAll(['name', 'count']) && list[16].keys().hasOnly(['name', 'count']) && list[16].name is string && list[16].name.size() >= 1 && list[16].name.size() <= 40 && list[16].count is int && list[16].count >= 0 && list[16].count <= 24000)) &&
+             (list.size() <= 17 || (list[17] is map && list[17].keys().hasAll(['name', 'count']) && list[17].keys().hasOnly(['name', 'count']) && list[17].name is string && list[17].name.size() >= 1 && list[17].name.size() <= 40 && list[17].count is int && list[17].count >= 0 && list[17].count <= 24000)) &&
+             (list.size() <= 18 || (list[18] is map && list[18].keys().hasAll(['name', 'count']) && list[18].keys().hasOnly(['name', 'count']) && list[18].name is string && list[18].name.size() >= 1 && list[18].name.size() <= 40 && list[18].count is int && list[18].count >= 0 && list[18].count <= 24000)) &&
+             (list.size() <= 19 || (list[19] is map && list[19].keys().hasAll(['name', 'count']) && list[19].keys().hasOnly(['name', 'count']) && list[19].name is string && list[19].name.size() >= 1 && list[19].name.size() <= 40 && list[19].count is int && list[19].count >= 0 && list[19].count <= 24000)) &&
+             (list.size() <= 20 || (list[20] is map && list[20].keys().hasAll(['name', 'count']) && list[20].keys().hasOnly(['name', 'count']) && list[20].name is string && list[20].name.size() >= 1 && list[20].name.size() <= 40 && list[20].count is int && list[20].count >= 0 && list[20].count <= 24000)) &&
+             (list.size() <= 21 || (list[21] is map && list[21].keys().hasAll(['name', 'count']) && list[21].keys().hasOnly(['name', 'count']) && list[21].name is string && list[21].name.size() >= 1 && list[21].name.size() <= 40 && list[21].count is int && list[21].count >= 0 && list[21].count <= 24000)) &&
+             (list.size() <= 22 || (list[22] is map && list[22].keys().hasAll(['name', 'count']) && list[22].keys().hasOnly(['name', 'count']) && list[22].name is string && list[22].name.size() >= 1 && list[22].name.size() <= 40 && list[22].count is int && list[22].count >= 0 && list[22].count <= 24000)) &&
+             (list.size() <= 23 || (list[23] is map && list[23].keys().hasAll(['name', 'count']) && list[23].keys().hasOnly(['name', 'count']) && list[23].name is string && list[23].name.size() >= 1 && list[23].name.size() <= 40 && list[23].count is int && list[23].count >= 0 && list[23].count <= 24000)) &&
+             (list.size() <= 24 || (list[24] is map && list[24].keys().hasAll(['name', 'count']) && list[24].keys().hasOnly(['name', 'count']) && list[24].name is string && list[24].name.size() >= 1 && list[24].name.size() <= 40 && list[24].count is int && list[24].count >= 0 && list[24].count <= 24000)) &&
+             (list.size() <= 25 || (list[25] is map && list[25].keys().hasAll(['name', 'count']) && list[25].keys().hasOnly(['name', 'count']) && list[25].name is string && list[25].name.size() >= 1 && list[25].name.size() <= 40 && list[25].count is int && list[25].count >= 0 && list[25].count <= 24000)) &&
+             (list.size() <= 26 || (list[26] is map && list[26].keys().hasAll(['name', 'count']) && list[26].keys().hasOnly(['name', 'count']) && list[26].name is string && list[26].name.size() >= 1 && list[26].name.size() <= 40 && list[26].count is int && list[26].count >= 0 && list[26].count <= 24000)) &&
+             (list.size() <= 27 || (list[27] is map && list[27].keys().hasAll(['name', 'count']) && list[27].keys().hasOnly(['name', 'count']) && list[27].name is string && list[27].name.size() >= 1 && list[27].name.size() <= 40 && list[27].count is int && list[27].count >= 0 && list[27].count <= 24000)) &&
+             (list.size() <= 28 || (list[28] is map && list[28].keys().hasAll(['name', 'count']) && list[28].keys().hasOnly(['name', 'count']) && list[28].name is string && list[28].name.size() >= 1 && list[28].name.size() <= 40 && list[28].count is int && list[28].count >= 0 && list[28].count <= 24000)) &&
+             (list.size() <= 29 || (list[29] is map && list[29].keys().hasAll(['name', 'count']) && list[29].keys().hasOnly(['name', 'count']) && list[29].name is string && list[29].name.size() >= 1 && list[29].name.size() <= 40 && list[29].count is int && list[29].count >= 0 && list[29].count <= 24000)) &&
+             (list.size() <= 30 || (list[30] is map && list[30].keys().hasAll(['name', 'count']) && list[30].keys().hasOnly(['name', 'count']) && list[30].name is string && list[30].name.size() >= 1 && list[30].name.size() <= 40 && list[30].count is int && list[30].count >= 0 && list[30].count <= 24000)) &&
+             (list.size() <= 31 || (list[31] is map && list[31].keys().hasAll(['name', 'count']) && list[31].keys().hasOnly(['name', 'count']) && list[31].name is string && list[31].name.size() >= 1 && list[31].name.size() <= 40 && list[31].count is int && list[31].count >= 0 && list[31].count <= 24000)) &&
+             (list.size() <= 32 || (list[32] is map && list[32].keys().hasAll(['name', 'count']) && list[32].keys().hasOnly(['name', 'count']) && list[32].name is string && list[32].name.size() >= 1 && list[32].name.size() <= 40 && list[32].count is int && list[32].count >= 0 && list[32].count <= 24000)) &&
+             (list.size() <= 33 || (list[33] is map && list[33].keys().hasAll(['name', 'count']) && list[33].keys().hasOnly(['name', 'count']) && list[33].name is string && list[33].name.size() >= 1 && list[33].name.size() <= 40 && list[33].count is int && list[33].count >= 0 && list[33].count <= 24000)) &&
+             (list.size() <= 34 || (list[34] is map && list[34].keys().hasAll(['name', 'count']) && list[34].keys().hasOnly(['name', 'count']) && list[34].name is string && list[34].name.size() >= 1 && list[34].name.size() <= 40 && list[34].count is int && list[34].count >= 0 && list[34].count <= 24000)) &&
+             (list.size() <= 35 || (list[35] is map && list[35].keys().hasAll(['name', 'count']) && list[35].keys().hasOnly(['name', 'count']) && list[35].name is string && list[35].name.size() >= 1 && list[35].name.size() <= 40 && list[35].count is int && list[35].count >= 0 && list[35].count <= 24000)) &&
+             (list.size() <= 36 || (list[36] is map && list[36].keys().hasAll(['name', 'count']) && list[36].keys().hasOnly(['name', 'count']) && list[36].name is string && list[36].name.size() >= 1 && list[36].name.size() <= 40 && list[36].count is int && list[36].count >= 0 && list[36].count <= 24000)) &&
+             (list.size() <= 37 || (list[37] is map && list[37].keys().hasAll(['name', 'count']) && list[37].keys().hasOnly(['name', 'count']) && list[37].name is string && list[37].name.size() >= 1 && list[37].name.size() <= 40 && list[37].count is int && list[37].count >= 0 && list[37].count <= 24000)) &&
+             (list.size() <= 38 || (list[38] is map && list[38].keys().hasAll(['name', 'count']) && list[38].keys().hasOnly(['name', 'count']) && list[38].name is string && list[38].name.size() >= 1 && list[38].name.size() <= 40 && list[38].count is int && list[38].count >= 0 && list[38].count <= 24000)) &&
+             (list.size() <= 39 || (list[39] is map && list[39].keys().hasAll(['name', 'count']) && list[39].keys().hasOnly(['name', 'count']) && list[39].name is string && list[39].name.size() >= 1 && list[39].name.size() <= 40 && list[39].count is int && list[39].count >= 0 && list[39].count <= 24000)) &&
+             (list.size() <= 40 || (list[40] is map && list[40].keys().hasAll(['name', 'count']) && list[40].keys().hasOnly(['name', 'count']) && list[40].name is string && list[40].name.size() >= 1 && list[40].name.size() <= 40 && list[40].count is int && list[40].count >= 0 && list[40].count <= 24000)) &&
+             (list.size() <= 41 || (list[41] is map && list[41].keys().hasAll(['name', 'count']) && list[41].keys().hasOnly(['name', 'count']) && list[41].name is string && list[41].name.size() >= 1 && list[41].name.size() <= 40 && list[41].count is int && list[41].count >= 0 && list[41].count <= 24000)) &&
+             (list.size() <= 42 || (list[42] is map && list[42].keys().hasAll(['name', 'count']) && list[42].keys().hasOnly(['name', 'count']) && list[42].name is string && list[42].name.size() >= 1 && list[42].name.size() <= 40 && list[42].count is int && list[42].count >= 0 && list[42].count <= 24000)) &&
+             (list.size() <= 43 || (list[43] is map && list[43].keys().hasAll(['name', 'count']) && list[43].keys().hasOnly(['name', 'count']) && list[43].name is string && list[43].name.size() >= 1 && list[43].name.size() <= 40 && list[43].count is int && list[43].count >= 0 && list[43].count <= 24000)) &&
+             (list.size() <= 44 || (list[44] is map && list[44].keys().hasAll(['name', 'count']) && list[44].keys().hasOnly(['name', 'count']) && list[44].name is string && list[44].name.size() >= 1 && list[44].name.size() <= 40 && list[44].count is int && list[44].count >= 0 && list[44].count <= 24000)) &&
+             (list.size() <= 45 || (list[45] is map && list[45].keys().hasAll(['name', 'count']) && list[45].keys().hasOnly(['name', 'count']) && list[45].name is string && list[45].name.size() >= 1 && list[45].name.size() <= 40 && list[45].count is int && list[45].count >= 0 && list[45].count <= 24000)) &&
+             (list.size() <= 46 || (list[46] is map && list[46].keys().hasAll(['name', 'count']) && list[46].keys().hasOnly(['name', 'count']) && list[46].name is string && list[46].name.size() >= 1 && list[46].name.size() <= 40 && list[46].count is int && list[46].count >= 0 && list[46].count <= 24000)) &&
+             (list.size() <= 47 || (list[47] is map && list[47].keys().hasAll(['name', 'count']) && list[47].keys().hasOnly(['name', 'count']) && list[47].name is string && list[47].name.size() >= 1 && list[47].name.size() <= 40 && list[47].count is int && list[47].count >= 0 && list[47].count <= 24000)) &&
+             (list.size() <= 48 || (list[48] is map && list[48].keys().hasAll(['name', 'count']) && list[48].keys().hasOnly(['name', 'count']) && list[48].name is string && list[48].name.size() >= 1 && list[48].name.size() <= 40 && list[48].count is int && list[48].count >= 0 && list[48].count <= 24000)) &&
+             (list.size() <= 49 || (list[49] is map && list[49].keys().hasAll(['name', 'count']) && list[49].keys().hasOnly(['name', 'count']) && list[49].name is string && list[49].name.size() >= 1 && list[49].name.size() <= 40 && list[49].count is int && list[49].count >= 0 && list[49].count <= 24000));
+    }
+
     function isValidSummaryData(tab, d) {
       return d is map && (
         (tab == 'salary' && d.keys().hasAll(['net']) && d.keys().hasOnly(['net']) &&
           d.net is number && d.net >= -10000000 && d.net <= 10000000) ||
-        (tab == 'budget' && d.keys().hasAll(['months']) && d.keys().hasOnly(['months']) && d.months is list && d.months.size() <= 24 && (d.months.size() == 0 || (d.months[0] is map && d.months[0].keys().hasAll(['label', 'total']) && d.months[0].keys().hasOnly(['label', 'total']) && d.months[0].label is string && d.months[0].label.size() <= 40 && d.months[0].total is number && d.months[0].total >= 0 && d.months[0].total <= 100000000))) ||
+        (tab == 'budget' && d.keys().hasAll(['months']) && d.keys().hasOnly(['months']) && isValidBudgetSummaryMonths(d.months)) ||
         (tab == 'payslips' && d.keys().hasAll(['count', 'lastPeriod', 'lastNet']) && d.keys().hasOnly(['count', 'lastPeriod', 'lastNet']) &&
           d.count is int && d.count >= 0 && d.count <= 10000 && d.lastPeriod is string && d.lastPeriod.size() <= 80 &&
           d.lastNet is number && d.lastNet >= 0 && d.lastNet <= 1000000) ||
@@ -159,7 +271,7 @@ service cloud.firestore {
         (tab == 'savings' && d.keys().hasAll(['count', 'totalSaved', 'totalTarget']) && d.keys().hasOnly(['count', 'totalSaved', 'totalTarget']) &&
           d.count is int && d.count >= 0 && d.count <= 10000 && d.totalSaved is number && d.totalSaved >= 0 && d.totalSaved <= 1000000000 && d.totalTarget is number && d.totalTarget >= 0 && d.totalTarget <= 1000000000) ||
         (tab == 'calendar' && d.keys().hasAll(['markedDays', 'tagCounts']) && d.keys().hasOnly(['markedDays', 'tagCounts']) &&
-          d.markedDays is int && d.markedDays >= 0 && d.markedDays <= 2000 && d.tagCounts is map && d.tagCounts.size() <= 50) ||
+          d.markedDays is int && d.markedDays >= 0 && d.markedDays <= 2000 && isValidTagCounts(d.tagCounts)) ||
         (tab == 'simulator' && d.keys().hasAll(['count']) && d.keys().hasOnly(['count']) && d.count is int && d.count >= 0 && d.count <= 10000)
       );
     }
@@ -571,6 +683,42 @@ service cloud.firestore {
              isValidSavingsGoalBody(data);
     }
 
+    // v179: tamaño de appearance acotado: mapas con pocas claves y
+    // los únicos campos grandes conocidos (fondos/iconos) con tope.
+    function isValidAppearanceData(data, userId) {
+      return (!('userId' in data) || data.userId == userId) &&
+             (!('customization' in data) || (
+               data.customization is map && data.customization.keys().size() <= 40 &&
+               (!('wallpaperDataUrl' in data.customization) ||
+                data.customization.wallpaperDataUrl == null ||
+                (data.customization.wallpaperDataUrl is string &&
+                 data.customization.wallpaperDataUrl.size() <= 740000)) &&
+               (!('customIconDataUrl' in data.customization) ||
+                data.customization.customIconDataUrl == null ||
+                (data.customization.customIconDataUrl is string &&
+                 data.customization.customIconDataUrl.size() <= 175000)) &&
+               (!('wallpaperSourceUrl' in data.customization) ||
+                (data.customization.wallpaperSourceUrl is string &&
+                 data.customization.wallpaperSourceUrl.size() <= 1024)) &&
+               (!('customIconSourceUrl' in data.customization) ||
+                (data.customization.customIconSourceUrl is string &&
+                 data.customization.customIconSourceUrl.size() <= 1024)))) &&
+             (!('uiPrefs' in data) || (
+               data.uiPrefs is map && data.uiPrefs.keys().size() <= 60 &&
+               (!('hiddenTabs' in data.uiPrefs) ||
+                (data.uiPrefs.hiddenTabs is map && data.uiPrefs.hiddenTabs.size() <= 30)) &&
+               (!('debtOrder' in data.uiPrefs) ||
+                (data.uiPrefs.debtOrder is list && data.uiPrefs.debtOrder.size() <= 150)) &&
+               (!('homeCardLayout' in data.uiPrefs) ||
+                (data.uiPrefs.homeCardLayout is list && data.uiPrefs.homeCardLayout.size() <= 10)) &&
+               (!('homeWidgetLayout' in data.uiPrefs) ||
+                (data.uiPrefs.homeWidgetLayout is list && data.uiPrefs.homeWidgetLayout.size() <= 30)) &&
+               (!('homeCardVisibility' in data.uiPrefs) ||
+                (data.uiPrefs.homeCardVisibility is map && data.uiPrefs.homeCardVisibility.size() <= 10)) &&
+               (!('homeWidgetVisibility' in data.uiPrefs) ||
+                (data.uiPrefs.homeWidgetVisibility is map && data.uiPrefs.homeWidgetVisibility.size() <= 30))));
+    }
+
     match /users/{userId}/profile/{docId} {
       allow get: if isOwner(userId) && docId in ['settings', 'appearance'];
       allow list: if isOwner(userId);
@@ -584,6 +732,7 @@ service cloud.firestore {
                          isValidProfileSettings(incoming(), userId)) ||
                         (docId == 'appearance' &&
                          incoming().keys().hasOnly(['userId', 'customization', 'uiPrefs', 'createdAt', 'updatedAt']) &&
+                         isValidAppearanceData(incoming(), userId) &&
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time));
 
       allow update: if isOwner(userId) &&
@@ -594,6 +743,7 @@ service cloud.firestore {
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                          incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'householdCode', 'sharedSections', 'shareLevels', 'createdAt', 'updatedAt'])) ||
                         (docId == 'appearance' &&
+                         isValidAppearanceData(incoming(), userId) &&
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                          incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'customization', 'uiPrefs', 'createdAt', 'updatedAt'])));
 
@@ -789,8 +939,9 @@ service cloud.firestore {
                        incoming().ownerLabel is string && incoming().ownerLabel.size() <= 80 &&
                        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
-                       (!householdHasClaimableData(householdId) ||
-                        isLegacyOwnerMember(householdId));
+                       (isLegacyOwnerMember(householdId) ||
+                        (isHighEntropyHouseholdCode(householdId) &&
+                         !householdHasClaimableData(householdId)));
       allow update: if isHouseholdOwner(householdId) &&
                        docId == 'config' &&
                        incoming().ownerUid == existing().ownerUid &&
@@ -873,13 +1024,43 @@ service cloud.firestore {
                          incoming().role == 'owner' &&
                          incoming().status == 'active' &&
                          incoming().userId == existing().userId &&
-                         incoming().joinedAt == existing().joinedAt &&
+                         // v179: legado sin joinedAt puede completarlo
+                         // o seguir sin él (merge que no lo toca).
+                         (!('joinedAt' in incoming()) ||
+                          (incoming().joinedAt is timestamp &&
+                           incoming().joinedAt <= request.time &&
+                           (!('joinedAt' in existing()) ||
+                            incoming().joinedAt == existing().joinedAt))) &&
                          ('shareLevels' in incoming()) &&
                          isConsistentSectionsLevels(incoming().sections, incoming().shareLevels) &&
                          (!('accessCustomized' in incoming()) || incoming().accessCustomized is bool) &&
                          !('accessCeilingLevels' in incoming()) &&
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                          incoming().diff(existing()).affectedKeys().hasOnly(['sections', 'shareLevels', 'accessCustomized', 'accessCeilingLevels', 'updatedAt'])
+                       ) || (
+                         // v179: batch de reclamo legado (meta + miembro
+                         // en la misma escritura). La meta aún no existe
+                         // en el estado previo, así que la rama de titular
+                         // de arriba no alcanza; manda la meta posterior,
+                         // cuya creación ya exigió titular legado.
+                         isOwner(memberUid) &&
+                         !hasHouseholdMeta(householdId) &&
+                         isHouseholdOwnerAfter(householdId) &&
+                         existing().role == 'owner' &&
+                         existing().status == 'active' &&
+                         incoming().role == 'owner' &&
+                         incoming().status == 'active' &&
+                         incoming().userId == existing().userId &&
+                         (!('joinedAt' in existing()) ||
+                          incoming().joinedAt == existing().joinedAt) &&
+                         incoming().joinedAt is timestamp &&
+                         incoming().joinedAt <= request.time &&
+                         ('shareLevels' in incoming()) &&
+                         isConsistentSectionsLevels(incoming().sections, incoming().shareLevels) &&
+                         (!('accessCustomized' in incoming()) || incoming().accessCustomized is bool) &&
+                         !('accessCeilingLevels' in incoming()) &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'role', 'sections', 'shareLevels', 'inviteToken', 'status', 'accessCustomized', 'accessCeilingLevels', 'joinedAt', 'updatedAt'])
                        ) || (
                          // v177: volver con invitación nueva (revocado o con
                          // acceso distinto) consumiéndola en la misma escritura
@@ -893,9 +1074,13 @@ service cloud.firestore {
                          (!('accessCustomized' in incoming()) || incoming().accessCustomized is bool) &&
                          (!('accessCeilingLevels' in incoming()) ||
                           isValidShareLevels(incoming().accessCeilingLevels)) &&
-                         incoming().joinedAt == existing().joinedAt &&
+                         // v179: legado sin joinedAt lo completa al volver.
+                         (!('joinedAt' in existing()) ||
+                          incoming().joinedAt == existing().joinedAt) &&
+                         incoming().joinedAt is timestamp &&
+                         incoming().joinedAt <= request.time &&
                          (!('email' in request.auth.token) || incoming().email == request.auth.token.email) &&
-                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'role', 'sections', 'shareLevels', 'inviteToken', 'status', 'accessCustomized', 'accessCeilingLevels', 'updatedAt']) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'role', 'sections', 'shareLevels', 'inviteToken', 'status', 'accessCustomized', 'accessCeilingLevels', 'joinedAt', 'updatedAt']) &&
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                          canRedeemMemberCreate(householdId, memberUid)
                        );
@@ -1101,7 +1286,7 @@ service cloud.firestore {
                          'netSalary', 'payPeriodsPerYear', 'notes', 'breakdownJson', 'updatedAt'
                        ]);
 
-      allow delete: if canAccessHouseholdSection(householdId, 'payslips', true) && isValidId(payslipId) && (existing().userId == request.auth.uid || isHouseholdOwner(householdId));
+      allow delete: if canAccessHouseholdSection(householdId, 'payslips', true) && isValidId(payslipId); // v179: editor en detalle borra también docs ajenos
     }
 
     match /households/{householdId}/debts/{debtId} {
@@ -1136,7 +1321,7 @@ service cloud.firestore {
                          'frequency', 'payDay', 'lastAppliedMonth', 'notes', 'interestRate', 'subDebts', 'updatedAt'
                        ]);
 
-      allow delete: if canAccessHouseholdSection(householdId, 'debts', true) && isValidId(debtId) && (existing().userId == request.auth.uid || isHouseholdOwner(householdId));
+      allow delete: if canAccessHouseholdSection(householdId, 'debts', true) && isValidId(debtId); // v179: editor en detalle borra también docs ajenos
     }
 
     match /households/{householdId}/loanSimulations/{loanId} {
@@ -1160,7 +1345,7 @@ service cloud.firestore {
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'offerA', 'offerB', 'isComparing', 'updatedAt']);
 
-      allow delete: if canAccessHouseholdSection(householdId, 'loans', true) && isValidId(loanId) && (existing().userId == request.auth.uid || isHouseholdOwner(householdId));
+      allow delete: if canAccessHouseholdSection(householdId, 'loans', true) && isValidId(loanId); // v179: editor en detalle borra también docs ajenos
     }
 
     match /households/{householdId}/savingsGoals/{goalId} {
@@ -1193,7 +1378,7 @@ service cloud.firestore {
                          'monthlyContribution', 'priority', 'targetDate', 'notes', 'coverImage', 'movementHistory', 'updatedAt'
                        ]);
 
-      allow delete: if canAccessHouseholdSection(householdId, 'savings', true) && isValidId(goalId) && (existing().userId == request.auth.uid || isHouseholdOwner(householdId));
+      allow delete: if canAccessHouseholdSection(householdId, 'savings', true) && isValidId(goalId); // v179: editor en detalle borra también docs ajenos
     }
 
     // v178: resumen por pestaña (summaries/{tab}). Antes un solo
@@ -1213,34 +1398,209 @@ service cloud.firestore {
       allow delete: if isHouseholdOwner(householdId);
     }
 
+    // v179: forma filtrada garantizada por reglas. Arrays cortos
+    // acotados elemento a elemento (sin bucles: por índice),
+    // etiquetas e ids fijos y earnings fijos en la parte no
+    // compartida; nada de texto libre donde va un total o un cero.
+    function isAllZeroList(list) {
+      return list is list && list.size() <= 24 &&
+             (list.size() <= 0 || list[0] == 0) &&
+             (list.size() <= 1 || list[1] == 0) &&
+             (list.size() <= 2 || list[2] == 0) &&
+             (list.size() <= 3 || list[3] == 0) &&
+             (list.size() <= 4 || list[4] == 0) &&
+             (list.size() <= 5 || list[5] == 0) &&
+             (list.size() <= 6 || list[6] == 0) &&
+             (list.size() <= 7 || list[7] == 0) &&
+             (list.size() <= 8 || list[8] == 0) &&
+             (list.size() <= 9 || list[9] == 0) &&
+             (list.size() <= 10 || list[10] == 0) &&
+             (list.size() <= 11 || list[11] == 0) &&
+             (list.size() <= 12 || list[12] == 0) &&
+             (list.size() <= 13 || list[13] == 0) &&
+             (list.size() <= 14 || list[14] == 0) &&
+             (list.size() <= 15 || list[15] == 0) &&
+             (list.size() <= 16 || list[16] == 0) &&
+             (list.size() <= 17 || list[17] == 0) &&
+             (list.size() <= 18 || list[18] == 0) &&
+             (list.size() <= 19 || list[19] == 0) &&
+             (list.size() <= 20 || list[20] == 0) &&
+             (list.size() <= 21 || list[21] == 0) &&
+             (list.size() <= 22 || list[22] == 0) &&
+             (list.size() <= 23 || list[23] == 0);
+    }
+    function isAllEmptyStringList(list) {
+      return list is list && list.size() <= 24 &&
+             (list.size() <= 0 || list[0] == '') &&
+             (list.size() <= 1 || list[1] == '') &&
+             (list.size() <= 2 || list[2] == '') &&
+             (list.size() <= 3 || list[3] == '') &&
+             (list.size() <= 4 || list[4] == '') &&
+             (list.size() <= 5 || list[5] == '') &&
+             (list.size() <= 6 || list[6] == '') &&
+             (list.size() <= 7 || list[7] == '') &&
+             (list.size() <= 8 || list[8] == '') &&
+             (list.size() <= 9 || list[9] == '') &&
+             (list.size() <= 10 || list[10] == '') &&
+             (list.size() <= 11 || list[11] == '') &&
+             (list.size() <= 12 || list[12] == '') &&
+             (list.size() <= 13 || list[13] == '') &&
+             (list.size() <= 14 || list[14] == '') &&
+             (list.size() <= 15 || list[15] == '') &&
+             (list.size() <= 16 || list[16] == '') &&
+             (list.size() <= 17 || list[17] == '') &&
+             (list.size() <= 18 || list[18] == '') &&
+             (list.size() <= 19 || list[19] == '') &&
+             (list.size() <= 20 || list[20] == '') &&
+             (list.size() <= 21 || list[21] == '') &&
+             (list.size() <= 22 || list[22] == '') &&
+             (list.size() <= 23 || list[23] == '');
+    }
+    function isBoundedNumberList(list, minVal, maxVal) {
+      return list is list && list.size() <= 24 &&
+             (list.size() <= 0 || (list[0] is number && list[0] >= minVal && list[0] <= maxVal)) &&
+             (list.size() <= 1 || (list[1] is number && list[1] >= minVal && list[1] <= maxVal)) &&
+             (list.size() <= 2 || (list[2] is number && list[2] >= minVal && list[2] <= maxVal)) &&
+             (list.size() <= 3 || (list[3] is number && list[3] >= minVal && list[3] <= maxVal)) &&
+             (list.size() <= 4 || (list[4] is number && list[4] >= minVal && list[4] <= maxVal)) &&
+             (list.size() <= 5 || (list[5] is number && list[5] >= minVal && list[5] <= maxVal)) &&
+             (list.size() <= 6 || (list[6] is number && list[6] >= minVal && list[6] <= maxVal)) &&
+             (list.size() <= 7 || (list[7] is number && list[7] >= minVal && list[7] <= maxVal)) &&
+             (list.size() <= 8 || (list[8] is number && list[8] >= minVal && list[8] <= maxVal)) &&
+             (list.size() <= 9 || (list[9] is number && list[9] >= minVal && list[9] <= maxVal)) &&
+             (list.size() <= 10 || (list[10] is number && list[10] >= minVal && list[10] <= maxVal)) &&
+             (list.size() <= 11 || (list[11] is number && list[11] >= minVal && list[11] <= maxVal)) &&
+             (list.size() <= 12 || (list[12] is number && list[12] >= minVal && list[12] <= maxVal)) &&
+             (list.size() <= 13 || (list[13] is number && list[13] >= minVal && list[13] <= maxVal)) &&
+             (list.size() <= 14 || (list[14] is number && list[14] >= minVal && list[14] <= maxVal)) &&
+             (list.size() <= 15 || (list[15] is number && list[15] >= minVal && list[15] <= maxVal)) &&
+             (list.size() <= 16 || (list[16] is number && list[16] >= minVal && list[16] <= maxVal)) &&
+             (list.size() <= 17 || (list[17] is number && list[17] >= minVal && list[17] <= maxVal)) &&
+             (list.size() <= 18 || (list[18] is number && list[18] >= minVal && list[18] <= maxVal)) &&
+             (list.size() <= 19 || (list[19] is number && list[19] >= minVal && list[19] <= maxVal)) &&
+             (list.size() <= 20 || (list[20] is number && list[20] >= minVal && list[20] <= maxVal)) &&
+             (list.size() <= 21 || (list[21] is number && list[21] >= minVal && list[21] <= maxVal)) &&
+             (list.size() <= 22 || (list[22] is number && list[22] >= minVal && list[22] <= maxVal)) &&
+             (list.size() <= 23 || (list[23] is number && list[23] >= minVal && list[23] <= maxVal));
+    }
+    function isBoundedStringList(list, maxLen) {
+      return list is list && list.size() <= 24 &&
+             (list.size() <= 0 || (list[0] is string && list[0].size() <= maxLen)) &&
+             (list.size() <= 1 || (list[1] is string && list[1].size() <= maxLen)) &&
+             (list.size() <= 2 || (list[2] is string && list[2].size() <= maxLen)) &&
+             (list.size() <= 3 || (list[3] is string && list[3].size() <= maxLen)) &&
+             (list.size() <= 4 || (list[4] is string && list[4].size() <= maxLen)) &&
+             (list.size() <= 5 || (list[5] is string && list[5].size() <= maxLen)) &&
+             (list.size() <= 6 || (list[6] is string && list[6].size() <= maxLen)) &&
+             (list.size() <= 7 || (list[7] is string && list[7].size() <= maxLen)) &&
+             (list.size() <= 8 || (list[8] is string && list[8].size() <= maxLen)) &&
+             (list.size() <= 9 || (list[9] is string && list[9].size() <= maxLen)) &&
+             (list.size() <= 10 || (list[10] is string && list[10].size() <= maxLen)) &&
+             (list.size() <= 11 || (list[11] is string && list[11].size() <= maxLen)) &&
+             (list.size() <= 12 || (list[12] is string && list[12].size() <= maxLen)) &&
+             (list.size() <= 13 || (list[13] is string && list[13].size() <= maxLen)) &&
+             (list.size() <= 14 || (list[14] is string && list[14].size() <= maxLen)) &&
+             (list.size() <= 15 || (list[15] is string && list[15].size() <= maxLen)) &&
+             (list.size() <= 16 || (list[16] is string && list[16].size() <= maxLen)) &&
+             (list.size() <= 17 || (list[17] is string && list[17].size() <= maxLen)) &&
+             (list.size() <= 18 || (list[18] is string && list[18].size() <= maxLen)) &&
+             (list.size() <= 19 || (list[19] is string && list[19].size() <= maxLen)) &&
+             (list.size() <= 20 || (list[20] is string && list[20].size() <= maxLen)) &&
+             (list.size() <= 21 || (list[21] is string && list[21].size() <= maxLen)) &&
+             (list.size() <= 22 || (list[22] is string && list[22].size() <= maxLen)) &&
+             (list.size() <= 23 || (list[23] is string && list[23].size() <= maxLen));
+    }
+    function isFixedMonthLabelList(list) {
+      return list is list && list.size() >= 1 && list.size() <= 24 &&
+             (list.size() <= 0 || list[0] == 'Mes 1') &&
+             (list.size() <= 1 || list[1] == 'Mes 2') &&
+             (list.size() <= 2 || list[2] == 'Mes 3') &&
+             (list.size() <= 3 || list[3] == 'Mes 4') &&
+             (list.size() <= 4 || list[4] == 'Mes 5') &&
+             (list.size() <= 5 || list[5] == 'Mes 6') &&
+             (list.size() <= 6 || list[6] == 'Mes 7') &&
+             (list.size() <= 7 || list[7] == 'Mes 8') &&
+             (list.size() <= 8 || list[8] == 'Mes 9') &&
+             (list.size() <= 9 || list[9] == 'Mes 10') &&
+             (list.size() <= 10 || list[10] == 'Mes 11') &&
+             (list.size() <= 11 || list[11] == 'Mes 12') &&
+             (list.size() <= 12 || list[12] == 'Mes 13') &&
+             (list.size() <= 13 || list[13] == 'Mes 14') &&
+             (list.size() <= 14 || list[14] == 'Mes 15') &&
+             (list.size() <= 15 || list[15] == 'Mes 16') &&
+             (list.size() <= 16 || list[16] == 'Mes 17') &&
+             (list.size() <= 17 || list[17] == 'Mes 18') &&
+             (list.size() <= 18 || list[18] == 'Mes 19') &&
+             (list.size() <= 19 || list[19] == 'Mes 20') &&
+             (list.size() <= 20 || list[20] == 'Mes 21') &&
+             (list.size() <= 21 || list[21] == 'Mes 22') &&
+             (list.size() <= 22 || list[22] == 'Mes 23') &&
+             (list.size() <= 23 || list[23] == 'Mes 24');
+    }
+
+    function isZeroedSalaryMap(sal) {
+      return sal is map && sal.keys().size() == 11 &&
+             sal.etiquetaAdicional == 'Adicional' &&
+             sal.etiquetaNovia == 'Nómina adicional' &&
+             sal.conceptoAdicional == 0 && sal.montoFijo == 0 &&
+             sal.diasNocturnidad == 0 && sal.valorNocturnidad == 0 &&
+             sal.diasFestivos == 0 && sal.valorFestivos == 0 &&
+             sal.incentivos == 0 && sal.pctIrpf == 0 && sal.sueldoNovia == 0;
+    }
+
     function isValidFinanceViewShape(viewId, d) {
       let salaryNone = viewId in ['none_summary', 'none_detail'];
       let salarySummary = viewId in ['summary_none', 'summary_summary', 'summary_detail'];
+      let salaryFiltered = salaryNone || salarySummary;
       let budgetNone = viewId in ['summary_none', 'detail_none'];
       let budgetSummary = viewId in ['none_summary', 'summary_summary', 'detail_summary'];
-      return (!salaryNone || (d.earnings.size() == 0 && d.deductions.size() == 0 &&
-                d.partnerSalaries.size() == 0 && d.baremoGeneral == 0 &&
-                d.salary.conceptoAdicional == 0 && d.salary.montoFijo == 0 &&
-                d.salary.diasNocturnidad == 0 && d.salary.valorNocturnidad == 0 &&
-                d.salary.diasFestivos == 0 && d.salary.valorFestivos == 0 &&
-                d.salary.incentivos == 0 && d.salary.pctIrpf == 0 && d.salary.sueldoNovia == 0)) &&
-             (!salarySummary || (d.earnings.size() == 1 && d.deductions.size() == 0 &&
-                d.partnerSalaries.size() == 0 && d.baremoGeneral == 0 &&
-                d.earnings[0].name == 'Total a ingresar' && d.earnings[0].type == 'fixed' &&
-                d.earnings[0].quantity == 0 && d.earnings[0].rate == 0 &&
-                d.salary.montoFijo == 0 && d.salary.diasNocturnidad == 0 &&
-                d.salary.valorNocturnidad == 0 && d.salary.diasFestivos == 0 &&
-                d.salary.valorFestivos == 0 && d.salary.incentivos == 0 &&
-                d.salary.pctIrpf == 0 && d.salary.sueldoNovia == 0 &&
-                !('subItems' in d.earnings[0]))) &&
-             (!budgetNone || (d.categories.size() == 1 && d.categories[0].name == 'Sin compartir' &&
-                !('subItems' in d.categories[0]) &&
-                (d.categories[0].values.size() == 0 || d.categories[0].values[0] == 0) &&
-                (!('monthNotes' in d) || d.monthNotes.size() == 0 || d.monthNotes[0] == ''))) &&
-             (!budgetSummary || (d.categories.size() == 1 && d.categories[0].name == 'Presupuesto total' &&
-                d.categories[0].values.size() == d.months.size() &&
-                !('subItems' in d.categories[0]) &&
-                (!('monthNotes' in d) || d.monthNotes.size() == 0 || d.monthNotes[0] == '')));
+      let budgetFiltered = budgetNone || budgetSummary;
+      return
+        // Común a toda vista: meses acotados y sin ids de perfil
+        // (en detalle+detalle no hay vista; el completo es otro doc).
+        d.months is list && d.months.size() >= 1 && d.months.size() <= 24 &&
+        isBoundedStringList(d.months, 40) &&
+        (!('monthSalaryProfileIds' in d) ||
+         (d.monthSalaryProfileIds.size() == d.months.size() &&
+          isAllEmptyStringList(d.monthSalaryProfileIds))) &&
+        (!('monthNotes' in d) ||
+         (d.monthNotes.size() == d.months.size() &&
+          (budgetFiltered ? isAllEmptyStringList(d.monthNotes)
+                          : isBoundedStringList(d.monthNotes, 280)))) &&
+        // Sueldo no compartido / solo total: todo fijo o en cero.
+        (!salaryFiltered || (
+          d.incomeMode == 'solo' && d.baremoGeneral == 0 &&
+          d.deductions.size() == 0 && d.partnerSalaries.size() == 0 &&
+          isZeroedSalaryMap(d.salary))) &&
+        (!salaryNone || d.earnings.size() == 0) &&
+        (!salarySummary || (
+          d.earnings.size() == 1 &&
+          d.earnings[0].keys().hasAll(['id', 'name', 'type', 'amount', 'quantity', 'rate']) &&
+          d.earnings[0].keys().hasOnly(['id', 'name', 'type', 'amount', 'quantity', 'rate']) &&
+          d.earnings[0].id == 'earn_total' &&
+          d.earnings[0].name == 'Total a ingresar' &&
+          d.earnings[0].type == 'fixed' &&
+          d.earnings[0].amount is number &&
+          d.earnings[0].amount >= 0 && d.earnings[0].amount <= 1000000 &&
+          d.earnings[0].quantity == 0 && d.earnings[0].rate == 0)) &&
+        // Presupuesto no compartido / solo total: una categoría fija.
+        (!budgetFiltered || (
+          d.categories.size() == 1 &&
+          d.categories[0].keys().hasAll(['id', 'name', 'icon', 'color', 'values']) &&
+          d.categories[0].keys().hasOnly(['id', 'name', 'icon', 'color', 'values']) &&
+          d.categories[0].color == '' &&
+          d.categories[0].values.size() == d.months.size())) &&
+        (!budgetNone || (
+          d.categories[0].id == 'cat_none' &&
+          d.categories[0].name == 'Sin compartir' &&
+          d.categories[0].icon == 'default' &&
+          isAllZeroList(d.categories[0].values) &&
+          isFixedMonthLabelList(d.months))) &&
+        (!budgetSummary || (
+          d.categories[0].id == 'cat_total' &&
+          d.categories[0].name == 'Presupuesto total' &&
+          d.categories[0].icon == 'wallet' &&
+          isBoundedNumberList(d.categories[0].values, 0, 1000000)));
     }
 
     // v177: finance filtrado por combinación sueldo_presupuesto. Cada

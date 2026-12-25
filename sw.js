@@ -1,40 +1,40 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-25-hogar-auditoria2-v179';
+const SW_ASSET_VERSION = '2026-12-25-hogar-final-v180';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
   './',
   './index.html',
-  './css/styles.css',
-  './css/visual-enhancements.css',
-  './js/core.js',
-  './js/storage-sync.js',
-  './js/ui-helpers.js',
-  './js/resumen.js',
-  './js/sueldo.js',
-  './js/presupuesto.js',
-  './js/nominas.js',
-  './js/customization-backup.js',
-  './js/simulador.js',
-  './js/deudas.js',
-  './js/ahorro.js',
-  './js/prestamos.js',
-  './js/calendario.js',
-  './js/qr-code.js',
-  './js/share.js',
-  './js/app-lock.js',
-  './js/app.js',
-  './js/mejoras-v116.js',
-  './js/asistente-v117.js',
-  './js/mejoras-v123.js',
-  './js/mejoras-v124.js',
-  './js/mejoras-v125.js',
-  './js/mejoras-v126.js',
-  './js/mejoras-v127.js',
-  './js/visual-enhancements.js',
-  './js/visual-v155.js',
-  './js/gestos-busqueda-v156.js',
-  './js/calendario-clima-v159.js',
+  './css/styles.css?v=179',
+  './css/visual-enhancements.css?v=179',
+  './js/core.js?v=179',
+  './js/storage-sync.js?v=179',
+  './js/ui-helpers.js?v=179',
+  './js/resumen.js?v=179',
+  './js/sueldo.js?v=179',
+  './js/presupuesto.js?v=179',
+  './js/nominas.js?v=179',
+  './js/customization-backup.js?v=179',
+  './js/simulador.js?v=179',
+  './js/deudas.js?v=179',
+  './js/ahorro.js?v=179',
+  './js/prestamos.js?v=179',
+  './js/calendario.js?v=179',
+  './js/qr-code.js?v=179',
+  './js/share.js?v=179',
+  './js/app-lock.js?v=179',
+  './js/app.js?v=179',
+  './js/mejoras-v116.js?v=179',
+  './js/asistente-v117.js?v=179',
+  './js/mejoras-v123.js?v=179',
+  './js/mejoras-v124.js?v=179',
+  './js/mejoras-v125.js?v=179',
+  './js/mejoras-v126.js?v=179',
+  './js/mejoras-v127.js?v=179',
+  './js/visual-enhancements.js?v=179',
+  './js/visual-v155.js?v=179',
+  './js/gestos-busqueda-v156.js?v=179',
+  './js/calendario-clima-v159.js?v=179',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
@@ -101,8 +101,10 @@ async function pruneOldCaches(keepCacheName) {
   } catch (_) {}
 }
 
+/* Lote C: true solo si el precache quedó COMPLETO; incompleto = no activar ni podar el caché bueno anterior. */
 async function populateShellCache(cacheName, preFetchedIndexResp = null) {
   const cache = await caches.open(cacheName);
+  let complete = true;
   if (preFetchedIndexResp && preFetchedIndexResp.ok) {
     await Promise.all([
       cache.put('./index.html', preFetchedIndexResp.clone()),
@@ -122,10 +124,14 @@ async function populateShellCache(cacheName, preFetchedIndexResp = null) {
         url.startsWith('./css/') ||
         url.startsWith('./js/');
       return fetch(new Request(url, { cache: isFreshCritical ? 'no-store' : 'no-cache' }))
-        .then(resp => (resp && resp.ok ? cache.put(url, resp) : undefined))
-        .catch(() => {});
+        .then(async resp => {
+          if (resp && resp.ok) { await cache.put(url, resp); }
+          else { complete = false; }
+        })
+        .catch(() => { complete = false; });
     })
   );
+  return complete;
 }
 
 self.addEventListener('install', event => {
@@ -141,8 +147,9 @@ self.addEventListener('install', event => {
       }
     } catch (_) {}
 
-    await setActiveCacheName(targetCache);
-    await populateShellCache(targetCache, indexResp);
+    const complete = await populateShellCache(targetCache, indexResp);
+    if (complete) { await setActiveCacheName(targetCache); }
+    else { await caches.delete(targetCache).catch(() => {}); }
     await self.skipWaiting();
   })());
 });
@@ -178,9 +185,13 @@ self.addEventListener('fetch', event => {
                 const nextCache = `${CACHE_PREFIX}${tag}`;
                 const prevCache = await getActiveCacheName();
                 if (nextCache !== prevCache) {
-                  await setActiveCacheName(nextCache);
-                  await populateShellCache(nextCache, bgCopy);
+                  const complete = await populateShellCache(nextCache, bgCopy);
+                  if (complete) {
+                    await setActiveCacheName(nextCache);
                   await pruneOldCaches(nextCache);
+                  } else {
+                    await caches.delete(nextCache).catch(() => {});
+                  }
                 } else {
                   const cache = await caches.open(nextCache);
                   await Promise.all([
@@ -248,7 +259,7 @@ self.addEventListener('fetch', event => {
           }
           return resp;
         })
-        .catch(async () => (await caches.match(req, { ignoreSearch: true })) || (await caches.match('./js/asistente-v117.js', { ignoreSearch: true })))
+        .catch(async () => (await caches.match(req, { ignoreSearch: true })) || (await caches.match('./js/asistente-v117.js?v=179', { ignoreSearch: true })))
     );
     return;
   }
@@ -256,8 +267,10 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const activeName = await getActiveCacheName();
     const cache = await caches.open(activeName);
-    // v179: el precache guarda sin ?v= y la página pide con ?v=179.
-    const cached = (await cache.match(req, { ignoreSearch: true })) || (await caches.match(req, { ignoreSearch: true }));
+    // Lote C: versionado consistente (?v=179 en index y precache): exacto primero.
+    const cached = (await cache.match(req)) || (await caches.match(req))
+      || (await cache.match(req, { ignoreSearch: true }))
+      || (await caches.match(req, { ignoreSearch: true }));
     const networkFetch = fetch(req)
       .then(resp => {
         if (resp && resp.ok && resp.type === 'basic') {

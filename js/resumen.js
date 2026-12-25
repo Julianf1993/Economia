@@ -290,6 +290,14 @@ function computeHomeSummaryData() {
   let savingsOverviewOut = savingsOverview;
   let debtsSummaryOnly = false;
   let savingsSummaryOnly = false;
+  // Lote C: «solo total» sin resumen publicado todavía = esperando,
+  // no cero. Inicio lo dice en vez de mostrar 0 € engañoso.
+  const debtsSummaryWaiting = Boolean(hhLevels && hhLevels.debts === 'summary'
+    && !(hhSummary && hhSummary.debts));
+  const savingsSummaryWaiting = Boolean(hhLevels && hhLevels.savings === 'summary'
+    && !(hhSummary && hhSummary.savings));
+  const payslipsSummaryWaiting = Boolean(hhLevels && hhLevels.payslips === 'summary'
+    && !(hhSummary && hhSummary.payslips));
   if (hhLevels && hhSummary) {
     if (hhLevels.debts === 'summary' && hhSummary.debts) {
       debtsSummaryOnly = true;
@@ -370,6 +378,9 @@ function computeHomeSummaryData() {
     savingsCount,
     debtsSummaryOnly,
     savingsSummaryOnly,
+    debtsSummaryWaiting,
+    savingsSummaryWaiting,
+    payslipsSummaryWaiting,
     goals,
     nearestSavingsGoal,
     debtSummary,
@@ -938,7 +949,7 @@ function renderResumenTab() {
   const compareMax = Math.max(data.netIncome, data.budgeted, 1);
   const incomeComparePct = (data.netIncome / compareMax) * 100;
   const budgetComparePct = (data.budgeted / compareMax) * 100;
-  const savTotalText = formatEuro(data.savingsOverview.totalSaved);
+  const savTotalText = data.savingsSummaryWaiting ? 'Esperando resumen…' : formatEuro(data.savingsOverview.totalSaved);
   const paydayClosingText = data.nextPayday
     ? `Próximo cobro: ${data.nextPayday.diffDays === 0 ? 'hoy' : (data.nextPayday.diffDays === 1 ? 'mañana' : `el ${data.nextPayday.dateLabel}`)}.`
     : 'Aún no hay un próximo cobro marcado en el calendario.';
@@ -1002,11 +1013,11 @@ function renderResumenTab() {
         <span class="home-debt-shortcut-icon">${HOME_ICONS.due}</span>
         <span class="home-debt-shortcut-main">
           <span class="home-debt-shortcut-title">Deudas</span>
-          <span class="home-debt-shortcut-sub">${data.debtSummary.activeCount ? `${data.debtSummary.activeCount} activa${data.debtSummary.activeCount===1?'':'s'}` : 'Sin deudas activas'}</span>
+          <span class="home-debt-shortcut-sub">${data.debtsSummaryWaiting ? 'Esperando el resumen compartido…' : (data.debtSummary.activeCount ? `${data.debtSummary.activeCount} activa${data.debtSummary.activeCount===1?'':'s'}` : 'Sin deudas activas')}</span>
         </span>
         <span class="home-debt-shortcut-right">
-          <strong class="tabular">${formatEuro(data.debtSummary.totalRemaining)}</strong>
-          <small>restante</small>
+          <strong class="tabular">${data.debtsSummaryWaiting ? '—' : formatEuro(data.debtSummary.totalRemaining)}</strong>
+          <small>${data.debtsSummaryWaiting ? 'solo total' : 'restante'}</small>
           ${data.debtsSummaryOnly ? '' : `<span class="home-debt-paid-mini" aria-label="${formatEuro(data.debtSummary.totalPaid)} pagadas de ${formatEuro(data.debtSummary.totalOriginal)}">
             <svg viewBox="0 0 24 24" role="img" aria-label="${formatPercent(data.debtSummary.globalPct || 0)}% pagado">
               <circle class="home-debt-paid-track" cx="12" cy="12" r="9"></circle>
@@ -1102,7 +1113,12 @@ function renderResumenTab() {
           <div class="accordion-body ${savExpanded ? '' : 'is-collapsed'}" id="home-savings-collapse">
             <div class="accordion-inner">
               <div class="home-collapse-content">
-                ${data.goals.length === 0 && data.savingsSummaryOnly ? `
+                ${data.savingsSummaryWaiting ? `
+                  <div class="home-empty">
+                    <p class="home-empty-title">Esperando el resumen de ahorro compartido…</p>
+                    <p class="subtle-meta-text">El titular tiene que abrir la app una vez para publicarlo; después se actualiza en vivo.</p>
+                  </div>
+                ` : data.goals.length === 0 && data.savingsSummaryOnly ? `
                   <div class="home-empty">
                     <p class="home-empty-title">${data.savingsCount} meta${data.savingsCount === 1 ? '' : 's'} · ${formatEuro(data.savingsOverview.totalSaved)} ahorrados${data.savingsOverview.withTargetSum > 0 ? ` de ${formatEuro(data.savingsOverview.withTargetSum)}` : ''}</p>
                     <p class="subtle-meta-text">Solo total compartido; el detalle está en Ahorros.</p>

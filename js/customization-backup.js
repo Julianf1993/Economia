@@ -16,6 +16,7 @@ function openCustomizationSheet() {
     themePreviewSnapshot = null;
     applyCustomizationStyles();
   };
+  const sheetScopeKey = typeof getUiScopeKey === 'function' ? getUiScopeKey() : '';
   const sheetLifecycleId = (window.__customSheetLifecycleId || 0) + 1;
   window.__customSheetLifecycleId = sheetLifecycleId;
   console.debug('[modal lifecycle] opening Ajustes', { lifecycleId: sheetLifecycleId, rootChildrenBefore: root?.children.length || 0 });
@@ -23,6 +24,15 @@ function openCustomizationSheet() {
   // Any redraw callback from this opening is invalid once the sheet is closed,
   // replaced by another modal, or a newer settings sheet is mounted.
   function drawSheet() {
+    // Lote C: si el alcance cambió (cuenta/vista/niveles), no redibujar
+    // el sheet viejo: reapertura fantasma con datos del alcance anterior.
+    if (sheetMounted && sheetScopeKey && typeof getUiScopeKey === 'function'
+        && getUiScopeKey() !== sheetScopeKey) {
+      sheetOpen = false;
+      window.__customSheetOpen = false;
+      root?.querySelector('#sheet-backdrop')?.remove();
+      return;
+    }
     const activeSheet = root?.querySelector('#sheet-backdrop');
     if (!sheetOpen || window.__customSheetLifecycleId !== sheetLifecycleId || (sheetMounted && !activeSheet)) {
       console.warn('[modal lifecycle] blocked stale Ajustes redraw', {
@@ -287,9 +297,13 @@ function openCustomizationSheet() {
       const hhOwnView = Boolean(hhMembership && typeof isOwnDataView === 'function' && isOwnDataView());
       const hhPointer = (!hhMembership && cloudState.user && typeof readHouseholdPointer === 'function')
         ? readHouseholdPointer(cloudState.user.uid) : null;
-      const hhSharedLabels = hhMembership
-        ? [formatShareLevelsSummaryEs(getMembershipShareLevels())]
-        : [];
+      // Lote B: 7 pestañas, titular = lo que comparte, receptor = lo
+      // que recibe.
+      const hhLevels = hhMembership && typeof householdLevelsForCount === 'function'
+        ? householdLevelsForCount() : getMembershipShareLevels();
+      const hhSharedLabels = hhMembership && cloudState.householdMetaExists
+        ? [`${countSharedLevels(hhLevels)} de ${SHAREABLE_TABS.length} pestañas: ${formatShareLevelsSummaryEs(hhLevels)}`]
+        : (hhMembership ? ['cargando acceso…'] : []);
       bodyHtml = `
         <div class="field-group">
           <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Hogar compartido</div>
@@ -297,7 +311,7 @@ function openCustomizationSheet() {
             ${!cloudState.user
               ? 'Estás como invitado: el hogar compartido necesita iniciar sesión con Google.'
               : hhMembership
-                ? `<strong style="color:var(--text-main)">${hhOwnView ? 'Hogar oculto · viendo lo propio' : 'Hogar activo'} · ${esc(hhMembership)}</strong><br>Secciones compartidas: ${esc(hhSharedLabels.join(', ') || 'ninguna (todo individual)')}. ${hhOwnView ? 'Estás viendo tus datos propios, editables; lo compartido no se mezcla.' : 'Las secciones no compartidas se ven con tus propios datos.'}`
+                ? `<strong style="color:var(--text-main)">${hhOwnView ? 'Hogar oculto · viendo lo propio' : 'Hogar activo'} · ${esc(hhMembership)}</strong><br>${esc(hhSharedLabels.join(', ') || 'Sin pestañas compartidas (todo individual)')}. ${hhOwnView ? 'Estás viendo tus datos propios, editables; lo compartido no se mezcla.' : 'Las secciones no compartidas se ven con tus propios datos.'}`
                 : hhPointer
                   ? `<strong style="color:var(--text-main)">Sos miembro del hogar ${esc(hhPointer.code)}</strong>, pero esta sesión quedó en modo individual. Tocá el botón para reparar el acceso.`
                   : 'Modo individual: todavía no estás en ningún hogar compartido.'}
@@ -778,29 +792,78 @@ function openCustomizationSheet() {
 // =========================================================
 // JSON EXPORT & IMPORT
 // =========================================================
+/* Lote C: backup por sección/nivel/alcance. Solo se exporta el detalle
+   que esta cuenta realmente tiene: una sección en «solo total» o «no
+   compartir» se omite (exportar la vista filtrada como si fuera el
+   detalle corrompería una restauración posterior) y queda anotada en
+   scope.omittedSections. Al importar, las secciones ausentes u
+   omitidas no se tocan ni se borran, y las de solo-ver se saltan. */
+const BACKUP_SECTIONS = [
+  { key: 'finance', label: 'Sueldo y Presupuesto', tabs: ['salary', 'budget'] },
+  { key: 'payslips', label: 'Nóminas', tabs: ['payslips'] },
+  { key: 'debts', label: 'Deudas', tabs: ['debts'] },
+  { key: 'savings', label: 'Ahorros', tabs: ['savings'] },
+  { key: 'loans', label: 'Simulaciones de préstamos', tabs: ['simulator'] },
+  { key: 'calendar', label: 'Calendario', tabs: ['calendar'] }
+];
+function backupSectionHasDetail(section) {
+  // Sin hogar compartido en pantalla (propio/invitado/titular): detalle.
+  if (!cloudState.householdCode || isOwnDataView()) return true;
+  if (cloudState.householdOwnerUid && cloudState.user
+      && cloudState.householdOwnerUid === cloudState.user.uid) return true;
+  const lv = getEffectiveShareLevels();
+  return section.tabs.every(t => lv[t] === 'detail');
+}
+function backupSectionWritable(sectionKey) {
+  const section = BACKUP_SECTIONS.find(x => x.key === sectionKey);
+  if (!section || !backupSectionHasDetail(section)) return false;
+  const roKey = sectionKey === 'calendar' ? 'calendar' : sectionKey;
+  return !(typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly(roKey));
+}
 function buildBackupPayload() {
-  return {
+  const included = [], omitted = [];
+  const has = key => {
+    const section = BACKUP_SECTIONS.find(x => x.key === key);
+    const ok = section && backupSectionHasDetail(section);
+    (ok ? included : omitted).push(key);
+    return ok;
+  };
+  const payload = {
     app: 'Finanzas Personales',
-    version: 5,
+    version: 6,
     exportedAt: new Date().toISOString(),
     mode: cloudState.user ? 'google' : 'guest',
-    financeState: clone(financeState),
-    baseState: (() => {
-      try { return JSON.parse(localStorage.getItem(KEYS.BASE) || 'null'); } catch (_) { return null; }
-    })(),
-    payslips: clone(payslips),
-    payslipBreakdowns: clone(payslipBreakdowns),
-    aiAuditReport: aiAuditState.report ? clone(aiAuditState.report) : null,
-    debts: clone(debts),
-    savingsGoals: clone(savingsGoals),
-    loanSimulations: clone(loanSimulations),
-    simulatorState: clone(simulatorState),
-    calendarState: clone(calendarState),
-    salaryProfiles: typeof getSalaryProfilesList === 'function' ? clone(getSalaryProfilesList()) : [],
+    scope: {
+      view: isOwnDataView() ? 'own' : 'shared',
+      household: Boolean(getMembershipHouseholdCode()),
+      levels: getEffectiveShareLevels(),
+      role: cloudState.householdRole || 'viewer'
+    },
     taxRules: clone(taxRules),
     uiPrefs: clone(uiPrefs),
     customization: { ...clone(customization), geminiApiKey: '' }
   };
+  if (has('finance')) {
+    payload.financeState = clone(financeState);
+    payload.baseState = (() => {
+      try { return JSON.parse(localStorage.getItem(KEYS.BASE) || 'null'); } catch (_) { return null; }
+    })();
+    payload.salaryProfiles = typeof getSalaryProfilesList === 'function'
+      ? clone(getSalaryProfilesList()) : [];
+    payload.simulatorState = clone(simulatorState);
+  }
+  if (has('payslips')) {
+    payload.payslips = clone(payslips);
+    payload.payslipBreakdowns = clone(payslipBreakdowns);
+    payload.aiAuditReport = aiAuditState.report ? clone(aiAuditState.report) : null;
+  }
+  if (has('debts')) payload.debts = clone(debts);
+  if (has('savings')) payload.savingsGoals = clone(savingsGoals);
+  if (has('loans')) payload.loanSimulations = clone(loanSimulations);
+  if (has('calendar')) payload.calendarState = clone(calendarState);
+  payload.scope.includedSections = included;
+  payload.scope.omittedSections = omitted;
+  return payload;
 }
 
 function exportBackupJson() {
@@ -814,7 +877,10 @@ function exportBackupJson() {
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showToast('Copia de seguridad exportada');
+  const omitted = payload.scope?.omittedSections || [];
+  showToast(omitted.length
+    ? `Copia exportada sin el detalle de: ${omitted.map(k => BACKUP_SECTIONS.find(x => x.key === k)?.label || k).join(', ')} (solo total/no compartido en tu acceso).`
+    : 'Copia de seguridad exportada');
 }
 
 function validateAndSummarizeBackup(rawText) {
@@ -946,9 +1012,30 @@ function validateAndSummarizeBackup(rawText) {
     });
   }
 
+  // Lote C: qué secciones trae el archivo, cuáles se omiten por
+  // solo-ver/solo-total en este alcance y si el alcance difiere.
+  const presentSections = [];
+  if (normalizedFinance) presentSections.push('finance');
+  if (normalizedPayslips) presentSections.push('payslips');
+  if (normalizedDebts) presentSections.push('debts');
+  if (normalizedSavings) presentSections.push('savings');
+  if (normalizedLoans) presentSections.push('loans');
+  if (normalizedCalendar) presentSections.push('calendar');
+  const skippedSections = presentSections.filter(k => !backupSectionWritable(k));
+  const absentSections = BACKUP_SECTIONS.map(x => x.key)
+    .filter(k => !presentSections.includes(k));
+  const fileScope = parsed.scope && typeof parsed.scope === 'object' ? parsed.scope : null;
+  const scopeMismatch = Boolean(fileScope && (
+    (fileScope.view === 'own') !== isOwnDataView()
+    || Boolean(fileScope.household) !== Boolean(getMembershipHouseholdCode())));
   return {
     ok: true,
     parsed,
+    presentSections,
+    skippedSections,
+    absentSections,
+    scopeMismatch,
+    fileScope,
     exportedAtLabel,
     summaryRows,
     normalizedFinance,
@@ -969,8 +1056,17 @@ async function applyValidatedBackup(v) {
   if (!v || !v.ok) return false;
   const parsed = v.parsed;
   const isCloud = Boolean(cloudState.user);
+  // Revalidar al aplicar: si el alcance cambió desde la vista previa,
+  // no restaurar sobre datos que ya no son los que se mostraron.
+  if (v.scopeAtPreview && typeof getUiScopeKey === 'function'
+      && getUiScopeKey() !== v.scopeAtPreview) {
+    showToast('Cambió el acceso compartido desde la vista previa; volvé a importar la copia.');
+    return false;
+  }
+  const writable = key => backupSectionWritable(key);
+  const skippedNow = (v.presentSections || []).filter(k => !writable(k));
 
-  if (v.normalizedFinance) {
+  if (v.normalizedFinance && writable('finance')) {
     commitPendingTypingSnapshot();
     pushUndoSnapshot(financeState);
     financeState = clone(v.normalizedFinance);
@@ -978,7 +1074,7 @@ async function applyValidatedBackup(v) {
     updateUndoButton();
   }
 
-  if (v.hasBase) {
+  if (v.hasBase && writable('finance')) {
     try {
       const normBase = normalizeFinanceState(clone(parsed.baseState));
       localStorage.setItem(KEYS.BASE, JSON.stringify(normBase));
@@ -986,7 +1082,7 @@ async function applyValidatedBackup(v) {
     } catch (_) {}
   }
 
-  if (v.normalizedPayslips) {
+  if (v.normalizedPayslips && writable('payslips')) {
     const nextPayslips = clone(v.normalizedPayslips);
     const nextIds = new Set(nextPayslips.map(p => String(p.id || '')));
     const removedIds = payslips.map(p => String(p.id || '')).filter(id => id && !nextIds.has(id));
@@ -998,7 +1094,7 @@ async function applyValidatedBackup(v) {
     }
   }
 
-  if (parsed.payslipBreakdowns && typeof parsed.payslipBreakdowns === 'object' && !Array.isArray(parsed.payslipBreakdowns)) {
+  if (writable('payslips') && parsed.payslipBreakdowns && typeof parsed.payslipBreakdowns === 'object' && !Array.isArray(parsed.payslipBreakdowns)) {
     payslipBreakdowns = clone(parsed.payslipBreakdowns);
     savePayslipBreakdowns();
     if (isCloud && typeof flushPendingCollectionOps === 'function') {
@@ -1006,7 +1102,7 @@ async function applyValidatedBackup(v) {
     }
   }
 
-  if (parsed.aiAuditReport !== undefined) {
+  if (writable('payslips') && parsed.aiAuditReport !== undefined) {
     aiAuditState = {
       status: parsed.aiAuditReport ? 'done' : 'idle',
       error: '',
@@ -1015,7 +1111,7 @@ async function applyValidatedBackup(v) {
     saveAiAuditReport(aiAuditState.report);
   }
 
-  if (v.normalizedDebts) {
+  if (v.normalizedDebts && writable('debts')) {
     const nextDebts = clone(v.normalizedDebts);
     const nextIds = new Set(nextDebts.map(d => d.id));
     const removedIds = debts.map(d => d.id).filter(id => id && !nextIds.has(id));
@@ -1027,7 +1123,7 @@ async function applyValidatedBackup(v) {
     }
   }
 
-  if (v.normalizedSavings) {
+  if (v.normalizedSavings && writable('savings')) {
     const nextSavings = clone(v.normalizedSavings);
     const nextIds = new Set(nextSavings.map(g => g.id));
     const removedIds = savingsGoals.map(g => g.id).filter(id => id && !nextIds.has(id));
@@ -1039,7 +1135,7 @@ async function applyValidatedBackup(v) {
     }
   }
 
-  if (v.normalizedLoans) {
+  if (v.normalizedLoans && writable('loans')) {
     const nextLoans = clone(v.normalizedLoans);
     const nextIds = new Set(nextLoans.map(l => l.id));
     const removedIds = loanSimulations.map(l => l.id).filter(id => id && !nextIds.has(id));
@@ -1051,28 +1147,25 @@ async function applyValidatedBackup(v) {
     }
   }
 
-  if (v.normalizedSimulator) {
+  if (v.normalizedSimulator && writable('finance')) {
     simulatorState = clone(v.normalizedSimulator);
     saveSimulatorState();
   }
 
-  if (v.normalizedCalendar) {
+  if (v.normalizedCalendar && writable('calendar')) {
     calendarState = clone(v.normalizedCalendar);
     saveCalendarState(true);
   }
 
-  if (typeof saveSalaryProfilesLocal === 'function' && typeof normalizeSalaryProfile === 'function') {
-    if (Array.isArray(parsed.salaryProfiles) && parsed.salaryProfiles.length > 0) {
-      salaryProfiles = parsed.salaryProfiles.map((p, i) => normalizeSalaryProfile(p, i)).filter(Boolean);
-      activeSalaryProfileId = null;
-      ensureSalaryProfilesInitialized();
-      syncPrimarySalaryProfileFromFinanceState(true);
-    } else {
-      salaryProfiles = [];
-      activeSalaryProfileId = null;
-      ensureSalaryProfilesInitialized();
-      syncPrimarySalaryProfileFromFinanceState(true);
-    }
+  // Lote C: perfiles ausentes en el archivo = no tocar los actuales
+  // (antes una copia parcial los borraba). Solo si finance se restauró.
+  if (writable('finance') && v.normalizedFinance
+      && typeof saveSalaryProfilesLocal === 'function' && typeof normalizeSalaryProfile === 'function'
+      && Array.isArray(parsed.salaryProfiles) && parsed.salaryProfiles.length > 0) {
+    salaryProfiles = parsed.salaryProfiles.map((p, i) => normalizeSalaryProfile(p, i)).filter(Boolean);
+    activeSalaryProfileId = null;
+    ensureSalaryProfilesInitialized();
+    syncPrimarySalaryProfileFromFinanceState(true);
   }
 
   if (v.normalizedTaxRules) {
@@ -1103,11 +1196,14 @@ async function applyValidatedBackup(v) {
   applyTabVisibility();
   switchTab(uiPrefs.activeTab);
   renderAuthAndSyncUI();
-  showToast('Copia de seguridad restaurada correctamente');
+  showToast(skippedNow.length
+    ? `Copia restaurada. Se omitió por solo-ver/solo-total: ${skippedNow.map(k => BACKUP_SECTIONS.find(x => x.key === k)?.label || k).join(', ')}.`
+    : 'Copia de seguridad restaurada correctamente');
   return true;
 }
 
 function openBackupImportPreviewModal(v) {
+  v.scopeAtPreview = typeof getUiScopeKey === 'function' ? getUiScopeKey() : '';
   const root = document.getElementById('modal-root');
   const targetText = cloudState.user
     ? `Tu sesión con Google (${esc(cloudState.user.email || 'cuenta actual')}${cloudState.householdCode ? ' · hogar compartido' : (getMembershipHouseholdCode() ? ' · datos propios, hogar oculto' : '')}) y la nube se actualizarán con estos datos.`
@@ -1128,6 +1224,9 @@ function openBackupImportPreviewModal(v) {
           `).join('')}
         </div>
         <div class="backup-warn-box">${targetText}</div>
+        ${v.scopeMismatch ? '<div class="backup-warn-box">⚠️ Esta copia se exportó desde otro alcance (vista Propio/Compartido u hogar distinto al actual). Revisá que querés restaurarla acá.</div>' : ''}
+        ${(v.skippedSections || []).length ? `<div class="backup-warn-box">Se omitirá por solo-ver/solo-total en tu acceso: ${v.skippedSections.map(k => esc(BACKUP_SECTIONS.find(x => x.key === k)?.label || k)).join(', ')}. Esas secciones no se modifican ni se borran.</div>` : ''}
+        ${(v.absentSections || []).length ? `<div class="backup-warn-box">La copia no trae: ${v.absentSections.map(k => esc(BACKUP_SECTIONS.find(x => x.key === k)?.label || k)).join(', ')}. Lo que tenés en esas secciones se conserva, no se borra.</div>` : ''}
         <div class="modal-actions">
           <button class="btn" id="backup-preview-cancel" type="button">Cancelar</button>
           <button class="btn btn-primary" id="backup-preview-confirm" type="button">Sí, restaurar copia</button>

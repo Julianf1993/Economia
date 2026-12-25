@@ -15293,3 +15293,25 @@ html[data-full-theme="paper"] textarea {
     font-size: 0.66rem;
   }
 }
+
+
+/* ── Lote C: accesibilidad razonable ──
+   Inputs ≥16px en móvil (sin zoom forzado de iOS al enfocar),
+   dvh + safe-area en capas a pantalla completa, targets táctiles
+   de 44px en chips/toggles. */
+@media (max-width: 768px) {
+  input, select, textarea { font-size: max(16px, 1em); }
+  .choice-pill, .filter-pill, .chip, .cal-filter-chip, .cal-brush-chip,
+  .switch-toggle, .toggle-chip, .icon-btn, .trash-del-btn {
+    min-height: 44px;
+  }
+  .icon-btn, .trash-del-btn { min-width: 44px; }
+}
+.modal-backdrop, .sheet-backdrop, .app-gate, .lock-screen {
+  min-height: 100dvh;
+}
+.modal-sheet, .bottom-sheet {
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px));
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+.toast { bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }

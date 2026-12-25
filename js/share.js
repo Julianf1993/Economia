@@ -99,7 +99,13 @@ function extractPendingInviteFromUrl() {
   try {
     const params = new URLSearchParams(window.location.search);
     const raw = (params.get('invite') || '').trim();
-    if (!raw) return '';
+    if (!raw) {
+      // v179: sin ?invite= igual se recupera la guardada en sesión
+      // (redirect de Google / recarga tras limpiar la URL).
+      const saved = sessionStorage.getItem('economia_pending_invite') || '';
+      if (isValidInviteTokenClient(saved)) { pendingInviteToken = saved; return saved; }
+      return '';
+    }
     params.delete('invite');
     const cleanQuery = params.toString();
     const cleanUrl = window.location.pathname + (cleanQuery ? `?${cleanQuery}` : '') + window.location.hash;
@@ -315,7 +321,9 @@ async function createHouseholdInvite({ role, sections, shareLevels, singleUse, e
   const safeRole = role === 'editor' ? 'editor' : 'viewer';
   const safeSingle = Boolean(singleUse);
   const safeMaxUses = safeSingle ? 1 : 5;
-  const safeHours = clamp(Math.round(Number(expiresHours) || 48), 1, 24 * 30);
+  // v179: tope 29 días, con margen frente al límite de 30 de las
+  // reglas si el reloj del dispositivo va adelantado.
+  const safeHours = clamp(Math.round(Number(expiresHours) || 48), 1, 24 * 29);
   const expiresAtDate = new Date(Date.now() + safeHours * 3600000);
 
   const inviteUrl = buildInviteUrl(token);
@@ -418,7 +426,26 @@ async function updateHouseholdMemberAccess(householdCode, memberUid, updates) {
   if (updates.shareLevels) {
     payload.shareLevels = normalizeShareLevels(updates.shareLevels, updates.sections);
     payload.sections = shareLevelsToSections(payload.shareLevels);
-    payload.accessCustomized = updates.accessCustomized !== false;
+    // v179: guardar sin cambiar niveles (solo el rol) no personaliza
+    // ni destruye el techo: se conserva lo que ya tenía la persona.
+    let preserved = false;
+    if (typeof updates.accessCustomized !== 'boolean') {
+      try {
+        const curSnap = await fns.getDoc(ref);
+        if (curSnap.exists()) {
+          const cur = curSnap.data() || {};
+          const curLevels = normalizeShareLevels(cur.shareLevels, cur.sections);
+          if (getShareLevelsSignature(curLevels) === getShareLevelsSignature(payload.shareLevels)) {
+            payload.accessCustomized = Boolean(cur.accessCustomized);
+            if (payload.accessCustomized && cur.accessCeilingLevels) {
+              payload.accessCeilingLevels = normalizeShareLevels(cur.accessCeilingLevels, cur.sections);
+            }
+            preserved = true;
+          }
+        }
+      } catch (_) { /* sin lectura previa se trata como cambio */ }
+    }
+    if (!preserved) payload.accessCustomized = updates.accessCustomized !== false;
   } else if (updates.sections) {
     payload.sections = normalizeSharedSections(updates.sections);
     payload.shareLevels = sectionsToShareLevels(payload.sections);
@@ -469,6 +496,19 @@ async function removeHouseholdMember(householdCode, memberUid) {
 async function seedHouseholdSectionsForLevels(prevLevels, nextLevels, householdCode) {
   const user = cloudState.user;
   if (!user) return;
+  // v179: sembrar espera la primera carga del alcance; sembrar desde
+  // estado sin cargar pisaba el hogar con datos locales viejos y el
+  // barrido de obsoletos borraba docs que aún no habían llegado.
+  if (typeof householdFirstLoadPending !== 'undefined'
+      && householdFirstLoadPending && householdFirstLoadPending.size > 0) {
+    const deadline = Date.now() + 15000;
+    while (householdFirstLoadPending.size > 0 && Date.now() < deadline) {
+      await new Promise(r => setTimeout(r, 250));
+    }
+    if (householdFirstLoadPending.size > 0) {
+      throw new Error('Todavía se están cargando los datos del hogar. Esperá unos segundos y volvé a guardar.');
+    }
+  }
   // v178: sembrar solo none->detalle (el detalle ya vive en el hogar si
   // estaba en solo total; resembrar pisaba datos del hogar con el estado
   // local). Calendario summary->detalle sí siembra: su resumen no tiene días.
@@ -491,9 +531,14 @@ async function seedHouseholdSectionsForLevels(prevLevels, nextLevels, householdC
           const stale = [];
           snap.forEach(d => { if (!keep.has(d.id)) stale.push(d.ref); });
           if (!stale.length) return null;
-          const batch = fb.fns.writeBatch(fb.db);
-          stale.forEach(ref => batch.delete(ref));
-          return batch.commit();
+          // v179: borrado de obsoletos troceado (límite de 500/batch).
+          return (async () => {
+            for (let i = 0; i < stale.length; i += 400) {
+              const batch = fb.fns.writeBatch(fb.db);
+              stale.slice(i, i + 400).forEach(ref => batch.delete(ref));
+              await batch.commit();
+            }
+          })();
         }));
     }
   };
@@ -524,17 +569,26 @@ async function applyHouseholdShareLevelsLive(nextLevelsInput) {
   const nextSections = shareLevelsToSections(nextLevels);
   await seedHouseholdSectionsForLevels(prevLevels, nextLevels, householdCode);
   const fns = fb.fns;
+  // v179: listar invitaciones falla cerrado: si no se pueden leer,
+  // no se aplica la bajada a medias dejando invitaciones con el
+  // acceso anterior.
   const [members, invites] = await Promise.all([
     listHouseholdMembers(householdCode),
-    listOwnerInvites(householdCode).catch(() => [])
+    listOwnerInvites(householdCode)
   ]);
-  const batch = fns.writeBatch(fb.db);
-  const batchUpdate = (ref, data) => { batch.update(ref, data); };
-  batchUpdate(fns.doc(fb.db, 'households', householdCode, 'meta', 'config'), {
-    shareLevels: nextLevels,
-    sections: nextSections,
-    updatedAt: fns.serverTimestamp()
-  });
+  // v179: edición en vivo troceada (límite de 500 escrituras/batch).
+  const pendingWrites = [];
+  const batchUpdate = (ref, data) => { pendingWrites.push({ ref, data }); };
+  // La meta va última: si un trozo falla, el global no queda bajado
+  // con miembros/invitaciones todavía sin bajar.
+  const metaWrite = {
+    ref: fns.doc(fb.db, 'households', householdCode, 'meta', 'config'),
+    data: {
+      shareLevels: nextLevels,
+      sections: nextSections,
+      updatedAt: fns.serverTimestamp()
+    }
+  };
   // v178: acceso personalizado por persona/invitación no se pisa al
   // editar el global: nunca sube por encima de lo personalizado, pero
   // sí baja (privacidad). Quien no está personalizado sigue al global.
@@ -580,7 +634,24 @@ async function applyHouseholdShareLevelsLive(nextLevelsInput) {
       updatedAt: fns.serverTimestamp()
     });
   });
-  await batch.commit();
+  pendingWrites.push(metaWrite);
+  // v179: pestaña que baja a «no compartir» borra su resumen viejo.
+  SHAREABLE_TABS.forEach(t => {
+    if (nextLevels[t.key] === 'none' && prevLevels[t.key] !== 'none') {
+      pendingWrites.push({
+        ref: fns.doc(fb.db, 'households', householdCode, 'summaries', t.key),
+        delete: true
+      });
+    }
+  });
+  for (let i = 0; i < pendingWrites.length; i += 400) {
+    const batch = fns.writeBatch(fb.db);
+    pendingWrites.slice(i, i + 400).forEach(w => {
+      if (w.delete) batch.delete(w.ref);
+      else batch.update(w.ref, w.data);
+    });
+    await batch.commit();
+  }
   cloudState.householdShareLevels = nextLevels;
   // El puntero propio del titular guarda su acceso (detalle en todo),
   // no lo que comparte: si no, su propia app se filtraría a sí mismo.
@@ -637,7 +708,10 @@ function renderHouseholdSummaryPanel(tabKey) {
       ['Progreso', `${pct} %`]
     ]);
   } else if (tabKey === 'calendar') {
-    const rows = Object.entries(data.tagCounts || {})
+    const tagRows = Array.isArray(data.tagCounts)
+      ? data.tagCounts.map(t => [String(t?.name || 'Etiqueta'), Number(t?.count) || 0])
+      : Object.entries(data.tagCounts || {});
+    const rows = tagRows
       .sort((a, b) => b[1] - a[1])
       .map(([name, count]) => [name, `${count} día${count === 1 ? '' : 's'}`]);
     body = summaryStatRows([['Días marcados', String(data.markedDays || 0)], ...rows]);
@@ -874,6 +948,28 @@ async function acceptPendingInvite(token, inviteData) {
   }
   const fns = fb.fns;
   const user = cloudState.user;
+  // v179: releer antes de aceptar; si el titular cambió rol/niveles
+  // desde que se mostró el aviso, no se acepta a ciegas: se vuelve a
+  // mostrar con lo nuevo.
+  const freshInviteSnap = await fns.getDoc(fns.doc(fb.db, 'householdInvites', token));
+  if (!freshInviteSnap.exists()) {
+    throw new Error('Esta invitación ya no existe.');
+  }
+  const freshInviteData = freshInviteSnap.data() || {};
+  const inviteTerms = (d = {}) => [
+    d.householdId || '', d.role === 'editor' ? 'editor' : 'viewer',
+    getShareLevelsSignature(normalizeShareLevels(d.shareLevels, d.sections)),
+    d.accessCustomized ? 'custom' : 'global',
+    d.accessCustomized
+      ? getShareLevelsSignature(normalizeShareLevels(d.accessCeilingLevels || d.shareLevels, d.sections))
+      : ''
+  ].join('|');
+  if (inviteTerms(freshInviteData) !== inviteTerms(inviteData)) {
+    const changedErr = new Error('La invitación cambió desde que se mostró. Revisá el acceso nuevo antes de aceptar.');
+    changedErr.code = 'invite-changed';
+    throw changedErr;
+  }
+  inviteData = freshInviteData;
   const householdId = inviteData.householdId;
   const inviteRef = fns.doc(fb.db, 'householdInvites', token);
   const memberRef = fns.doc(fb.db, 'households', householdId, 'members', user.uid);
@@ -886,6 +982,14 @@ async function acceptPendingInvite(token, inviteData) {
     ? getMembershipHouseholdCode() : '';
   const wasPreviousOwner = Boolean(previousCode && previousCode !== householdId
     && cloudState.householdOwnerUid === user.uid);
+  // Lote B: confirmar pendientes y cachear Propio antes de entrar.
+  try {
+    await Promise.race([
+      flushAllPendingCloudOps(),
+      new Promise(resolve => setTimeout(resolve, 3500))
+    ]);
+  } catch (_) {}
+  if (typeof cacheOwnScopeBeforeEnter === 'function') cacheOwnScopeBeforeEnter(householdId);
   const existingMember = await fns.getDoc(memberRef);
   const existing = existingMember.exists() ? (existingMember.data() || {}) : null;
   const existingLevels = existing ? normalizeShareLevels(existing.shareLevels, existing.sections) : null;
@@ -893,14 +997,33 @@ async function acceptPendingInvite(token, inviteData) {
     && existing.role === inviteRole
     && getShareLevelsSignature(existingLevels) === getShareLevelsSignature(inviteLevels));
 
+  // Lote B: salir del hogar anterior sin tragar el error. Si falla,
+  // se avisa, se bloquea ese código (opt-out) y se purgan sus
+  // pendientes para no re-entrar ni escribir huérfano.
+  const leavePreviousHousehold = async () => {
+    if (!previousCode || previousCode === householdId || wasPreviousOwner) return '';
+    if (typeof purgeHouseholdPendings === 'function') {
+      purgeHouseholdPendings(user.uid, previousCode);
+    }
+    try {
+      await fns.deleteDoc(fns.doc(fb.db, 'households', previousCode, 'members', user.uid));
+      return '';
+    } catch (err) {
+      if (typeof setHouseholdOptOut === 'function') setHouseholdOptOut(user.uid, previousCode);
+      console.warn('No se pudo salir del hogar anterior:', err?.code || err);
+      return err?.message || 'No se pudo salir del hogar anterior.';
+    }
+  };
+
   if (sameAccess) {
     // Ya es miembro con el mismo acceso: solo reparar el puntero, sin
     // consumir la invitación.
     if (typeof saveUserHouseholdCode === 'function') {
       await saveUserHouseholdCode(householdId, inviteSections, inviteLevels);
     }
+    const previousLeaveError = await leavePreviousHousehold();
     if (typeof rememberDataView === 'function') rememberDataView(user.uid, 'shared', householdId);
-    if (typeof setHouseholdOptOut === 'function') setHouseholdOptOut(user.uid, '');
+    if (typeof clearHouseholdOptOut === 'function') clearHouseholdOptOut(user.uid, householdId);
     if (typeof writeHouseholdIndex === 'function') writeHouseholdIndex(user.uid, householdId, inviteSections, inviteLevels);
     if (typeof rememberHouseholdPointer === 'function') rememberHouseholdPointer(user.uid, householdId, inviteSections, inviteLevels);
     cloudState.pendingTransitionMode = 'switch_to_household';
@@ -910,7 +1033,7 @@ async function acceptPendingInvite(token, inviteData) {
       householdRecoveryAttemptedKey = '';
       recoverHouseholdMembershipIfNeeded(user, true);
     }
-    return { householdId, role: inviteRole, sections: inviteSections, shareLevels: inviteLevels };
+    return { householdId, role: inviteRole, sections: inviteSections, shareLevels: inviteLevels, wasPreviousOwner, previousCode, previousLeaveError };
   }
 
   // v177: miembro nuevo, revocado que vuelve con invitación nueva, o
@@ -975,6 +1098,11 @@ async function acceptPendingInvite(token, inviteData) {
         throw new Error('Esta invitación ya venció, fue cancelada o ya alcanzó su límite de usos.');
       }
       if (fresh.householdId !== householdId) throw new Error('Invitación no válida para este hogar.');
+      if (inviteTerms(fresh) !== inviteTerms(inviteData)) {
+        const changedErr = new Error('La invitación cambió desde que se mostró. Revisá el acceso nuevo antes de aceptar.');
+        changedErr.code = 'invite-changed';
+        throw changedErr;
+      }
       applyWrites(tx, fresh);
     });
   } else {
@@ -983,14 +1111,12 @@ async function acceptPendingInvite(token, inviteData) {
     await batch.commit();
   }
 
-  // v178: cambiar de hogar sale del anterior (salvo titular, que se
-  // avisa: su hogar sigue existiendo y lo sigue gestionando).
-  if (previousCode && previousCode !== householdId && !wasPreviousOwner) {
-    await fns.deleteDoc(fns.doc(fb.db, 'households', previousCode, 'members', user.uid)).catch(() => {});
-  }
+  // v178 + lote B: cambiar de hogar sale del anterior (salvo titular)
+  // y el error no se traga: vuelve en el resultado y se avisa.
+  const previousLeaveError = await leavePreviousHousehold();
   if (typeof rememberDataView === 'function') rememberDataView(user.uid, 'shared', householdId);
   cloudState.pendingTransitionMode = 'switch_to_household';
-  if (typeof setHouseholdOptOut === 'function') setHouseholdOptOut(user.uid, '');
+  if (typeof clearHouseholdOptOut === 'function') clearHouseholdOptOut(user.uid, householdId);
   if (typeof writeHouseholdIndex === 'function') writeHouseholdIndex(user.uid, householdId, inviteSections, inviteLevels);
   if (typeof rememberHouseholdPointer === 'function') {
     rememberHouseholdPointer(user.uid, householdId, inviteSections, inviteLevels);
@@ -1001,7 +1127,7 @@ async function acceptPendingInvite(token, inviteData) {
   }
   clearPendingInviteToken();
   pendingInvitePromptShown = false;
-  return { householdId, role: accepted.role, sections: accepted.sections, shareLevels: accepted.shareLevels, wasPreviousOwner, previousCode };
+  return { householdId, role: accepted.role, sections: accepted.sections, shareLevels: accepted.shareLevels, wasPreviousOwner, previousCode, previousLeaveError };
 }
 
 function showInviteUnavailableModal(message) {
@@ -1023,7 +1149,14 @@ function showInviteUnavailableModal(message) {
 
 let pendingInviteRetryCount = 0;
 async function processPendingInviteIfReady() {
-  if (!pendingInviteToken || pendingInvitePromptShown) return;
+  if (!pendingInviteToken) return;
+  if (pendingInvitePromptShown) {
+    // v179: prompt trabado (otro modal lo reemplazó o el inicio de
+    // sesión no prosperó): si ya no está en pantalla, re-procesar.
+    const root = document.getElementById('modal-root');
+    if (root && root.querySelector('#inv-auth-backdrop, #inv-acc-backdrop')) return;
+    pendingInvitePromptShown = false;
+  }
   const token = pendingInviteToken;
 
   if (!cloudState.user) {
@@ -1052,6 +1185,8 @@ async function processPendingInviteIfReady() {
       pendingInvitePromptShown = false;
       closeModal();
       await handleGoogleSignIn();
+      // v179: si no quedó sesión, el aviso puede volver a procesarse.
+      if (!cloudState.user && pendingInviteToken) pendingInvitePromptShown = false;
     };
     document.getElementById('inv-auth-backdrop').onclick = e => {
       if (e.target.id !== 'inv-auth-backdrop') return;
@@ -1145,7 +1280,18 @@ async function processPendingInviteIfReady() {
         const res = await acceptPendingInvite(token, data);
         closeModal();
         showToast(res.wasPreviousOwner ? `Te uniste al espacio compartido. Tu hogar anterior ${res.previousCode} sigue existiendo y sos su titular.` : `Te uniste al espacio compartido (${getRoleLabelEs(res.role)})`);
+        if (res.previousLeaveError) {
+          showToast(`Ojo: no se pudo salir del hogar anterior ${res.previousCode}. Quedó bloqueado en esta cuenta para no volver a entrar solo.`);
+        }
       } catch (err) {
+        if (err?.code === 'invite-changed') {
+          // v179: re-mostrar el aviso con los términos nuevos.
+          pendingInvitePromptShown = false;
+          closeModal();
+          showToast(err.message);
+          processPendingInviteIfReady();
+          return;
+        }
         acceptBtn.disabled = false;
         acceptBtn.textContent = 'Aceptar invitación';
         errBox.textContent = err?.message || 'No se pudo aceptar la invitación. Puede haber vencido o haber sido cancelada.';
@@ -1236,6 +1382,7 @@ async function hydrateHouseholdAccessPanel(householdCode) {
               <div class="hh-person-name">${esc(getRoleLabelEs(inv.role))} · ${inv.singleUse ? '1 uso' : `${inv.usedCount || 0}/${inv.maxUses} usos`}</div>
               <div class="hh-person-sub">${esc(formatInviteExpiryEs(inv.expiresAt))} · ${esc(formatSectionsSummaryEs(inv.sections, inv.shareLevels))}</div>
             </div>
+            <button type="button" class="btn btn-ghost" data-show-invite="${esc(inv.token)}" style="flex-shrink:0">Ver QR</button>
             <button type="button" class="btn hh-remove-btn" data-revoke-invite="${esc(inv.token)}">Cancelar</button>
           </div>
         `).join('');
@@ -1324,9 +1471,13 @@ async function hydrateHouseholdAccessPanel(householdCode) {
           await seedHouseholdSectionsForLevels(
             normalizeShareLevels(member?.shareLevels, member?.sections),
             normalizeShareLevels(nextLevels), householdCode);
+          // v179: si solo cambió el rol, no mandar niveles: guardar
+          // niveles iguales personalizaba y destruía el techo.
+          const levelsChanged = getShareLevelsSignature(normalizeShareLevels(nextLevels))
+            !== getShareLevelsSignature(normalizeShareLevels(member?.shareLevels, member?.sections));
           await updateHouseholdMemberAccess(householdCode, memberUid, {
             role: roleSel && roleSel.value === 'editor' ? 'editor' : 'viewer',
-            shareLevels: nextLevels
+            ...(levelsChanged ? { shareLevels: nextLevels } : {})
           });
           if (typeof scheduleHouseholdSummaryPublish === 'function') scheduleHouseholdSummaryPublish(true);
           showToast('Acceso actualizado en vivo');

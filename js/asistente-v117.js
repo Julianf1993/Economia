@@ -1,4 +1,4 @@
-/* Asistente interno v179 (sin carruseles; base v160 modo papel; base v159 calendario con clima; base v158 burbuja IA arrastrable que se pega al borde; base v157 historial visual de cambios; base v156 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
+/* Asistente interno v180 (sin carruseles; base v160 modo papel; base v159 calendario con clima; base v158 burbuja IA arrastrable que se pega al borde; base v157 historial visual de cambios; base v156 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
    v146: chat a pantalla completa, degradado según avatar, hora y separador de día, avatar animado al pensar, burbujas con acento, confirmación en tarjeta, indicador con avatar y avatar estilo imagen 3D.
    v145: dictado por voz, historial local persistente y «deshacé lo último».
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
@@ -1399,6 +1399,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
         } };
       }
       case 'calendar_mark': {
+        if (readOnly('calendar')) return { message: 'Calendario está en modo solo ver: no puedo marcar días.' };
         const foundTag = resolveByName(calendarState?.tags, cmd.tag);
         if (foundTag.ambiguous) return { message: ambiguousMsg('etiquetas', cmd.tag, foundTag.candidates) };
         const tag = foundTag.item;
@@ -1424,6 +1425,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
           ? `Listo: marqué el ${fmtDay(isos[0])} como «${tag.name}».`
           : `Listo: marqué ${isos.length} días como «${tag.name}», del ${fmtDay(isos[0])} al ${fmtDay(isos[isos.length - 1])}.`;
         return { message, undo: () => {
+          if (readOnly('calendar')) return;
           prevByIso.forEach((prev, iso) => {
             if (prev) calendarState.days[iso] = prev; else delete calendarState.days[iso];
           });
@@ -1977,22 +1979,33 @@ Orden: ${JSON.stringify(String(text || ''))}`;
   /* v145: pila de deshacer de la sesión (sobrevive cerrar/abrir el
      panel; no se persiste porque son funciones) e historial local. */
   const assistantUndoStack = [];
+  /* Lote C: historiales por cuenta+alcance. El chat y la lista de
+     cambios de un alcance (p. ej. el hogar compartido) no aparecen
+     en otro (Propio u otra cuenta) ni tras bajar de nivel. */
+  const scopedHistoryKey = base => {
+    const scope = typeof getUiScopeKey === 'function' ? getUiScopeKey() : 'local';
+    return `${base}::${scope.replace(/[^A-Za-z0-9_-]/g, '_')}`;
+  };
+  const currentScopeKey = () => (typeof getUiScopeKey === 'function' ? getUiScopeKey() : 'local');
   function loadChatHistory() {
-    try { return sanitizeChatHistory(localStorage.getItem(CHAT_HISTORY_KEY)); }
+    try { return sanitizeChatHistory(localStorage.getItem(scopedHistoryKey(CHAT_HISTORY_KEY))); }
     catch (_) { return { messages: [], last: null }; }
   }
   function saveChatHistory(state) {
-    try { localStorage.setItem(CHAT_HISTORY_KEY, JSON.stringify(sanitizeChatHistory(state))); }
+    try { localStorage.setItem(scopedHistoryKey(CHAT_HISTORY_KEY), JSON.stringify(sanitizeChatHistory(state))); }
     catch (_) {}
   }
+  /* Lote C: al cambiar vista/cuenta/niveles el vigilante de alcance
+     limpia la pila de deshacer del asistente. */
+  window.__clearAssistantUndoForScope = () => { assistantUndoStack.length = 0; };
   /* v157: historial de cambios persistido en local (sin claves ni
      archivos); el deshacer en sí sigue siendo de la sesión. */
   function loadChangeHistory() {
-    try { return sanitizeChangeHistory(localStorage.getItem(CHANGE_HISTORY_KEY)); }
+    try { return sanitizeChangeHistory(localStorage.getItem(scopedHistoryKey(CHANGE_HISTORY_KEY))); }
     catch (_) { return { changes: [] }; }
   }
   function saveChangeHistory(state) {
-    try { localStorage.setItem(CHANGE_HISTORY_KEY, JSON.stringify(sanitizeChangeHistory(state))); }
+    try { localStorage.setItem(scopedHistoryKey(CHANGE_HISTORY_KEY), JSON.stringify(sanitizeChangeHistory(state))); }
     catch (_) {}
   }
 
@@ -2004,6 +2017,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-label', 'Asistente');
     overlay.className = 'ai-chat-overlay';
+    overlay.dataset.uiScope = currentScopeKey();
     overlay.innerHTML = `
       <div class="ai-chat-sheet">
         <div class="ai-chat-grabber" aria-hidden="true"></div>
@@ -2013,7 +2027,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <span class="ai-chat-status-dot" aria-hidden="true"></span>
           </span>
           <div class="ai-chat-title">
-            <strong>Asistente IA <small>v179</small></strong>
+            <strong>Asistente IA <small>v180</small></strong>
             <p id="v142-chat-status" aria-live="polite"></p>
           </div>
           <button type="button" class="ai-chat-avatar-btn" id="v142-avatar-toggle"
@@ -2303,6 +2317,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     const registerUndoEntry = (items, label) => {
       if (!items || !items.length) return null;
       const entry = { items: items.slice(), label: label || 'la última acción', used: false, ts: Date.now(),
+        scope: currentScopeKey(),
         changeId: `chg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}` };
       assistantUndoStack.push(entry);
       if (assistantUndoStack.length > 20) assistantUndoStack.splice(0, assistantUndoStack.length - 20);
@@ -2313,6 +2328,15 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     };
     const runUndoEntry = entry => {
       if (!entry || entry.used) return false;
+      // Etiquetado por alcance: si cambió vista/cuenta/niveles, este
+      // deshacer ya no corresponde a los datos en pantalla.
+      if (entry.scope && entry.scope !== currentScopeKey()) {
+        entry.used = true;
+        const idxStale = assistantUndoStack.indexOf(entry);
+        if (idxStale >= 0) assistantUndoStack.splice(idxStale, 1);
+        addMsg('Ese cambio era de otro alcance (vista/cuenta/nivel) y ya no se puede deshacer desde acá.', false, { persist: false });
+        return false;
+      }
       entry.used = true;
       const idx = assistantUndoStack.indexOf(entry);
       if (idx >= 0) assistantUndoStack.splice(idx, 1);
@@ -2329,7 +2353,9 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       let entry = null;
       while (assistantUndoStack.length) {
         const candidate = assistantUndoStack[assistantUndoStack.length - 1];
-        if (candidate.used) { assistantUndoStack.pop(); continue; }
+        if (candidate.used || (candidate.scope && candidate.scope !== currentScopeKey())) {
+          assistantUndoStack.pop(); continue;
+        }
         entry = candidate; break;
       }
       if (!entry) {
@@ -2377,7 +2403,13 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       if (cmd?.type === 'undo_last') { performUndoLast(); done(); return; }
       if (cmd?.type === 'example') { input.value = cmd.text; if (sendRef) sendRef(); done(); return; }
       const label = needsConfirmation(cmd) ? describeCommand(cmd) : null;
+      const scopeAtCmd = currentScopeKey();
       const run = () => {
+        if (scopeAtCmd !== currentScopeKey()) {
+          addMsg('Cambió el alcance (vista/cuenta/nivel) mientras confirmabas; no ejecuté nada. Pedilo de nuevo si sigue haciendo falta.');
+          done();
+          return;
+        }
         let result;
         try { result = execTracked(cmd); }
         catch (_) { addMsg('Algo falló; no toqué nada.'); done(); return; }
@@ -2615,6 +2647,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     });
     const handleAttachedFiles = async files => {
       if (sending || !files.length) return;
+      const scopeAtAttach = currentScopeKey();
       if (!geminiApiKey()) {
         addMsg('Para leer una nómina necesito tu clave de Google cargada en Ajustes y personalización (menú ⋮). Sin clave no puedo adjuntar archivos.');
         return;
@@ -2650,6 +2683,12 @@ Orden: ${JSON.stringify(String(text || ''))}`;
           }
           thinking.remove();
           if (await confirmPayslipLoad(candidate)) {
+            // Revalidar alcance y solo-ver al guardar: la extracción y
+            // la confirmación tardan, y el acceso pudo bajar en el medio.
+            if (scopeAtAttach !== currentScopeKey() || readOnly('payslips')) {
+              addMsg('Cambió el alcance o Nóminas pasó a solo ver mientras leía el archivo; no guardé la nómina.');
+              continue;
+            }
             const undo = commitExtractedPayslip(candidate);
             if (typeof renderPayslipsTab === 'function') renderPayslipsTab();
             addMsg(`Listo: nómina de ${candidate.record.periodLabel} cargada en Nóminas.`);

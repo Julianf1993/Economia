@@ -615,9 +615,9 @@ function renderSavedLoanSimulations() {
             </div>
             <div class="loan-saved-actions">
               <button class="btn btn-secondary" type="button" data-loan-load="${esc(sim.id)}" style="min-height:40px;padding:0.35rem 0.75rem;font-size:0.78rem">Cargar</button>
-              <button class="trash-del-btn" type="button" data-loan-delete="${esc(sim.id)}" aria-label="Eliminar simulación ${esc(sim.name)}" title="Eliminar">
+              ${loansReadOnly() ? '' : `<button class="trash-del-btn" type="button" data-loan-delete="${esc(sim.id)}" aria-label="Eliminar simulación ${esc(sim.name)}" title="Eliminar">
                 <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
-              </button>
+              </button>`}
             </div>
           </div>
         `;
@@ -661,6 +661,7 @@ function renderSavedLoanSimulations() {
         confirmLabel: 'Eliminar',
         isDestructive: true,
         onConfirm: () => {
+          if (loansReadOnly()) { showToast('Solo ver: no puedes eliminar simulaciones compartidas.'); return; }
           loanSimulations = loanSimulations.filter(s => s.id !== id);
           saveLoanSimulations();
           if (cloudState.user) deleteLoanSimulationFromCloud(id);
@@ -672,7 +673,11 @@ function renderSavedLoanSimulations() {
   });
 }
 
+function loansReadOnly() {
+  return typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('loans');
+}
 function openSaveLoanSimulationModal() {
+  if (loansReadOnly()) { showToast('Solo ver: no puedes guardar simulaciones compartidas.'); return; }
   const valA = validateLoanOfferInputs('A');
   const valB = loanDraftState.isComparing ? validateLoanOfferInputs('B') : { valid: true };
   if (!valA.valid || !valB.valid) {
@@ -717,6 +722,7 @@ function openSaveLoanSimulationModal() {
   };
 
   const doSave = () => {
+    if (loansReadOnly()) { showToast('Solo ver: no puedes guardar simulaciones compartidas.'); close(); return; }
     const nameInput = document.getElementById('loan-save-name-input');
     const name = String(nameInput?.value || '').trim().slice(0, 100);
     if (!name) {
@@ -769,9 +775,9 @@ function renderLoansTab() {
           <button class="btn ${loanDraftState.isComparing ? 'btn-tonal' : 'btn-secondary'}" type="button" id="btn-loan-toggle-compare" style="min-height:38px;padding:0.35rem 0.78rem">
             ${loanDraftState.isComparing ? '1 oferta' : 'Comparar'}
           </button>
-          <button class="btn btn-primary" type="button" id="btn-loan-save-sim" style="min-height:38px;padding:0.35rem 0.85rem">
+          ${loansReadOnly() ? '<span class="subtle-meta-text">Solo ver</span>' : `<button class="btn btn-primary" type="button" id="btn-loan-save-sim" style="min-height:38px;padding:0.35rem 0.85rem">
             Guardar
-          </button>
+          </button>`}
           <div class="overflow-menu-wrap">
             <button class="overflow-menu-btn" type="button" data-overflow-toggle aria-expanded="false" aria-label="Opciones de préstamos" title="Más opciones">${DOTS_ICON_SVG}</button>
             <div class="overflow-menu-popover">
@@ -828,7 +834,8 @@ function renderLoansTab() {
     renderLoansTab();
   };
 
-  document.getElementById('btn-loan-save-sim').onclick = openSaveLoanSimulationModal;
+  const saveSimBtn = document.getElementById('btn-loan-save-sim');
+  if (saveSimBtn) saveSimBtn.onclick = openSaveLoanSimulationModal;
 
   document.getElementById('btn-loan-reset-draft').onclick = () => {
     loanDraftState.offerA = defaultLoanOffer();

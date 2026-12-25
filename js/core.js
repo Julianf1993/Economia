@@ -17,6 +17,7 @@ const KEYS = {
   HIDDEN_TABS_LOCAL: 'finanzas_hidden_tabs_local_v1',
   DATA_VIEW_LOCAL: 'finanzas_data_view_local_v1',
   SCOPE_CACHE_LOCAL: 'finanzas_scope_cache_v1',
+  SEED_MARKER_LOCAL: 'finanzas_seed_marker_v1',
   SIMULATOR: 'finanzas_simulator_v1',
   DEBTS: 'finanzas_debts_v1',
   SAVINGS: 'finanzas_savings_v1',
@@ -953,6 +954,56 @@ function getEffectiveShareLevels() {
 }
 function getShareLevel(tabKey) {
   return getEffectiveShareLevels()[tabKey] || 'none';
+}
+/* Lote C: identidad del alcance en pantalla (cuenta + vista + hogar +
+   niveles + rol). Todo lo efímero de UI que pueda tocar datos
+   (deshacer global y del asistente, overlays, historiales, búsqueda,
+   modales con guardado diferido, atajos) se etiqueta con esta clave y
+   se invalida si cambia: un deshacer o un guardado pensado para el
+   alcance anterior nunca debe caer sobre el nuevo. */
+function getUiScopeParts() {
+  const uid = cloudState.user?.uid || (guestSessionActive ? 'guest' : 'anon');
+  const membership = getMembershipHouseholdCode() || '';
+  const view = isOwnDataView() ? 'own' : 'shared';
+  const levels = getEffectiveShareLevels();
+  return {
+    uid, membership, view, levels,
+    role: cloudState.householdRole || 'viewer',
+    owner: Boolean(cloudState.user && cloudState.householdOwnerUid === cloudState.user.uid),
+    meta: Boolean(cloudState.householdMetaExists)
+  };
+}
+function getUiScopeKey() {
+  const p = getUiScopeParts();
+  return [p.uid, p.view, p.membership || '-', getShareLevelsSignature(p.levels),
+    p.role, p.owner ? 'owner' : 'member', p.meta ? 'meta' : 'nometa'].join('|');
+}
+/* ¿El alcance ya resolvió? Con sesión Google y membresía conocida pero
+   meta sin cargar, el nivel/rol todavía puede cambiar solo: los atajos
+   y overlays esperan a esto en vez de abrir sobre un alcance provisorio. */
+function isUiScopeResolved() {
+  if (!cloudState.user) return true; // invitado / sin sesión: alcance local
+  if (!cloudState.profileLoaded) return false;
+  if (getMembershipHouseholdCode() && !cloudState.householdMetaExists) return false;
+  return true;
+}
+const SHARE_LEVEL_RANK = { none: 0, summary: 1, detail: 2 };
+/* Baja de acceso entre dos claves de alcance: cambia cuenta/vista/hogar,
+   se pierde la meta, el rol pasa a solo-ver o algún nivel baja. Subir
+   de nivel no obliga a cerrar nada; bajar sí (lo abierto puede mostrar
+   o guardar detalle que ya no corresponde). */
+function uiScopeDowngraded(prevKey, nextKey) {
+  if (!prevKey || prevKey === nextKey) return false;
+  const a = String(prevKey).split('|'), b = String(nextKey).split('|');
+  if (a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2]) return true;
+  if (a[6] === 'meta' && b[6] !== 'meta') return true;
+  if (a[4] !== 'viewer' && b[4] === 'viewer' && b[5] !== 'owner') return true;
+  const sigA = a[3] || '', sigB = b[3] || '';
+  const rankOf = ch => (ch === 'd' ? 2 : (ch === 's' ? 1 : 0));
+  for (let i = 0; i < Math.max(sigA.length, sigB.length); i++) {
+    if (rankOf(sigB[i]) < rankOf(sigA[i])) return true;
+  }
+  return false;
 }
 function isHouseholdOwnerKnown() {
   return Boolean(cloudState.user && cloudState.householdMetaExists

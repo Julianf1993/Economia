@@ -2039,6 +2039,11 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con estos campos exactos:
 
 /* Guarda una nómina ya extraída y devuelve una función para deshacerlo. */
 function commitExtractedPayslip(candidate) {
+  // Lote C: última guarda al guardar (adjuntar tarda: extracción +
+  // confirmación; el acceso pudo bajar a solo-ver en el medio).
+  if (typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('payslips')) {
+    throw new Error('Nóminas está en modo solo ver: no se guardó la nómina.');
+  }
   const { record, breakdown, auditReport } = candidate;
   const previousExtraction = aiLastExtraction;
   const previousAuditState = aiAuditState;
@@ -2051,6 +2056,7 @@ function commitExtractedPayslip(candidate) {
   savePayslipBreakdowns();
   savePayslipToCloud(record);
   return () => {
+    if (typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('payslips')) return;
     const idx = payslips.findIndex(item => item.id === record.id);
     if (idx >= 0) payslips.splice(idx, 1);
     delete payslipBreakdowns[record.id];

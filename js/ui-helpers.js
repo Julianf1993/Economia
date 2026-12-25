@@ -453,12 +453,97 @@ function showToast(msg) {
   const el = document.getElementById('toast');
   if (!el) return;
   if (toastTimer) clearTimeout(toastTimer);
-  el.textContent = msg;
+  // Lote C: el toast se anuncia a lectores de pantalla.
+  el.setAttribute('role', 'status');
+  el.setAttribute('aria-live', 'polite');
+  el.setAttribute('aria-atomic', 'true');
+  // Vaciar y reponer en el frame siguiente para que repetir el mismo
+  // mensaje también se anuncie.
+  el.textContent = '';
+  requestAnimationFrame(() => { el.textContent = msg; });
   el.classList.add('show');
   toastTimer = setTimeout(hideToast, 3000);
 }
 
+/* Lote C: token de generación de modales. Cada apertura toma un token;
+   cerrar (o abrir otro) lo invalida. Los callbacks diferidos que
+   reabren/repintan un modal (redibujos de Ajustes, confirmaciones,
+   guardados async) comprueban su token antes de tocar el DOM: así un
+   modal cerrado no resucita como «fantasma» tras un snapshot tardío. */
+let modalGeneration = 0;
+let modalReturnFocusEl = null;
+function nextModalToken() {
+  modalGeneration += 1;
+  const active = document.activeElement;
+  if (active && active !== document.body && !active.closest?.('#modal-root')) {
+    modalReturnFocusEl = active;
+  }
+  return modalGeneration;
+}
+function currentModalToken() { return modalGeneration; }
+function isModalTokenCurrent(token) { return token === modalGeneration; }
+function invalidateModalToken() { modalGeneration += 1; return modalGeneration; }
+
+/* Lote C: preservación genérica de foco y scrolls internos al repintar.
+   Captura el elemento enfocado (por id o data-* estable), su selección
+   y el scroll de cada contenedor interno identificable; tras el
+   repintado los restaura si el elemento sigue existiendo. */
+function captureUiFocusAndScrolls(root) {
+  const scope = root || document;
+  const active = document.activeElement;
+  let focus = null;
+  if (active && active !== document.body && scope.contains?.(active)) {
+    const key = active.id ? `#${CSS.escape(active.id)}`
+      : (active.dataset && Object.keys(active.dataset).length
+        ? Object.keys(active.dataset).slice(0, 2)
+            .map(k => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(String(active.dataset[k]))}"]`).join('')
+        : null);
+    if (key) {
+      focus = { key, value: 'value' in active ? active.value : null,
+        selStart: typeof active.selectionStart === 'number' ? active.selectionStart : null,
+        selEnd: typeof active.selectionEnd === 'number' ? active.selectionEnd : null };
+    }
+  }
+  const scrolls = [];
+  scope.querySelectorAll?.('[id], .table-scroll, .budget-month-strip, .ai-chat-log').forEach(el => {
+    if ((el.scrollTop > 0 || el.scrollLeft > 0) && (el.id || el.className)) {
+      scrolls.push({ id: el.id || '', cls: String(el.className || '').split(' ')[0],
+        top: el.scrollTop, left: el.scrollLeft });
+    }
+  });
+  return { focus, scrolls, pageY: window.scrollY || 0 };
+}
+function restoreUiFocusAndScrolls(root, snap) {
+  if (!snap) return;
+  const scope = root || document;
+  (snap.scrolls || []).forEach(s => {
+    const el = s.id ? document.getElementById(s.id)
+      : (s.cls ? scope.querySelector?.(`.${CSS.escape(s.cls)}`) : null);
+    if (el) { el.scrollTop = s.top; el.scrollLeft = s.left; }
+  });
+  if (snap.focus) {
+    let el = null;
+    try { el = scope.querySelector?.(snap.focus.key); } catch (_) {}
+    if (el && document.activeElement !== el) {
+      el.focus({ preventScroll: true });
+      if (snap.focus.selStart !== null && typeof el.setSelectionRange === 'function') {
+        try { el.setSelectionRange(snap.focus.selStart, snap.focus.selEnd); } catch (_) {}
+      }
+    }
+  }
+}
+function withUiPreserved(root, fn) {
+  const snap = captureUiFocusAndScrolls(root);
+  const out = fn();
+  restoreUiFocusAndScrolls(root, snap);
+  requestAnimationFrame(() => restoreUiFocusAndScrolls(root, snap));
+  return out;
+}
+
 function closeModal() {
+  // Lote C: invalidar el token primero; cualquier reapertura diferida
+  // con el token viejo queda descartada.
+  invalidateModalToken();
   // Invalidate the settings sheet before touching the DOM. This prevents a
   // pending cloud/UI callback from resurrecting it after another modal opens.
   if (typeof window._closeCustomSheet === 'function') {
@@ -475,30 +560,165 @@ function closeModal() {
     document.querySelectorAll('#modal-root > .modal-backdrop, #modal-root > .sheet-backdrop, .modal-backdrop, .sheet-backdrop')
       .forEach(el => el.remove());
   } catch (_) {}
-  console.debug('[modal lifecycle] all modal layers removed', {
-    remainingBackdrops: document.querySelectorAll('.modal-backdrop, .sheet-backdrop').length,
-    remainingRootChildren: root?.children.length || 0
+  // Devolver el foco a quien abrió el modal, si sigue en pantalla.
+  if (modalReturnFocusEl && modalReturnFocusEl.isConnected
+      && !document.body.classList.contains('app-lock-active')) {
+    try { modalReturnFocusEl.focus({ preventScroll: true }); } catch (_) {}
+  }
+  modalReturnFocusEl = null;
+}
+
+/* Lote C: Escape cierra el modal abierto y el foco inicial entra en él.
+   Se observa modal-root: cada backdrop nuevo toma token, recibe foco
+   (primer control o la tarjeta) y queda etiquetado con el alcance. */
+/* Lote C: aria-pressed genérico para chips/pills/toggles que marcan
+   estado con clase (selected/is-active/active/on). */
+function syncAriaPressed(root) {
+  const scope = root && root.querySelectorAll ? root : document;
+  scope.querySelectorAll('.choice-pill, .filter-pill, .chip, .switch-toggle, .toggle-chip, .cal-filter-chip, .cal-brush-chip').forEach(el => {
+    const on = el.classList.contains('selected') || el.classList.contains('is-active')
+      || el.classList.contains('active') || el.classList.contains('on');
+    el.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
+}
+
+let modalA11yObserverStarted = false;
+function initModalA11yAndScopeWatch() {
+  if (modalA11yObserverStarted) return;
+  modalA11yObserverStarted = true;
+  const root = document.getElementById('modal-root');
+  if (root && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(() => {
+      root.querySelectorAll('.modal-backdrop, .sheet-backdrop').forEach(backdrop => {
+        if (backdrop.dataset.loteCBound) return;
+        backdrop.dataset.loteCBound = '1';
+        backdrop.dataset.modalToken = String(nextModalToken());
+        backdrop.dataset.uiScope = typeof getUiScopeKey === 'function' ? getUiScopeKey() : '';
+        const card = backdrop.querySelector('.modal-card, .sheet-card');
+        if (card) {
+          if (!card.hasAttribute('role')) card.setAttribute('role', 'dialog');
+          card.setAttribute('aria-modal', 'true');
+          if (!card.hasAttribute('tabindex')) card.setAttribute('tabindex', '-1');
+          const title = card.querySelector('.modal-title');
+          if (title && !card.hasAttribute('aria-label') && !card.hasAttribute('aria-labelledby')) {
+            if (!title.id) title.id = `modal-title-${backdrop.dataset.modalToken}`;
+            card.setAttribute('aria-labelledby', title.id);
+          }
+        }
+        syncAriaPressed(backdrop);
+        // Foco inicial solo si el foco no está ya dentro del modal
+        // (los redibujos internos no deben robarlo).
+        if (!backdrop.contains(document.activeElement)) {
+          const first = backdrop.querySelector('input:not([type="hidden"]), textarea, select')
+            || backdrop.querySelector('.modal-actions .btn-primary, .modal-actions .btn-danger')
+            || card;
+          if (first) requestAnimationFrame(() => {
+            if (backdrop.isConnected && !backdrop.contains(document.activeElement)) {
+              try { first.focus({ preventScroll: true }); } catch (_) {}
+            }
+          });
+        }
+      });
+    }).observe(root, { childList: true });
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const backdrop = document.querySelector('#modal-root .modal-backdrop, #modal-root .sheet-backdrop');
+    if (!backdrop) return;
+    // Confirmación: Escape = cancelar (dispara onCancel vía su botón).
+    const cancelBtn = backdrop.querySelector('#confirm-cancel');
+    if (cancelBtn) { e.preventDefault(); cancelBtn.click(); return; }
+    e.preventDefault();
+    closeModal();
+  });
+  startUiScopeWatcher();
+}
+
+/* Lote C: vigilante de alcance. Si cambia cuenta/vista/hogar/niveles/
+   rol: se limpian los deshacer etiquetados y, si es una baja de
+   acceso, se cierran overlays/historiales/modales abiertos sobre el
+   alcance anterior. Corre por intervalo corto porque los cambios
+   llegan por varios listeners; la comprobación es barata. */
+let lastUiScopeKey = null;
+let uiScopeWatcherTimer = null;
+function closeScopeBoundOverlays() {
+  ['v117-assistant-overlay', 'v116-search-overlay', 'v123-calc-overlay',
+   'v125-templates-overlay'].forEach(id => document.getElementById(id)?.remove());
+  if (typeof closeModal === 'function') closeModal();
+  if (typeof closeQuickFabMenu === 'function') closeQuickFabMenu();
+}
+function checkUiScopeChange() {
+  if (typeof getUiScopeKey !== 'function') return;
+  const next = getUiScopeKey();
+  if (lastUiScopeKey === null) { lastUiScopeKey = next; return; }
+  if (next === lastUiScopeKey) return;
+  const prev = lastUiScopeKey;
+  lastUiScopeKey = next;
+  // Deshacer (global y asistente) quedan invalidados ante cualquier
+  // cambio de alcance, también al subir de nivel.
+  if (typeof clearUndoForScopeChange === 'function') clearUndoForScopeChange();
+  if (typeof window.__clearAssistantUndoForScope === 'function') {
+    try { window.__clearAssistantUndoForScope(); } catch (_) {}
+  }
+  if (typeof uiScopeDowngraded === 'function' && uiScopeDowngraded(prev, next)) {
+    closeScopeBoundOverlays();
+  }
+}
+function startUiScopeWatcher() {
+  if (uiScopeWatcherTimer) return;
+  lastUiScopeKey = typeof getUiScopeKey === 'function' ? getUiScopeKey() : null;
+  uiScopeWatcherTimer = setInterval(checkUiScopeChange, 700);
 }
 
 function showConfirmDialog({ title, message, confirmLabel = 'Confirmar', isDestructive = true, onConfirm, onCancel }) {
   const root = document.getElementById('modal-root');
+  const token = nextModalToken();
+  const scopeAtOpen = typeof getUiScopeKey === 'function' ? getUiScopeKey() : '';
   root.innerHTML = `
     <div class="modal-backdrop" id="confirm-backdrop">
-      <div class="modal-card" role="dialog" aria-modal="true">
-        <div class="modal-title">${esc(title)}</div>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <div class="modal-title" id="confirm-title">${esc(title)}</div>
         <p style="font-size:0.88rem;color:var(--text-muted)">${esc(message)}</p>
         <div class="modal-actions">
-          <button class="btn btn-ghost" id="confirm-cancel">Cancelar</button>
-          <button class="btn ${isDestructive ? 'btn-danger' : 'btn-primary'}" id="confirm-ok">${esc(confirmLabel)}</button>
+          <button class="btn btn-ghost" id="confirm-cancel" type="button">Cancelar</button>
+          <button class="btn ${isDestructive ? 'btn-danger' : 'btn-primary'}" id="confirm-ok" type="button">${esc(confirmLabel)}</button>
         </div>
       </div>
     </div>
   `;
-  const cancelConfirm = () => { closeModal(); if (typeof onCancel === 'function') onCancel(); };
+  let settled = false;
+  const cancelConfirm = () => {
+    if (settled) return;
+    settled = true;
+    closeModal();
+    if (typeof onCancel === 'function') onCancel();
+  };
   document.getElementById('confirm-cancel').onclick = cancelConfirm;
-  document.getElementById('confirm-backdrop').onclick = e => { if (e.target.id === 'confirm-backdrop') cancelConfirm(); };
-  document.getElementById('confirm-ok').onclick = () => { closeModal(); onConfirm(); };
+  // Lote C: el toque debe EMPEZAR en el backdrop para cancelar; soltar
+  // fuera tras empezar dentro de la tarjeta no cancela (móvil).
+  const backdrop = document.getElementById('confirm-backdrop');
+  let pressStartedOnBackdrop = false;
+  backdrop.addEventListener('pointerdown', e => { pressStartedOnBackdrop = e.target === backdrop; });
+  backdrop.addEventListener('touchstart', e => { pressStartedOnBackdrop = e.target === backdrop; }, { passive: true });
+  backdrop.onclick = e => {
+    if (e.target === backdrop && pressStartedOnBackdrop) cancelConfirm();
+    pressStartedOnBackdrop = false;
+  };
+  document.getElementById('confirm-ok').onclick = () => {
+    if (settled) return;
+    settled = true;
+    // Si el alcance cambió mientras el diálogo estaba abierto, la
+    // confirmación ya no vale para los datos en pantalla.
+    if (scopeAtOpen && typeof getUiScopeKey === 'function' && getUiScopeKey() !== scopeAtOpen) {
+      closeModal();
+      showToast('Cambió el acceso compartido; revisá de nuevo antes de confirmar.');
+      if (typeof onCancel === 'function') onCancel();
+      return;
+    }
+    closeModal();
+    if (typeof onConfirm === 'function') onConfirm();
+  };
+  void token;
 }
 
 function esc(str) {

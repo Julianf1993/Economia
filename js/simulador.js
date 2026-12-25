@@ -445,11 +445,18 @@ function renderSimulatorTab() {
 
   const curHasBd = Boolean(simulatorState.currentUseBreakdown);
   const offHasBd = Boolean(simulatorState.offerUseBreakdown);
-  const simSummaryBanner = (typeof getEffectiveShareLevels === 'function'
-    && typeof isOwnDataView === 'function' && !isOwnDataView()
-    && getEffectiveShareLevels().simulator === 'summary')
-    ? `<div class="alert-box alert-info" style="margin-bottom:10px">Simulaciones guardadas del hogar: <strong>${Number(householdSummary?.simulator?.count) || 0}</strong> (solo total). Tu simulador de salario sigue siendo privado.</div>`
+  const simLevel = (typeof getEffectiveShareLevels === 'function'
+    && typeof isOwnDataView === 'function' && !isOwnDataView())
+    ? getEffectiveShareLevels().simulator : 'detail';
+  const simSummaryBanner = simLevel === 'summary'
+    ? `<div class="alert-box alert-info" style="margin-bottom:10px">Simulaciones de préstamos guardadas del hogar: <strong>${householdSummary?.simulator ? (Number(householdSummary.simulator.count) || 0) : 'esperando el resumen…'}</strong> (solo total, sin detalle). Tu simulador de salario sigue siendo privado.</div>`
     : '';
+  // Lote C: la sección de préstamos existía (prestamos.js) pero no
+  // estaba montada en ninguna pestaña, y compartir «Simulador» en
+  // detalle prometía verlas. Se monta acá salvo en solo-total, donde
+  // el detalle no llega a esta cuenta y solo va el banner honesto.
+  const loansSectionHtml = simLevel === 'summary' ? ''
+    : '<section id="tab-prestamos" aria-label="Simulador de préstamos" style="margin-top:1rem"></section>';
   container.innerHTML = `
     ${simSummaryBanner}
     <div class="salary-grid">
@@ -625,9 +632,11 @@ function renderSimulatorTab() {
         ${buildSimulatorLedgerHtml(cur, off)}
       </div>
     </div>
+    ${loansSectionHtml}
   `;
 
   bindSimulatorEvents(cur, off);
+  if (simLevel !== 'summary' && typeof renderLoansTab === 'function') renderLoansTab();
 }
 
 function bindSimulatorEvents(cur, off) {

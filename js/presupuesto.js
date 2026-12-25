@@ -4,6 +4,20 @@
 // v176: firma del último render para distinguir un re-renderizado por
 // snapshot (mismo mes/vista/alcance) de un cambio real de mes o pestaña.
 let lastBudgetRenderSignature = null;
+/* Lote C: guardas solo-ver de Presupuesto en cada entrada y guardado
+   (no solo en el click de la pestaña: los modales viven fuera). */
+function budgetReadOnly() {
+  return typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance');
+}
+function guardBudgetEdit(what = 'editar el presupuesto') {
+  if (!budgetReadOnly()) return false;
+  showToast(`Solo ver: no puedes ${what} con tu acceso.`);
+  return true;
+}
+function budgetScopeChangedSince(scopeAtOpen) {
+  return Boolean(scopeAtOpen && typeof getUiScopeKey === 'function'
+    && getUiScopeKey() !== scopeAtOpen);
+}
 function renderBudgetTab() {
   const container = document.getElementById('tab-presupuesto');
   const sm = computeSalaryMetrics(financeState);
@@ -79,6 +93,7 @@ function renderBudgetTab() {
             <svg class="ico" style="width:18px;height:18px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
           </button>
           <div class="budget-options-popover hidden" id="budget-options-menu" role="menu">
+            ${isReadOnlyBudget ? '' : `
             <button class="budget-opt-item" id="btn-add-month" type="button" role="menuitem">
               <span>+ Añadir mes</span>
             </button>
@@ -87,19 +102,19 @@ function renderBudgetTab() {
             </button>
             <button class="budget-opt-item" type="button" role="menuitem" data-month-rename="${focusIdx}">
               <span>Renombrar ${esc(financeState.months[focusIdx] || `Mes ${focusIdx + 1}`)}</span>
-            </button>
+            </button>`}
             ${numMonths > 1 ? `
               <button class="budget-opt-item" type="button" role="menuitem" data-budget-view="${isFocusMode ? 'ALL' : 'FOCUS'}">
                 <span>${isFocusMode ? `Ver todos (${numMonths})` : 'Ver solo mes actual'}</span>
               </button>
             ` : ''}
-            ${sm.partnerBreakdown.length > 0 ? `
+            ${!isReadOnlyBudget && sm.partnerBreakdown.length > 0 ? `
               <div class="budget-opt-divider"></div>
               <button class="budget-opt-item" type="button" role="menuitem" data-income-mode="${financeState.incomeMode === 'solo' ? 'conjunto' : 'solo'}">
                 <span>Cambiar a ingreso ${financeState.incomeMode === 'solo' ? 'Conjunto' : 'Solo'}</span>
               </button>
             ` : ''}
-            ${numMonths > 1 ? `
+            ${!isReadOnlyBudget && numMonths > 1 ? `
               <div class="budget-opt-divider"></div>
               <button class="budget-opt-item is-danger" type="button" role="menuitem" data-month-del="${focusIdx}">
                 <span>Eliminar ${esc(financeState.months[focusIdx] || `Mes ${focusIdx + 1}`)}</span>
@@ -110,7 +125,7 @@ function renderBudgetTab() {
       </div>
       <div class="budget-toolbar-row">
         <div class="budget-toolbar-actions">
-          <button class="btn btn-primary" id="btn-add-concept" type="button" style="min-height:44px;padding:0.45rem 0.95rem">+ Concepto</button>
+          ${isReadOnlyBudget ? '<span class="subtle-meta-text">Solo ver</span>' : '<button class="btn btn-primary" id="btn-add-concept" type="button" style="min-height:44px;padding:0.45rem 0.95rem">+ Concepto</button>'}
           <button class="btn btn-ghost budget-sort-amount-btn ${budgetSortByAmount ? 'is-active' : ''}" id="btn-budget-sort-amount" type="button" data-budget-sort-amount aria-pressed="${budgetSortByAmount ? 'true' : 'false'}" title="Ordenar categorías por importe del mes" aria-label="Ordenar categorías por importe del mes">${budgetSortByAmount ? 'Importe ↓' : 'Ordenar'}</button>
         </div>
         ${numMonths > 1 ? `
@@ -149,7 +164,7 @@ function renderBudgetTab() {
           </div>
           <div class="empty-state-title">Tu presupuesto aún está vacío</div>
           <p class="empty-state-sub">Añade tu primer concepto (vivienda, comida, transporte…) para planificar tus meses.</p>
-          <button class="btn btn-primary" type="button" id="btn-add-concept-empty">+ Añadir primer concepto</button>
+          ${isReadOnlyBudget ? '' : '<button class="btn btn-primary" type="button" id="btn-add-concept-empty">+ Añadir primer concepto</button>'}
         </div>
       ` : `
       <div class="table-scroll">
@@ -163,7 +178,9 @@ function renderBudgetTab() {
                 return `
                 <th class="month-header-cell ${activeCls}">
                   <div class="budget-month-head-wrap">
-                    <button type="button" class="month-header-btn" data-month-rename="${mIdx}" title="Toca para renombrar el mes">${esc(mName)}</button>
+                    ${isReadOnlyBudget
+                      ? `<span class="month-header-btn" aria-label="Mes ${esc(mName)}">${esc(mName)}</span>`
+                      : `<button type="button" class="month-header-btn" data-month-rename="${mIdx}" title="Toca para renombrar el mes">${esc(mName)}</button>`}
                   </div>
                 </th>
               `;
@@ -236,7 +253,7 @@ function renderBudgetTab() {
                   const shareColor = `color-mix(in srgb, var(--primary) ${Math.min(34, Math.max(8, sharePct))}%, var(--text-main))`;
                   return `
                     <td class="${activeCls}">
-                      <input class="budget-cell-input" style="color:${shareColor}" type="number" step="0.01" min="0" value="${v}" data-cell-c="${cIdx}" data-cell-m="${mIdx}" />
+                      <input class="budget-cell-input" style="color:${shareColor}" type="number" step="0.01" min="0" value="${v}" data-cell-c="${cIdx}" data-cell-m="${mIdx}" ${isReadOnlyFinance ? 'readonly aria-readonly="true" tabindex="-1"' : ''} aria-label="${esc(cat.name)} en ${esc(financeState.months[mIdx] || '')}" />
                     </td>
                   `;
                 }).join('')}
@@ -250,9 +267,9 @@ function renderBudgetTab() {
                 <td class="sticky-col-cell">
                   <div class="budget-sub-row-inner">
                     <span class="budget-sub-row-label-wrap"><span class="budget-sub-row-name" title="${esc(sub.name)}">${esc(sub.name)}</span><span class="budget-sub-proportion" role="img" aria-label="Proporción del subítem dentro de la categoría: ${subFocusSharePct.toFixed(0)}%"><i style="width:${subFocusSharePct.toFixed(1)}%"></i></span></span>
-                    <button type="button" class="pencil-edit-btn bcat-pencil-sm" data-sub-quick-edit-c="${cIdx}" data-sub-quick-edit-id="${esc(sub.id)}" title="Editar ${esc(sub.name)}" aria-label="Editar ${esc(sub.name)}">
+                    ${isReadOnlyFinance ? '' : `<button type="button" class="pencil-edit-btn bcat-pencil-sm" data-sub-quick-edit-c="${cIdx}" data-sub-quick-edit-id="${esc(sub.id)}" title="Editar ${esc(sub.name)}" aria-label="Editar ${esc(sub.name)}">
                       ${PENCIL_ICON_SVG}
-                    </button>
+                    </button>`}
                   </div>
                 </td>
                 ${visibleMonthIndices.map(mIdx => {
@@ -423,6 +440,7 @@ function refreshBudgetLiveTotals() {
 }
 
 function openBudgetCategoryModal(cIdx, initialEditSubId = null) {
+  if (guardBudgetEdit('abrir el editor de categoría')) return;
   const cat = financeState.categories[cIdx]; if (!cat) return;
   let root = document.getElementById('modal-root');
   if (!root) { root = document.createElement('div'); root.id = 'modal-root'; document.body.appendChild(root); }
@@ -438,6 +456,7 @@ function openBudgetCategoryModal(cIdx, initialEditSubId = null) {
   } catch (error) { console.error('[Budget editor] Error al abrir el editor completo:', error); renderBudgetCategoryFallbackEditor(cIdx, error); }
 }
 function renderBudgetCategoryFallbackEditor(cIdx, error) {
+  if (guardBudgetEdit('abrir el editor de categoría')) return;
   const cat = financeState.categories[cIdx]; if (!cat) return;
   let root = document.getElementById('modal-root');
   if (!root) { root = document.createElement('div'); root.id = 'modal-root'; document.body.appendChild(root); }
@@ -461,6 +480,7 @@ function renderBudgetCategoryFallbackEditor(cIdx, error) {
   backdrop.onclick = event => { if (event.target === backdrop) closeModal(); };
   root.querySelector('#bcat-fallback-cancel').onclick = closeModal;
   root.querySelector('#bcat-fallback-save').onclick = () => {
+    if (guardBudgetEdit('guardar la categoría')) { closeModal(); return; }
     const name = root.querySelector('#bcat-fallback-name').value.trim().slice(0,60);
     if (!name) { showToast('Escribe un nombre para el concepto'); return; }
     cat.name=name; cat.icon=root.querySelector('#bcat-icon-select').value; cat.color=root.querySelector('#bcat-color-input').value;
@@ -479,8 +499,10 @@ function renderBudgetCategoryFallbackEditor(cIdx, error) {
   console.warn('[Budget editor] Se mostró el editor de recuperación:', error, { categoryKeys: Object.keys(cat), subItemsShape: shape, firstSubItemKeys: firstShape });
 }
 function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
+  if (guardBudgetEdit('abrir el editor de categoría')) return;
   const cat = financeState.categories[cIdx];
   if (!cat) return;
+  const scopeAtOpen = typeof getUiScopeKey === 'function' ? getUiScopeKey() : '';
   const targetCatId = cat.id;
   const months = financeState.months.slice();
   const budgetCategoryPalette = ['var(--primary)', 'var(--chart-c2)', 'var(--chart-c3)', 'var(--chart-c4)'];
@@ -793,6 +815,7 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
           message: `Se eliminará la fila «${cName}»${subCount ? ` y sus ${subCount} subítem(s)` : ''} del presupuesto. Podrás revertirlo con Deshacer.`,
           confirmLabel: 'Eliminar',
           onConfirm: () => {
+            if (guardBudgetEdit('eliminar conceptos') || budgetScopeChangedSince(scopeAtOpen)) return;
             commitPendingTypingSnapshot();
             pushUndoSnapshot(financeState);
             expandedBudgetCatIds.delete(target.id);
@@ -1047,6 +1070,12 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
     });
 
     document.getElementById('bcat-save').onclick = () => {
+      if (guardBudgetEdit('guardar la categoría')) { closeModal(); return; }
+      if (budgetScopeChangedSince(scopeAtOpen)) {
+        closeModal();
+        showToast('Cambió el acceso compartido; no guardé el editor abierto.');
+        return;
+      }
       const cleanName = (draft.name || '').trim().slice(0, 60);
       if (!cleanName) {
         showToast('Escribe un nombre para el concepto');
@@ -1107,6 +1136,8 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
 }
 
 function openCopyBudgetMonthModal() {
+  if (guardBudgetEdit('copiar meses')) return;
+  const scopeAtOpen = typeof getUiScopeKey === 'function' ? getUiScopeKey() : '';
   const months = financeState.months;
   if (!Array.isArray(months) || months.length === 0) return;
   const canAddMonth = months.length < 24;
@@ -1149,6 +1180,7 @@ function openCopyBudgetMonthModal() {
   };
   document.getElementById('copy-month-cancel').onclick = closeModal;
   document.getElementById('copy-month-confirm').onclick = () => {
+    if (guardBudgetEdit('copiar meses') || budgetScopeChangedSince(scopeAtOpen)) { closeModal(); return; }
     const fromIdx = Number(document.getElementById('copy-month-from').value);
     const toRaw = document.getElementById('copy-month-to').value;
     if (!Number.isInteger(fromIdx) || fromIdx < 0 || fromIdx >= financeState.months.length) return;
@@ -1207,6 +1239,7 @@ function bindBudgetEvents() {
   if (sortAmountBtn) sortAmountBtn.onclick = () => { uiPrefs.budgetSortByAmount = !Boolean(uiPrefs.budgetSortByAmount); saveUiPrefs(); renderBudgetTab(); };
   const salaryAssocSelect = container?.querySelector('[data-budget-salary-assoc]');
   if (salaryAssocSelect) salaryAssocSelect.onchange = () => {
+    if (guardBudgetEdit('asociar sueldos')) { renderBudgetTab(); return; }
     const mIdx = Number(salaryAssocSelect.dataset.budgetSalaryAssoc);
     if (!Number.isInteger(mIdx) || mIdx < 0 || mIdx >= financeState.months.length) return;
     commitPendingTypingSnapshot();
@@ -1276,6 +1309,7 @@ function bindBudgetEvents() {
   document.querySelectorAll('[data-income-mode]').forEach(btn => {
     btn.onclick = () => {
       closeBudgetMenu();
+      if (guardBudgetEdit('cambiar el modo de ingreso')) return;
       commitPendingTypingSnapshot();
       pushUndoSnapshot(financeState);
       financeState.incomeMode = btn.dataset.incomeMode === 'solo' ? 'solo' : 'conjunto';
@@ -1318,6 +1352,7 @@ function bindBudgetEvents() {
   const addConceptBtn = document.getElementById('btn-add-concept');
   const addConceptHandler = () => {
     closeBudgetMenu();
+    if (guardBudgetEdit('añadir conceptos')) return;
     if (financeState.categories.length >= 50) { showToast('Máximo de 50 conceptos alcanzado'); return; }
     commitPendingTypingSnapshot();
     pushUndoSnapshot(financeState);
@@ -1343,8 +1378,10 @@ function bindBudgetEvents() {
     };
   }
 
-  document.getElementById('btn-add-month').onclick = () => {
+  const addMonthBtn = document.getElementById('btn-add-month');
+  if (addMonthBtn) addMonthBtn.onclick = () => {
     closeBudgetMenu();
+    if (guardBudgetEdit('añadir meses')) return;
     if (financeState.months.length >= 24) { showToast('Máximo de 24 meses alcanzado'); return; }
     commitPendingTypingSnapshot();
     pushUndoSnapshot(financeState);
@@ -1380,11 +1417,13 @@ function bindBudgetEvents() {
       const mIdx = Number(btn.dataset.monthDel);
       if (financeState.months.length <= 1) return;
       const mName = financeState.months[mIdx] || 'Mes';
+      if (guardBudgetEdit('eliminar meses')) return;
       showConfirmDialog({
         title: '¿Eliminar mes?',
         message: `Se eliminará la columna «${mName}» y sus gastos asociados. Podrás revertirlo con Deshacer.`,
         confirmLabel: 'Eliminar',
         onConfirm: () => {
+          if (guardBudgetEdit('eliminar meses')) return;
           commitPendingTypingSnapshot();
           pushUndoSnapshot(financeState);
           financeState.months.splice(mIdx, 1);
@@ -1426,10 +1465,21 @@ function bindBudgetEvents() {
       const cIdx = Number(rawIndex);
       if (!Number.isInteger(cIdx) || !financeState.categories[cIdx]) return;
       event.preventDefault();
+      if (budgetReadOnly()) {
+        // Mirar: expandir/contraer subítems, nunca el editor.
+        const cat = financeState.categories[cIdx];
+        if (Array.isArray(cat.subItems) && cat.subItems.length) {
+          if (expandedBudgetCatIds.has(cat.id)) expandedBudgetCatIds.delete(cat.id);
+          else expandedBudgetCatIds.add(cat.id);
+          renderBudgetTab();
+        }
+        return;
+      }
       openBudgetCategoryModal(cIdx);
     });
   });
   const confirmDeleteBudgetCategory = cIdx => {
+    if (guardBudgetEdit('eliminar conceptos')) return;
     if (financeState.categories.length <= 1) {
       showToast('Debe quedar al menos un concepto en el presupuesto');
       return;
@@ -1442,6 +1492,7 @@ function bindBudgetEvents() {
       message: `Se eliminará la fila «${cName}»${subCount ? ` y sus ${subCount} subítem(s)` : ''} del presupuesto. Podrás revertirlo con Deshacer.`,
       confirmLabel: 'Eliminar',
       onConfirm: () => {
+        if (guardBudgetEdit('eliminar conceptos')) return;
         commitPendingTypingSnapshot();
         pushUndoSnapshot(financeState);
         if (cId) expandedBudgetCatIds.delete(cId);
@@ -1492,6 +1543,7 @@ function bindBudgetEvents() {
 
   document.querySelectorAll('[data-cell-c]').forEach(inp => {
     inp.oninput = e => {
+      if (budgetReadOnly()) { renderBudgetTab(); return; }
       const cIdx = Number(e.target.dataset.cellC);
       const mIdx = Number(e.target.dataset.cellM);
       beginTypingSnapshot(financeState);
@@ -1503,7 +1555,9 @@ function bindBudgetEvents() {
 }
 
 function openRenameBudgetMonthModal(mIdx) {
+  if (guardBudgetEdit('renombrar meses')) return;
   if (mIdx < 0 || mIdx >= financeState.months.length) return;
+  const scopeAtOpen = typeof getUiScopeKey === 'function' ? getUiScopeKey() : '';
   const current = String(financeState.months[mIdx] || '');
   const root = document.getElementById('modal-root');
   root.innerHTML = `
@@ -1520,6 +1574,7 @@ function openRenameBudgetMonthModal(mIdx) {
   `;
   const inp = document.getElementById('rename-month-input');
   const save = () => {
+    if (guardBudgetEdit('renombrar meses') || budgetScopeChangedSince(scopeAtOpen)) { closeModal(); return; }
     const next = inp.value.trim().slice(0, 40);
     if (!next) { inp.focus(); return; }
     commitPendingTypingSnapshot();

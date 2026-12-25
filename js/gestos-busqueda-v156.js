@@ -34,6 +34,10 @@
       if (tries > 150) { clearInterval(timer); return; }
       if (document.body.classList.contains('app-gated')
         || document.body.classList.contains('app-lock-active')) return;
+      // Lote C: esperar a que el alcance (cuenta/hogar/niveles) esté
+      // resuelto; abrir IA/búsqueda sobre un alcance provisorio
+      // mostraría datos que enseguida cambian de dueño.
+      if (typeof isUiScopeResolved === 'function' && !isUiScopeResolved()) return;
       if (action === 'ia') {
         if (!window.EconomiaAssistant?.open) return;
         clearInterval(timer);
@@ -306,7 +310,11 @@
 
   function decorateSearchOverlay() {
     const overlay = document.getElementById('v116-search-overlay');
-    if (!overlay || overlay.querySelector('#v156-ai-search')) return;
+    if (!overlay) return;
+    // Índice construido para otro alcance: cerrar y reconstruir al abrir.
+    if (overlay.dataset.uiScope && typeof getUiScopeKey === 'function'
+        && overlay.dataset.uiScope !== getUiScopeKey()) { overlay.remove(); return; }
+    if (overlay.querySelector('#v156-ai-search')) return;
     const input = overlay.querySelector('#v116-search-input');
     const results = overlay.querySelector('#v116-search-results');
     if (!input || !results) return;

@@ -404,7 +404,53 @@ function buildTabSkeletonHtml(tabKey) {
 }
 
 let lastRenderedTabForScroll = '';
-function renderActiveTab() {
+/* Lote C: repintado diferido mientras se escribe. Un snapshot que llega
+   con un input enfocado no debe pisar el foco ni el valor a medio
+   escribir: se marca pendiente y se repinta al salir del campo
+   (focusout), salvo cambio de pestaña/alcance, que repinta ya. */
+let deferredRenderPending = false;
+let deferredRenderScopeKey = '';
+let lastEditableInputAt = 0;
+let deferredRenderTimer = null;
+document.addEventListener('input', e => {
+  if (e.target?.closest?.('input, textarea, select, [contenteditable]')) {
+    lastEditableInputAt = Date.now();
+  }
+}, true);
+function isEditableFocused() {
+  const el = document.activeElement;
+  return Boolean(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'
+    || el.tagName === 'SELECT' || el.isContentEditable)
+    && !el.closest?.('#modal-root'));
+}
+function flushDeferredRender() {
+  if (!deferredRenderPending) return;
+  if (isEditableFocused() && Date.now() - lastEditableInputAt < 1000) {
+    clearTimeout(deferredRenderTimer);
+    deferredRenderTimer = setTimeout(flushDeferredRender, 1050);
+    return;
+  }
+  deferredRenderPending = false;
+  renderActiveTab({ force: true });
+}
+document.addEventListener('focusout', () => {
+  if (!deferredRenderPending) return;
+  setTimeout(flushDeferredRender, 60);
+});
+function renderActiveTab(opts = {}) {
+  const scopeKeyNow = typeof getUiScopeKey === 'function' ? getUiScopeKey() : '';
+  if (!opts.force && deferredRenderScopeKey === scopeKeyNow
+      && lastRenderedTabForScroll === uiPrefs.activeTab && isEditableFocused()
+      && Date.now() - lastEditableInputAt < 1000
+      && !document.body.classList.contains('app-gated')) {
+    deferredRenderPending = true;
+    clearTimeout(deferredRenderTimer);
+    deferredRenderTimer = setTimeout(flushDeferredRender, 1050);
+    return;
+  }
+  deferredRenderPending = false;
+  deferredRenderScopeKey = scopeKeyNow;
+  if (typeof checkUiScopeChange === 'function') checkUiScopeChange();
   const prevScrollY = window.scrollY || document.documentElement.scrollTop || 0;
   const sameTabRerender = lastRenderedTabForScroll === uiPrefs.activeTab;
   const sectionIds = {
@@ -447,17 +493,27 @@ function renderActiveTab() {
   // nunca llegó a esta cuenta y lo propio se ve en la vista Propio.
   const summaryTab = typeof summaryTabForUiTab === 'function'
     ? summaryTabForUiTab(uiPrefs.activeTab) : null;
-  if (summaryTab && activeEl) {
-    activeEl.innerHTML = renderHouseholdSummaryPanel(summaryTab);
+  const doRender = () => {
+    if (summaryTab && activeEl) {
+      activeEl.innerHTML = renderHouseholdSummaryPanel(summaryTab);
+    }
+    else if (uiPrefs.activeTab === 'RESUMEN') renderResumenTab();
+    else if (uiPrefs.activeTab === 'SUELDO') renderSalaryTab();
+    else if (uiPrefs.activeTab === 'PRESUPUESTO') renderBudgetTab();
+    else if (uiPrefs.activeTab === 'AHORROS') renderSavingsTab();
+    else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
+    else if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
+    else if (uiPrefs.activeTab === 'CALENDARIO') renderCalendarTab();
+    else renderPayslipsTab();
+  };
+  // Lote C: repintar la misma pestaña conserva foco y scrolls internos
+  // (tira de meses, tablas, listas) de forma genérica.
+  if (sameTabRerender && activeEl && typeof withUiPreserved === 'function') {
+    withUiPreserved(activeEl, doRender);
+  } else {
+    doRender();
   }
-  else if (uiPrefs.activeTab === 'RESUMEN') renderResumenTab();
-  else if (uiPrefs.activeTab === 'SUELDO') renderSalaryTab();
-  else if (uiPrefs.activeTab === 'PRESUPUESTO') renderBudgetTab();
-  else if (uiPrefs.activeTab === 'AHORROS') renderSavingsTab();
-  else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
-  else if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
-  else if (uiPrefs.activeTab === 'CALENDARIO') renderCalendarTab();
-  else renderPayslipsTab();
+  if (typeof syncAriaPressed === 'function') syncAriaPressed(activeEl || document);
 
   if (lastRenderedWasSkeleton && activeEl
     && !document.body.classList.contains('app-lock-active')
@@ -474,20 +530,32 @@ function renderActiveTab() {
   // (antes el cambio vivía en local y revertía al sincronizar).
   if (activeEl && !activeEl.dataset.readOnlyTabGuard) {
     activeEl.dataset.readOnlyTabGuard = '1';
-    const sectionByTab = { SUELDO: 'finance', PRESUPUESTO: 'finance', NOMINAS: 'payslips', DEUDAS: 'debts', AHORROS: 'savings' };
+    const sectionByTab = { SUELDO: 'finance', PRESUPUESTO: 'finance', NOMINAS: 'payslips', DEUDAS: 'debts', AHORROS: 'savings', CALENDARIO: 'calendar', SIMULADOR: 'loans' };
     const guard = e => {
       const sec = sectionByTab[uiPrefs.activeTab];
       if (!sec || typeof isCurrentSectionReadOnly !== 'function' || !isCurrentSectionReadOnly(sec)) return;
       // v179: superficies editables que no son botón (fila devengo div).
       const el = e.target.closest('button, input, select, textarea, [contenteditable], [data-earn-row-edit]');
       if (!el) return;
-      // Mirar sí: filtros, ordenar, expandir/contraer, cambiar de mes.
-      if (el.dataset.homeJump || el.classList.contains('cal-month-arrow')
-          || el.closest('.card-header.collapsible') || el.type === 'search'
-          || el.closest('[data-budget-month-select], .budget-month-chip, .month-header-btn')
-          || el.closest('[data-sav-filter], #btn-reset-sav-filter, [data-budget-sort-amount], #btn-budget-sort-amount, [data-debt-sort], [data-budget-view]')
-          || el.closest('[data-earn-toggle], [data-cat-toggle], [data-debt-toggle], [data-debt-toggle-head], [data-debt-toggle-area], [data-payslip-toggle], [data-sav-toggle], [data-ledger-toggle], [data-overflow-toggle]')
-          || el.getAttribute('aria-expanded') !== null) return;
+      /* Lote C: allowlist de mirar, explícita y cerrada. Antes
+         `.month-header-btn` (renombrar mes), `[data-cat-toggle]`
+         (abría el editor de categoría) y cualquier aria-expanded
+         dejaban editar en solo-ver. Mirar sí: cambiar de mes,
+         filtros, orden (incl. Ahorros), expandir/contraer, buscar. */
+      const mirar = el.dataset.homeJump || el.type === 'search'
+        || el.closest('[data-budget-month-select], .budget-month-chip')
+        || el.closest('[data-sav-filter], #btn-reset-sav-filter, #savings-sort-select, [data-budget-sort-amount], #btn-budget-sort-amount, [data-debt-sort], [data-budget-view]')
+        || el.closest('[data-earn-toggle], [data-debt-toggle], [data-debt-toggle-head], [data-debt-toggle-area], [data-payslip-toggle], [data-sav-toggle], [data-ledger-toggle]')
+        || el.closest('.card-header.collapsible')
+        // Categoría con subítems: expandir para mirar (el handler de
+        // Presupuesto en solo-ver ya no abre el editor).
+        || (el.classList.contains('budget-cat-trigger') && el.dataset.catToggle !== undefined)
+        // Calendario mirar: hoy, mes, filtros, stats/horas/lista, día.
+        || el.closest('#btn-cal-today, .cal-month-arrow, #btn-cal-month-picker, [data-cal-filter-tag], #btn-cal-clear-filter, [data-cal-date], [data-cal-edit-row], #btn-cal-toggle-stats, #btn-cal-toggle-hours, #btn-cal-toggle-list, [data-cal-range-preset], [data-cal-hours-preset], #btn-cal-range-clear, #btn-cal-hours-range-clear, #cal-range-start, #cal-range-end, #cal-hours-range-start, #cal-hours-range-end')
+        // Simulador: la calculadora de préstamos local se puede usar;
+        // guardar/borrar simulaciones compartidas, no.
+        || el.closest('#tab-prestamos [data-loan-slot], #tab-prestamos [data-loan-chip-slot], #tab-prestamos [data-loan-fee-type], #btn-loan-toggle-compare, #btn-loan-toggle-amort, [data-loan-load]');
+      if (mirar) return;
       e.preventDefault();
       e.stopPropagation();
       if (e.type === 'focusin') el.blur();
@@ -617,10 +685,8 @@ async function handleCheckAppUpdate() {
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg) await reg.update();
     }
-    if ('caches' in window) {
-      const keys = await caches.keys();
-      await Promise.all(keys.map(k => caches.delete(k)));
-    }
+    // Lote C: no borrar cachés al buscar actualización; el SW nuevo
+    // poda los viejos solo con el precache completo.
   } catch (_) {}
   setTimeout(() => window.location.reload(), 250);
 }
@@ -628,19 +694,43 @@ async function handleCheckAppUpdate() {
 function initPwaSupport() {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     const hadController = Boolean(navigator.serviceWorker.controller);
+    const consumePendingSwUpdate = () => {
+      if (!window.__appSwUpdatePending || swReloading) return;
+      if (window.AppLocalLock?.isLocked?.()) return;
+      // Una sola recarga por actualización: si tras recargar el worker
+      // vuelve a cambiar, no entrar en bucle.
+      try {
+        if (sessionStorage.getItem('economia_sw_update_reloaded')) {
+          window.__appSwUpdatePending = false;
+          return;
+        }
+        sessionStorage.setItem('economia_sw_update_reloaded', String(Date.now()));
+      } catch (_) {}
+      window.__appSwUpdatePending = false;
+      swReloading = true;
+      window.__appSwUpdateReloading = true;
+      window.location.reload();
+    };
+    // Lote C: la actualización que llegó con la huella en pantalla no
+    // se pierde: se consume apenas desbloquea (el marcador de
+    // desbloqueo reciente evita pedir huella otra vez al recargar).
+    window.addEventListener('app:unlock-start', () => {
+      setTimeout(consumePendingSwUpdate, 700);
+    });
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadController || swReloading) return;
       // A newly activated worker can take control while the biometric overlay
       // is visible or immediately after a successful unlock. Keep this session
-      // intact; the new worker will serve the updated shell on the next launch.
+      // intact until the unlock completes, then consume the update.
       if (window.AppLocalLock?.isLocked?.() || window.AppLocalLock?.isRecentlyUnlocked?.()) {
         window.__appSwUpdatePending = true;
+        // Si ya desbloqueó y solo era la ventana de gracia, consumir
+        // al vencerla en vez de esperar al próximo arranque.
+        setTimeout(consumePendingSwUpdate, 8500);
         return;
       }
-      swReloading = true;
-      // Preserve the one-shot unlock marker only for this deliberate update reload.
-      window.__appSwUpdateReloading = true;
-      window.location.reload();
+      window.__appSwUpdatePending = true;
+      consumePendingSwUpdate();
     });
     navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
       .then(reg => {
@@ -711,6 +801,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Resolve the guest scope before preferences are loaded so guest appearance settings persist.
   guestSessionActive = authHint === 'guest';
 
+  if (typeof initModalA11yAndScopeWatch === 'function') initModalA11yAndScopeWatch();
   loadPreferencesFromStorage();
   loadGuestSessionData();
   applyCustomizationStyles();
@@ -779,6 +870,12 @@ document.addEventListener('DOMContentLoaded', () => {
   let lastModalCloseTouch = null;
   document.addEventListener('click', e => {
     if (!lastModalCloseTouch) return;
+    // Lote C: si el click cae dentro del modal (backdrop incluido),
+    // es el click legítimo que cierra vía el handler del propio
+    // modal (confirmación -> onCancel, etiquetas -> onDone): no
+    // suprimirlo. Solo se suprime el click sintético reorientado a
+    // un control de debajo tras cerrar.
+    if (e.target.closest?.('#modal-root')) { lastModalCloseTouch = null; return; }
     const previousTouch = lastModalCloseTouch;
     lastModalCloseTouch = null;
     // Mobile browsers may retarget the synthetic click to a control underneath
@@ -834,27 +931,52 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     modalLifecycleObserver.observe(modalRoot, { childList: true, subtree: true });
 
+    /* Lote C: backdrop móvil. Solo cancela/cierra si el toque EMPEZÓ
+       en el backdrop; empezar dentro de la tarjeta y soltar fuera no
+       cierra. Y el cierre lo hace el click del propio backdrop (su
+       onclick conoce onCancel/onDone), no un closeModal() genérico
+       en touchend que se saltaba esas callbacks. */
+    let modalPressStartedOnBackdrop = false;
+    modalRoot.addEventListener('touchstart', e => {
+      modalPressStartedOnBackdrop = Boolean(e.target.classList?.contains('modal-backdrop')
+        || e.target.classList?.contains('sheet-backdrop'));
+    }, { passive: true });
+    modalRoot.addEventListener('pointerdown', e => {
+      modalPressStartedOnBackdrop = Boolean(e.target.classList?.contains('modal-backdrop')
+        || e.target.classList?.contains('sheet-backdrop'));
+    });
     const handleModalCloseAction = e => {
       const closeBtn = e.target.closest('#sheet-close');
-      const backdrop = e.target.closest('.modal-backdrop');
-      if (closeBtn || (backdrop && e.target === backdrop)) {
-        if (e.type === 'touchend' && e.changedTouches && e.changedTouches.length) {
+      const backdrop = e.target.closest('.modal-backdrop, .sheet-backdrop');
+      const onBackdrop = Boolean(backdrop && e.target === backdrop);
+      if (e.type === 'touchend') {
+        // Registrar para suprimir el click fantasma SOLO si este toque
+        // va a cerrar el modal (botón cerrar o backdrop válido).
+        if ((closeBtn || (onBackdrop && modalPressStartedOnBackdrop))
+            && e.changedTouches && e.changedTouches.length) {
           const touch = e.changedTouches[0];
           lastModalCloseTouch = { x: touch.clientX, y: touch.clientY, time: Date.now() };
         }
+        if (onBackdrop && !modalPressStartedOnBackdrop) {
+          // Empezó dentro: que el click sintético no cierre.
+          e.preventDefault();
+        }
+        return;
+      }
+      if (closeBtn) {
         e.preventDefault();
         e.stopPropagation();
-        console.debug('[modal lifecycle] close gesture received', {
-          eventType: e.type,
-          target: e.target?.id || e.target?.className || e.target?.tagName,
-          closeButton: Boolean(closeBtn),
-          backdrop: Boolean(backdrop),
-          rootChildrenBeforeClose: modalRoot.children.length
-        });
         if (typeof closeModal === 'function') closeModal();
+        return;
       }
+      if (onBackdrop && !modalPressStartedOnBackdrop && e.detail !== 0) {
+        // Click de ratón/táctil que no empezó en el backdrop.
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      modalPressStartedOnBackdrop = false;
     };
-    modalRoot.addEventListener('click', handleModalCloseAction);
+    modalRoot.addEventListener('click', handleModalCloseAction, true);
     modalRoot.addEventListener('touchend', handleModalCloseAction, { passive: false });
   }
 
@@ -1240,7 +1362,14 @@ function renderQuickFabMenu() {
     btn.onclick = () => {
       const target = actions.find(a => a.id === btn.dataset.fabAction);
       closeQuickFabMenu();
-      if (target && typeof target.run === 'function') target.run();
+      if (!target || typeof target.run !== 'function') return;
+      // Rechequear solo-ver al ejecutar: el acceso pudo bajar con el
+      // menú abierto.
+      if (typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly(target.section)) {
+        showToast('Solo ver: esa sección compartida no se puede editar con tu acceso.');
+        return;
+      }
+      target.run();
     };
   });
 }

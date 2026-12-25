@@ -8,6 +8,16 @@ const CALENDAR_MONTH_NAMES = [
 const CALENDAR_WEEKDAY_HEADERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const CALENDAR_TAG_EMOJI_SUGGESTIONS = ['💼', '🏖️', '🎉', '🛋️', '🩺', '⚡', '🏠', '🎓', '✈️', '💶', '🚗', '⭐'];
 
+/* Lote C: solo-ver de Calendario. Mirar sí (hoy, mes, filtros, stats,
+   inspeccionar día); editar no, también desde modales y atajos. */
+function calendarReadOnly() {
+  return typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('calendar');
+}
+function guardCalendarEdit(what = 'editar el calendario') {
+  if (!calendarReadOnly()) return false;
+  showToast(`Solo ver: no puedes ${what} con tu acceso.`);
+  return true;
+}
 function getCalendarTagMap() {
   const map = new Map();
   (calendarState.tags || []).forEach(t => map.set(t.id, t));
@@ -251,6 +261,7 @@ function computeCalendarStats(year, monthIdx, rangeStart = '', rangeEnd = '', ho
 }
 
 function applyTagToSelectedCalendarDays(action) {
+  if (guardCalendarEdit('asignar etiquetas')) return;
   const dates = Array.from(new Set(calendarUiState.selectedDates || [])).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d));
   if (dates.length === 0) {
     showToast('Selecciona al menos un día primero');
@@ -324,6 +335,12 @@ function formatSpanishLongDate(isoDate) {
 }
 
 function handleCalendarDayTap(isoDate) {
+  if (calendarReadOnly()) {
+    // Mirar el día: inspeccionar sin pintar/borrar/seleccionar.
+    calendarUiState.inspectedDate = isoDate;
+    renderCalendarTab();
+    return;
+  }
   const mode = calendarUiState.brushMode || 'EDIT';
   const tagsMap = getCalendarTagMap();
 
@@ -417,6 +434,7 @@ function openCalendarMonthPickerModal() {
 }
 
 function openCalendarDayModal(isoDate) {
+  if (guardCalendarEdit('editar días')) return;
   ensureCalendarSemanticTags();
   const root = document.getElementById('modal-root');
   const tags = calendarState.tags || [];
@@ -549,6 +567,7 @@ function openCalendarDayModal(isoDate) {
     const delBtn = document.getElementById('cal-day-delete');
     if (delBtn) {
       delBtn.onclick = () => {
+        if (guardCalendarEdit('editar días')) { closeModal(); return; }
         delete calendarState.days[isoDate];
         saveCalendarState(true);
         closeModal();
@@ -558,6 +577,7 @@ function openCalendarDayModal(isoDate) {
     }
 
     document.getElementById('cal-day-save').onclick = () => {
+      if (guardCalendarEdit('editar días')) { closeModal(); return; }
       const validIds = new Set((calendarState.tags || []).map(t => t.id));
       const norm = normalizeCalendarDay({
         tagIds: selectedTagIds,
@@ -577,6 +597,7 @@ function openCalendarDayModal(isoDate) {
 }
 
 function openCalendarTagEditModal(existingTag = null, onDone = null) {
+  if (guardCalendarEdit('editar etiquetas')) return;
   const root = document.getElementById('modal-root');
   const isEdit = Boolean(existingTag);
   let name = existingTag ? existingTag.name : '';
@@ -669,6 +690,7 @@ function openCalendarTagEditModal(existingTag = null, onDone = null) {
     }
 
     document.getElementById('cal-tag-edit-save').onclick = () => {
+      if (guardCalendarEdit('editar etiquetas')) { closeModal(); return; }
       const cleanName = String(name || '').trim().slice(0, 40);
       if (!cleanName) {
         showToast('Escribe un nombre para la etiqueta');
@@ -709,6 +731,7 @@ function openCalendarTagEditModal(existingTag = null, onDone = null) {
 }
 
 function openCalendarTagsManagerModal(onCloseBack = null) {
+  if (guardCalendarEdit('gestionar etiquetas')) return;
   ensureCalendarSemanticTags();
   const root = document.getElementById('modal-root');
 
@@ -844,6 +867,7 @@ function calendarDayMarks(day) {
 }
 
 function copyPreviousCalendarWeek() {
+  if (guardCalendarEdit('copiar semanas')) return;
   const monday = getCalendarCopyWeekTargetMonday();
   const validIds = new Set(getCalendarTagMap().keys());
   const pairs = [];
@@ -898,6 +922,7 @@ function copyPreviousCalendarWeek() {
 }
 
 function undoCopyPreviousCalendarWeek() {
+  if (guardCalendarEdit('deshacer la copia')) return;
   const undo = calendarUiState.lastCopyWeekUndo;
   if (!Array.isArray(undo) || undo.length === 0) return;
   undo.forEach(({ iso, prev }) => {
@@ -928,7 +953,9 @@ function renderCalendarTab() {
       if (typeof isCurrentSectionReadOnly !== 'function' || !isCurrentSectionReadOnly('calendar')) return;
       const btn = e.target.closest('button, input, select, textarea, [contenteditable]');
       if (!btn) return;
-      if (btn.classList.contains('cal-month-arrow')) return;
+      // Lote C allowlist mirar: hoy, mes (flechas y selector),
+      // filtros de etiqueta/rango, stats/horas/lista, inspeccionar día.
+      if (btn.closest('#btn-cal-today, .cal-month-arrow, #btn-cal-month-picker, [data-cal-filter-tag], #btn-cal-clear-filter, [data-cal-date], [data-cal-edit-row], #btn-cal-toggle-stats, #btn-cal-toggle-hours, #btn-cal-toggle-list, [data-cal-range-preset], [data-cal-hours-preset], #btn-cal-range-clear, #btn-cal-hours-range-clear, #cal-range-start, #cal-range-end, #cal-hours-range-start, #cal-hours-range-end')) return;
       e.preventDefault();
       e.stopPropagation();
       showToast('Solo ver: el calendario compartido no se puede editar con tu acceso.');
@@ -1078,6 +1105,7 @@ function renderCalendarTab() {
         data-cal-date="${iso}"
         style="--day-color:${dayColor};--day-type-background:${dayTypeBackground};--day-type-bar:${dayTypeBar}"
         aria-pressed="${isMultiMode ? (isSelected ? 'true' : 'false') : 'false'}"
+        aria-label="${esc(titleParts.join(' · '))}${isToday ? ' · hoy' : ''}"
         title="${esc(titleParts.join(' · '))}">
         <div class="cal-day-num-row">
           <span class="cal-day-num tabular">${dayNum}</span>
@@ -1181,7 +1209,7 @@ function renderCalendarTab() {
     <div class="cal-inspected-day-panel" aria-live="polite">
       <div class="cal-inspected-day-head">
         <div><strong>${esc(formatSpanishLongDate(inspectedDate))}</strong><span>${inspectedTags.length ? `${inspectedTags.length} etiqueta${inspectedTags.length === 1 ? '' : 's'}` : 'Sin etiquetas'}</span></div>
-        <button type="button" class="cal-inspected-edit" data-cal-edit-row="${inspectedDate}">Editar día</button>
+        ${calendarReadOnly() ? '<span class="subtle-meta-text">Solo ver</span>' : `<button type="button" class="cal-inspected-edit" data-cal-edit-row="${inspectedDate}">Editar día</button>`}
       </div>
       <div class="cal-inspected-tag-row">
         ${inspectedTags.length ? inspectedTags.map(tag => `<span class="cal-inspected-tag" style="--tag-color:${esc(tag.color)}">${getCalendarTagIconSvg(tag, 13, tag.color)}<span>${esc(tag.name)}</span></span>`).join('') : '<span class="cal-inspected-empty">Este día no tiene etiquetas asignadas.</span>'}
@@ -1559,7 +1587,7 @@ function renderCalendarTab() {
                           ${day.note ? `<div style="font-size:0.77rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(day.note)}</div>` : ''}
                         </div>
                       </div>
-                      <span style="font-size:0.75rem;color:var(--primary);font-weight:700;flex-shrink:0">Editar</span>
+                      <span style="font-size:0.75rem;color:var(--primary);font-weight:700;flex-shrink:0">${calendarReadOnly() ? 'Ver' : 'Editar'}</span>
                     </button>
                   `;
                 }).join('')}
@@ -1877,7 +1905,14 @@ function renderCalendarTab() {
     };
   });
     container.querySelectorAll('[data-cal-edit-row]').forEach(btn => {
-    btn.onclick = () => openCalendarDayModal(btn.dataset.calEditRow);
+    btn.onclick = () => {
+      if (calendarReadOnly()) {
+        calendarUiState.inspectedDate = btn.dataset.calEditRow;
+        renderCalendarTab();
+        return;
+      }
+      openCalendarDayModal(btn.dataset.calEditRow);
+    };
   });
 
   const emptyAddTodayBtn = document.getElementById('btn-cal-empty-add-today');
