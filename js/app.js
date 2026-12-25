@@ -440,7 +440,14 @@ function renderActiveTab() {
   }
 
   renderSummaryStrip();
-  if (uiPrefs.activeTab === 'RESUMEN') renderResumenTab();
+  // v177: pestaña en «solo total» muestra el panel resumen; el detalle
+  // nunca llegó a esta cuenta y lo propio se ve en la vista Propio.
+  const summaryTab = typeof summaryTabForUiTab === 'function'
+    ? summaryTabForUiTab(uiPrefs.activeTab) : null;
+  if (summaryTab && activeEl) {
+    activeEl.innerHTML = renderHouseholdSummaryPanel(summaryTab);
+  }
+  else if (uiPrefs.activeTab === 'RESUMEN') renderResumenTab();
   else if (uiPrefs.activeTab === 'SUELDO') renderSalaryTab();
   else if (uiPrefs.activeTab === 'PRESUPUESTO') renderBudgetTab();
   else if (uiPrefs.activeTab === 'AHORROS') renderSavingsTab();

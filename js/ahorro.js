@@ -577,6 +577,12 @@ function buildSavingsMonthlyHistoryHtml(goal) {
 }
 
 function renderSavingsTab() {
+  // v177: «solo total» -> panel resumen, nunca la lista (vacía) de detalle.
+  if (typeof summaryTabForUiTab === 'function' && summaryTabForUiTab('AHORROS')) {
+    const _el = document.getElementById('tab-ahorros');
+    if (_el) _el.innerHTML = renderHouseholdSummaryPanel(summaryTabForUiTab('AHORROS'));
+    return;
+  }
   const container = document.getElementById('tab-ahorros');
   if (!container) return;
 

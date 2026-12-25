@@ -288,7 +288,7 @@ function openCustomizationSheet() {
       const hhPointer = (!hhMembership && cloudState.user && typeof readHouseholdPointer === 'function')
         ? readHouseholdPointer(cloudState.user.uid) : null;
       const hhSharedLabels = hhMembership
-        ? SHAREABLE_SECTIONS.filter(sec => getMembershipSharedSections()[sec.key]).map(sec => sec.label)
+        ? [formatShareLevelsSummaryEs(getMembershipShareLevels())]
         : [];
       bodyHtml = `
         <div class="field-group">

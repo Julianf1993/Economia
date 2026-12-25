@@ -59,10 +59,106 @@ service cloud.firestore {
              getAfter(/databases/$(database)/documents/households/$(householdId)/meta/config).data.ownerUid == request.auth.uid;
     }
 
+
+    // v177: niveles por pestaña: none | summary (solo total) | detail.
+    // El detalle de una sección exige nivel detail; con summary el miembro
+    // solo puede leer summaries/current y, para sueldo/presupuesto, la
+    // vista filtrada financeViews/{sueldo}_{presupuesto} que le toca.
+    function isValidShareLevels(m) {
+      return m is map &&
+             m.keys().hasAll(['salary', 'budget', 'payslips', 'debts', 'savings', 'calendar', 'simulator']) &&
+             m.keys().hasOnly(['salary', 'budget', 'payslips', 'debts', 'savings', 'calendar', 'simulator']) &&
+             m.salary in ['none', 'summary', 'detail'] &&
+             m.budget in ['none', 'summary', 'detail'] &&
+             m.payslips in ['none', 'summary', 'detail'] &&
+             m.debts in ['none', 'summary', 'detail'] &&
+             m.savings in ['none', 'summary', 'detail'] &&
+             m.calendar in ['none', 'summary', 'detail'] &&
+             m.simulator in ['none', 'summary', 'detail'];
+    }
+
+    function memberLevel(m, tab) {
+      return ('shareLevels' in m && tab in m.shareLevels)
+        ? m.shareLevels[tab]
+        : (
+            (tab == 'salary' || tab == 'budget')
+              ? (m.sections.finance == true ? 'detail' : 'none')
+              : (tab == 'calendar'
+                  ? 'none'
+                  : (tab == 'simulator'
+                      ? (m.sections.loans == true ? 'detail' : 'none')
+                      : (m.sections[tab] == true ? 'detail' : 'none')))
+          );
+    }
+
+    function memberHasDetail(m, sectionKey) {
+      return sectionKey == 'finance'
+        ? (memberLevel(m, 'salary') == 'detail' && memberLevel(m, 'budget') == 'detail')
+        : (sectionKey == 'loans'
+            ? memberLevel(m, 'simulator') == 'detail'
+            : memberLevel(m, sectionKey) == 'detail');
+    }
+
+    function memberHasAnyShared(m) {
+      return memberLevel(m, 'salary') != 'none' || memberLevel(m, 'budget') != 'none' ||
+             memberLevel(m, 'payslips') != 'none' || memberLevel(m, 'debts') != 'none' ||
+             memberLevel(m, 'savings') != 'none' || memberLevel(m, 'calendar') != 'none' ||
+             memberLevel(m, 'simulator') != 'none';
+    }
+
+    function memberHasAnyDetail(m) {
+      return memberLevel(m, 'salary') == 'detail' || memberLevel(m, 'budget') == 'detail' ||
+             memberLevel(m, 'payslips') == 'detail' || memberLevel(m, 'debts') == 'detail' ||
+             memberLevel(m, 'savings') == 'detail' || memberLevel(m, 'calendar') == 'detail' ||
+             memberLevel(m, 'simulator') == 'detail';
+    }
+
+    function activeMemberDoc(householdId) {
+      return get(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid)).data;
+    }
+
+    function canAccessHouseholdSummary(householdId, needWrite) {
+      return isSignedIn() && isValidHouseholdCode(householdId) && hasHouseholdMeta(householdId) && (
+        isHouseholdOwner(householdId) ||
+        (
+          exists(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid)) &&
+          activeMemberDoc(householdId).status == 'active' &&
+          memberHasAnyShared(activeMemberDoc(householdId)) &&
+          (!needWrite || (activeMemberDoc(householdId).role == 'editor' &&
+                          memberHasAnyDetail(activeMemberDoc(householdId))))
+        )
+      );
+    }
+
+    function canReadFinanceView(householdId, viewId) {
+      return isSignedIn() && isValidHouseholdCode(householdId) && hasHouseholdMeta(householdId) && (
+        isHouseholdOwner(householdId) ||
+        (
+          exists(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid)) &&
+          activeMemberDoc(householdId).status == 'active' &&
+          viewId == memberLevel(activeMemberDoc(householdId), 'salary') + '_' +
+                    memberLevel(activeMemberDoc(householdId), 'budget') &&
+          viewId != 'none_none'
+        )
+      );
+    }
+
+    function canWriteFinanceView(householdId) {
+      return isSignedIn() && isValidHouseholdCode(householdId) && hasHouseholdMeta(householdId) && (
+        isHouseholdOwner(householdId) ||
+        (
+          exists(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid)) &&
+          activeMemberDoc(householdId).status == 'active' &&
+          activeMemberDoc(householdId).role == 'editor' &&
+          memberHasDetail(activeMemberDoc(householdId), 'finance')
+        )
+      );
+    }
+
     function isActiveMemberAllowed(householdId, sectionKey, needWrite) {
       let m = get(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid)).data;
       return m.status == 'active' &&
-             m.sections[sectionKey] == true &&
+             memberHasDetail(m, sectionKey) &&
              (!needWrite || m.role in ['owner', 'editor']);
     }
 
@@ -87,7 +183,8 @@ service cloud.firestore {
              inv.expiresAt > request.time &&
              inv.usedCount < inv.maxUses &&
              req.role == inv.role &&
-             req.sections == inv.sections;
+             req.sections == inv.sections &&
+             (!('shareLevels' in inv) || req.shareLevels == inv.shareLevels);
     }
 
     function isValidInviteAfterRedeem(token, inv) {
@@ -124,7 +221,8 @@ service cloud.firestore {
       return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
              data.householdCode is string &&
              (data.householdCode == '' || isValidHouseholdCode(data.householdCode)) &&
-             (!('sharedSections' in data) || isValidSharedSections(data.sharedSections));
+             (!('sharedSections' in data) || isValidSharedSections(data.sharedSections)) &&
+             (!('shareLevels' in data) || isValidShareLevels(data.shareLevels));
     }
 
     function isValidSalary(s) {
@@ -423,7 +521,7 @@ service cloud.firestore {
       allow create: if isOwner(userId) &&
                        ((docId == 'settings' &&
                          incoming().keys().hasAll(['userId', 'householdCode', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['userId', 'householdCode', 'sharedSections', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'householdCode', 'sharedSections', 'shareLevels', 'createdAt', 'updatedAt']) &&
                          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                          isValidProfileSettings(incoming(), userId)) ||
@@ -437,7 +535,7 @@ service cloud.firestore {
                          (!('userId' in existing()) || incoming().userId == existing().userId) &&
                          (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt) &&
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
-                         incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'householdCode', 'sharedSections', 'createdAt', 'updatedAt'])) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'householdCode', 'sharedSections', 'shareLevels', 'createdAt', 'updatedAt'])) ||
                         (docId == 'appearance' &&
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                          incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'customization', 'uiPrefs', 'createdAt', 'updatedAt'])));
@@ -628,7 +726,9 @@ service cloud.firestore {
                        isValidHouseholdCode(householdId) &&
                        docId == 'config' &&
                        incoming().keys().hasAll(['ownerUid', 'ownerLabel', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['ownerUid', 'ownerLabel', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'ownerLabel', 'sections', 'shareLevels', 'createdAt', 'updatedAt']) &&
+                       (!('sections' in incoming()) || isValidSharedSections(incoming().sections)) &&
+                       (!('shareLevels' in incoming()) || isValidShareLevels(incoming().shareLevels)) &&
                        incoming().ownerUid == request.auth.uid &&
                        incoming().ownerLabel is string && incoming().ownerLabel.size() <= 80 &&
                        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
@@ -639,7 +739,9 @@ service cloud.firestore {
                        incoming().createdAt == existing().createdAt &&
                        incoming().ownerLabel is string && incoming().ownerLabel.size() <= 80 &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['ownerLabel', 'updatedAt']);
+                       (!('sections' in incoming()) || isValidSharedSections(incoming().sections)) &&
+                       (!('shareLevels' in incoming()) || isValidShareLevels(incoming().shareLevels)) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['ownerLabel', 'sections', 'shareLevels', 'updatedAt']);
       allow delete: if false;
     }
 
@@ -657,7 +759,7 @@ service cloud.firestore {
                          'inviteToken', 'status', 'joinedAt', 'updatedAt'
                        ]) &&
                        incoming().keys().hasOnly([
-                         'userId', 'displayName', 'email', 'role', 'sections',
+                         'userId', 'displayName', 'email', 'role', 'sections', 'shareLevels',
                          'inviteToken', 'status', 'joinedAt', 'updatedAt'
                        ]) &&
                        incoming().userId == memberUid &&
@@ -665,6 +767,7 @@ service cloud.firestore {
                        incoming().email is string && incoming().email.size() <= 120 &&
                        incoming().inviteToken is string && incoming().inviteToken.size() <= 64 &&
                        isValidSharedSections(incoming().sections) &&
+                       (!('shareLevels' in incoming()) || isValidShareLevels(incoming().shareLevels)) &&
                        incoming().joinedAt is timestamp && incoming().joinedAt <= request.time &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time && (
                          (
@@ -677,16 +780,45 @@ service cloud.firestore {
                          canRedeemMemberCreate(householdId, memberUid)
                        );
 
-      allow update: if isHouseholdOwner(householdId) &&
-                       existing().role != 'owner' &&
-                       incoming().userId == existing().userId &&
-                       incoming().joinedAt == existing().joinedAt &&
-                       incoming().inviteToken == existing().inviteToken &&
-                       incoming().role in ['viewer', 'editor'] &&
-                       incoming().status in ['active', 'revoked'] &&
-                       isValidSharedSections(incoming().sections) &&
-                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['role', 'sections', 'status', 'updatedAt']);
+      allow update: if (
+                         // Titular edita en vivo rol/niveles de un miembro
+                         isHouseholdOwner(householdId) &&
+                         existing().role != 'owner' &&
+                         incoming().userId == existing().userId &&
+                         incoming().joinedAt == existing().joinedAt &&
+                         incoming().inviteToken == existing().inviteToken &&
+                         incoming().role in ['viewer', 'editor'] &&
+                         incoming().status in ['active', 'revoked'] &&
+                         isValidSharedSections(incoming().sections) &&
+                         (!('shareLevels' in incoming()) || isValidShareLevels(incoming().shareLevels)) &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['role', 'sections', 'shareLevels', 'status', 'updatedAt'])
+                       ) || (
+                         // Titular actualiza lo que comparte en su propio documento
+                         isHouseholdOwner(householdId) &&
+                         isOwner(memberUid) &&
+                         existing().role == 'owner' &&
+                         incoming().role == 'owner' &&
+                         incoming().status == 'active' &&
+                         incoming().userId == existing().userId &&
+                         incoming().joinedAt == existing().joinedAt &&
+                         isValidSharedSections(incoming().sections) &&
+                         (!('shareLevels' in incoming()) || isValidShareLevels(incoming().shareLevels)) &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['sections', 'shareLevels', 'updatedAt'])
+                       ) || (
+                         // v177: volver con invitación nueva (revocado o con
+                         // acceso distinto) consumiéndola en la misma escritura
+                         isOwner(memberUid) &&
+                         existing().role in ['viewer', 'editor'] &&
+                         incoming().userId == existing().userId &&
+                         incoming().role in ['viewer', 'editor'] &&
+                         incoming().status == 'active' &&
+                         isValidSharedSections(incoming().sections) &&
+                         (!('shareLevels' in incoming()) || isValidShareLevels(incoming().shareLevels)) &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         canRedeemMemberCreate(householdId, memberUid)
+                       );
 
       allow delete: if isSignedIn() &&
                        isValidHouseholdCode(householdId) &&
@@ -702,10 +834,11 @@ service cloud.firestore {
       allow get: if isOwner(memberUid);
       allow list: if false;
       allow create, update: if isOwner(memberUid) &&
-                       incoming().keys().hasOnly(['userId', 'householdCode', 'sharedSections', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'householdCode', 'sharedSections', 'shareLevels', 'updatedAt']) &&
                        incoming().userId == memberUid &&
                        isValidHouseholdCode(incoming().householdCode) &&
                        (!('sharedSections' in incoming()) || isValidSharedSections(incoming().sharedSections)) &&
+                       (!('shareLevels' in incoming()) || isValidShareLevels(incoming().shareLevels)) &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
       allow delete: if isOwner(memberUid);
     }
@@ -743,7 +876,7 @@ service cloud.firestore {
                          'expiresAt', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().keys().hasOnly([
-                         'householdId', 'ownerUid', 'ownerLabel', 'role', 'sections',
+                         'householdId', 'ownerUid', 'ownerLabel', 'role', 'sections', 'shareLevels',
                          'singleUse', 'maxUses', 'usedCount', 'status', 'lastAcceptedBy',
                          'expiresAt', 'createdAt', 'updatedAt'
                        ]) &&
@@ -753,6 +886,7 @@ service cloud.firestore {
                        isHouseholdOwnerAfter(incoming().householdId) &&
                        incoming().role in ['viewer', 'editor'] &&
                        isValidSharedSections(incoming().sections) &&
+                       (!('shareLevels' in incoming()) || isValidShareLevels(incoming().shareLevels)) &&
                        incoming().singleUse is bool &&
                        incoming().maxUses is int && incoming().maxUses >= 1 && incoming().maxUses <= 20 &&
                        (!incoming().singleUse || incoming().maxUses == 1) &&
@@ -771,7 +905,6 @@ service cloud.firestore {
                        incoming().ownerUid == existing().ownerUid &&
                        incoming().ownerLabel == existing().ownerLabel &&
                        incoming().role == existing().role &&
-                       incoming().sections == existing().sections &&
                        incoming().singleUse == existing().singleUse &&
                        incoming().maxUses == existing().maxUses &&
                        incoming().expiresAt == existing().expiresAt &&
@@ -780,9 +913,21 @@ service cloud.firestore {
                          (
                            existing().ownerUid == request.auth.uid &&
                            incoming().status == 'revoked' &&
+                           incoming().sections == existing().sections &&
                            incoming().usedCount == existing().usedCount &&
                            incoming().lastAcceptedBy == existing().lastAcceptedBy &&
                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                         ) || (
+                           // v177: titular edita en vivo qué comparte;
+                           // las invitaciones activas siguen el cambio
+                           existing().ownerUid == request.auth.uid &&
+                           existing().status == 'active' &&
+                           incoming().status == 'active' &&
+                           incoming().usedCount == existing().usedCount &&
+                           incoming().lastAcceptedBy == existing().lastAcceptedBy &&
+                           isValidSharedSections(incoming().sections) &&
+                           (!('shareLevels' in incoming()) || isValidShareLevels(incoming().shareLevels)) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['sections', 'shareLevels', 'updatedAt'])
                          ) ||
                          (
                            existing().status == 'active' &&
@@ -790,6 +935,7 @@ service cloud.firestore {
                            existing().usedCount < existing().maxUses &&
                            incoming().usedCount == existing().usedCount + 1 &&
                            incoming().lastAcceptedBy == request.auth.uid &&
+                           incoming().sections == existing().sections &&
                            incoming().status == ((existing().singleUse || existing().usedCount + 1 >= existing().maxUses) ? 'used' : 'active') &&
                            incoming().diff(existing()).affectedKeys().hasOnly(['usedCount', 'status', 'lastAcceptedBy', 'updatedAt']) &&
                            existsAfter(/databases/$(database)/documents/households/$(existing().householdId)/members/$(request.auth.uid)) &&
@@ -958,6 +1104,61 @@ service cloud.firestore {
                        ]);
 
       allow delete: if canAccessHouseholdSection(householdId, 'savings', true) && isValidId(goalId);
+    }
+
+    // v177: resumen con SOLO totales. Lo lee cualquier miembro activo con
+    // algo compartido; lo escribe el titular (o un editor con detalle,
+    // merge por sección desde el cliente).
+    match /households/{householdId}/summaries/{docId} {
+      allow get: if docId == 'current' && canAccessHouseholdSummary(householdId, false);
+      allow list: if false;
+      allow create, update: if docId == 'current' &&
+                       canAccessHouseholdSummary(householdId, true) &&
+                       incoming().keys().hasOnly([
+                         'salary', 'budget', 'payslips', 'debts', 'savings',
+                         'calendar', 'simulator', 'updatedAt', 'updatedBy'
+                       ]) &&
+                       (!('salary' in incoming()) || incoming().salary is map) &&
+                       (!('budget' in incoming()) || incoming().budget is map) &&
+                       (!('payslips' in incoming()) || incoming().payslips is map) &&
+                       (!('debts' in incoming()) || incoming().debts is map) &&
+                       (!('savings' in incoming()) || incoming().savings is map) &&
+                       (!('calendar' in incoming()) || incoming().calendar is map) &&
+                       (!('simulator' in incoming()) || incoming().simulator is map) &&
+                       incoming().updatedBy == request.auth.uid &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if false;
+    }
+
+    // v177: finance filtrado por combinación sueldo_presupuesto. Cada
+    // miembro lee únicamente la vista que coincide con sus niveles; el
+    // documento completo financeConfigs exige detalle en ambas.
+    match /households/{householdId}/financeViews/{viewId} {
+      allow get: if viewId in [
+                       'none_summary', 'none_detail', 'summary_none', 'summary_summary',
+                       'summary_detail', 'detail_none', 'detail_summary'
+                     ] && canReadFinanceView(householdId, viewId);
+      allow list: if false;
+      allow create, update: if viewId in [
+                       'none_summary', 'none_detail', 'summary_none', 'summary_summary',
+                       'summary_detail', 'detail_none', 'detail_summary'
+                     ] &&
+                     canWriteFinanceView(householdId) &&
+                     incoming().keys().size() <= 13 &&
+                     isValidHouseholdFinanceConfig(incoming());
+      allow delete: if false;
+    }
+
+    // v177: calendario del hogar, solo con nivel detalle.
+    match /households/{householdId}/calendar/{docId} {
+      allow get: if docId == 'main' && canAccessHouseholdSection(householdId, 'calendar', false);
+      allow list: if false;
+      allow create, update: if docId == 'main' &&
+                       canAccessHouseholdSection(householdId, 'calendar', true) &&
+                       incoming().keys().hasOnly(['userId', 'tags', 'days', 'createdAt', 'updatedAt']) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if false;
     }
   }
 }

@@ -1,4 +1,4 @@
-/* Asistente interno v176 (sin carruseles; base v160 modo papel; base v159 calendario con clima; base v158 burbuja IA arrastrable que se pega al borde; base v157 historial visual de cambios; base v156 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
+/* Asistente interno v177 (sin carruseles; base v160 modo papel; base v159 calendario con clima; base v158 burbuja IA arrastrable que se pega al borde; base v157 historial visual de cambios; base v156 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
    v146: chat a pantalla completa, degradado según avatar, hora y separador de día, avatar animado al pensar, burbujas con acento, confirmación en tarjeta, indicador con avatar y avatar estilo imagen 3D.
    v145: dictado por voz, historial local persistente y «deshacé lo último».
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
@@ -2013,7 +2013,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <span class="ai-chat-status-dot" aria-hidden="true"></span>
           </span>
           <div class="ai-chat-title">
-            <strong>Asistente IA <small>v176</small></strong>
+            <strong>Asistente IA <small>v177</small></strong>
             <p id="v142-chat-status" aria-live="polite"></p>
           </div>
           <button type="button" class="ai-chat-avatar-btn" id="v142-avatar-toggle"

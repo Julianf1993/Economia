@@ -431,6 +431,12 @@ function bindCopySimBtn(cur, off) {
 }
 
 function renderSimulatorTab() {
+  // v177: «solo total» -> panel resumen, nunca la lista (vacía) de detalle.
+  if (typeof summaryTabForUiTab === 'function' && summaryTabForUiTab('SIMULADOR')) {
+    const _el = document.getElementById('tab-simulador');
+    if (_el) _el.innerHTML = renderHouseholdSummaryPanel(summaryTabForUiTab('SIMULADOR'));
+    return;
+  }
   const container = document.getElementById('tab-simulador');
   if (!container) return;
   if (simulatorState.currentUseBreakdown) {

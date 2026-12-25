@@ -129,7 +129,14 @@ function isCurrentSectionReadOnly(sectionKey) {
   if (!isSectionShared(sectionKey)) return false;
   if (!cloudState.householdMetaExists) return false;
   if (cloudState.householdOwnerUid === cloudState.user.uid) return false;
-  return cloudState.householdRole === 'viewer';
+  if (cloudState.householdRole === 'viewer') return true;
+  // v177: con nivel «solo total» no se edita lo que no se ve en detalle.
+  // En finance, si sueldo o presupuesto no son detalle, la vista es
+  // filtrada y tampoco se edita (pisaría el detalle del titular).
+  const lv = getEffectiveShareLevels();
+  if (sectionKey === 'finance') return !(lv.salary === 'detail' && lv.budget === 'detail');
+  const tab = SECTION_TO_TAB[sectionKey];
+  return tab ? lv[tab] !== 'detail' : false;
 }
 
 function getOwnerDisplayLabel(user) {
@@ -149,7 +156,10 @@ function getRoleLabelEs(role) {
   return 'Solo ver';
 }
 
-function formatSectionsSummaryEs(sectionsMap) {
+function formatSectionsSummaryEs(sectionsMap, levelsMap = null) {
+  if (levelsMap || (sectionsMap && SHAREABLE_TABS.some(t => SHARE_LEVELS.includes(sectionsMap[t.key])))) {
+    return formatShareLevelsSummaryEs(levelsMap || sectionsMap, sectionsMap);
+  }
   const norm = normalizeSharedSections(sectionsMap);
   const labels = SHAREABLE_SECTIONS.filter(s => norm[s.key]).map(s => s.label);
   if (labels.length === 0) return 'Ninguna sección';
@@ -189,6 +199,17 @@ async function ensureHouseholdMetaAndOwner(householdCode) {
     if (data.ownerUid !== user.uid) {
       throw new Error('Solo la persona titular del espacio compartido puede gestionar invitaciones y accesos.');
     }
+    if (data.shareLevels) {
+      cloudState.householdShareLevels = normalizeShareLevels(data.shareLevels, data.sections);
+    } else {
+      // Migración v177: dejar los niveles escritos en la meta.
+      cloudState.householdShareLevels = normalizeShareLevels(cloudState.householdShareLevels);
+      fns.updateDoc(metaRef, {
+        shareLevels: cloudState.householdShareLevels,
+        sections: shareLevelsToSections(cloudState.householdShareLevels),
+        updatedAt: fns.serverTimestamp()
+      }).catch(() => {});
+    }
     return data;
   }
 
@@ -197,6 +218,8 @@ async function ensureHouseholdMetaAndOwner(householdCode) {
   batch.set(metaRef, {
     ownerUid: user.uid,
     ownerLabel,
+    shareLevels: normalizeShareLevels(cloudState.householdShareLevels),
+    sections: shareLevelsToSections(cloudState.householdShareLevels),
     createdAt: fns.serverTimestamp(),
     updatedAt: fns.serverTimestamp()
   });
@@ -205,7 +228,8 @@ async function ensureHouseholdMetaAndOwner(householdCode) {
     displayName: ownerLabel,
     email: String(user.email || '').slice(0, 120),
     role: 'owner',
-    sections: defaultSharedSections(),
+    sections: shareLevelsToSections(cloudState.householdShareLevels),
+    shareLevels: normalizeShareLevels(cloudState.householdShareLevels),
     inviteToken: '',
     status: 'active',
     joinedAt: fns.serverTimestamp(),
@@ -219,7 +243,7 @@ async function ensureHouseholdMetaAndOwner(householdCode) {
   return { ownerUid: user.uid, ownerLabel };
 }
 
-async function createHouseholdInvite({ role, sections, singleUse, expiresHours }) {
+async function createHouseholdInvite({ role, sections, shareLevels, singleUse, expiresHours }) {
   if (!fb.ready || !fb.db || !cloudState.user) {
     throw new Error('Debes iniciar sesión con Google para crear invitaciones.');
   }
@@ -227,14 +251,9 @@ async function createHouseholdInvite({ role, sections, singleUse, expiresHours }
   if (!isValidHouseholdCode(householdCode)) {
     throw new Error('Primero activa un Espacio Compartido / Hogar.');
   }
-  const cleanSections = {};
-  let anyEnabled = false;
-  SHAREABLE_SECTIONS.forEach(sec => {
-    const on = Boolean(sections && sections[sec.key]);
-    cleanSections[sec.key] = on;
-    if (on) anyEnabled = true;
-  });
-  if (!anyEnabled) {
+  const cleanLevels = normalizeShareLevels(shareLevels, sections);
+  const cleanSections = shareLevelsToSections(cleanLevels);
+  if (countSharedLevels(cleanLevels) === 0) {
     throw new Error('Selecciona al menos una sección para compartir en la invitación.');
   }
 
@@ -256,6 +275,7 @@ async function createHouseholdInvite({ role, sections, singleUse, expiresHours }
     ownerLabel: getOwnerDisplayLabel(user),
     role: safeRole,
     sections: cleanSections,
+    shareLevels: cleanLevels,
     singleUse: safeSingle,
     maxUses: safeMaxUses,
     usedCount: 0,
@@ -271,6 +291,7 @@ async function createHouseholdInvite({ role, sections, singleUse, expiresHours }
     url: buildInviteUrl(token),
     role: safeRole,
     sections: cleanSections,
+    shareLevels: cleanLevels,
     singleUse: safeSingle,
     maxUses: safeMaxUses,
     expiresAt: expiresAtDate
@@ -334,12 +355,169 @@ async function updateHouseholdMemberAccess(householdCode, memberUid, updates) {
   const payload = { updatedAt: fns.serverTimestamp() };
   if (updates.role === 'viewer' || updates.role === 'editor') payload.role = updates.role;
   if (updates.status === 'active' || updates.status === 'revoked') payload.status = updates.status;
-  if (updates.sections) payload.sections = normalizeSharedSections(updates.sections);
+  if (updates.shareLevels) {
+    payload.shareLevels = normalizeShareLevels(updates.shareLevels, updates.sections);
+    payload.sections = shareLevelsToSections(payload.shareLevels);
+  } else if (updates.sections) {
+    payload.sections = normalizeSharedSections(updates.sections);
+    payload.shareLevels = sectionsToShareLevels(payload.sections);
+  }
   await fns.updateDoc(ref, payload);
 }
 
 async function removeHouseholdMember(householdCode, memberUid) {
   await updateHouseholdMemberAccess(householdCode, memberUid, { status: 'revoked' });
+}
+
+
+/* v177: editar en vivo qué se comparte. Actualiza meta, TODOS los
+   miembros activos y las invitaciones activas en un batch: nadie tiene
+   que salir ni volver a aceptar nada; el listener de membresía de cada
+   cuenta re-alcanza sus datos al instante.
+   Antes de subir una sección a detalle se siembra el hogar con los
+   datos actuales del titular (si estaba en «no compartir», vivían en
+   su cuenta propia y el miembro vería el hogar vacío). */
+async function seedHouseholdSectionsForLevels(prevLevels, nextLevels, householdCode) {
+  const user = cloudState.user;
+  if (!user) return;
+  const newlyDetail = tab => prevLevels[tab] !== 'detail' && nextLevels[tab] === 'detail';
+  const jobs = [];
+  if ((newlyDetail('salary') || newlyDetail('budget')) && typeof saveConfigToCloud === 'function') {
+    jobs.push(saveConfigToCloud('current', financeState, householdCode, null, nextLevels));
+  }
+  if (newlyDetail('payslips')) (payslips || []).forEach(x => jobs.push(savePayslipToCloud(x, householdCode, nextLevels)));
+  if (newlyDetail('debts')) (debts || []).forEach(x => jobs.push(saveDebtToCloud(x, householdCode, nextLevels)));
+  if (newlyDetail('savings')) (savingsGoals || []).forEach(x => jobs.push(saveSavingsGoalToCloud(x, householdCode, nextLevels)));
+  if (newlyDetail('simulator')) (loanSimulations || []).forEach(x => jobs.push(saveLoanSimulationToCloud(x, householdCode, nextLevels)));
+  if (newlyDetail('calendar') && fb.ready && fb.db) {
+    const payload = sanitizeCalendarForCloud(calendarState);
+    jobs.push(fb.fns.setDoc(
+      fb.fns.doc(fb.db, 'households', householdCode, 'calendar', 'main'),
+      { userId: user.uid, tags: payload.tags, days: payload.days, updatedAt: fb.fns.serverTimestamp() },
+      { merge: true }
+    ));
+  }
+  if (jobs.length) await Promise.allSettled(jobs);
+}
+
+async function applyHouseholdShareLevelsLive(nextLevelsInput) {
+  if (!fb.ready || !fb.db || !cloudState.user) throw new Error('Sesión requerida.');
+  const householdCode = getMembershipHouseholdCode();
+  if (!isValidHouseholdCode(householdCode)) throw new Error('No hay un hogar activo.');
+  await ensureHouseholdMetaAndOwner(householdCode);
+  const prevLevels = normalizeShareLevels(cloudState.householdShareLevels);
+  const nextLevels = normalizeShareLevels(nextLevelsInput);
+  const nextSections = shareLevelsToSections(nextLevels);
+  await seedHouseholdSectionsForLevels(prevLevels, nextLevels, householdCode);
+  const fns = fb.fns;
+  const [members, invites] = await Promise.all([
+    listHouseholdMembers(householdCode),
+    listOwnerInvites(householdCode).catch(() => [])
+  ]);
+  const batch = fns.writeBatch(fb.db);
+  batch.update(fns.doc(fb.db, 'households', householdCode, 'meta', 'config'), {
+    shareLevels: nextLevels,
+    sections: nextSections,
+    updatedAt: fns.serverTimestamp()
+  });
+  members.forEach(m => {
+    if (!m.id) return;
+    // El documento del titular guarda lo que comparte (respaldo de la
+    // meta); los demás, su acceso nuevo. Revocados no se tocan.
+    if (m.role !== 'owner' && m.status !== 'active') return;
+    batch.update(fns.doc(fb.db, 'households', householdCode, 'members', m.id), {
+      sections: nextSections,
+      shareLevels: nextLevels,
+      updatedAt: fns.serverTimestamp()
+    });
+  });
+  invites.filter(inv => inv.status === 'active').forEach(inv => {
+    batch.update(fns.doc(fb.db, 'householdInvites', inv.token), {
+      sections: nextSections,
+      shareLevels: nextLevels,
+      updatedAt: fns.serverTimestamp()
+    });
+  });
+  await batch.commit();
+  cloudState.householdShareLevels = nextLevels;
+  // El puntero propio del titular guarda su acceso (detalle en todo),
+  // no lo que comparte: si no, su propia app se filtraría a sí mismo.
+  if (typeof saveUserHouseholdCode === 'function') {
+    await saveUserHouseholdCode(householdCode,
+      shareLevelsToSections(detailShareLevels()), detailShareLevels());
+  }
+  if (typeof scheduleHouseholdSummaryPublish === 'function') {
+    scheduleHouseholdSummaryPublish(true);
+  }
+  return { levels: nextLevels, membersUpdated: members.filter(m => m.status === 'active' && m.role !== 'owner').length };
+}
+
+/* v177: panel «solo total» de una pestaña. Lee únicamente el documento
+   resumen; el detalle ni siquiera llega a esta cuenta. */
+const SUMMARY_TAB_BY_UI_TAB = {
+  NOMINAS: 'payslips', DEUDAS: 'debts', AHORROS: 'savings',
+  CALENDARIO: 'calendar', SIMULADOR: 'simulator'
+};
+function summaryTabForUiTab(uiTab) {
+  if (!cloudState.householdCode || isOwnDataView()) return null;
+  if (cloudState.householdOwnerUid === cloudState.user?.uid) return null;
+  const tab = SUMMARY_TAB_BY_UI_TAB[uiTab];
+  if (!tab) return null;
+  return getEffectiveShareLevels()[tab] === 'summary' ? tab : null;
+}
+function renderHouseholdSummaryPanel(tabKey) {
+  const meta = SHAREABLE_TABS.find(t => t.key === tabKey) || { label: 'Sección' };
+  const sum = (typeof householdSummary !== 'undefined' && householdSummary) ? householdSummary : null;
+  const data = sum ? sum[tabKey] : null;
+  let body = '';
+  if (!data) {
+    body = `<p style="font-size:0.88rem;color:var(--text-muted);line-height:1.5">
+      Todavía no llegó el resumen. El titular tiene que abrir la app una vez
+      para publicarlo; después se actualiza en vivo.</p>`;
+  } else if (tabKey === 'payslips') {
+    body = summaryStatRows([
+      ['Nóminas guardadas', String(data.count || 0)],
+      ['Última nómina', data.lastPeriod || '—'],
+      ['Neto de la última', fmt(data.lastNet || 0)],
+      ['Bruto de la última', fmt(data.lastGross || 0)]
+    ]);
+  } else if (tabKey === 'debts') {
+    body = summaryStatRows([
+      ['Deudas activas', String(data.count || 0)],
+      ['Total pendiente', fmt(data.totalRemaining || 0)],
+      ['Cuota mensual total', fmt(data.totalMonthly || 0)]
+    ]);
+  } else if (tabKey === 'savings') {
+    const pct = data.totalTarget > 0 ? Math.min(100, Math.round((data.totalSaved / data.totalTarget) * 100)) : 0;
+    body = summaryStatRows([
+      ['Metas de ahorro', String(data.count || 0)],
+      ['Total ahorrado', fmt(data.totalSaved || 0)],
+      ['Objetivo total', fmt(data.totalTarget || 0)],
+      ['Progreso', `${pct} %`]
+    ]);
+  } else if (tabKey === 'calendar') {
+    const rows = Object.entries(data.tagCounts || {})
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, count]) => [name, `${count} día${count === 1 ? '' : 's'}`]);
+    body = summaryStatRows([['Días marcados', String(data.markedDays || 0)], ...rows]);
+  } else if (tabKey === 'simulator') {
+    body = summaryStatRows([['Simulaciones guardadas', String(data.count || 0)]]);
+  }
+  return `
+    <div class="card" style="margin:12px">
+      <div class="card-header"><span>${esc(meta.label)} · Solo total</span></div>
+      <p style="font-size:0.84rem;color:var(--text-muted);line-height:1.5;margin:0 0 10px">
+        El titular comparte solo el resumen de esta pestaña, sin el detalle.
+        Tus datos propios están en la vista «Propio».</p>
+      ${body}
+    </div>`;
+}
+function summaryStatRows(rows) {
+  return `<div style="display:flex;flex-direction:column;gap:8px">${rows.map(([label, value]) => `
+    <div style="display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--bg-subtle)">
+      <span style="font-size:0.86rem;color:var(--text-muted)">${esc(label)}</span>
+      <strong style="font-size:0.95rem;color:var(--text-main)">${esc(value)}</strong>
+    </div>`).join('')}</div>`;
 }
 
 function renderInviteShareResultModal(invite) {
@@ -370,7 +548,7 @@ function renderInviteShareResultModal(invite) {
 
         <div class="invite-summary-chips">
           <span class="pill-badge badge-emerald">${esc(getRoleLabelEs(invite.role))}</span>
-          <span class="pill-badge" style="background:var(--bg-subtle);color:var(--text-main);border:1px solid var(--border)">${esc(formatSectionsSummaryEs(invite.sections))}</span>
+          <span class="pill-badge" style="background:var(--bg-subtle);color:var(--text-main);border:1px solid var(--border)">${esc(formatSectionsSummaryEs(invite.sections, invite.shareLevels))}</span>
         </div>
 
         <div class="invite-url-note">
@@ -426,19 +604,23 @@ function openCreateInviteModal() {
     return;
   }
   const root = document.getElementById('modal-root');
-  const activeShared = getMembershipSharedSections();
-  const draftSections = { ...activeShared };
+  const draftLevels = normalizeShareLevels(cloudState.householdShareLevels);
   let draftRole = 'viewer';
   let draftSingleUse = true;
   let draftExpiryHours = 48;
 
-  const sectionsHtml = SHAREABLE_SECTIONS.map(sec => `
-    <label class="hh-share-row" data-inv-sec="${sec.key}">
-      <input type="checkbox" class="inv-sec-cb" data-section="${sec.key}" ${draftSections[sec.key] ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--primary);flex-shrink:0" />
+  const sectionsHtml = SHAREABLE_TABS.map(tab => `
+    <div class="hh-share-row" data-inv-sec="${tab.key}" style="align-items:center">
       <div style="flex:1;min-width:0">
-        <div style="font-size:0.84rem;font-weight:700;color:var(--text-main)">${esc(sec.label)}</div>
+        <div style="font-size:0.84rem;font-weight:700;color:var(--text-main)">${esc(tab.label)}</div>
+        <div style="font-size:0.74rem;color:var(--text-muted)">${esc(tab.summaryDesc)}</div>
       </div>
-    </label>
+      <select class="input inv-level-sel" data-tab="${tab.key}" aria-label="Nivel para ${esc(tab.label)}" style="width:auto;min-width:132px">
+        <option value="none" ${draftLevels[tab.key] === 'none' ? 'selected' : ''}>No compartir</option>
+        <option value="summary" ${draftLevels[tab.key] === 'summary' ? 'selected' : ''}>Solo total</option>
+        <option value="detail" ${draftLevels[tab.key] === 'detail' ? 'selected' : ''}>Detalle completo</option>
+      </select>
+    </div>
   `).join('');
 
   root.innerHTML = `
@@ -463,7 +645,10 @@ function openCreateInviteModal() {
         </div>
 
         <div class="field-group">
-          <div class="field-label" style="color:var(--text-main)">Secciones permitidas</div>
+          <div class="field-label" style="color:var(--text-main)">Qué se comparte por pestaña</div>
+          <p style="font-size:0.78rem;color:var(--text-muted);line-height:1.45;margin:0 0 8px">
+            «Solo total» manda únicamente el resumen: el detalle nunca llega a la otra cuenta.
+            Después podés cambiarlo en vivo desde el hogar, sin volver a invitar.</p>
           <div style="display:flex;flex-direction:column;gap:6px">${sectionsHtml}</div>
         </div>
 
@@ -511,9 +696,9 @@ function openCreateInviteModal() {
     };
   });
 
-  root.querySelectorAll('.inv-sec-cb').forEach(cb => {
-    cb.onchange = () => {
-      draftSections[cb.dataset.section] = cb.checked;
+  root.querySelectorAll('.inv-level-sel').forEach(sel => {
+    sel.onchange = () => {
+      draftLevels[sel.dataset.tab] = sel.value;
       errBox.classList.add('hidden');
     };
   });
@@ -529,7 +714,7 @@ function openCreateInviteModal() {
     try {
       const invite = await createHouseholdInvite({
         role: draftRole,
-        sections: draftSections,
+        shareLevels: draftLevels,
         singleUse: draftSingleUse,
         expiresHours: draftExpiryHours
       });
@@ -552,84 +737,107 @@ async function acceptPendingInvite(token, inviteData) {
   const inviteRef = fns.doc(fb.db, 'householdInvites', token);
   const memberRef = fns.doc(fb.db, 'households', householdId, 'members', user.uid);
   const settingsRef = fns.doc(fb.db, 'users', user.uid, 'profile', 'settings');
+  const inviteLevels = normalizeShareLevels(inviteData.shareLevels, inviteData.sections);
+  const inviteSections = shareLevelsToSections(inviteLevels);
+  const inviteRole = inviteData.role === 'editor' ? 'editor' : 'viewer';
 
   const existingMember = await fns.getDoc(memberRef);
-  if (existingMember.exists()) {
-    const md = existingMember.data() || {};
-    if (md.status === 'revoked') {
-      throw new Error('Tu acceso a este espacio fue quitado anteriormente. Pide al titular que te vuelva a habilitar.');
-    }
-    // Ya es miembro pero su profile/settings puede no apuntar al hogar
-    // (por eso no le aparece): reparar el puntero en vez de bloquear.
-    const memberSections = normalizeSharedSections(md.sections || inviteData.sections);
+  const existing = existingMember.exists() ? (existingMember.data() || {}) : null;
+  const existingLevels = existing ? normalizeShareLevels(existing.shareLevels, existing.sections) : null;
+  const sameAccess = Boolean(existing && existing.status === 'active'
+    && existing.role === inviteRole
+    && getShareLevelsSignature(existingLevels) === getShareLevelsSignature(inviteLevels));
+
+  if (sameAccess) {
+    // Ya es miembro con el mismo acceso: solo reparar el puntero, sin
+    // consumir la invitación.
     if (typeof saveUserHouseholdCode === 'function') {
-      await saveUserHouseholdCode(householdId, memberSections);
+      await saveUserHouseholdCode(householdId, inviteSections, inviteLevels);
     }
-    if (typeof rememberHouseholdPointer === 'function') {
-      rememberHouseholdPointer(user.uid, householdId, memberSections);
-    }
-    if (typeof writeHouseholdIndex === 'function') writeHouseholdIndex(user.uid, householdId, memberSections);
     if (typeof rememberDataView === 'function') rememberDataView(user.uid, 'shared', householdId);
     cloudState.pendingTransitionMode = 'switch_to_household';
     pendingInviteToken = '';
     pendingInvitePromptShown = false;
     if (typeof recoverHouseholdMembershipIfNeeded === 'function') {
       householdRecoveryAttemptedKey = '';
-      recoverHouseholdMembershipIfNeeded(user);
+      recoverHouseholdMembershipIfNeeded(user, true);
     }
-    return { householdId, role: md.role || inviteData.role, sections: memberSections };
+    return { householdId, role: inviteRole, sections: inviteSections, shareLevels: inviteLevels };
   }
 
+  // v177: miembro nuevo, revocado que vuelve con invitación nueva, o
+  // miembro activo cuyo acceso cambia con esta invitación. Todo en una
+  // transacción que relee la invitación: dos aceptaciones simultáneas
+  // de un enlace de un solo uso ya no pueden entrar las dos.
   const settingsSnap = await fns.getDoc(settingsRef);
-  const nextUsed = (Number(inviteData.usedCount) || 0) + 1;
-  const nextStatus = (inviteData.singleUse || nextUsed >= (Number(inviteData.maxUses) || 1)) ? 'used' : 'active';
-  const cleanSections = normalizeSharedSections(inviteData.sections);
-
-  const batch = fns.writeBatch(fb.db);
-  batch.update(inviteRef, {
-    usedCount: nextUsed,
-    status: nextStatus,
-    lastAcceptedBy: user.uid,
-    updatedAt: fns.serverTimestamp()
-  });
-  batch.set(memberRef, {
-    userId: user.uid,
-    displayName: getOwnerDisplayLabel(user),
-    email: String(user.email || '').slice(0, 120),
-    role: inviteData.role === 'editor' ? 'editor' : 'viewer',
-    sections: cleanSections,
-    inviteToken: token,
-    status: 'active',
-    joinedAt: fns.serverTimestamp(),
-    updatedAt: fns.serverTimestamp()
-  });
-  // v172: set merge completando userId/createdAt si el documento legado
-  // no los tenía; con updateDoc las reglas rechazaban y el hogar no
-  // quedaba guardado aunque la membresía sí se creaba.
   const existingSettings = settingsSnap.exists() ? (settingsSnap.data() || {}) : {};
   const settingsPayload = {
     userId: user.uid,
     householdCode: householdId,
-    sharedSections: cleanSections,
+    sharedSections: inviteSections,
+    shareLevels: inviteLevels,
     updatedAt: fns.serverTimestamp()
   };
   if (!existingSettings.createdAt) settingsPayload.createdAt = fns.serverTimestamp();
-  batch.set(settingsRef, settingsPayload, { merge: true });
+  const memberPayload = {
+    userId: user.uid,
+    displayName: getOwnerDisplayLabel(user),
+    email: String(user.email || '').slice(0, 120),
+    role: inviteRole,
+    sections: inviteSections,
+    shareLevels: inviteLevels,
+    inviteToken: token,
+    status: 'active',
+    updatedAt: fns.serverTimestamp()
+  };
+  if (!existing || !existing.joinedAt) memberPayload.joinedAt = fns.serverTimestamp();
+
+  const applyWrites = (writer, freshInvite) => {
+    const nextUsed = (Number(freshInvite.usedCount) || 0) + 1;
+    const nextStatus = (freshInvite.singleUse || nextUsed >= (Number(freshInvite.maxUses) || 1)) ? 'used' : 'active';
+    writer.update(inviteRef, {
+      usedCount: nextUsed,
+      status: nextStatus,
+      lastAcceptedBy: user.uid,
+      updatedAt: fns.serverTimestamp()
+    });
+    writer.set(memberRef, memberPayload, { merge: true });
+    writer.set(settingsRef, settingsPayload, { merge: true });
+  };
+
+  if (typeof fns.runTransaction === 'function') {
+    await fns.runTransaction(fb.db, async tx => {
+      const freshSnap = await tx.get(inviteRef);
+      if (!freshSnap.exists()) throw new Error('Esta invitación ya no existe.');
+      const fresh = freshSnap.data() || {};
+      const expMs = fresh.expiresAt?.toMillis ? fresh.expiresAt.toMillis() : 0;
+      if (fresh.status !== 'active' || (expMs && expMs <= Date.now())
+          || (Number(fresh.usedCount) || 0) >= (Number(fresh.maxUses) || 1)) {
+        throw new Error('Esta invitación ya venció, fue cancelada o ya alcanzó su límite de usos.');
+      }
+      if (fresh.householdId !== householdId) throw new Error('Invitación no válida para este hogar.');
+      applyWrites(tx, fresh);
+    });
+  } else {
+    const batch = fns.writeBatch(fb.db);
+    applyWrites(batch, inviteData);
+    await batch.commit();
+  }
 
   if (typeof rememberDataView === 'function') rememberDataView(user.uid, 'shared', householdId);
   cloudState.pendingTransitionMode = 'switch_to_household';
-  await batch.commit();
-  if (typeof writeHouseholdIndex === 'function') writeHouseholdIndex(user.uid, householdId, cleanSections);
+  if (typeof setHouseholdOptOut === 'function') setHouseholdOptOut(user.uid, '');
+  if (typeof writeHouseholdIndex === 'function') writeHouseholdIndex(user.uid, householdId, inviteSections, inviteLevels);
   if (typeof rememberHouseholdPointer === 'function') {
-    rememberHouseholdPointer(user.uid, householdId, cleanSections);
+    rememberHouseholdPointer(user.uid, householdId, inviteSections, inviteLevels);
   }
   if (typeof recoverHouseholdMembershipIfNeeded === 'function') {
     householdRecoveryAttemptedKey = '';
-    recoverHouseholdMembershipIfNeeded(user);
+    recoverHouseholdMembershipIfNeeded(user, true);
   }
   pendingInviteToken = '';
   pendingInvitePromptShown = false;
-  return { householdId, role: inviteData.role, sections: cleanSections };
+  return { householdId, role: inviteRole, sections: inviteSections, shareLevels: inviteLevels };
 }
 
 function showInviteUnavailableModal(message) {
@@ -723,7 +931,7 @@ async function processPendingInviteIfReady() {
             </div>
             <div class="invite-detail-row">
               <span>Secciones</span>
-              <strong>${esc(formatSectionsSummaryEs(data.sections))}</strong>
+              <strong>${esc(formatSectionsSummaryEs(data.sections, data.shareLevels))}</strong>
             </div>
             <div class="invite-detail-row">
               <span>Vigencia</span>
@@ -774,7 +982,7 @@ async function hydrateHouseholdAccessPanel(householdCode) {
   if (!cloudState.householdMetaExists || !isCurrentUserHouseholdOwner()) {
     const roleText = cloudState.householdMetaExists ? getRoleLabelEs(cloudState.householdRole) : 'Titular / legado';
     panel.innerHTML = cloudState.householdMetaExists
-      ? `<div class="hh-role-note">Tu acceso en este espacio: <strong>${esc(roleText)}</strong> · Secciones: ${esc(formatSectionsSummaryEs(getMembershipSharedSections()))}</div>`
+      ? `<div class="hh-role-note">Tu acceso en este espacio: <strong>${esc(roleText)}</strong> · Secciones: ${esc(formatSectionsSummaryEs(getMembershipSharedSections(), getMembershipShareLevels()))}</div>`
       : '';
     return;
   }
@@ -801,13 +1009,38 @@ async function hydrateHouseholdAccessPanel(householdCode) {
               <div style="flex:1;min-width:0">
                 <div class="hh-person-name">${esc(m.displayName || m.email || 'Usuario')} ${isOwner ? '<span class="pill-badge badge-emerald" style="font-size:0.65rem">Tú</span>' : ''}</div>
                 <div class="hh-person-sub">
-                  ${isRevoked ? 'Acceso quitado' : esc(getRoleLabelEs(m.role))} · ${esc(formatSectionsSummaryEs(m.sections))}
+                  ${isRevoked ? 'Acceso quitado' : esc(getRoleLabelEs(m.role))} · ${esc(formatSectionsSummaryEs(m.sections, m.shareLevels))}
                 </div>
               </div>
               ${!isOwner && !isRevoked ? `
+                <button type="button" class="btn btn-ghost" data-edit-member="${esc(m.id)}" style="flex-shrink:0">Editar</button>
                 <button type="button" class="btn hh-remove-btn" data-remove-member="${esc(m.id)}">Quitar</button>
               ` : ''}
             </div>
+            ${!isOwner && !isRevoked ? `
+            <div class="hh-member-editor hidden" data-member-editor="${esc(m.id)}" style="padding:10px 2px 14px">
+              <div style="font-size:0.78rem;color:var(--text-muted);line-height:1.45;margin-bottom:8px">
+                Cambios en vivo para esta persona, sin cerrar el hogar ni volver a invitarla.</div>
+              <label style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px">
+                <span style="font-size:0.84rem;font-weight:700">Permiso</span>
+                <select class="input" data-member-role="${esc(m.id)}" style="width:auto;min-width:132px">
+                  <option value="viewer" ${m.role !== 'editor' ? 'selected' : ''}>Solo ver</option>
+                  <option value="editor" ${m.role === 'editor' ? 'selected' : ''}>Puede editar</option>
+                </select>
+              </label>
+              ${SHAREABLE_TABS.map(tab => {
+                const lv = normalizeShareLevels(m.shareLevels, m.sections)[tab.key];
+                return `<label style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px">
+                  <span style="font-size:0.84rem">${esc(tab.label)}</span>
+                  <select class="input" data-member-level="${esc(m.id)}:${tab.key}" style="width:auto;min-width:132px">
+                    <option value="none" ${lv === 'none' ? 'selected' : ''}>No compartir</option>
+                    <option value="summary" ${lv === 'summary' ? 'selected' : ''}>Solo total</option>
+                    <option value="detail" ${lv === 'detail' ? 'selected' : ''}>Detalle completo</option>
+                  </select>
+                </label>`;
+              }).join('')}
+              <button type="button" class="btn btn-primary" data-save-member="${esc(m.id)}" style="width:100%;margin-top:6px">Guardar en vivo</button>
+            </div>` : ''}
           `;
         }).join('');
 
@@ -817,7 +1050,7 @@ async function hydrateHouseholdAccessPanel(householdCode) {
           <div class="hh-person-row">
             <div style="flex:1;min-width:0">
               <div class="hh-person-name">${esc(getRoleLabelEs(inv.role))} · ${inv.singleUse ? '1 uso' : `${inv.usedCount || 0}/${inv.maxUses} usos`}</div>
-              <div class="hh-person-sub">${esc(formatInviteExpiryEs(inv.expiresAt))} · ${esc(formatSectionsSummaryEs(inv.sections))}</div>
+              <div class="hh-person-sub">${esc(formatInviteExpiryEs(inv.expiresAt))} · ${esc(formatSectionsSummaryEs(inv.sections, inv.shareLevels))}</div>
             </div>
             <button type="button" class="btn hh-remove-btn" data-revoke-invite="${esc(inv.token)}">Cancelar</button>
           </div>
@@ -869,6 +1102,42 @@ async function hydrateHouseholdAccessPanel(householdCode) {
             }
           }
         });
+      };
+    });
+    panel.querySelectorAll('[data-edit-member]').forEach(btn => {
+      btn.onclick = () => {
+        const ed = panel.querySelector(`[data-member-editor="${btn.dataset.editMember}"]`);
+        if (ed) ed.classList.toggle('hidden');
+      };
+    });
+    panel.querySelectorAll('[data-save-member]').forEach(btn => {
+      btn.onclick = async () => {
+        const memberUid = btn.dataset.saveMember;
+        const member = members.find(m => m.id === memberUid);
+        const nextLevels = {};
+        SHAREABLE_TABS.forEach(tab => {
+          const sel = panel.querySelector(`[data-member-level="${memberUid}:${tab.key}"]`);
+          nextLevels[tab.key] = sel ? sel.value : 'none';
+        });
+        const roleSel = panel.querySelector(`[data-member-role="${memberUid}"]`);
+        btn.disabled = true;
+        btn.textContent = 'Guardando...';
+        try {
+          await seedHouseholdSectionsForLevels(
+            normalizeShareLevels(member?.shareLevels, member?.sections),
+            normalizeShareLevels(nextLevels), householdCode);
+          await updateHouseholdMemberAccess(householdCode, memberUid, {
+            role: roleSel && roleSel.value === 'editor' ? 'editor' : 'viewer',
+            shareLevels: nextLevels
+          });
+          if (typeof scheduleHouseholdSummaryPublish === 'function') scheduleHouseholdSummaryPublish(true);
+          showToast('Acceso actualizado en vivo');
+          hydrateHouseholdAccessPanel(householdCode);
+        } catch (err) {
+          btn.disabled = false;
+          btn.textContent = 'Guardar en vivo';
+          showToast(err?.message || 'No se pudo actualizar el acceso.');
+        }
       };
     });
   } catch (err) {

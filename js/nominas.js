@@ -2,6 +2,12 @@
 // TAB 3: PAYSLIPS, AI ASSISTANT (GEMINI 3.5 FLASH-LITE) & IRPF
 // =========================================================
 function renderPayslipsTab() {
+  // v177: «solo total» -> panel resumen, nunca la lista (vacía) de detalle.
+  if (typeof summaryTabForUiTab === 'function' && summaryTabForUiTab('NOMINAS')) {
+    const _el = document.getElementById('tab-nominas');
+    if (_el) _el.innerHTML = renderHouseholdSummaryPanel(summaryTabForUiTab('NOMINAS'));
+    return;
+  }
   const container = document.getElementById('tab-nominas');
   const rec = calculateIrpfRecommendation(payslips, uiPrefs.payersMode, uiPrefs.annualPeriodsOverride, taxRules);
   const avgSummary = computePayslipAveragesSummary(payslips, payslipBreakdowns);

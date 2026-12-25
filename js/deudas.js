@@ -1521,6 +1521,12 @@ function refreshDebtActiveCountHeader() {
 }
 
 function renderDebtsTab() {
+  // v177: «solo total» -> panel resumen, nunca la lista (vacía) de detalle.
+  if (typeof summaryTabForUiTab === 'function' && summaryTabForUiTab('DEUDAS')) {
+    const _el = document.getElementById('tab-deudas');
+    if (_el) _el.innerHTML = renderHouseholdSummaryPanel(summaryTabForUiTab('DEUDAS'));
+    return;
+  }
   const container = document.getElementById('tab-deudas');
   if (!container) return;
   const curMonth = getCurrentMonthKey();

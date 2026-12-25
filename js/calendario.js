@@ -911,6 +911,12 @@ function undoCopyPreviousCalendarWeek() {
 }
 
 function renderCalendarTab() {
+  // v177: «solo total» -> panel resumen, nunca la lista (vacía) de detalle.
+  if (typeof summaryTabForUiTab === 'function' && summaryTabForUiTab('CALENDARIO')) {
+    const _el = document.getElementById('tab-calendario');
+    if (_el) _el.innerHTML = renderHouseholdSummaryPanel(summaryTabForUiTab('CALENDARIO'));
+    return;
+  }
   ensureCalendarSemanticTags();
   const container = document.getElementById('tab-calendario');
   if (!container) return;

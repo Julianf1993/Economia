@@ -798,7 +798,28 @@ if (launchShortcutTab || launchShortcutAction) {
   try { history.replaceState(null, '', window.location.pathname + window.location.hash); } catch (_) {}
 }
 
-// Per-section household sharing metadata (private data like calendar, appearance, Gemini key, simulator draft & local IRPF tables are never included)
+// v177: compartir personalizable por pestaña y nivel.
+//  none    = no se comparte (la otra cuenta ve lo propio en esa pestaña)
+//  summary = solo totales/resumen, en un documento resumen separado;
+//            el detalle NUNCA viaja a la otra cuenta
+//  detail  = detalle completo, como hasta v176
+// Sueldo y Presupuesto viven en el mismo documento finance: si no son
+// ambos detail, el miembro lee un documento filtrado (financeViews)
+// generado por el titular, nunca el documento completo.
+// Siempre privados: apariencia, clave Gemini, borrador del Simulador
+// de salario y tablas IRPF locales.
+const SHARE_LEVELS = ['none', 'summary', 'detail'];
+const SHAREABLE_TABS = [
+  { key: 'salary', label: 'Sueldo', desc: 'Total a ingresar o todos los ítems', summaryDesc: 'Solo el total neto a ingresar' },
+  { key: 'budget', label: 'Presupuesto', desc: 'Total por mes o todas las categorías', summaryDesc: 'Solo el total de cada mes' },
+  { key: 'payslips', label: 'Nóminas', desc: 'Última nómina o todo el historial', summaryDesc: 'Cantidad y neto de la última' },
+  { key: 'debts', label: 'Deudas', desc: 'Total pendiente o cada deuda', summaryDesc: 'Total pendiente y cuota mensual' },
+  { key: 'savings', label: 'Ahorros', desc: 'Total ahorrado o cada meta', summaryDesc: 'Total ahorrado y objetivo' },
+  { key: 'calendar', label: 'Calendario', desc: 'Conteo por etiqueta o días y notas', summaryDesc: 'Cantidad de días por etiqueta, sin fechas ni notas' },
+  { key: 'simulator', label: 'Simulador', desc: 'Cantidad o simulaciones guardadas', summaryDesc: 'Solo cuántas simulaciones hay' }
+];
+// Secciones de almacenamiento legadas (compatibilidad con documentos y
+// clientes anteriores): finance = sueldo+presupuesto, loans = simulador.
 const SHAREABLE_SECTIONS = [
   { key: 'finance', label: 'Sueldo y Presupuesto', desc: 'Configuración de ingresos, gastos y meses' },
   { key: 'payslips', label: 'Nóminas', desc: 'Registros e importes de nóminas' },
@@ -815,9 +836,79 @@ function normalizeSharedSections(raw) {
   if (!raw || typeof raw !== 'object') return defaultSharedSections();
   const out = {};
   SHAREABLE_SECTIONS.forEach(sec => {
-    out[sec.key] = typeof raw[sec.key] === 'boolean' ? raw[sec.key] : true;
+    // v177 fail-closed: una clave ausente o inválida NO comparte.
+    // Antes caía a true y una sección nueva quedaba compartida sola.
+    out[sec.key] = raw[sec.key] === true;
   });
   return out;
+}
+
+function defaultShareLevels() {
+  // Como hasta v176 (detalle), salvo Calendario, que era privado.
+  return { salary: 'detail', budget: 'detail', payslips: 'detail', debts: 'detail', savings: 'detail', calendar: 'none', simulator: 'detail' };
+}
+function noShareLevels() {
+  const out = {};
+  SHAREABLE_TABS.forEach(t => { out[t.key] = 'none'; });
+  return out;
+}
+function detailShareLevels() {
+  const out = {};
+  SHAREABLE_TABS.forEach(t => { out[t.key] = 'detail'; });
+  return out;
+}
+function shareLevelsToSections(levels) {
+  const lv = normalizeShareLevels(levels);
+  return {
+    finance: lv.salary !== 'none' || lv.budget !== 'none',
+    payslips: lv.payslips !== 'none',
+    debts: lv.debts !== 'none',
+    savings: lv.savings !== 'none',
+    loans: lv.simulator !== 'none'
+  };
+}
+function sectionsToShareLevels(sections) {
+  if (!sections || typeof sections !== 'object') return defaultShareLevels();
+  const s = normalizeSharedSections(sections);
+  return {
+    salary: s.finance ? 'detail' : 'none',
+    budget: s.finance ? 'detail' : 'none',
+    payslips: s.payslips ? 'detail' : 'none',
+    debts: s.debts ? 'detail' : 'none',
+    savings: s.savings ? 'detail' : 'none',
+    calendar: 'none',
+    simulator: s.loans ? 'detail' : 'none'
+  };
+}
+function normalizeShareLevels(raw, legacySections = null) {
+  if (!raw || typeof raw !== 'object') {
+    return legacySections ? sectionsToShareLevels(legacySections) : defaultShareLevels();
+  }
+  const legacy = legacySections ? sectionsToShareLevels(legacySections) : null;
+  const out = {};
+  SHAREABLE_TABS.forEach(t => {
+    // Fail-closed: nivel ausente/inválido en un mapa presente = none,
+    // salvo que el documento legado diga lo contrario para esa pestaña.
+    out[t.key] = SHARE_LEVELS.includes(raw[t.key]) ? raw[t.key] : (legacy ? legacy[t.key] : 'none');
+  });
+  return out;
+}
+function getShareLevelsSignature(raw, legacySections = null) {
+  const lv = normalizeShareLevels(raw, legacySections);
+  return SHAREABLE_TABS.map(t => lv[t.key][0]).join(''); // n/s/d por pestaña
+}
+function countSharedLevels(raw, legacySections = null) {
+  const lv = normalizeShareLevels(raw, legacySections);
+  return SHAREABLE_TABS.reduce((acc, t) => acc + (lv[t.key] !== 'none' ? 1 : 0), 0);
+}
+function shareLevelLabelEs(level) {
+  return level === 'detail' ? 'Detalle completo' : (level === 'summary' ? 'Solo total' : 'No compartir');
+}
+function formatShareLevelsSummaryEs(levels, legacySections = null) {
+  const lv = normalizeShareLevels(levels, legacySections);
+  const parts = SHAREABLE_TABS.filter(t => lv[t.key] !== 'none')
+    .map(t => lv[t.key] === 'summary' ? `${t.label} (solo total)` : t.label);
+  return parts.length ? parts.join(', ') : 'Ninguna sección';
 }
 
 function getSharedSectionsSignature(raw) {
@@ -841,6 +932,16 @@ function getMembershipHouseholdCode() {
 }
 function getMembershipSharedSections() {
   return normalizeSharedSections(cloudState.membershipSharedSections || cloudState.sharedSections);
+}
+function getMembershipShareLevels() {
+  return normalizeShareLevels(cloudState.membershipShareLevels, cloudState.membershipSharedSections);
+}
+function getEffectiveShareLevels() {
+  if (isOwnDataView()) return noShareLevels();
+  return normalizeShareLevels(cloudState.shareLevels, cloudState.sharedSections);
+}
+function getShareLevel(tabKey) {
+  return getEffectiveShareLevels()[tabKey] || 'none';
 }
 function isOwnDataView() {
   return cloudState.dataView === 'own' && Boolean(getMembershipHouseholdCode());
@@ -870,6 +971,11 @@ let cloudState = {
   // La membresía se guarda aparte para poder ver lo propio sin salir del hogar.
   membershipHouseholdCode: '',
   membershipSharedSections: defaultSharedSections(),
+  // v177: niveles de acceso de ESTA cuenta (titular = detalle en todo) y
+  // niveles que el titular comparte con los miembros (meta del hogar).
+  membershipShareLevels: defaultShareLevels(),
+  householdShareLevels: defaultShareLevels(),
+  shareLevels: defaultShareLevels(),
   dataView: 'shared',
   householdMetaExists: false,
   householdOwnerUid: '',
