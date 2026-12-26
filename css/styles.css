@@ -15218,3 +15218,7 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 .quick-edit-card,.quick-edit-list{overflow-anchor:none}
 .quick-edit-list{touch-action:pan-y;-webkit-overflow-scrolling:touch}
 .quick-edit-option{touch-action:pan-y}
+
+/* v223 · Inicio: sin reanclaje de scroll del navegador al repintar,
+   para que la página no se mueva sola hacia abajo. */
+#tab-resumen,#tab-resumen .home-wrap{overflow-anchor:none}

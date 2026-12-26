@@ -13,6 +13,8 @@ const HOME_ICONS = {
 };
 
 let homeCountUpPlayed = false;
+let homeLastUserScrollAt = 0;
+['touchstart','wheel','keydown'].forEach(ev => window.addEventListener(ev, () => { homeLastUserScrollAt = Date.now(); }, { passive: true }));
 let homeEntrancePlayed = false;
 let homeDonutClickHandler = null;
 
@@ -935,6 +937,12 @@ function bindCurrencyConverter() {
 function renderResumenTab() {
   const container = document.getElementById('tab-resumen');
   if (!container) return;
+  // v223: un repintado de Inicio no debe mover la página sola. Se
+  // conserva la posición previa y se restaura tras el layout, salvo
+  // que Julian haya tocado/desplazado en el medio.
+  const prevHomeScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+  const homeWasRendered = Boolean(container.querySelector('.home-wrap'));
+  const homeRenderStartedAt = Date.now();
 
   const data = computeHomeSummaryData();
   const isFreePositive = data.free >= 0;
@@ -1420,6 +1428,18 @@ function renderResumenTab() {
 
   if (!document.body.classList.contains('app-lock-active') && !document.body.classList.contains('app-gated')) {
     playHomeEntrance(container);
+  }
+  if (homeWasRendered && prevHomeScrollY > 0) {
+    const restoreHomeScroll = () => {
+      if (homeLastUserScrollAt > homeRenderStartedAt) return;
+      if (typeof uiPrefs !== 'undefined' && uiPrefs.activeTab !== 'RESUMEN') return;
+      if (Math.abs((window.scrollY || 0) - prevHomeScrollY) > 1) {
+        window.scrollTo({ top: prevHomeScrollY, left: 0, behavior: 'auto' });
+      }
+    };
+    restoreHomeScroll();
+    requestAnimationFrame(restoreHomeScroll);
+    setTimeout(restoreHomeScroll, 140);
   }
 }
 
