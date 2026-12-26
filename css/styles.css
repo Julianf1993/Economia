@@ -15363,3 +15363,15 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 .super-item-row:first-child { border-top: none; }
 .super-delete { margin-bottom: 10px; }
 .super-field { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; font-size: 0.84rem; font-weight: 600; color: var(--text-main); }
+
+/* v234: Supermercados desplegable y comparación externa */
+.super-section { padding: 0; overflow: hidden; }
+.super-section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px; cursor: pointer; font-weight: 800; color: var(--text-main); list-style: none; }
+.super-section-head::-webkit-details-marker { display: none; }
+.super-section-head span:last-child { color: var(--text-muted); transition: transform 0.15s ease; }
+.super-section:not([open]) .super-section-head span:last-child { transform: rotate(-90deg); }
+.super-section-body { padding: 0 16px 14px; }
+.super-note { font-size: 0.84rem; color: var(--text-muted); line-height: 1.5; margin: 0 0 8px; }
+.super-verdict { font-size: 0.9rem; color: var(--text-main); line-height: 1.55; background: var(--surface-muted, rgba(127,127,127,0.08)); border-radius: 12px; padding: 12px; margin-bottom: 6px; }
+.super-verdict span { display: block; margin-top: 6px; }
+.super-row-main a { color: var(--accent, #4f46e5); font-weight: 700; }
