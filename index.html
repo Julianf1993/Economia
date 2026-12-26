@@ -13,8 +13,23 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="icon" id="favicon-svg" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234F46E5'/%3E%3Cstop offset='100%25' stop-color='%23059669'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='34' fill='white'%3E%E2%82%AC%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./css/styles.css?v=229" />
-  <link rel="stylesheet" href="./css/visual-enhancements.css?v=229" />
+  <script>
+    // v230: resguardo de acceso. Si core.js no llega en una mezcla de
+    // versiones/caché, cloudState/fb existen igual y el login no cae con
+    // ReferenceError; cuando core.js carga, su declaración manda.
+    window.cloudState = window.cloudState || {
+      status: 'local', user: null, error: '', currentExists: false,
+      baseExists: false, householdCode: '', membershipHouseholdCode: '',
+      membershipSharedSections: {}, membershipShareLevels: {},
+      householdShareLevels: {}, shareLevels: {}, dataView: 'shared',
+      householdMetaExists: false, householdOwnerUid: '',
+      householdRole: 'viewer', sharedSections: {}, profileLoaded: false,
+      activeScope: null, pendingTransitionMode: 'initial'
+    };
+    window.fb = window.fb || { ready: false, auth: null, db: null, fns: null };
+  </script>
+  <link rel="stylesheet" href="./css/styles.css?v=230" />
+  <link rel="stylesheet" href="./css/visual-enhancements.css?v=230" />
 </head>
 <body class="app-gated">
   <div class="bg-layer" id="bg-layer"></div>
@@ -49,7 +64,7 @@
         <button class="btn btn-ghost" id="gate-btn-google-browser" type="button">Ingresar desde el navegador</button>
         <button class="btn btn-ghost" id="gate-btn-force-update" type="button">Actualizar app</button>
       </div>
-      <div class="entry-diagnostic" id="entry-gate-diagnostic" aria-live="polite">v229 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems) · comprobando acceso…</div>
+      <div class="entry-diagnostic" id="entry-gate-diagnostic" aria-live="polite">v230 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + login Google) · comprobando acceso…</div>
       <div class="entry-note" id="entry-gate-note">Como invitado empiezas con todo en 0 listo para editar en este dispositivo. Con Google tus datos se guardan en la nube.</div>
     </div>
   </section>
@@ -258,32 +273,32 @@
   </div>
 
 
-  <script defer src="./js/core.js?v=229"></script>
-  <script defer src="./js/storage-sync.js?v=229"></script>
-  <script defer src="./js/ui-helpers.js?v=229"></script>
-  <script defer src="./js/resumen.js?v=229"></script>
-  <script defer src="./js/sueldo.js?v=229"></script>
-  <script defer src="./js/presupuesto.js?v=229"></script>
-  <script defer src="./js/nominas.js?v=229"></script>
-  <script defer src="./js/customization-backup.js?v=229"></script>
-  <script defer src="./js/simulador.js?v=229"></script>
-  <script defer src="./js/deudas.js?v=229"></script>
-  <script defer src="./js/ahorro.js?v=229"></script>
-  <script defer src="./js/calendario.js?v=229"></script>
-  <script defer src="./js/qr-code.js?v=229"></script>
-  <script defer src="./js/share.js?v=229"></script>
-  <script defer src="./js/app-lock.js?v=229"></script>
-  <script defer src="./js/app.js?v=229"></script>
-  <script defer src="./js/mejoras-v116.js?v=229"></script>
-  <script defer src="./js/asistente-v117.js?v=229"></script>
-  <script defer src="./js/mejoras-v123.js?v=229"></script>
-  <script defer src="./js/mejoras-v124.js?v=229"></script>
-  <script defer src="./js/mejoras-v125.js?v=229"></script>
-  <script defer src="./js/mejoras-v126.js?v=229"></script>
-  <script defer src="./js/mejoras-v127.js?v=229"></script>
-  <script defer src="./js/visual-enhancements.js?v=229"></script>
-  <script defer src="./js/visual-v155.js?v=229"></script>
-  <script defer src="./js/gestos-busqueda-v156.js?v=229"></script>
-  <script defer src="./js/calendario-clima-v159.js?v=229"></script>
+  <script defer src="./js/core.js?v=230"></script>
+  <script defer src="./js/storage-sync.js?v=230"></script>
+  <script defer src="./js/ui-helpers.js?v=230"></script>
+  <script defer src="./js/resumen.js?v=230"></script>
+  <script defer src="./js/sueldo.js?v=230"></script>
+  <script defer src="./js/presupuesto.js?v=230"></script>
+  <script defer src="./js/nominas.js?v=230"></script>
+  <script defer src="./js/customization-backup.js?v=230"></script>
+  <script defer src="./js/simulador.js?v=230"></script>
+  <script defer src="./js/deudas.js?v=230"></script>
+  <script defer src="./js/ahorro.js?v=230"></script>
+  <script defer src="./js/calendario.js?v=230"></script>
+  <script defer src="./js/qr-code.js?v=230"></script>
+  <script defer src="./js/share.js?v=230"></script>
+  <script defer src="./js/app-lock.js?v=230"></script>
+  <script defer src="./js/app.js?v=230"></script>
+  <script defer src="./js/mejoras-v116.js?v=230"></script>
+  <script defer src="./js/asistente-v117.js?v=230"></script>
+  <script defer src="./js/mejoras-v123.js?v=230"></script>
+  <script defer src="./js/mejoras-v124.js?v=230"></script>
+  <script defer src="./js/mejoras-v125.js?v=230"></script>
+  <script defer src="./js/mejoras-v126.js?v=230"></script>
+  <script defer src="./js/mejoras-v127.js?v=230"></script>
+  <script defer src="./js/visual-enhancements.js?v=230"></script>
+  <script defer src="./js/visual-v155.js?v=230"></script>
+  <script defer src="./js/gestos-busqueda-v156.js?v=230"></script>
+  <script defer src="./js/calendario-clima-v159.js?v=230"></script>
 </body>
 </html>
