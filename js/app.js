@@ -835,7 +835,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const errEl = document.getElementById('entry-gate-error');
         if (errEl) { errEl.textContent = detail; errEl.classList.remove('hidden'); }
         const diagEl = document.getElementById('entry-gate-diagnostic');
-        if (diagEl) diagEl.textContent = `Diagnóstico v256 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2: alturas reservadas, scroll estable y repintados agrupados) · error al ingresar · ${code}`;
+        if (diagEl) diagEl.textContent = `Diagnóstico v257 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación) · error al ingresar · ${code}`;
         safeBoot('toast-google', () => showToast(detail));
       } finally {
         gateGoogleBtn.disabled = false;
@@ -888,7 +888,7 @@ document.addEventListener('DOMContentLoaded', () => {
   } catch (_) {}
   try { renderEntryGateDiagnostic(); } catch (err) {
     const diagEl = document.getElementById('entry-gate-diagnostic');
-    if (diagEl) diagEl.textContent = `Diagnóstico v256 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2: alturas reservadas, scroll estable y repintados agrupados) · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
+    if (diagEl) diagEl.textContent = `Diagnóstico v257 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación) · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
   }
   const gateGuestBtn = document.getElementById('gate-btn-guest');
   if (gateGuestBtn) {
@@ -983,17 +983,17 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* v256: mini Novedades, una vez por versión y reabrible desde el menú. */
-  window.showWhatsNewV256 = () => {
-    try { localStorage.setItem('economia-novedades-v256', '1'); } catch (_) {}
-    document.getElementById('whats-new-v256')?.remove();
+  window.showWhatsNewV257 = () => {
+    try { localStorage.setItem('economia-novedades-v257', '1'); } catch (_) {}
+    document.getElementById('whats-new-v257')?.remove();
     const wrap = document.createElement('div');
-    wrap.id = 'whats-new-v256';
+    wrap.id = 'whats-new-v257';
     wrap.className = 'whats-new-backdrop';
     wrap.innerHTML = `
-      <div class="whats-new-card" role="dialog" aria-modal="true" aria-label="Novedades v256">
-        <h3>✨ Novedades v256</h3>
+      <div class="whats-new-card" role="dialog" aria-modal="true" aria-label="Novedades v257">
+        <h3>✨ Novedades v257</h3>
         <ul>
-          <li><strong>Rendimiento:</strong> gráficos y clima con altura reservada, scroll sin desplazamiento lateral, menos blur al desplazar y repintados de nube agrupados.</li>
+          <li><strong>Cuenta y datos:</strong> en Ajustes → IA y datos podés borrar tu cuenta y tus datos propios con confirmación escrita; no borra el hogar compartido.</li>
           <li><strong>Cuota Gemini:</strong> fotos comprimidas, PDF digital leído en local, cachés de traducciones/precios/archivos, sin cascada ante 429 y contador diario en Ajustes → IA y datos.</li>
           <li><strong>Almacenamiento local:</strong> medidor en diagnóstico con KB/MB usados sobre ~5 MB y las claves más grandes.</li>
           <li><strong>Deshacer:</strong> aviso flotante de 5 segundos al borrar en Presupuesto, Supermercados y Calendario.</li>
@@ -1002,32 +1002,34 @@ document.addEventListener('DOMContentLoaded', () => {
           <li><strong>Divisas y movimiento:</strong> tipo EUR/ARS/USD en caché 12 h para usar sin conexión y respeto global a «reducir movimiento».</li>
           <li><strong>Antes:</strong> conflictos de Hogar, demo invitado y zonas táctiles de 44 px.</li>
         </ul>
-        <button class="btn" type="button" id="whats-new-v256-close">Entendido</button>
+        <button class="btn" type="button" id="whats-new-v257-close">Entendido</button>
       </div>`;
     document.body.appendChild(wrap);
     const close = () => wrap.remove();
-    wrap.querySelector('#whats-new-v256-close')?.addEventListener('click', close);
+    wrap.querySelector('#whats-new-v257-close')?.addEventListener('click', close);
     wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
   };
-  window.maybeShowWhatsNewV256 = () => {
+  window.maybeShowWhatsNewV257 = () => {
     try {
-      if (localStorage.getItem('economia-novedades-v256') === '1') return;
+      if (localStorage.getItem('economia-novedades-v257') === '1') return;
     } catch (_) { return; }
     setTimeout(() => {
-      if (!document.body.classList.contains('app-gated')) window.showWhatsNewV256();
+      if (!document.body.classList.contains('app-gated')) window.showWhatsNewV257();
     }, 900);
   };
-  window.showWhatsNewV255 = window.showWhatsNewV256;
-  window.maybeShowWhatsNewV255 = window.maybeShowWhatsNewV256;
-  window.showWhatsNewV254 = window.showWhatsNewV256;
-  window.maybeShowWhatsNewV254 = window.maybeShowWhatsNewV256;
-  window.showWhatsNewV253 = window.showWhatsNewV256;
-  window.maybeShowWhatsNewV253 = window.maybeShowWhatsNewV256;
+  window.showWhatsNewV255 = window.showWhatsNewV257;
+  window.maybeShowWhatsNewV255 = window.maybeShowWhatsNewV257;
+  window.showWhatsNewV256 = window.showWhatsNewV257;
+  window.showWhatsNewV254 = window.showWhatsNewV257;
+  window.maybeShowWhatsNewV254 = window.maybeShowWhatsNewV257;
+  window.maybeShowWhatsNewV256 = window.maybeShowWhatsNewV257;
+  window.showWhatsNewV253 = window.showWhatsNewV257;
+  window.maybeShowWhatsNewV253 = window.maybeShowWhatsNewV257;
   const whatsNewMenuBtn = document.getElementById('menu-whats-new');
   if (whatsNewMenuBtn) {
     whatsNewMenuBtn.onclick = () => {
       document.getElementById('toolbar-dropdown')?.classList.add('hidden');
-      window.showWhatsNewV256();
+      window.showWhatsNewV257();
     };
   }
 

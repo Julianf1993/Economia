@@ -7319,7 +7319,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v256 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2: alturas reservadas, scroll estable y repintados agrupados) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v257 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
@@ -7901,3 +7901,31 @@ function performUndo() {
   renderActiveTab();
   showToast('Último cambio deshecho');
 }
+
+/* v257: borrado completo de cuenta y datos propios, con confirmación
+   escrita. Borra solo documentos del propio uid (las reglas ya lo
+   permiten) y la membresía; NO borra el hogar compartido ni datos de
+   otras personas. Instantánea local previa como salvavidas. */
+async function deleteMyAccountAndData() {
+  const user = fb.auth?.currentUser || cloudState.user;
+  if (!user?.uid) { showToast('No hay sesión de Google activa'); return false; }
+  const typed = window.prompt('Esto borra tu cuenta y TODOS tus datos propios en la nube y en este dispositivo. No borra el hogar compartido ni datos de otras personas. Escribí BORRAR para confirmar:');
+  if (typed !== 'BORRAR') { showToast('Borrado cancelado'); return false; }
+  try { if (typeof saveSafetySnapshot === 'function') saveSafetySnapshot('antes de borrar cuenta y datos'); } catch (_) {}
+  const uid = user.uid, fns = fb.fns;
+  const ownDocs = [['users',uid,'profile','accountData'],['users',uid,'profile','appearance'],['users',uid,'profile','settings'],['users',uid,'calendar','main'],['users',uid,'supermarkets','main'],['users',uid,'financeConfigs','current'],['users',uid,'financeConfigs','base'],['householdMemberships',uid]];
+  const ownCols = [['users',uid,'payslips'],['users',uid,'debts'],['users',uid,'savingsGoals'],['users',uid,'loans']];
+  try {
+    for (const segs of ownCols) {
+      try { const snap = await fns.getDocs(fns.collection(fb.db, ...segs)); for (const d of snap.docs) await fns.deleteDoc(d.ref).catch(()=>{}); } catch (_) {}
+    }
+    for (const segs of ownDocs) await fns.deleteDoc(fns.doc(fb.db, ...segs)).catch(()=>{});
+    let accountDeleted = false;
+    try { await user.delete(); accountDeleted = true; } catch (_) { try { await fns.signOut(fb.auth); } catch (_) {} }
+    try { Object.keys(localStorage).filter(k=>/economia|finanzas/i.test(k)).forEach(k=>localStorage.removeItem(k)); } catch (_) {}
+    showToast(accountDeleted ? 'Cuenta y datos borrados' : 'Datos borrados y sesión cerrada; la cuenta de acceso puede requerir reingresar para borrarse');
+    setTimeout(()=>location.reload(), 800);
+    return true;
+  } catch (err) { showToast('No se pudo completar el borrado: '+(err?.message||err)); return false; }
+}
+window.deleteMyAccountAndData = deleteMyAccountAndData;

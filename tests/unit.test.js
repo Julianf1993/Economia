@@ -283,8 +283,24 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /coalescedRenderTimer/);
   assert.match(app, /renderActiveTab\(\{ coalesced: true \}\)/);
   assert.match(app, /ptrRafPending/);
-  assert.match(app, /showWhatsNewV256/);
+  assert.match(app, /showWhatsNewV257/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=256/);
-  assert.doesNotMatch(index, /\?v=255/);
+  assert.match(index, /\?v=257/);
+  assert.doesNotMatch(index, /\?v=256/);
+});
+
+
+test('v257: borrado cuenta seguro y README workflow correcto', () => {
+  const sync = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
+  assert.match(sync, /deleteMyAccountAndData/);
+  assert.match(sync, /typed !== 'BORRAR'/);
+  assert.match(sync, /saveSafetySnapshot\('antes de borrar cuenta/);
+  assert.match(sync, /ownDocs = \[\['users',uid/); assert.doesNotMatch(sync.slice(sync.indexOf('deleteMyAccountAndData')), /\['households'/);
+  const backup = fs.readFileSync(path.join(root, 'js/customization-backup.js'), 'utf8');
+  assert.match(backup, /sheet-delete-account/);
+  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+  assert.match(readme, /JDK 11/);
+  assert.match(readme, /no está subido/);
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  assert.match(app, /showWhatsNewV257/);
 });

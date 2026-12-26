@@ -383,6 +383,7 @@ function openCustomizationSheet() {
           <div class="backup-actions-col">
             <button class="btn" id="sheet-copy-error-log" type="button">Copiar log de errores</button>
             <button class="btn btn-ghost" id="sheet-clear-error-log" type="button">Borrar log de errores</button>
+            ${cloudState.user ? '<button class="btn btn-ghost" id="sheet-delete-account" type="button" style="color:var(--danger,#e5484d)">Borrar mi cuenta y datos…</button>' : ''}
           </div>
         </div>
 
@@ -753,6 +754,8 @@ function openCustomizationSheet() {
         try { await window.__economiaErrorLog.copy(); showToast('Log de errores copiado'); }
         catch (_) { showToast('No se pudo copiar el log'); }
       };
+      const deleteAccountBtn = document.getElementById('sheet-delete-account');
+      if (deleteAccountBtn) deleteAccountBtn.onclick = () => { if (typeof deleteMyAccountAndData === 'function') deleteMyAccountAndData(); };
       const clearLogBtn = document.getElementById('sheet-clear-error-log');
       if (clearLogBtn) clearLogBtn.onclick = () => {
         window.__economiaErrorLog?.clear?.(); drawSheet(); showToast('Log de errores borrado');
