@@ -15309,3 +15309,5 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 }
 .budget-link-field { margin-top: 0.15rem; }
 .budget-link-select { width: 100%; min-height: 40px; }
+
+.budget-link-select-month{width:100%;min-height:36px;margin-top:.3rem;font-size:.78rem}

@@ -2876,7 +2876,7 @@ function buildFirestoreFinanceDoc(userId, state, forCreate) {
       color: /^#[0-9a-f]{6}$/i.test(String(c.color || '')) ? String(c.color) : '',
       values: safeMonths.map((_, mIdx) => clamp(round2(Number(c.values?.[mIdx] ?? 0)), 0, 1e6))
     };
-    /* v226: check/conexión viajan en el documento finance (detalle).
+    /* v227: check/conexión por mes viajan en el documento finance (detalle).
        Las categorías sintéticas de solo-total/no-compartir no llevan
        estos campos: las reglas exigen su forma exacta. */
     if (!['cat_total', 'cat_none'].includes(out.id)) {
@@ -3023,12 +3023,20 @@ function preserveLocalFinanceFields(cloudRaw, normalized, localState) {
       if (!Array.isArray(rawCat.doneMonths)) {
         Object.assign(cat, normalizeBudgetCheckFields(localCat, normalized.months));
       }
+      if (!Array.isArray(rawCat.monthLinks) && Array.isArray(localCat.monthLinks)
+          && localCat.monthLinks.some(v => v)) {
+        cat.monthLinks = normalizeBudgetCheckFields(localCat, normalized.months).monthLinks;
+      }
       if (Array.isArray(cat.subItems) && Array.isArray(localCat.subItems)) {
         cat.subItems.forEach((sub, sIdx) => {
           const localSub = localCat.subItems.find(x => x && x.id === sub.id) || localCat.subItems[sIdx];
           if (!rawCat.subItems?.[sIdx]?.id && localCat.subItems[sIdx]?.id) sub.id = localCat.subItems[sIdx].id;
           if (localSub && !Array.isArray(rawCat.subItems?.[sIdx]?.doneMonths)) {
             Object.assign(sub, normalizeBudgetCheckFields(localSub, normalized.months));
+          }
+          if (localSub && !Array.isArray(rawCat.subItems?.[sIdx]?.monthLinks)
+              && Array.isArray(localSub.monthLinks) && localSub.monthLinks.some(v => v)) {
+            sub.monthLinks = normalizeBudgetCheckFields(localSub, normalized.months).monthLinks;
           }
         });
       }
@@ -6810,7 +6818,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v226 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check conectado) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v227 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check conectado por mes) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la

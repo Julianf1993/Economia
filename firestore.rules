@@ -491,11 +491,12 @@ service cloud.firestore {
              (list.size() == 0 || isValidPartnerItem(list[0]));
     }
 
-    // v226: check de Presupuesto conectado a Deudas/Ahorro.
+    // v227: check de Presupuesto conectado a Deudas/Ahorro por mes.
     function isValidBudgetCheckFields(item) {
       return (!('linkType' in item) || item.linkType in ['', 'debt', 'savings']) &&
              (!('linkId' in item) || (item.linkId is string && item.linkId.size() <= 120)) &&
              (!('linkSubId' in item) || (item.linkSubId is string && item.linkSubId.size() <= 120)) &&
+             (!('monthLinks' in item) || (item.monthLinks is list && item.monthLinks.size() <= 24)) &&
              (!('doneMonths' in item) || (item.doneMonths is list && item.doneMonths.size() <= 24)) &&
              (!('appliedAmounts' in item) || (item.appliedAmounts is list && item.appliedAmounts.size() <= 24)) &&
              (!('appliedLinks' in item) || (item.appliedLinks is list && item.appliedLinks.size() <= 24));
@@ -503,7 +504,7 @@ service cloud.firestore {
 
     function isValidCategorySubItem(item) {
       return item is map &&
-             item.keys().hasOnly(['id', 'name', 'values', 'linkType', 'linkId', 'linkSubId', 'doneMonths', 'appliedAmounts', 'appliedLinks']) &&
+             item.keys().hasOnly(['id', 'name', 'values', 'linkType', 'linkId', 'linkSubId', 'monthLinks', 'doneMonths', 'appliedAmounts', 'appliedLinks']) &&
              isValidBudgetCheckFields(item) &&
              (!('id' in item) || (item.id is string && item.id.size() >= 1 && item.id.size() <= 80)) &&
              item.name is string && item.name.size() <= 60 &&
@@ -518,7 +519,7 @@ service cloud.firestore {
 
     function isValidCategoryItem(cat) {
       return cat is map &&
-             cat.keys().hasOnly(['id', 'name', 'icon', 'color', 'values', 'subItems', 'linkType', 'linkId', 'linkSubId', 'doneMonths', 'appliedAmounts', 'appliedLinks']) &&
+             cat.keys().hasOnly(['id', 'name', 'icon', 'color', 'values', 'subItems', 'linkType', 'linkId', 'linkSubId', 'monthLinks', 'doneMonths', 'appliedAmounts', 'appliedLinks']) &&
              isValidBudgetCheckFields(cat) &&
              (!('id' in cat) || (cat.id is string && cat.id.size() >= 1 && cat.id.size() <= 80)) &&
              (!('icon' in cat) || (cat.icon is string && cat.icon.size() <= 24)) &&

@@ -1283,10 +1283,10 @@ Orden: ${JSON.stringify(String(text || ''))}`;
         let note = '';
         if (!cat.subItems.length && (cat.values || []).some(v => Number(v) > 0.005)) {
           cat.subItems.push({ id: uid('sub'), name: 'General', values: (cat.values || []).slice(0, monthsLen()),
-            linkType: cat.linkType || '', linkId: cat.linkId || '', linkSubId: cat.linkSubId || '',
+            monthLinks: (cat.monthLinks || []).slice(),
             doneMonths: (cat.doneMonths || []).slice(), appliedAmounts: (cat.appliedAmounts || []).slice(),
             appliedLinks: (cat.appliedLinks || []).slice() });
-          cat.linkType = ''; cat.linkId = ''; cat.linkSubId = '';
+          cat.monthLinks = [];
           cat.doneMonths = []; cat.appliedAmounts = []; cat.appliedLinks = [];
           note = ' Conservé el importe anterior como subítem «General».';
         }
@@ -2043,7 +2043,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <span class="ai-chat-status-dot" aria-hidden="true"></span>
           </span>
           <div class="ai-chat-title">
-            <strong>Asistente IA <small>v226</small></strong>
+            <strong>Asistente IA <small>v227</small></strong>
             <p id="v142-chat-status" aria-live="polite"></p>
           </div>
           <button type="button" class="ai-chat-avatar-btn" id="v142-avatar-toggle"

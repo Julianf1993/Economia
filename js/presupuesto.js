@@ -19,7 +19,7 @@ function budgetScopeChangedSince(scopeAtOpen) {
     && getUiScopeKey() !== scopeAtOpen);
 }
 
-/* v226 · Check cumplido + conexión a Deudas/Ahorro.
+/* v227 · Check cumplido + conexión a Deudas/Ahorro.
    Solo hojas: concepto sin subítems o cada subítem. El check de un
    concepto con subítems marca/desmarca todos sus subítems del mes. */
 function ensureBudgetCheckFields(leaf) {
@@ -44,8 +44,10 @@ function parseBudgetLink(value) {
   if (!['debt', 'savings'].includes(parts[0]) || !parts[1]) return null;
   return { type: parts[0], id: parts[1], subId: parts[0] === 'debt' ? (parts[2] || '') : '' };
 }
-function budgetLeafLinkValue(leaf) {
-  return leaf ? encodeBudgetLink(leaf.linkType, leaf.linkId, leaf.linkSubId) : '';
+function budgetLeafLinkValue(leaf, mIdx) {
+  if (!leaf || !Number.isInteger(mIdx)) return '';
+  ensureBudgetCheckFields(leaf);
+  return String(leaf.monthLinks?.[mIdx] || '');
 }
 function resolveBudgetLinkTarget(link) {
   if (!link) return { ok: true, none: true };
@@ -75,8 +77,8 @@ function resolveBudgetLinkTarget(link) {
   }
   return { ok: true, type: 'debt', debt, sub: null, label: `Deuda · ${debt.name || 'Deuda'}` };
 }
-function budgetLinkLabel(leaf) {
-  const link = parseBudgetLink(budgetLeafLinkValue(leaf));
+function budgetLinkLabel(leaf, mIdx) {
+  const link = parseBudgetLink(budgetLeafLinkValue(leaf, mIdx));
   if (!link) return '';
   const target = resolveBudgetLinkTarget(link);
   return target.label || (link.type === 'debt' ? 'Deuda conectada' : 'Ahorro conectado');
@@ -102,10 +104,13 @@ function budgetAppliedTargetIds(entries, leaves = []) {
     else goalIds.add(entry.link.id);
   });
   (leaves || []).forEach(leaf => {
-    const link = parseBudgetLink(budgetLeafLinkValue(leaf));
-    if (!link) return;
-    if (link.type === 'debt') debtIds.add(link.id);
-    else goalIds.add(link.id);
+    ensureBudgetCheckFields(leaf);
+    (leaf.monthLinks || []).forEach(value => {
+      const link = parseBudgetLink(value);
+      if (!link) return;
+      if (link.type === 'debt') debtIds.add(link.id);
+      else goalIds.add(link.id);
+    });
   });
   return { debtIds, goalIds };
 }
@@ -251,12 +256,14 @@ function deleteCompletedBudgetMonth(mIdx) {
       cat.doneMonths.splice(mIdx, 1);
       cat.appliedAmounts.splice(mIdx, 1);
       cat.appliedLinks.splice(mIdx, 1);
+      cat.monthLinks.splice(mIdx, 1);
       (Array.isArray(cat.subItems) ? cat.subItems : []).forEach(sub => {
         ensureBudgetCheckFields(sub);
         sub.values.splice(mIdx, 1);
         sub.doneMonths.splice(mIdx, 1);
         sub.appliedAmounts.splice(mIdx, 1);
         sub.appliedLinks.splice(mIdx, 1);
+        sub.monthLinks.splice(mIdx, 1);
       });
       if (Array.isArray(cat.subItems) && cat.subItems.length) {
         syncCategoryFromSubItems(cat, financeState.months.length);
@@ -273,6 +280,7 @@ function deleteCompletedBudgetMonth(mIdx) {
         leaf.doneMonths[mIdx] = false;
         leaf.appliedAmounts[mIdx] = 0;
         leaf.appliedLinks[mIdx] = '';
+        leaf.monthLinks[mIdx] = '';
       });
       if (Array.isArray(cat.subItems) && cat.subItems.length) {
         syncCategoryFromSubItems(cat, financeState.months.length);
@@ -299,7 +307,7 @@ function toggleBudgetCheck(cIdx, subId, mIdx) {
   /* Validar todos los destinos antes de mover un euro (bulk atómico). */
   for (const leaf of toChange) {
     const link = desired
-      ? parseBudgetLink(budgetLeafLinkValue(leaf))
+      ? parseBudgetLink(budgetLeafLinkValue(leaf, mIdx))
       : parseBudgetLink(leaf.appliedLinks?.[mIdx]);
     if (!link) continue;
     const target = resolveBudgetLinkTarget(link);
@@ -317,7 +325,7 @@ function toggleBudgetCheck(cIdx, subId, mIdx) {
   for (const leaf of toChange) {
     if (desired) {
       const amount = clamp(round2(Number(leaf.values?.[mIdx] ?? 0)), 0, 1e6);
-      const link = parseBudgetLink(budgetLeafLinkValue(leaf));
+      const link = parseBudgetLink(budgetLeafLinkValue(leaf, mIdx));
       let applied = 0;
       if (link && amount > 0.005) {
         const result = applyBudgetLinkAmount(link, amount, 1);
@@ -402,14 +410,19 @@ function budgetLinkOptionsHtml(selectedValue) {
   }
   return options.join('');
 }
-function buildBudgetLinkSelectHtml(attrs, selectedValue) {
+function buildBudgetLinkSelectHtml(attrs, selectedValue, monthLabel = '') {
   return `<div class="field-group budget-link-field">
-    <label class="field-label">Al marcar cumplido, conectar con</label>
-    <select class="input budget-link-select" ${attrs} aria-label="Conectar con deuda o ahorro">
+    <label class="field-label">Al marcar cumplido${monthLabel ? ` en ${esc(monthLabel)}` : ''}, conectar con</label>
+    <select class="input budget-link-select" ${attrs} aria-label="Conectar con deuda o ahorro${monthLabel ? ` en ${esc(monthLabel)}` : ''}">
       ${budgetLinkOptionsHtml(selectedValue)}
     </select>
-    <small class="subtle-meta-text">Deuda: se descuenta el importe del mes. Ahorro: se suma a la meta. Al desmarcar, se revierte.</small>
+    <small class="subtle-meta-text">Solo este mes: no se repite en los demás. Deuda: se descuenta el importe. Ahorro: se suma a la meta. Al desmarcar, se revierte.</small>
   </div>`;
+}
+function buildBudgetMonthLinkSelectHtml(attrs, leaf, mIdx, monthLabel) {
+  return `<select class="input budget-link-select budget-link-select-month" ${attrs} aria-label="Conectar con deuda o ahorro en ${esc(monthLabel)}" title="Conexión solo para ${esc(monthLabel)}">
+      ${budgetLinkOptionsHtml(budgetLeafLinkValue(leaf, mIdx))}
+    </select>`;
 }
 function renderBudgetTab() {
   const container = document.getElementById('tab-presupuesto');
@@ -616,7 +629,7 @@ function renderBudgetTab() {
                           <span class="budget-cat-icon" style="--budget-cat-icon-color:${cat.color || budgetCategoryColors.get(cat.id) || 'var(--text-muted)'};color:${cat.color || budgetCategoryColors.get(cat.id) || 'var(--text-muted)'}" aria-hidden="true">${cat.icon && cat.icon !== 'default' ? ({home:'⌂',food:'🍽️',car:'🚗',heart:'♥',shopping:'🛒',briefcase:'▣',plane:'✈',gift:'🎁',star:'★',wallet:'€',tag:'◆'}[cat.icon] || '◆') : renderCategoryIconSvg(cat.name, 17)}</span>
                           ${cat.id === topBudgetCategoryId ? '<span class="budget-top-category-crown" title="Categoría con mayor importe del mes" aria-label="Mayor categoría del mes">♛</span>' : ''}
                           <span class="budget-cat-trigger-name">${esc(cat.name)}</span>
-                          ${!hasSubs && budgetLinkLabel(cat) ? `<span class="budget-link-badge" title="Conectado al marcar cumplido">↗ ${esc(budgetLinkLabel(cat))}</span>` : ''}
+                          ${!hasSubs && budgetLinkLabel(cat, focusIdx) ? `<span class="budget-link-badge" title="Conectado al marcar cumplido">↗ ${esc(budgetLinkLabel(cat, focusIdx))}</span>` : ''}
                           ${cat.id === topBudgetGrowthId ? '<span class="budget-growth-badge" title="Mayor aumento respecto al mes anterior">↑ ' + formatEuro(topBudgetGrowthAmount) + '</span>' : ''}
                           <span class="budget-major-share-badge" title="Esta categoría supera la mitad del presupuesto del mes">Más del 50%</span>
                         </span>
@@ -669,7 +682,7 @@ function renderBudgetTab() {
               <tr class="budget-sub-row">
                 <td class="sticky-col-cell">
                   <div class="budget-sub-row-inner">
-                    <span class="budget-sub-row-label-wrap"><span class="budget-sub-row-name" title="${esc(sub.name)}">${esc(sub.name)}</span>${budgetLinkLabel(sub) ? `<span class="budget-link-badge" title="Conectado al marcar cumplido">↗ ${esc(budgetLinkLabel(sub))}</span>` : ''}<span class="budget-sub-proportion" role="img" aria-label="Proporción del subítem dentro de la categoría: ${subFocusSharePct.toFixed(0)}%"><i style="width:${subFocusSharePct.toFixed(1)}%"></i></span></span>
+                    <span class="budget-sub-row-label-wrap"><span class="budget-sub-row-name" title="${esc(sub.name)}">${esc(sub.name)}</span>${budgetLinkLabel(sub, focusIdx) ? `<span class="budget-link-badge" title="Conectado al marcar cumplido">↗ ${esc(budgetLinkLabel(sub, focusIdx))}</span>` : ''}<span class="budget-sub-proportion" role="img" aria-label="Proporción del subítem dentro de la categoría: ${subFocusSharePct.toFixed(0)}%"><i style="width:${subFocusSharePct.toFixed(1)}%"></i></span></span>
                     ${isReadOnlyFinance ? '' : `<button type="button" class="pencil-edit-btn bcat-pencil-sm" data-sub-quick-edit-c="${cIdx}" data-sub-quick-edit-id="${esc(sub.id)}" title="Editar ${esc(sub.name)}" aria-label="Editar ${esc(sub.name)}">
                       ${PENCIL_ICON_SVG}
                     </button>`}
@@ -1133,6 +1146,7 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
                             <div class="bcat-month-field">
                               <label>${esc(mName)}</label>
                               <input class="input tabular" type="number" step="0.01" min="0" value="${sub.values[mIdx] ?? 0}" data-bcat-subval-s="${sIdx}" data-bcat-subval-m="${mIdx}" />
+                              ${buildBudgetMonthLinkSelectHtml(`data-bcat-sublink="${sIdx}" data-bcat-sublink-m="${mIdx}"`, sub, mIdx, mName)}
                             </div>
                           `).join('')}
                         </div>
@@ -1148,7 +1162,6 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
                             ` : ''}
                           </div>
                         ` : ''}
-                        ${buildBudgetLinkSelectHtml(`data-bcat-sublink="${sIdx}"`, budgetLeafLinkValue(sub))}
                         <div class="bcat-subitem-done-row">
                           <button type="button" class="bcat-inline-link" data-bcat-subdone="${sIdx}">Listo</button>
                         </div>
@@ -1163,12 +1176,13 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
                 <div class="bcat-sub-tools">
                   <span class="field-label">Importes por mes</span>
                 </div>
-                ${buildBudgetLinkSelectHtml('id="bcat-direct-link"', budgetLeafLinkValue(draft))}
+                <small class="subtle-meta-text">Conexión a deuda/ahorro debajo de cada importe: cada mes es independiente.</small>
                 <div class="bcat-months-grid">
                   ${months.map((mName, mIdx) => `
                     <div class="bcat-month-field">
                       <label>${esc(mName)}</label>
                       <input class="input tabular" type="number" step="0.01" min="0" value="${draft.values[mIdx] ?? 0}" data-bcat-direct-m="${mIdx}" />
+                      ${buildBudgetMonthLinkSelectHtml(`data-bcat-direct-link-m="${mIdx}"`, draft, mIdx, mName)}
                     </div>
                   `).join('')}
                 </div>
@@ -1258,13 +1272,15 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
         copy.doneMonths = financeState.months.map(() => false);
         copy.appliedAmounts = financeState.months.map(() => 0);
         copy.appliedLinks = financeState.months.map(() => '');
+        copy.monthLinks = financeState.months.map((_, mIdx) => String(src.monthLinks?.[mIdx] || ''));
         copy.subItems = (Array.isArray(src.subItems) ? src.subItems : []).map(s => ({
           ...clone(s),
           id: uid('subcat'),
           values: financeState.months.map((_, mIdx) => clamp(round2(parseNum(s.values?.[mIdx] ?? 0)), 0, 1e6)),
           doneMonths: financeState.months.map(() => false),
           appliedAmounts: financeState.months.map(() => 0),
-          appliedLinks: financeState.months.map(() => '')
+          appliedLinks: financeState.months.map(() => ''),
+          monthLinks: financeState.months.map((_, mIdx) => String(s.monthLinks?.[mIdx] || ''))
         }));
         financeState.categories.splice((srcIdx >= 0 ? srcIdx : cIdx) + 1, 0, copy);
         saveFinanceState();
@@ -1280,19 +1296,19 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
     if (iconSelect) iconSelect.onchange = e => { draft.icon = e.target.value; isDirty = true; };
     const colorInput = document.getElementById('bcat-color-input');
     if (colorInput) colorInput.oninput = e => { draft.color = e.target.value; isDirty = true; };
-    const applyDraftLink = (leaf, value) => {
-      const link = parseBudgetLink(value);
-      leaf.linkType = link ? link.type : '';
-      leaf.linkId = link ? link.id : '';
-      leaf.linkSubId = link ? link.subId : '';
+    const applyDraftLink = (leaf, value, mIdx) => {
+      if (!leaf || !Number.isInteger(mIdx) || mIdx < 0 || mIdx >= months.length) return;
+      if (!Array.isArray(leaf.monthLinks)) leaf.monthLinks = months.map(() => '');
+      leaf.monthLinks[mIdx] = parseBudgetLink(value) ? value : '';
       isDirty = true;
     };
-    const directLinkSelect = document.getElementById('bcat-direct-link');
-    if (directLinkSelect) directLinkSelect.onchange = e => applyDraftLink(draft, e.target.value);
+    root.querySelectorAll('[data-bcat-direct-link-m]').forEach(sel => {
+      sel.onchange = e => applyDraftLink(draft, e.target.value, Number(sel.dataset.bcatDirectLinkM));
+    });
     root.querySelectorAll('[data-bcat-sublink]').forEach(sel => {
       sel.onchange = e => {
         const sub = draft.subItems[Number(sel.dataset.bcatSublink)];
-        if (sub) applyDraftLink(sub, e.target.value);
+        if (sub) applyDraftLink(sub, e.target.value, Number(sel.dataset.bcatSublinkM));
       };
     });
 
@@ -1339,14 +1355,12 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
               id: uid('subcat'),
               name: 'General',
               values: draft.values.slice(),
-              linkType: draft.linkType || '',
-              linkId: draft.linkId || '',
-              linkSubId: draft.linkSubId || '',
+              monthLinks: (draft.monthLinks || []).slice(),
               doneMonths: (draft.doneMonths || []).slice(),
               appliedAmounts: (draft.appliedAmounts || []).slice(),
               appliedLinks: (draft.appliedLinks || []).slice()
             });
-            draft.linkType = ''; draft.linkId = ''; draft.linkSubId = '';
+            draft.monthLinks = months.map(() => '');
             draft.doneMonths = months.map(() => false);
             draft.appliedAmounts = months.map(() => 0);
             draft.appliedLinks = months.map(() => '');
@@ -1692,12 +1706,12 @@ function openCopyBudgetMonthModal() {
       financeState.categories.forEach(c => {
         ensureBudgetCheckFields(c);
         c.values.push(0);
-        c.doneMonths.push(false); c.appliedAmounts.push(0); c.appliedLinks.push('');
+        c.doneMonths.push(false); c.appliedAmounts.push(0); c.appliedLinks.push(''); c.monthLinks.push('');
         if (Array.isArray(c.subItems)) {
           c.subItems.forEach(s => {
             ensureBudgetCheckFields(s);
             s.values.push(0);
-            s.doneMonths.push(false); s.appliedAmounts.push(0); s.appliedLinks.push('');
+            s.doneMonths.push(false); s.appliedAmounts.push(0); s.appliedLinks.push(''); s.monthLinks.push('');
           });
         }
       });
@@ -1711,6 +1725,7 @@ function openCopyBudgetMonthModal() {
         leaf.doneMonths[targetIdx] = false;
         leaf.appliedAmounts[targetIdx] = 0;
         leaf.appliedLinks[targetIdx] = '';
+        leaf.monthLinks[targetIdx] = '';
       });
       if (Array.isArray(c.subItems) && c.subItems.length > 0) {
         c.subItems.forEach(s => {
@@ -1904,12 +1919,12 @@ function bindBudgetEvents() {
     financeState.categories.forEach(c => {
       ensureBudgetCheckFields(c);
       c.values.push(0);
-      c.doneMonths.push(false); c.appliedAmounts.push(0); c.appliedLinks.push('');
+      c.doneMonths.push(false); c.appliedAmounts.push(0); c.appliedLinks.push(''); c.monthLinks.push('');
       if (Array.isArray(c.subItems)) {
         c.subItems.forEach(s => {
           ensureBudgetCheckFields(s);
           s.values.push(0);
-          s.doneMonths.push(false); s.appliedAmounts.push(0); s.appliedLinks.push('');
+          s.doneMonths.push(false); s.appliedAmounts.push(0); s.appliedLinks.push(''); s.monthLinks.push('');
         });
       }
     });
@@ -1962,6 +1977,7 @@ function bindBudgetEvents() {
             c.doneMonths.splice(mIdx, 1);
             c.appliedAmounts.splice(mIdx, 1);
             c.appliedLinks.splice(mIdx, 1);
+            c.monthLinks.splice(mIdx, 1);
             if (Array.isArray(c.subItems) && c.subItems.length > 0) {
               c.subItems.forEach(s => {
                 ensureBudgetCheckFields(s);
@@ -1969,6 +1985,7 @@ function bindBudgetEvents() {
                 s.doneMonths.splice(mIdx, 1);
                 s.appliedAmounts.splice(mIdx, 1);
                 s.appliedLinks.splice(mIdx, 1);
+                s.monthLinks.splice(mIdx, 1);
               });
               syncCategoryFromSubItems(c, financeState.months.length);
             }

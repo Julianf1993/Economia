@@ -1665,28 +1665,50 @@ function normalizeMonthSalaryProfileIds(raw, months) {
   return list.map((_, i) => String(source[i] || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64));
 }
 
-/* v226 · Check de Presupuesto conectado a Deudas/Ahorro.
-   link* = destino elegido para futuros checks. doneMonths = check por
-   mes. appliedAmounts/appliedLinks = importe y destino REALMENTE
-   aplicados en cada check, para revertir exacto al desmarcar aunque
-   después cambien el importe o la conexión. */
+/* v227 · Check de Presupuesto conectado a Deudas/Ahorro por mes.
+   monthLinks[i] = destino elegido SOLO para ese mes (cada mes es
+   independiente). doneMonths = check por mes. appliedAmounts/
+   appliedLinks = importe y destino REALMENTE aplicados en cada
+   check, para revertir exacto al desmarcar aunque después cambien
+   el importe o la conexión de ese mes. */
 function normalizeBudgetCheckFields(raw, months) {
   const list = Array.isArray(months) ? months : [];
   const src = raw && typeof raw === 'object' ? raw : {};
-  const linkType = ['debt', 'savings'].includes(src.linkType) ? src.linkType : '';
   const cleanId = value => String(value || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
+  const cleanLink = value => {
+    const parts = String(value || '').split('|');
+    if (!['debt', 'savings'].includes(parts[0]) || !parts[1]) return '';
+    return [parts[0], cleanId(parts[1]), parts[0] === 'debt' ? cleanId(parts[2]) : ''].join('|');
+  };
+  const appliedLinks = list.map((_, i) => cleanLink(Array.isArray(src.appliedLinks) ? src.appliedLinks[i] : ''));
+  let monthLinks;
+  if (Array.isArray(src.monthLinks)) {
+    monthLinks = list.map((_, i) => cleanLink(src.monthLinks[i]));
+  } else {
+    /* Migración v226: la conexión era global. Se conserva en UN solo
+       mes (donde ya se aplicó, o el mes en foco), nunca en todos. */
+    monthLinks = list.map(() => '');
+    const legacyType = ['debt', 'savings'].includes(src.linkType) ? src.linkType : '';
+    const legacy = legacyType && src.linkId
+      ? cleanLink([legacyType, src.linkId, legacyType === 'debt' ? (src.linkSubId || '') : ''].join('|'))
+      : '';
+    if (legacy && list.length) {
+      let targetIdx = appliedLinks.findIndex(v => v === legacy);
+      if (targetIdx < 0) {
+        const focus = (typeof uiPrefs !== 'undefined' && uiPrefs) ? Number(uiPrefs.budgetFocusMonthIdx) : 0;
+        targetIdx = Math.min(Math.max(0, Number.isInteger(focus) ? focus : 0), list.length - 1);
+      }
+      monthLinks[targetIdx] = legacy;
+    }
+  }
   return {
-    linkType,
-    linkId: linkType ? cleanId(src.linkId) : '',
-    linkSubId: linkType === 'debt' ? cleanId(src.linkSubId) : '',
+    linkType: '',
+    linkId: '',
+    linkSubId: '',
+    monthLinks,
     doneMonths: list.map((_, i) => Boolean(Array.isArray(src.doneMonths) && src.doneMonths[i])),
     appliedAmounts: list.map((_, i) => clamp(round2(parseNum(Array.isArray(src.appliedAmounts) ? src.appliedAmounts[i] : 0)), 0, 1e7)),
-    appliedLinks: list.map((_, i) => {
-      const value = Array.isArray(src.appliedLinks) ? String(src.appliedLinks[i] || '') : '';
-      const parts = value.split('|');
-      if (!['debt', 'savings'].includes(parts[0]) || !parts[1]) return '';
-      return [parts[0], cleanId(parts[1]), parts[0] === 'debt' ? cleanId(parts[2]) : ''].join('|');
-    })
+    appliedLinks
   };
 }
 
