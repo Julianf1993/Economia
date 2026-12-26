@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const root = path.join(__dirname, '..');
 
 test('index y sw cargan los mismos scripts y existen', () => {
@@ -283,10 +284,10 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /coalescedRenderTimer/);
   assert.match(app, /renderActiveTab\(\{ coalesced: true \}\)/);
   assert.match(app, /ptrRafPending/);
-  assert.match(app, /showWhatsNewV258/);
+  assert.match(app, /showWhatsNewV259/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=258/);
-  assert.doesNotMatch(index, /\?v=257/);
+  assert.match(index, /\?v=259/);
+  assert.doesNotMatch(index, /\?v=258/);
 });
 
 
@@ -316,11 +317,44 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(backup, /setSelectionRange/);
   assert.match(backup, /autocomplete="off" autocapitalize="none" autocorrect="off"/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
-  assert.match(app, /showWhatsNewV258/);
-  assert.match(app, /showWhatsNewV257 = window\.showWhatsNewV258/);
+  assert.match(app, /showWhatsNewV259/);
+  assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV259/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=258/);
-  assert.doesNotMatch(index, /\?v=257/);
+  assert.match(index, /\?v=259/);
+  assert.doesNotMatch(index, /\?v=258/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /2026-12-27-api-v258/);
+  assert.match(sw, /2026-12-27-limite-v259/);
+});
+
+
+test('v259: contador Gemini muestra límite diario estimado por modelo y uso', () => {
+  const core = fs.readFileSync(path.join(root, 'js/core.js'), 'utf8');
+  const start = core.indexOf('const GEMINI_MODEL');
+  const end = core.indexOf('async function geminiFetch');
+  const store = new Map();
+  const context = { localStorage: {
+    getItem: key => store.get(key) || null,
+    setItem: (key, value) => store.set(key, String(value))
+  } };
+  vm.createContext(context);
+  vm.runInContext(core.slice(start, end), context);
+  context.recordGeminiCall('asistente', 'gemini-3.5-flash-lite');
+  context.recordGeminiCall('asistente', 'gemini-3.5-flash');
+  const label = context.geminiUsageLabel();
+  assert.match(label, /Peticiones a Gemini hoy: 2/);
+  assert.match(label, /gemini-3\.5-flash-lite: 1\/~500 \(<1%, quedan ~499\)/);
+  assert.match(label, /gemini-3\.5-flash: 1\/~20 \(5%, quedan ~19\)/);
+  assert.match(label, /gemini-3\.1-flash-lite: 0\/~500/);
+  assert.match(label, /Por uso: asistente: 2/);
+  assert.match(label, /Límites gratuitos estimados por proyecto y modelo/);
+  assert.match(label, /medianoche del Pacífico/);
+  assert.match(core, /recordGeminiCall\(kind, model \|\| GEMINI_MODEL\)/);
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  assert.match(app, /showWhatsNewV259/);
+  assert.match(app, /Límite Gemini/);
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(index, /\?v=259/);
+  assert.doesNotMatch(index, /\?v=258/);
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.match(sw, /2026-12-27-limite-v259/);
 });

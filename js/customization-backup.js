@@ -409,7 +409,7 @@ function openCustomizationSheet() {
             </span>
           </div>
           <div style="font-size:0.78rem;color:var(--text-muted)">Guarda tu API Key gratuita de Google AI Studio localmente en tu navegador para analizar nóminas, auditar el IRPF y actualizar tramos con búsqueda de Google.</div>
-          <div style="font-size:0.78rem;color:var(--text-muted)">${esc(typeof geminiUsageLabel === 'function' ? geminiUsageLabel() : 'Peticiones a Gemini hoy: 0.')}</div>
+          <div style="font-size:0.78rem;color:var(--text-muted);white-space:pre-line">${esc(typeof geminiUsageLabel === 'function' ? geminiUsageLabel() : 'Peticiones a Gemini hoy: 0.')}</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <input class="input" id="gemini-key-input" type="${showGeminiKeyPlain ? 'text' : 'password'}" placeholder="Pega aquí tu API Key (AIza...)" value="${esc(geminiKeyDraft ?? customization.geminiApiKey ?? '')}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="done" aria-label="Clave API de Gemini" style="flex:1;min-width:180px" />
             <button class="btn" id="btn-sheet-toggle-key-vis" type="button" title="Mostrar u ocultar clave" style="padding:0.45rem 0.7rem">${showGeminiKeyPlain ? 'Ocultar' : 'Ver'}</button>

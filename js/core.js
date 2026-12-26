@@ -70,35 +70,67 @@ function geminiEndpoint(model, apiKey) {
    dispositivo; la clave nunca se guarda en estas cachés. */
 const GEMINI_USAGE_KEY = 'economia-gemini-usage-v255';
 const GEMINI_FILE_CACHE_KEY = 'economia-gemini-file-cache-v255';
+/* v259: límites diarios gratuitos estimados por modelo (peticiones/día).
+   Google los aplica por proyecto, puede cambiarlos y el valor exacto de
+   cada proyecto se ve en AI Studio; sirven como guía, no como garantía. */
+const GEMINI_DAILY_LIMIT_ESTIMATES = {
+  'gemini-3.5-flash-lite': 500,
+  'gemini-3.5-flash': 20,
+  'gemini-3.1-flash-lite': 500,
+  'gemini-flash-latest': 20
+};
 const geminiInFlight = new Map();
 function geminiTodayKey() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+function cleanGeminiUsageMap(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value)
+    .map(([key, n]) => [String(key).slice(0, 80), Math.max(0, Math.floor(Number(n) || 0))])
+    .filter(([, n]) => n > 0));
+}
 function geminiUsageToday() {
   try {
     const raw = JSON.parse(localStorage.getItem(GEMINI_USAGE_KEY) || 'null');
     if (raw && raw.date === geminiTodayKey()) {
-      return { date: raw.date, total: Math.max(0, Number(raw.total) || 0),
-        byKind: raw.byKind && typeof raw.byKind === 'object' ? raw.byKind : {} };
+      return { date: raw.date, total: Math.max(0, Math.floor(Number(raw.total) || 0)),
+        byKind: cleanGeminiUsageMap(raw.byKind), byModel: cleanGeminiUsageMap(raw.byModel) };
     }
   } catch (_) {}
-  return { date: geminiTodayKey(), total: 0, byKind: {} };
+  return { date: geminiTodayKey(), total: 0, byKind: {}, byModel: {} };
 }
-function recordGeminiCall(kind) {
+function recordGeminiCall(kind, model) {
   const usage = geminiUsageToday();
   const cleanKind = String(kind || 'otros').slice(0, 40);
+  const cleanModel = String(model || GEMINI_MODEL).slice(0, 80);
   usage.total += 1;
   usage.byKind[cleanKind] = (Number(usage.byKind[cleanKind]) || 0) + 1;
+  usage.byModel[cleanModel] = (Number(usage.byModel[cleanModel]) || 0) + 1;
   try { localStorage.setItem(GEMINI_USAGE_KEY, JSON.stringify(usage)); } catch (_) {}
   return usage;
 }
+function geminiDailyLimitEstimate(model) {
+  return GEMINI_DAILY_LIMIT_ESTIMATES[String(model || GEMINI_MODEL)] || null;
+}
 function geminiUsageLabel() {
   const usage = geminiUsageToday();
-  const detail = Object.entries(usage.byKind)
+  const models = geminiModels();
+  const modelDetail = models.map(model => {
+    const used = Number(usage.byModel[model]) || 0;
+    const limit = geminiDailyLimitEstimate(model);
+    if (!limit) return `${model}: ${used}/sin estimación`;
+    const pct = used > 0 && used / limit < 0.01 ? '<1%' : `${Math.round((used / limit) * 100)}%`;
+    return `${model}: ${used}/~${limit} (${pct}, quedan ~${Math.max(0, limit - used)})`;
+  }).join('\n');
+  const kindDetail = Object.entries(usage.byKind)
     .sort((a, b) => b[1] - a[1])
     .map(([kind, n]) => `${kind}: ${n}`).join(' · ');
-  return `Peticiones a Gemini hoy: ${usage.total}${detail ? ` (${detail})` : ''}. Contador local de este dispositivo.`;
+  const trackedByModel = Object.values(usage.byModel).reduce((sum, n) => sum + n, 0);
+  const legacy = usage.total > trackedByModel
+    ? ` Incluye ${usage.total - trackedByModel} petición(es) de hoy sin desglose por modelo.`
+    : '';
+  return `Peticiones a Gemini hoy: ${usage.total} en este dispositivo.\nUso por modelo:\n${modelDetail}${kindDetail ? `\nPor uso: ${kindDetail}.` : ''}${legacy}\nLímites gratuitos estimados por proyecto y modelo; Google puede cambiarlos y el exacto se ve en AI Studio. Se renuevan a medianoche del Pacífico (~09:00 en España).`;
 }
 async function geminiFetch({ model, apiKey, body, kind }) {
   const payload = JSON.stringify(body || {});
@@ -110,7 +142,7 @@ async function geminiFetch({ model, apiKey, body, kind }) {
     return shared.clone();
   }
   const run = (async () => {
-    recordGeminiCall(kind);
+    recordGeminiCall(kind, model || GEMINI_MODEL);
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS) : null;
     try {
