@@ -1503,12 +1503,14 @@ function printSalarySummaryPdf(m, periodLabel, notes) {
     ${notes ? `<div class="notes"><strong>Notas:</strong> ${esc(notes)}</div>` : ''}
     <div class="foot">Generado por Finanzas Personales</div>
   </div>
-  <script>window.onload = () => { setTimeout(() => { window.print(); }, 250); };<\/script>
 </body>
 </html>`;
   win.document.open();
   win.document.write(html);
   win.document.close();
+  /* v263: sin script inline en la ventana de impresión (CSP); el
+     onload se asigna desde la app. */
+  win.onload = () => { setTimeout(() => { try { win.print(); } catch (_) {} }, 250); };
 }
 
 function openDownloadSalarySummaryModal() {

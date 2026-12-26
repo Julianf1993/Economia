@@ -65,6 +65,19 @@ function hexAlpha(hex, alpha) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+/* v263: mezcla dos colores hex (weight = peso del segundo) para que
+   la barra de estado siga el fondo real de la app. */
+function blendHexColors(baseHex, tintHex, weight) {
+  const base = parseHexColor(baseHex);
+  const tint = parseHexColor(tintHex);
+  if (!base) return tint || '#0F172A';
+  if (!tint) return base;
+  const w = Math.min(1, Math.max(0, Number(weight) || 0));
+  const a = hexToRgb(base), b = hexToRgb(tint);
+  const mix = (x, y) => Math.round(x + (y - x) * w).toString(16).padStart(2, '0');
+  return ('#' + mix(a.r, b.r) + mix(a.g, b.g) + mix(a.b, b.b)).toUpperCase();
+}
+
 function resolveThemePaletteSnapshot() {
   const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   const isOled = customization.themeMode === 'OLED_BLACK';
@@ -250,8 +263,26 @@ function applyCustomizationStyles() {
     entryGateEl.style.setProperty('--entry-accent', primary);
     entryGateEl.style.setProperty('--entry-on-accent', onPrimary);
   }
+  /* v263: theme-color = fondo de página del tema activo (foto,
+     tema completo, OLED, claro/oscuro/sistema), no el acento: la
+     barra de estado de Android queda a juego con la app. Con el
+     fondo según la hora activo se tiñe levemente por fase; esta
+     función ya se reaplica al cambiar tema/foto/sistema y cada
+     10 min desde visual-v155 cuando el fondo horario está activo. */
   const metaTheme = document.getElementById('meta-theme-color');
-  if (metaTheme) metaTheme.setAttribute('content', primary);
+  if (metaTheme) {
+    let statusBarColor = parseHexColor(pageBg) || '#0F172A';
+    let timeBgOn = false;
+    try { timeBgOn = JSON.parse(localStorage.getItem('economia-visual-v155') || '{}').timeBg === true; } catch (_) {}
+    if (timeBgOn && !hasWallpaperActive && !isGated) {
+      const hour = new Date().getHours();
+      if (hour >= 6 && hour < 12) statusBarColor = blendHexColors(statusBarColor, primary, 0.12);
+      else if (hour >= 12 && hour < 18) statusBarColor = blendHexColors(statusBarColor, primary, 0.08);
+      else if (hour >= 18 && hour < 22) statusBarColor = blendHexColors(statusBarColor, secondary, 0.14);
+      else statusBarColor = blendHexColors(statusBarColor, '#000000', isDark ? 0.18 : 0.06);
+    }
+    metaTheme.setAttribute('content', statusBarColor);
+  }
   const faviconEl = document.getElementById('favicon-svg') || document.querySelector('link[rel="icon"][type="image/svg+xml"]');
   if (faviconEl) {
     faviconEl.setAttribute('href', buildThemedFaviconDataUrl(primary, onPrimary, customization.iconShape === 'CIRCLE'));

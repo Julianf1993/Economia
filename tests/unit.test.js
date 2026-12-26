@@ -286,7 +286,7 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /ptrRafPending/);
   assert.match(app, /showWhatsNewV260/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=262/);
+  assert.match(index, /\?v=263/);
   assert.doesNotMatch(index, /\?v=259/);
 });
 
@@ -318,12 +318,12 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(backup, /autocomplete="off" autocapitalize="none" autocorrect="off"/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /showWhatsNewV259/);
-  assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV262/);
+  assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=262/);
+  assert.match(index, /\?v=263/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /2026-12-27-utiles5-v262/);
+  assert.match(sw, /2026-12-27-utiles6-v263/);
 });
 
 
@@ -353,10 +353,10 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /Límite Gemini/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=262/);
+  assert.match(index, /\?v=263/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /2026-12-27-utiles5-v262/);
+  assert.match(sw, /2026-12-27-utiles6-v263/);
 });
 
 
@@ -380,13 +380,13 @@ test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal'
   assert.match(backup, /shouldSuppressFocusRestore\(geminiKeyInput\)/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /showWhatsNewV260/);
-  assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV262/);
+  assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   assert.match(app, /Teclado:/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=262/);
+  assert.match(index, /\?v=263/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /2026-12-27-utiles5-v262/);
+  assert.match(sw, /2026-12-27-utiles6-v263/);
 });
 
 test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
@@ -407,7 +407,7 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
   assert.doesNotMatch(sw, /Promise\.race/);
   assert.doesNotMatch(sw, /url\.pathname\.endsWith\('\/js\/asistente-v117\.js'\)/);
   assert.match(sw, /isCode && cached\s+\? fetchWithTimeout\(req\.url, \{ cache: 'no-store' \}, 4000\)/);
-  assert.match(sw, /2026-12-27-utiles5-v262/);
+  assert.match(sw, /2026-12-27-utiles6-v263/);
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
   assert.equal(manifest.id, './');
   assert.equal(manifest.orientation, 'any');
@@ -419,7 +419,7 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
     assert.ok(fs.existsSync(path.join(root, shot.src.replace('./', ''))), shot.src);
   }
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=262/);
+  assert.match(index, /\?v=263/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -430,7 +430,7 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.match(sw, /async function cacheShellAsset/);
   assert.match(sw, /for \(let attempt = 0; attempt < 2; attempt\+\+\)/);
   assert.match(sw, /isCriticalShellUrl\(rest\[i\]\)/);
-  assert.match(sw, /2026-12-27-utiles5-v262/);
+  assert.match(sw, /2026-12-27-utiles6-v263/);
   const core = fs.readFileSync(path.join(root, 'js/core.js'), 'utf8');
   const start = core.indexOf('const GEMINI_MODEL');
   const end = core.indexOf('/* v255: ahorro de cuota');
@@ -460,9 +460,74 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.match(backup, /geminiTestApiKey\(val\)/);
   assert.match(backup, /id="gemini-key-test-status" aria-live="polite"/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
-  assert.match(app, /showWhatsNewV262/);
-  assert.match(app, /showWhatsNewV261 = window\.showWhatsNewV262/);
+  assert.match(app, /showWhatsNewV263/);
+  assert.match(app, /showWhatsNewV261 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=262/);
+  assert.match(index, /\?v=263/);
   assert.doesNotMatch(index, /\?v=261/);
+});
+
+
+test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices auditados', () => {
+  const crypto = require('node:crypto');
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const sync = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
+  const ui = fs.readFileSync(path.join(root, 'js/ui-helpers.js'), 'utf8');
+  const sueldo = fs.readFileSync(path.join(root, 'js/sueldo.js'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  // pagehide ya existía en app.js; v263 completa flushAllPendingCloudOps
+  assert.match(app, /window\.addEventListener\('pagehide'/);
+  assert.match(sync, /v263: pagehide\/ocultar vacía también los debounce/);
+  assert.match(sync, /accountDataTimerDueAt = Date\.now\(\) \+ 2500/);
+  assert.match(sync, /householdSalaryTimerDueAt = Date\.now\(\) \+ 2500/);
+  assert.match(sync, /parallelFlushes\.push\(Promise\.resolve\(flushAccountDataSync\(\)\)/);
+  assert.match(sync, /parallelFlushes\.push\(Promise\.resolve\(flushHouseholdSalarySync\(\)\)/);
+  assert.match(sync, /parallelFlushes\.push\(Promise\.resolve\(flushSupermarketsToCloud\(\)\)/);
+  assert.match(sync, /parallelFlushes\.push\(Promise\.resolve\(publishHouseholdSummaryAndViews\(\)\)/);
+  assert.match(sync, /queueCollectionOp\('payslips', id, 'upsert'/);
+  assert.match(sync, /settleParallelFlushes/);
+  // theme-color sigue fondo de página + tinte por hora, no el acento
+  assert.match(ui, /function blendHexColors/);
+  assert.match(ui, /let statusBarColor = parseHexColor\(pageBg\)/);
+  assert.match(ui, /metaTheme\.setAttribute\('content', statusBarColor\)/);
+  assert.doesNotMatch(ui, /metaTheme\.setAttribute\('content', primary\)/);
+  // CSP: hash exacto del único script inline, sin unsafe en script-src
+  const csp = index.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
+  const inline = index.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const hash = crypto.createHash('sha256').update(inline).digest('base64');
+  assert.ok(csp.includes(`'sha256-${hash}'`), 'hash CSP del script inline');
+  const scriptSrc = csp.split(';').map(x => x.trim()).find(x => x.startsWith('script-src'));
+  assert.doesNotMatch(scriptSrc, /unsafe-inline|unsafe-eval/);
+  assert.match(scriptSrc, /https:\/\/www\.gstatic\.com/);
+  for (const origin of ['https://firestore.googleapis.com',
+    'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com',
+    'https://generativelanguage.googleapis.com', 'https://api.open-meteo.com',
+    'https://geocoding-api.open-meteo.com', 'https://open.er-api.com',
+    'https://api.vatcomply.com', 'https://servicios.ine.es',
+    'https://ec.europa.eu', 'https://guiafiscal.es',
+    'https://gen-lang-client-0615511421.firebaseapp.com']) {
+    assert.ok(csp.includes(origin), origin);
+  }
+  assert.match(csp, /object-src 'none'/);
+  assert.match(csp, /frame-src https:\/\/gen-lang-client-0615511421\.firebaseapp\.com https:\/\/accounts\.google\.com/);
+  assert.doesNotMatch(sueldo, /<script>window\.onload/);
+  assert.match(sueldo, /win\.onload = \(\) =>/);
+  // Índices: solo el override de collectionGroup; sin compuestos
+  const indexes = JSON.parse(fs.readFileSync(path.join(root, 'firestore.indexes.json'), 'utf8'));
+  assert.deepEqual(indexes.indexes, []);
+  assert.equal(indexes.fieldOverrides.length, 1);
+  assert.equal(indexes.fieldOverrides[0].collectionGroup, 'members');
+  assert.equal(indexes.fieldOverrides[0].fieldPath, 'userId');
+  assert.ok(indexes.fieldOverrides[0].indexes.some(i => i.queryScope === 'COLLECTION_GROUP' && i.order === 'ASCENDING'));
+  const rules = fs.readFileSync(path.join(root, 'firestore.rules'), 'utf8');
+  assert.doesNotMatch(rules, /allow [^:]+: if true;/);
+  assert.match(rules, /isLegacyOwnerMember/);
+  assert.match(rules, /summaries\/current/);
+  assert.equal(rules.split('\n').length - 1, 1798);
+  assert.match(app, /showWhatsNewV263/);
+  assert.match(app, /showWhatsNewV262 = window\.showWhatsNewV263/);
+  assert.match(index, /\?v=263/);
+  assert.doesNotMatch(index, /\?v=262/);
+  assert.match(sw, /2026-12-27-utiles6-v263/);
 });

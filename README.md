@@ -23,3 +23,7 @@ GitHub Pages desde `main`. Reglas Firestore se despliegan aparte (AI Studio/Fire
 - Subir juntos `?v=` en `index.html`/`sw.js`, `SW_ASSET_VERSION` y el diagnóstico visible; los tests verifican que coincidan.
 - No fusionar ni borrar capas `mejoras-*`/`visual-*` ni archivos grandes (`storage-sync.js`, `asistente-v117.js`) sin tanda chica y verificación en teléfono: son capas activas, no obsoletas.
 - Cambios de reglas Firestore: desplegar aparte y confirmar líneas; el cliente conserva pendientes locales hasta entonces.
+
+## Seguridad y auditoría Firestore (v263)
+- `index.html` lleva CSP por meta: `script-src` solo propio, `www.gstatic.com` (Firebase) y el hash SHA-256 del único script inline inicial —sin `unsafe-inline` ni `unsafe-eval`—; `connect-src` limitado a Firebase/Auth/Firestore, Gemini, Open-Meteo, divisas, IVA, INE/Eurostat y Guía Fiscal; `object-src 'none'`. `style-src` conserva `unsafe-inline` porque el DOM generado usa estilos inline. Si cambia el script inline inicial, recalcular el hash (el test v263 falla si no coincide).
+- Auditoría de índices/reglas: la única consulta que necesita índice especial es `collectionGroup('members') where userId == uid`, cubierta por el `fieldOverrides` de `firestore.indexes.json`; `where ownerUid == uid` y `orderBy createdAt` usan índices automáticos de un campo, sin compuestos. Las reglas legadas (miembro/secciones sin `shareLevels`, `summaries/current`/`simulator`, reclamo de hogar sin meta) se conservan a propósito para hogares viejos; no hay `allow ... if true`.
