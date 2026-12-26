@@ -54,7 +54,11 @@ function openCustomizationSheet() {
     const prevGeminiKeyInput = root.querySelector('#gemini-key-input');
     if (prevGeminiKeyInput) {
       geminiKeyDraft = prevGeminiKeyInput.value;
-      geminiKeyFocusState = document.activeElement === prevGeminiKeyInput ? {
+      /* v260: si Julian cerró el teclado, no devolverle el foco a
+         la clave en el redibujo (eso reabría el teclado solo). */
+      geminiKeyFocusState = document.activeElement === prevGeminiKeyInput
+        && !(typeof shouldSuppressFocusRestore === 'function'
+          && shouldSuppressFocusRestore(prevGeminiKeyInput)) ? {
         start: prevGeminiKeyInput.selectionStart,
         end: prevGeminiKeyInput.selectionEnd
       } : null;
@@ -758,6 +762,8 @@ function openCustomizationSheet() {
           geminiKeyFocusState = null;
           requestAnimationFrame(() => {
             if (!geminiKeyInput.isConnected) return;
+            if (typeof shouldSuppressFocusRestore === 'function'
+                && shouldSuppressFocusRestore(geminiKeyInput)) return;
             try {
               geminiKeyInput.focus({ preventScroll: true });
               const len = geminiKeyInput.value.length;
@@ -773,6 +779,10 @@ function openCustomizationSheet() {
       document.getElementById('btn-sheet-toggle-key-vis').onclick = () => {
         showGeminiKeyPlain = !showGeminiKeyPlain;
         geminiKeyDraft = document.getElementById('gemini-key-input')?.value ?? geminiKeyDraft ?? customization.geminiApiKey ?? '';
+        /* Toque explícito en Mostrar/Ocultar: seguir editando. */
+        if (typeof clearKeyboardDismissed === 'function') {
+          clearKeyboardDismissed(document.getElementById('gemini-key-input'));
+        }
         geminiKeyFocusState = { start: geminiKeyDraft.length, end: geminiKeyDraft.length };
         drawSheet();
       };
@@ -781,6 +791,9 @@ function openCustomizationSheet() {
         geminiKeyDraft = '';
         customization.geminiApiKey = '';
         saveCustomization(true);
+        if (typeof clearKeyboardDismissed === 'function') {
+          clearKeyboardDismissed(document.getElementById('gemini-key-input'));
+        }
         geminiKeyFocusState = { start: 0, end: 0 };
         drawSheet();
         showToast('API Key eliminada');

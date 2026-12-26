@@ -525,6 +525,115 @@ function currentModalToken() { return modalGeneration; }
 function isModalTokenCurrent(token) { return token === modalGeneration; }
 function invalidateModalToken() { modalGeneration += 1; return modalGeneration; }
 
+/* v260: el teclado no se reabre solo. En Android cerrar el teclado
+   (atrás / flecha abajo) deja el campo enfocado; si después un
+   repintado recrea ese campo y le devuelve el foco con focus(), el
+   teclado vuelve a abrirse sin que Julian lo pida. Se registra el
+   cierre (visualViewport crece, toque fuera o salida del campo) y
+   ninguna restauración automática de foco vuelve a ese campo hasta
+   que Julian lo toque de nuevo. */
+function isKeyboardEditable(el) {
+  if (!el || el === document.body) return false;
+  if (el.isContentEditable) return true;
+  if (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true;
+  if (el.tagName !== 'INPUT') return false;
+  return !['hidden', 'checkbox', 'radio', 'file', 'color', 'range',
+    'button', 'submit', 'reset', 'image'].includes(String(el.type || 'text').toLowerCase());
+}
+function editableFocusKey(el) {
+  if (!el) return null;
+  if (el.id) return `#${CSS.escape(el.id)}`;
+  if (el.dataset && Object.keys(el.dataset).length) {
+    return Object.keys(el.dataset).slice(0, 2)
+      .map(k => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(String(el.dataset[k]))}"]`).join('');
+  }
+  return null;
+}
+let keyboardDismissedFocusKey = null;
+let lastModalEditableFocus = null;
+function markKeyboardDismissed(el) {
+  const key = editableFocusKey(el);
+  if (key) keyboardDismissedFocusKey = key;
+}
+function clearKeyboardDismissed(el) {
+  const key = editableFocusKey(el);
+  if (key && key === keyboardDismissedFocusKey) keyboardDismissedFocusKey = null;
+}
+function shouldSuppressFocusRestore(elOrKey) {
+  const key = typeof elOrKey === 'string' ? elOrKey : editableFocusKey(elOrKey);
+  return Boolean(key && key === keyboardDismissedFocusKey);
+}
+function rememberModalEditableFocus(el) {
+  if (!isKeyboardEditable(el) || !el.closest?.('#modal-root')) return;
+  const key = editableFocusKey(el);
+  if (!key) return;
+  let selStart = null, selEnd = null;
+  try { selStart = el.selectionStart; selEnd = el.selectionEnd; } catch (_) {}
+  lastModalEditableFocus = { key, selStart, selEnd };
+}
+document.addEventListener('pointerdown', e => {
+  const tapped = e.target?.closest?.('input, textarea, select, [contenteditable]');
+  if (tapped && isKeyboardEditable(tapped)) { clearKeyboardDismissed(tapped); return; }
+  const active = document.activeElement;
+  if (isKeyboardEditable(active)) {
+    const label = e.target?.closest?.('label');
+    if (label && label.htmlFor && label.htmlFor === active.id) {
+      clearKeyboardDismissed(active);
+      return;
+    }
+    markKeyboardDismissed(active);
+  }
+}, true);
+document.addEventListener('focusin', e => {
+  if (isKeyboardEditable(e.target)) {
+    clearKeyboardDismissed(e.target);
+    rememberModalEditableFocus(e.target);
+  } else if (e.target?.closest?.('#modal-root')) {
+    lastModalEditableFocus = null;
+  }
+}, true);
+document.addEventListener('input', e => {
+  if (isKeyboardEditable(e.target)) {
+    clearKeyboardDismissed(e.target);
+    rememberModalEditableFocus(e.target);
+  }
+}, true);
+document.addEventListener('focusout', e => {
+  /* Salir del campo tocando otra cosa = teclado cerrado a propósito.
+     Si el campo fue destruido por un repintado (isConnected false)
+     no cuenta: ahí sí hay que devolverle el foco al recrearlo. */
+  if (isKeyboardEditable(e.target) && e.target.isConnected
+      && !isKeyboardEditable(e.relatedTarget)) {
+    markKeyboardDismissed(e.target);
+  }
+}, true);
+if (window.visualViewport) {
+  let vvLastWidth = window.visualViewport.width;
+  let vvLastHeight = window.visualViewport.height;
+  let vvLowHeight = null;
+  window.visualViewport.addEventListener('resize', () => {
+    const w = window.visualViewport.width;
+    const h = window.visualViewport.height;
+    if (Math.abs(w - vvLastWidth) > 2) {
+      vvLowHeight = null;
+    } else {
+      if (h < vvLastHeight - 90) vvLowHeight = h;
+      else if (vvLowHeight !== null && h < vvLowHeight) vvLowHeight = h;
+      const active = document.activeElement;
+      if (isKeyboardEditable(active)
+          && ((vvLowHeight !== null && h - vvLowHeight >= 90)
+            || h - vvLastHeight >= 90)) {
+        /* El viewport recuperó la altura del teclado: Julian lo
+           cerró aunque el campo siga enfocado. */
+        markKeyboardDismissed(active);
+        vvLowHeight = null;
+      }
+    }
+    vvLastWidth = w;
+    vvLastHeight = h;
+  });
+}
+
 /* Lote C: preservación genérica de foco y scrolls internos al repintar.
    Captura el elemento enfocado (por id o data-* estable), su selección
    y el scroll de cada contenedor interno identificable; tras el
@@ -533,12 +642,9 @@ function captureUiFocusAndScrolls(root) {
   const scope = root || document;
   const active = document.activeElement;
   let focus = null;
-  if (active && active !== document.body && scope.contains?.(active)) {
-    const key = active.id ? `#${CSS.escape(active.id)}`
-      : (active.dataset && Object.keys(active.dataset).length
-        ? Object.keys(active.dataset).slice(0, 2)
-            .map(k => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(String(active.dataset[k]))}"]`).join('')
-        : null);
+  if (active && active !== document.body && scope.contains?.(active)
+      && !shouldSuppressFocusRestore(active)) {
+    const key = editableFocusKey(active);
     if (key) {
       focus = { key, value: 'value' in active ? active.value : null,
         selStart: typeof active.selectionStart === 'number' ? active.selectionStart : null,
@@ -562,7 +668,7 @@ function restoreUiFocusAndScrolls(root, snap) {
       : (s.cls ? scope.querySelector?.(`.${CSS.escape(s.cls)}`) : null);
     if (el) { el.scrollTop = s.top; el.scrollLeft = s.left; }
   });
-  if (snap.focus) {
+  if (snap.focus && !shouldSuppressFocusRestore(snap.focus.key)) {
     let el = null;
     try { el = scope.querySelector?.(snap.focus.key); } catch (_) {}
     if (el && document.activeElement !== el) {
@@ -601,8 +707,12 @@ function closeModal() {
     document.querySelectorAll('#modal-root > .modal-backdrop, #modal-root > .sheet-backdrop, .modal-backdrop, .sheet-backdrop')
       .forEach(el => el.remove());
   } catch (_) {}
+  lastModalEditableFocus = null;
   // Devolver el foco a quien abrió el modal, si sigue en pantalla.
+  // v260: nunca a un campo editable, porque eso reabre el teclado
+  // al cerrar el modal sin que Julian toque el campo.
   if (modalReturnFocusEl && modalReturnFocusEl.isConnected
+      && !isKeyboardEditable(modalReturnFocusEl)
       && !document.body.classList.contains('app-lock-active')) {
     try { modalReturnFocusEl.focus({ preventScroll: true }); } catch (_) {}
   }
@@ -629,7 +739,17 @@ function initModalA11yAndScopeWatch() {
   modalA11yObserverStarted = true;
   const root = document.getElementById('modal-root');
   if (root && typeof MutationObserver !== 'undefined') {
-    new MutationObserver(() => {
+    new MutationObserver(mutations => {
+      /* v260: si en el mismo lote salió un backdrop y entró otro, es
+         un redibujo del mismo modal (drawSheet/draw reemplazan el
+         innerHTML), no una apertura nueva. Antes cada redibujo
+         enfocaba el primer input y el teclado se reabría solo tras
+         cerrarlo. En redibujo solo se devuelve el foco al campo que
+         Julian estaba editando, y solo si no cerró el teclado. */
+      const removedBackdrop = mutations.some(m => Array.from(m.removedNodes || [])
+        .some(n => n.nodeType === 1
+          && (n.matches?.('.modal-backdrop, .sheet-backdrop')
+            || n.querySelector?.('.modal-backdrop, .sheet-backdrop'))));
       root.querySelectorAll('.modal-backdrop, .sheet-backdrop').forEach(backdrop => {
         if (backdrop.dataset.loteCBound) return;
         backdrop.dataset.loteCBound = '1';
@@ -648,14 +768,30 @@ function initModalA11yAndScopeWatch() {
         }
         syncAriaPressed(backdrop);
         // Foco inicial solo si el foco no está ya dentro del modal
-        // (los redibujos internos no deben robarlo).
+        // (los redibujos internos no deben robarlo). v260: nunca al
+        // primer input por defecto; los modales que quieren teclado
+        // al abrir ya enfocan su campo explícitamente.
         if (!backdrop.contains(document.activeElement)) {
-          const first = backdrop.querySelector('input:not([type="hidden"]), textarea, select')
-            || backdrop.querySelector('.modal-actions .btn-primary, .modal-actions .btn-danger')
-            || card;
+          let restoreEl = null;
+          let restoreSel = null;
+          if (removedBackdrop && lastModalEditableFocus
+              && !shouldSuppressFocusRestore(lastModalEditableFocus.key)) {
+            try { restoreEl = backdrop.querySelector(lastModalEditableFocus.key); } catch (_) {}
+            if (restoreEl) restoreSel = lastModalEditableFocus;
+          }
+          const first = restoreEl
+            || (removedBackdrop ? card
+              : backdrop.querySelector('.modal-actions .btn-primary, .modal-actions .btn-danger') || card);
           if (first) requestAnimationFrame(() => {
             if (backdrop.isConnected && !backdrop.contains(document.activeElement)) {
-              try { first.focus({ preventScroll: true }); } catch (_) {}
+              if (restoreEl && shouldSuppressFocusRestore(restoreEl)) return;
+              try {
+                first.focus({ preventScroll: true });
+                if (restoreSel && restoreSel.selStart !== null
+                    && typeof first.setSelectionRange === 'function') {
+                  first.setSelectionRange(restoreSel.selStart, restoreSel.selEnd);
+                }
+              } catch (_) {}
             }
           });
         }

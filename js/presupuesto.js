@@ -520,6 +520,10 @@ function renderBudgetTab() {
   const prevTargetInput = (() => {
     const active = document.activeElement;
     if (!active || active.tagName !== 'INPUT' || !active.closest('#target-budget-card')) return null;
+    /* v260: si Julian cerró el teclado, el repintado no le devuelve
+       el foco a este campo (eso lo reabría solo). */
+    if (typeof shouldSuppressFocusRestore === 'function'
+        && shouldSuppressFocusRestore(active)) return null;
     const attr = ['data-target-name', 'data-target-value', 'data-target-sub-name', 'data-target-sub-value']
       .find(name => active.hasAttribute(name));
     if (!attr) return null;
@@ -781,9 +785,12 @@ function renderBudgetTab() {
     const field = container.querySelector(`#target-budget-card ${prevTargetInput.selector}`);
     if (field) {
       if (field.value !== prevTargetInput.raw) field.value = prevTargetInput.raw;
-      field.focus({ preventScroll: true });
-      if (prevTargetInput.selStart !== null && prevTargetInput.selEnd !== null) {
-        try { field.setSelectionRange(prevTargetInput.selStart, prevTargetInput.selEnd); } catch (_) {}
+      if (!(typeof shouldSuppressFocusRestore === 'function'
+          && shouldSuppressFocusRestore(field))) {
+        field.focus({ preventScroll: true });
+        if (prevTargetInput.selStart !== null && prevTargetInput.selEnd !== null) {
+          try { field.setSelectionRange(prevTargetInput.selStart, prevTargetInput.selEnd); } catch (_) {}
+        }
       }
     }
   }

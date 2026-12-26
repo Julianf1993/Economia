@@ -284,10 +284,10 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /coalescedRenderTimer/);
   assert.match(app, /renderActiveTab\(\{ coalesced: true \}\)/);
   assert.match(app, /ptrRafPending/);
-  assert.match(app, /showWhatsNewV259/);
+  assert.match(app, /showWhatsNewV260/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=259/);
-  assert.doesNotMatch(index, /\?v=258/);
+  assert.match(index, /\?v=260/);
+  assert.doesNotMatch(index, /\?v=259/);
 });
 
 
@@ -318,12 +318,12 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(backup, /autocomplete="off" autocapitalize="none" autocorrect="off"/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /showWhatsNewV259/);
-  assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV259/);
+  assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV260/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=259/);
-  assert.doesNotMatch(index, /\?v=258/);
+  assert.match(index, /\?v=260/);
+  assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /2026-12-27-limite-v259/);
+  assert.match(sw, /2026-12-27-teclado-v260/);
 });
 
 
@@ -353,8 +353,38 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /Límite Gemini/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=259/);
-  assert.doesNotMatch(index, /\?v=258/);
+  assert.match(index, /\?v=260/);
+  assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /2026-12-27-limite-v259/);
+  assert.match(sw, /2026-12-27-teclado-v260/);
+});
+
+
+test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal', () => {
+  const helpers = fs.readFileSync(path.join(root, 'js/ui-helpers.js'), 'utf8');
+  assert.match(helpers, /function shouldSuppressFocusRestore/);
+  assert.match(helpers, /function markKeyboardDismissed/);
+  assert.match(helpers, /visualViewport\.addEventListener\('resize'/);
+  assert.match(helpers, /h - vvLowHeight >= 90/);
+  assert.match(helpers, /!shouldSuppressFocusRestore\(active\)/);
+  assert.match(helpers, /!shouldSuppressFocusRestore\(snap\.focus\.key\)/);
+  assert.match(helpers, /removedBackdrop/);
+  assert.match(helpers, /lastModalEditableFocus/);
+  assert.doesNotMatch(helpers, /backdrop\.querySelector\('input:not\(\[type="hidden"\]\), textarea, select'\)/);
+  assert.match(helpers, /!isKeyboardEditable\(modalReturnFocusEl\)/);
+  const presupuesto = fs.readFileSync(path.join(root, 'js/presupuesto.js'), 'utf8');
+  assert.match(presupuesto, /shouldSuppressFocusRestore\(active\)/);
+  assert.match(presupuesto, /shouldSuppressFocusRestore\(field\)/);
+  const backup = fs.readFileSync(path.join(root, 'js/customization-backup.js'), 'utf8');
+  assert.match(backup, /shouldSuppressFocusRestore\(prevGeminiKeyInput\)/);
+  assert.match(backup, /shouldSuppressFocusRestore\(geminiKeyInput\)/);
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  assert.match(app, /showWhatsNewV260/);
+  assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV260/);
+  assert.match(app, /Teclado:/);
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(index, /\?v=260/);
+  assert.doesNotMatch(index, /\?v=259/);
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.match(sw, /2026-12-27-teclado-v260/);
 });
