@@ -15212,3 +15212,9 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
   #debt-ledger-card .debt-ledger-global-progress{gap:.6rem;padding:.65rem}
   #debt-ledger-card .debt-ledger-global-ring{--ring-size:92px}
 }
+
+/* v222 · Acceso rápido: al abrir/repintar la lista, el navegador no
+   debe reanclar ni desplazar la página; el scroll queda dentro de ella. */
+.quick-edit-card,.quick-edit-list{overflow-anchor:none}
+.quick-edit-list{touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.quick-edit-option{touch-action:pan-y}

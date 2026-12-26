@@ -1728,6 +1728,11 @@ function bindInflationWidget(skipFetch) {
   if (!skipFetch) maybeRefreshInflation();
 }
 
+// v222 · Estado visual del desplegable: un snapshot/repintado de Inicio
+// no debe cerrarlo ni mover la página mientras Julian lo está usando.
+let homeQuickEditListOpen = false;
+let homeQuickEditListScrollTop = 0;
+
 // v192 · Acceso rápido editable (widget de Inicio, personalizable).
 // Solo guarda una REFERENCIA al ítem elegido (fuente + ids) por alcance;
 // el valor vive únicamente en Sueldo/Presupuesto y se edita en origen,
@@ -2027,13 +2032,13 @@ function buildHomeQuickEditHtml() {
     <div class="home-card-head"><div class="home-card-title-group"><h2 class="home-card-title">Acceso rápido</h2></div></div>
     <div class="quick-edit-picker">
       <span id="home-quick-edit-label">Ítem</span>
-      <button type="button" class="input quick-edit-picker-btn" id="home-quick-edit-toggle"
-        aria-haspopup="listbox" aria-expanded="false" aria-controls="home-quick-edit-list"
+      <button type="button" class="input quick-edit-picker-btn ${homeQuickEditListOpen ? 'is-open' : ''}" id="home-quick-edit-toggle"
+        aria-haspopup="listbox" aria-expanded="${homeQuickEditListOpen ? 'true' : 'false'}" aria-controls="home-quick-edit-list"
         aria-labelledby="home-quick-edit-label home-quick-edit-toggle">
         <span class="quick-edit-picker-copy"><strong>${esc(pickerLabel)}</strong><small>${optionCount} ${optionCount === 1 ? 'ítem disponible' : 'ítems disponibles'}</small></span>
         <span class="quick-edit-chevron" aria-hidden="true">⌄</span>
       </button>
-      <div class="quick-edit-list hidden" id="home-quick-edit-list" role="listbox" aria-label="Ítems y subítems de todos los sueldos cargados y de Presupuesto">
+      <div class="quick-edit-list ${homeQuickEditListOpen ? '' : 'hidden'}" id="home-quick-edit-list" role="listbox" aria-label="Ítems y subítems de todos los sueldos cargados y de Presupuesto">
         ${optionsHtml}
       </div>
     </div>
@@ -2047,15 +2052,24 @@ function bindHomeQuickEditWidget() {
   if (!toggle && !form) return;
   const scopeAtBind = homeQuickEditScopeKey();
   if (toggle && list) {
+    // Restaurar solo el scroll interno tras un repintado; nunca usar
+    // scrollIntoView acá porque también desplaza la página y da tirones.
+    if (homeQuickEditListOpen) list.scrollTop = homeQuickEditListScrollTop;
+    list.onscroll = () => { homeQuickEditListScrollTop = list.scrollTop; };
     toggle.onclick = () => {
       const willOpen = list.classList.contains('hidden');
+      homeQuickEditListOpen = willOpen;
       list.classList.toggle('hidden', !willOpen);
       toggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
       toggle.classList.toggle('is-open', willOpen);
       if (willOpen) {
         const selected = list.querySelector('.quick-edit-option.is-selected:not(:disabled)')
           || list.querySelector('.quick-edit-option:not(:disabled)');
-        if (selected) selected.scrollIntoView({ block: 'nearest' });
+        if (selected) {
+          const targetTop = selected.offsetTop - Math.max(0, (list.clientHeight - selected.offsetHeight) / 2);
+          list.scrollTop = Math.max(0, targetTop);
+          homeQuickEditListScrollTop = list.scrollTop;
+        }
       }
     };
     // v196: delegación y estado evaluado AL TOCAR. Antes cada opción
@@ -2085,6 +2099,8 @@ function bindHomeQuickEditWidget() {
         .forEach(el => { el.classList.remove('is-selected'); el.setAttribute('aria-selected', 'false'); });
       optionBtn.classList.add('is-selected');
       optionBtn.setAttribute('aria-selected', 'true');
+      homeQuickEditListOpen = false;
+      homeQuickEditListScrollTop = 0;
       list.classList.add('hidden');
       toggle.setAttribute('aria-expanded', 'false');
       toggle.classList.remove('is-open');
