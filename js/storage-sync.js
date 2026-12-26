@@ -493,7 +493,10 @@ function attachAccountDataListener(user) {
         || (rec.hash && rec.syncedHash && rec.hash !== rec.syncedHash);
       // v228: el mes de presupuesto recién tocado no lo pisa una foto
       // vieja de uiSession; si no, Inicio volvía al mes principal.
-      if (sec === 'uiSession' && localDirty) { needUpload = true; return; }
+      // v237: igual con targetBudget: aplicar el eco propio repintaba
+      // Presupuesto, robaba el foco (teclado que salta) y el valor que
+      // Julian estaba borrando volvía como 0.
+      if ((sec === 'uiSession' || sec === 'targetBudget') && localDirty) { needUpload = true; return; }
       // v236: una nube vacía no borra un Presupuesto objetivo local.
       if (sec === 'targetBudget' && !cloudJson && adGet(`economia-presupuesto-objetivo-v236:${uid}`)) {
         needUpload = true; return;
@@ -7208,7 +7211,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v236 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v237 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la

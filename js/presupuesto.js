@@ -491,6 +491,21 @@ function renderBudgetTab() {
   const prevTableScrollEl = container.querySelector('.table-scroll');
   const prevTableScrollLeft = prevTableScrollEl ? prevTableScrollEl.scrollLeft : null;
   const prevTableScrollTop = prevTableScrollEl ? prevTableScrollEl.scrollTop : null;
+  // v237: si un snapshot repinta Presupuesto mientras se edita el
+  // Presupuesto objetivo, el input enfocado se destruía: el teclado
+  // saltaba/cerraba y el valor borrado volvía como 0. Se captura el
+  // campo, su texto crudo (puede estar vacío o a medio escribir) y el
+  // cursor para restaurarlos tras el repintado.
+  const prevTargetInput = (() => {
+    const active = document.activeElement;
+    if (!active || active.tagName !== 'INPUT' || !active.closest('#target-budget-card')) return null;
+    const attr = ['data-target-name', 'data-target-value', 'data-target-sub-name', 'data-target-sub-value']
+      .find(name => active.hasAttribute(name));
+    if (!attr) return null;
+    let selStart = null, selEnd = null;
+    try { selStart = active.selectionStart; selEnd = active.selectionEnd; } catch (_) {}
+    return { selector: `[${attr}="${CSS.escape(active.getAttribute(attr))}"]`, raw: active.value, selStart, selEnd };
+  })();
   container.innerHTML = `
     <div class="card primary-surface">
       <div class="card-header budget-card-header" style="border-bottom:none;padding-bottom:0.65rem">
@@ -740,6 +755,16 @@ function renderBudgetTab() {
   bindBudgetEvents();
   bindTargetBudget();
   bindSubscriptionSimulator();
+  if (prevTargetInput) {
+    const field = container.querySelector(`#target-budget-card ${prevTargetInput.selector}`);
+    if (field) {
+      if (field.value !== prevTargetInput.raw) field.value = prevTargetInput.raw;
+      field.focus({ preventScroll: true });
+      if (prevTargetInput.selStart !== null && prevTargetInput.selEnd !== null) {
+        try { field.setSelectionRange(prevTargetInput.selStart, prevTargetInput.selEnd); } catch (_) {}
+      }
+    }
+  }
   // v176: centrar la pastilla del mes SOLO en horizontal dentro de su tira.
   // scrollIntoView también desplaza la página en vertical, y en cada
   // re-renderizado por snapshot le subía el scroll a quien estaba abajo.
@@ -2407,7 +2432,7 @@ function buildTargetBudgetHtml() {
       <div class="target-budget-row is-subitem">
         <input class="input target-budget-name" type="text" maxlength="60" value="${esc(sub.name)}"
           data-target-sub-name="${esc(item.id)}|${esc(sub.id)}" aria-label="Nombre del subítem objetivo" placeholder="Subítem" />
-        <input class="input target-budget-value tabular" type="number" min="0" step="0.01" inputmode="decimal" value="${sub.value}"
+        <input class="input target-budget-value tabular" type="number" min="0" step="0.01" inputmode="decimal" value="${sub.value || ''}" placeholder="0"
           data-target-sub-value="${esc(item.id)}|${esc(sub.id)}" aria-label="Valor objetivo de ${esc(sub.name || 'subítem')}" />
         <button type="button" class="btn btn-ghost target-budget-delete" data-target-sub-delete="${esc(item.id)}|${esc(sub.id)}"
           aria-label="Eliminar subítem ${esc(sub.name || '')}" title="Eliminar subítem">×</button>
@@ -2419,7 +2444,7 @@ function buildTargetBudgetHtml() {
             data-target-name="${esc(item.id)}" aria-label="Nombre del ítem objetivo" placeholder="Ítem" />
           ${hasSubs
             ? `<span class="target-budget-item-total tabular" data-target-item-total="${esc(item.id)}" title="Suma de sus subítems">${formatEuro(itemTotal)}</span>`
-            : `<input class="input target-budget-value tabular" type="number" min="0" step="0.01" inputmode="decimal" value="${item.value}"
+            : `<input class="input target-budget-value tabular" type="number" min="0" step="0.01" inputmode="decimal" value="${item.value || ''}" placeholder="0"
                 data-target-value="${esc(item.id)}" aria-label="Valor objetivo de ${esc(item.name || 'ítem')}" />`}
           <button type="button" class="btn btn-ghost target-budget-delete" data-target-delete="${esc(item.id)}"
             aria-label="Eliminar ítem ${esc(item.name || '')}" title="Eliminar ítem">×</button>
