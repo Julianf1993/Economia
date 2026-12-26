@@ -1,0 +1,46 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.join(__dirname, '..');
+
+test('index y sw cargan los mismos scripts y existen', () => {
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const scripts = [...index.matchAll(/src="\.\/(js\/[^"?]+)\?v=(\d+)"/g)].map(m => [m[1], m[2]]);
+  assert.ok(scripts.length >= 20);
+  for (const [file, v] of scripts) {
+    assert.ok(fs.existsSync(path.join(root, file)), file);
+    assert.ok(sw.includes(`./${file}?v=${v}`), `sw ${file}`);
+  }
+  const versions = new Set(scripts.map(s => s[1]));
+  assert.equal(versions.size, 1);
+});
+
+test('no quedan scripts js sin cargar', () => {
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  for (const f of fs.readdirSync(path.join(root, 'js')).filter(f => f.endsWith('.js'))) {
+    assert.ok(index.includes(`./js/${f}?v=`), `${f} no se carga`);
+  }
+});
+
+test('asistente: meta Vacaciones 3000 no es calendario', () => {
+  const a = require('../js/asistente-v117.js');
+  const prompt = a.buildGeminiPrompt('Agregar como meta de ahorro Vacaciones con un valor de 3000', {}, '2026-12-26', null);
+  assert.match(prompt, /goal_create/);
+  const parsed = a.parseGeminiResponse({ candidates: [{ content: { parts: [{ text: '{"actions":[{"type":"goal_create","name":"Vacaciones","amount":3000}]}' }] } }] });
+  assert.ok(JSON.stringify(parsed).includes('Vacaciones'));
+});
+
+test('supermercados: variación porcentual', () => {
+  global.round2 = n => Math.round(n * 100) / 100; // definido en core.js en navegador
+  const s = require('../js/supermercados.js');
+  assert.equal(Math.round(s.supermarketPctChange(1, 1.1)), 10);
+});
+
+test('mejoras: calculadora y capacidad de cuota', () => {
+  const m = require('../js/mejoras-v123.js');
+  assert.equal(m.evalExpr('2+3*4'), 14);
+  const c = require('../js/mejoras-v126.js');
+  assert.ok(c.debtCapacity);
+});

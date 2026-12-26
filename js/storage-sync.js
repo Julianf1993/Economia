@@ -3978,6 +3978,7 @@ function renderAuthAndSyncUI() {
   const pill = document.getElementById('cloud-sync-pill');
   const label = document.getElementById('cloud-sync-label');
   const slot = document.getElementById('auth-bar-slot');
+  const syncIndicator = document.getElementById('cloud-sync-indicator');
   const householdBtn = document.getElementById('btn-household-space');
   const householdLbl = document.getElementById('household-btn-label');
   const subtitle = document.getElementById('brand-subtitle');
@@ -3992,6 +3993,7 @@ function renderAuthAndSyncUI() {
 
   pill.classList.remove('synced', 'syncing', 'error');
   if (!cloudState.user) {
+    if (syncIndicator) syncIndicator.classList.add('hidden');
     label.textContent = 'Solo local';
     pill.title = 'Guardado localmente en el navegador. Inicia sesión para sincronizar con la nube.';
     if (subtitle) subtitle.textContent = 'Guardado localmente en el navegador';
@@ -4028,6 +4030,25 @@ function renderAuthAndSyncUI() {
     const sharedLabels = membershipCode && cloudState.householdMetaExists
       ? [formatShareLevelsSummaryEs(householdLevelsForCount())]
       : [];
+    const pendingSync = Boolean(
+      accountDataDirty.size ||
+      hasPendingAppearanceSync(cloudState.user.uid) ||
+      hasPendingCalendarSync(cloudState.user.uid) ||
+      hasPendingSupermarketsSync(cloudState.user.uid) ||
+      hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode) ||
+      hasAnyPendingCollectionOps(cloudState.user.uid, cloudState.householdCode)
+    );
+    if (syncIndicator) {
+      const show = cloudState.status === 'error' || cloudState.status === 'syncing' || pendingSync;
+      syncIndicator.classList.toggle('hidden', !show);
+      syncIndicator.classList.toggle('is-error', cloudState.status === 'error');
+      syncIndicator.classList.toggle('is-pending', cloudState.status !== 'error' && pendingSync);
+      syncIndicator.textContent = cloudState.status === 'error' ? '● Error nube'
+        : cloudState.status === 'syncing' ? '● Sincronizando' : '● Pendiente';
+      syncIndicator.title = cloudState.status === 'error'
+        ? (cloudState.error || 'Error de sincronización; los cambios quedan en este dispositivo')
+        : 'Hay cambios guardados en este dispositivo pendientes de subir a la nube';
+    }
     if (cloudState.status === 'syncing') {
       pill.classList.add('syncing');
       label.textContent = 'Sincronizando...';
@@ -4042,6 +4063,10 @@ function renderAuthAndSyncUI() {
     } else if (cloudState.status === 'local' && (!fb.ready || !fb.db)) {
       label.textContent = 'Sin conexión';
       pill.title = `Sesión iniciada (${cloudState.user.email || cloudState.user.uid}), sin conexión con la nube. Guardado localmente.`;
+    } else if (pendingSync) {
+      pill.classList.add('syncing');
+      label.textContent = 'Pendiente de sincronizar';
+      pill.title = 'Hay cambios guardados en este dispositivo pendientes de subir a la nube';
     } else {
       pill.classList.add('synced');
       if (ownView) {
@@ -4092,6 +4117,8 @@ function renderAuthAndSyncUI() {
       !fb.db ||
       hasPendingAppearanceSync(cloudState.user.uid) ||
       hasPendingCalendarSync(cloudState.user.uid) ||
+      hasPendingSupermarketsSync(cloudState.user.uid) ||
+      accountDataDirty.size ||
       hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode) ||
       hasAnyPendingCollectionOps(cloudState.user.uid, cloudState.householdCode)
     );
@@ -7215,7 +7242,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v245 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v246 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
