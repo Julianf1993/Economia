@@ -44,3 +44,31 @@ test('mejoras: calculadora y capacidad de cuota', () => {
   const c = require('../js/mejoras-v126.js');
   assert.ok(c.debtCapacity);
 });
+
+test('versión uniforme index/sw/diagnóstico y css precacheado', () => {
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const versions = new Set([...index.matchAll(/\?v=(\d+)/g)].map(m => m[1]));
+  assert.equal(versions.size, 1);
+  const [v] = versions;
+  assert.ok(sw.includes(`-v${v}'`), 'SW_ASSET_VERSION coincide con ?v=');
+  assert.ok(index.includes(`>v${v} (`), 'diagnóstico index coincide');
+  for (const css of [...index.matchAll(/href="\.\/(css\/[^"?]+)\?v=\d+"/g)].map(m => m[1])) {
+    assert.ok(fs.existsSync(path.join(root, css)), css);
+    assert.ok(sw.includes(`./${css}?v=${v}`), `sw ${css}`);
+  }
+});
+
+test('manifest válido e iconos existentes', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
+  assert.ok(manifest.name && manifest.start_url);
+  for (const icon of manifest.icons) {
+    assert.ok(fs.existsSync(path.join(root, icon.src.replace('./', ''))), icon.src);
+  }
+});
+
+test('ningún script cargado está vacío', () => {
+  for (const f of fs.readdirSync(path.join(root, 'js')).filter(f => f.endsWith('.js'))) {
+    assert.ok(fs.statSync(path.join(root, 'js', f)).size > 0, f);
+  }
+});

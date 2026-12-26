@@ -17,3 +17,9 @@ CI (`.github/workflows/tests.yml`) verifica sintaxis de todos los scripts cargad
 
 ## Despliegue
 GitHub Pages desde `main`. Reglas Firestore se despliegan aparte (AI Studio/Firebase) cuando cambian.
+
+## Mantenimiento seguro
+- Antes de publicar: `node --test tests/unit.test.js` y `node --check` de los scripts en orden de carga de `index.html` más `sw.js`.
+- Subir juntos `?v=` en `index.html`/`sw.js`, `SW_ASSET_VERSION` y el diagnóstico visible; los tests verifican que coincidan.
+- No fusionar ni borrar capas `mejoras-*`/`visual-*` ni archivos grandes (`storage-sync.js`, `asistente-v117.js`) sin tanda chica y verificación en teléfono: son capas activas, no obsoletas.
+- Cambios de reglas Firestore: desplegar aparte y confirmar líneas; el cliente conserva pendientes locales hasta entonces.
