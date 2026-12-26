@@ -2196,9 +2196,30 @@ function buildJubilacionResultsHtml(jub) {
     </div>
   </div>`;
 }
+// v240: una fecha elegida no se pierde si otro refresco/repintado
+// recrea el input vacío antes de que llegue el change del selector
+// de Android. Solo un change explícito sobre esa fecha puede borrarla.
+function resolveSimDateValue(inputId, saved, event) {
+  // El selector puede devolver la fecha a un input ya recreado por un
+  // repintado: el valor del evento manda sobre el input actual vacío.
+  const eventValue = event?.target?.id === inputId ? String(event.target.value || '') : '';
+  const value = eventValue || String(document.getElementById(inputId)?.value || '');
+  if (value) return value;
+  if (event?.target?.id === inputId && event.type === 'change') return '';
+  return String(saved || '');
+}
+function restoreSimDateValue(inputId, value, event) {
+  const el = document.getElementById(inputId);
+  if (el && value && !el.value && event?.target?.id !== inputId) el.value = value;
+}
 function renderJubilacionTab(container) {
   const state = loadToolsState();
   const jub = state.jubilacion;
+  const pendingBirth = String(container.querySelector('#jub-birth')?.value || '');
+  if (pendingBirth && pendingBirth !== jub.birthDate) {
+    jub.birthDate = pendingBirth;
+    saveToolsState(state);
+  }
   if (!(Number(jub.baseMonthly) > 0) && typeof computeSalaryMetrics === 'function') {
     jub.baseMonthly = round2(Math.max(0, computeSalaryMetrics(financeState).totalBruto || 0));
   }
@@ -2228,16 +2249,17 @@ function renderJubilacionTab(container) {
       </div>
     </div>`;
   bindSimulatorInnerTabs();
-  const refresh = () => {
+  const refresh = event => {
     const s = loadToolsState();
     s.jubilacion = {
-      birthDate: String(document.getElementById('jub-birth')?.value || ''),
+      birthDate: resolveSimDateValue('jub-birth', s.jubilacion.birthDate, event),
       years: Math.min(60, Math.max(0, Math.floor(parseNum(document.getElementById('jub-years')?.value)))),
       months: Math.min(11, Math.max(0, Math.floor(parseNum(document.getElementById('jub-months')?.value)))),
       baseMonthly: round2(Math.max(0, parseNum(document.getElementById('jub-base')?.value))),
       annualIncreasePct: clamp(parseNum(document.getElementById('jub-increase')?.value), -5, 20)
     };
     saveToolsState(s);
+    restoreSimDateValue('jub-birth', s.jubilacion.birthDate, event);
     const box = document.getElementById('jubilacion-results');
     if (box) box.innerHTML = buildJubilacionResultsHtml(s.jubilacion);
   };
@@ -2245,11 +2267,11 @@ function renderJubilacionTab(container) {
     const el = document.getElementById(id);
     if (el) { el.oninput = refresh; el.onchange = refresh; }
   });
-  // v239: la fecha solo se guarda al confirmarla (change). Mientras se
-  // escribe por partes, el input vale '' y guardar eso borraba la
-  // fecha ya cargada si algo repintaba la pestaña.
+  // v240: guardar en cuanto el selector entrega una fecha completa
+  // (input/change/blur); un valor vacío transitorio nunca pisa la
+  // fecha guardada, solo el change explícito de borrado lo hace.
   const birthEl = document.getElementById('jub-birth');
-  if (birthEl) birthEl.onchange = refresh;
+  if (birthEl) { birthEl.oninput = refresh; birthEl.onchange = refresh; birthEl.onblur = refresh; }
   const loadBtn = document.getElementById('btn-jubilacion-load-salary');
   if (loadBtn) loadBtn.onclick = () => {
     const gross = computeSalaryMetrics(financeState).totalBruto;
@@ -2339,6 +2361,14 @@ function buildAntiguedadResultsHtml(ant) {
 function renderAntiguedadTab(container) {
   const state = loadToolsState();
   const ant = state.antiguedad;
+  const pendingStart = String(container.querySelector('#ant-start')?.value || '');
+  const pendingRecognized = String(container.querySelector('#ant-recognized')?.value || '');
+  if ((pendingStart && pendingStart !== ant.startDate)
+      || (pendingRecognized && pendingRecognized !== ant.recognizedDate)) {
+    if (pendingStart) ant.startDate = pendingStart;
+    if (pendingRecognized) ant.recognizedDate = pendingRecognized;
+    saveToolsState(state);
+  }
   if (!(Number(ant.baseMonthly) > 0) && typeof computeSalaryMetrics === 'function') {
     ant.baseMonthly = round2(Math.max(0, computeSalaryMetrics(financeState).totalBruto || 0));
   }
@@ -2390,13 +2420,13 @@ function renderAntiguedadTab(container) {
       </div>
     </div>`;
   bindSimulatorInnerTabs();
-  const refresh = () => {
+  const refresh = event => {
     const s = loadToolsState();
     s.antiguedad = {
       company: String(document.getElementById('ant-company')?.value || '').slice(0, 60),
       agreement: String(document.getElementById('ant-agreement')?.value || '').slice(0, 80),
-      startDate: String(document.getElementById('ant-start')?.value || ''),
-      recognizedDate: String(document.getElementById('ant-recognized')?.value || ''),
+      startDate: resolveSimDateValue('ant-start', s.antiguedad.startDate, event),
+      recognizedDate: resolveSimDateValue('ant-recognized', s.antiguedad.recognizedDate, event),
       everyYears: Math.min(20, Math.max(1, Math.floor(parseNum(document.getElementById('ant-every')?.value)) || 3)),
       mode: document.getElementById('ant-mode')?.value === 'euro' ? 'euro' : 'percent',
       amount: Math.max(0, parseNum(document.getElementById('ant-amount')?.value)),
@@ -2406,6 +2436,8 @@ function renderAntiguedadTab(container) {
         ? document.getElementById('ant-effective').value : 'anniversary'
     };
     saveToolsState(s);
+    restoreSimDateValue('ant-start', s.antiguedad.startDate, event);
+    restoreSimDateValue('ant-recognized', s.antiguedad.recognizedDate, event);
     const label = document.getElementById('ant-amount-label');
     if (label) label.textContent = s.antiguedad.mode === 'euro' ? 'Importe por tramo (€/mes)' : 'Porcentaje por tramo (%)';
     const box = document.getElementById('antiguedad-results');
@@ -2415,13 +2447,11 @@ function renderAntiguedadTab(container) {
     const el = document.getElementById(id);
     if (el) { el.oninput = refresh; el.onchange = refresh; }
   });
-  // v239: igual que la fecha de nacimiento de Jubilación, las fechas
-  // de Antigüedad solo se guardan al confirmarlas (change). Mientras
-  // se escriben por partes el input vale '' y guardar eso en cada
-  // tecla borraba la fecha ya cargada si algo repintaba la pestaña.
+  // v240: igual que Jubilación: guardar al recibir la fecha completa
+  // y nunca pisarla con un vacío transitorio o de un input recreado.
   ['ant-start','ant-recognized'].forEach(id => {
     const el = document.getElementById(id);
-    if (el) el.onchange = refresh;
+    if (el) { el.oninput = refresh; el.onchange = refresh; el.onblur = refresh; }
   });
   container.querySelectorAll('[data-ant-every]').forEach(btn => {
     btn.onclick = () => {
