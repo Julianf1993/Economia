@@ -212,3 +212,26 @@ test('v253: log errores, deshacer global, instantánea, caché divisas y movimie
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /showWhatsNewV253/);
 });
+
+
+test('v254: medidor localStorage en diagnóstico KB/MB y límite', () => {
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(index, /__economiaStorageMeter/);
+  assert.match(index, /LIMIT_BYTES = 5 \* 1024 \* 1024/);
+  assert.match(index, /\(String\(key\)\.length \+ String\(value\)\.length\) \* 2/);
+  assert.match(index, /formatBytes/);
+  assert.match(index, /KB/);
+  assert.match(index, /MB/);
+  assert.match(index, /entry-storage-meter/);
+  assert.match(index, /storage-meter-track/);
+  assert.match(index, /percent >= 90/);
+  assert.match(index, /percent >= 70/);
+  const backup = fs.readFileSync(path.join(root, 'js/customization-backup.js'), 'utf8');
+  assert.match(backup, /__economiaStorageMeter\?\.html/);
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  assert.match(app, /renderInto\?\.\(document\.getElementById\('entry-storage-meter'\)\)/);
+  assert.match(app, /showWhatsNewV254/);
+  const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
+  assert.match(css, /v254: medidor de uso de localStorage/);
+  assert.match(css, /\.storage-meter-danger/);
+});

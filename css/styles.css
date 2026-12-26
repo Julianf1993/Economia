@@ -15509,3 +15509,19 @@ body.entry-direct #app-lock-screen.app-lock-screen { transition: none !important
   .card:hover, .home-card:hover, .debt-card:hover,
   .savings-goal-card:hover, .payslip-card:hover { transform: none !important; }
 }
+
+
+/* v254: medidor de uso de localStorage en diagnóstico */
+.storage-meter { margin-top:.65rem; padding:.65rem .75rem; border:1px solid var(--border); border-radius:var(--radius-md,14px); background:var(--bg-subtle,rgba(127,127,127,.08)); color:var(--text-muted); font-size:.78rem; text-align:left; }
+.storage-meter-head { display:flex; justify-content:space-between; gap:.75rem; flex-wrap:wrap; }
+.storage-meter-head strong { color:var(--text-main); }
+.storage-meter-track { height:.55rem; margin:.5rem 0; overflow:hidden; border-radius:999px; background:rgba(127,127,127,.22); }
+.storage-meter-track span { display:block; height:100%; border-radius:inherit; background:var(--primary,#4f46e5); }
+.storage-meter-warning .storage-meter-track span { background:#d97706; }
+.storage-meter-danger .storage-meter-track span { background:#dc2626; }
+.storage-meter-top { margin:.35rem 0; padding:0; list-style:none; display:grid; gap:.25rem; }
+.storage-meter-top li { display:flex; justify-content:space-between; gap:.75rem; min-width:0; }
+.storage-meter-top span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.storage-meter-top strong { color:var(--text-main); white-space:nowrap; }
+.storage-meter-note,.storage-meter-empty { font-size:.72rem; }
+#entry-storage-meter:empty { display:none; }

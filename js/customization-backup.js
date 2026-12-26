@@ -379,6 +379,7 @@ function openCustomizationSheet() {
             <strong style="color:var(--text-main)">Diagnóstico local</strong><br>
             Últimos ${window.__economiaErrorLog?.read?.().length || 0} error(es) registrados en este dispositivo (máximo 30). No se envían a ningún servidor.
           </div>
+          ${window.__economiaStorageMeter?.html?.() || ''}
           <div class="backup-actions-col">
             <button class="btn" id="sheet-copy-error-log" type="button">Copiar log de errores</button>
             <button class="btn btn-ghost" id="sheet-clear-error-log" type="button">Borrar log de errores</button>
