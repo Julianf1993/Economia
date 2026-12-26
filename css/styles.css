@@ -15226,7 +15226,9 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 
 /* v224 · Tipos de IVA en España */
 .vat-card{padding:1rem}
+.vat-head{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem}
 .vat-head p{margin:.25rem 0 0;color:var(--text-muted);font-size:.84rem;line-height:1.45}
+.vat-refresh{flex:0 0 auto;min-height:36px;padding:.35rem .65rem;font-size:.78rem}
 .vat-rates{display:grid;gap:.65rem;margin-top:.85rem}
 .vat-rate{display:grid;grid-template-columns:72px minmax(0,1fr);align-items:start;gap:.8rem;padding:.75rem;border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--primary) 6%,transparent)}
 .vat-rate>strong{font-size:1.55rem;line-height:1;color:var(--primary)}

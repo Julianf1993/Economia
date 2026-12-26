@@ -1268,6 +1268,7 @@ function renderResumenTab() {
   const homeCustomizeBtn=document.getElementById('btn-home-customize'); if(homeCustomizeBtn)homeCustomizeBtn.onclick=openHomeCardsCustomizer;
   bindCurrencyConverter();
   bindInflationWidget();
+  bindVatWidget();
   bindHomeQuickEditWidget();
   const shareSumBtn = document.getElementById('btn-share-summary');
   if (shareSumBtn) {
@@ -1492,23 +1493,182 @@ function buildFinancialHealthHtml(data) {
 
 
 
-// v224 · Tipos de IVA en España (widget de Inicio, personalizable).
+// v224/v225 · Tipos de IVA en España (widget de Inicio, personalizable).
+// Los tipos principales se comprueban automáticamente una vez al día
+// contra TEDB, la base de la Comisión Europea, a través de VATcomply
+// (sin clave y con CORS; su servicio refresca TEDB a diario). Si la
+// consulta falla o devuelve datos no válidos se conservan los últimos
+// tipos conocidos. Los ejemplos son orientativos por categoría.
+const VAT_STORAGE_KEY = 'economia-vat-es-v225';
+const VAT_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const VAT_RETRY_MS = 30 * 60 * 1000;
+const VAT_CHECK_MS = 60 * 60 * 1000;
+const VAT_DEFAULT_STATE = {
+  standard: 21,
+  reduced: [10],
+  superReduced: 4,
+  parking: null,
+  fetchedAt: ''
+};
+let vatFetchInFlight = false;
+let vatLastAttemptAt = 0;
+let vatAutoRefreshBound = false;
+function normalizeVatRate(value, min, max) {
+  const rate = Number(value);
+  return Number.isFinite(rate) && rate >= min && rate <= max ? round2(rate) : null;
+}
+function normalizeVatState(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const standard = normalizeVatRate(raw.standard ?? raw.standard_rate, 15, 30);
+  if (standard === null) return null;
+  const reducedRaw = Array.isArray(raw.reduced) ? raw.reduced
+    : (Array.isArray(raw.reduced_rates) ? raw.reduced_rates : []);
+  const reduced = [...new Set(reducedRaw
+    .map(value => normalizeVatRate(value, 0.01, standard - 0.01))
+    .filter(value => value !== null))]
+    .sort((a, b) => b - a);
+  const superReduced = normalizeVatRate(raw.superReduced ?? raw.super_reduced_rate, 0.01, 4.99);
+  const parking = normalizeVatRate(raw.parking ?? raw.parking_rate, 0.01, standard - 0.01);
+  if (!reduced.length && superReduced === null) return null;
+  return {
+    standard,
+    reduced: reduced.filter(value => value !== superReduced),
+    superReduced,
+    parking,
+    fetchedAt: String(raw.fetchedAt || '')
+  };
+}
+function loadVatState() {
+  try {
+    return normalizeVatState(JSON.parse(localStorage.getItem(VAT_STORAGE_KEY) || 'null'))
+      || { ...VAT_DEFAULT_STATE, reduced: [...VAT_DEFAULT_STATE.reduced] };
+  } catch (_) {
+    return { ...VAT_DEFAULT_STATE, reduced: [...VAT_DEFAULT_STATE.reduced] };
+  }
+}
+function saveVatState(state) {
+  try { localStorage.setItem(VAT_STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+}
+function vatStateSignature(state) {
+  if (!state) return '';
+  return [state.standard, ...(state.reduced || []), state.superReduced, state.parking].join('|');
+}
+function formatVatRate(rate) {
+  return `${Number.isInteger(rate) ? rate : formatPercent(rate)}%`;
+}
+function vatMetaText(state) {
+  const fetched = state?.fetchedAt
+    ? new Date(state.fetchedAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
+    : '';
+  return fetched
+    ? `Península y Baleares · comprobado el ${fetched}. En Canarias se aplica el IGIC y en Ceuta y Melilla, el IPSI.`
+    : 'Península y Baleares. En Canarias se aplica el IGIC y en Ceuta y Melilla, el IPSI.';
+}
 function buildVatHtml() {
+  const state = loadVatState();
   const rates = [
-    { rate:'21%', name:'General', examples:'La mayoría de productos y servicios: ropa, electrónica, alcohol y tabaco.' },
-    { rate:'10%', name:'Reducido', examples:'Alimentación en general, hostelería, transporte de viajeros y vivienda nueva.' },
-    { rate:'4%', name:'Superreducido', examples:'Pan, leche, huevos, fruta, verdura, aceite de oliva, libros y medicamentos.' },
-    { rate:'0%', name:'Cero', examples:'Casos concretos, como ciertos donativos de bienes a entidades sin fines lucrativos.' }
+    { rate:state.standard, name:'General', examples:'La mayoría de productos y servicios: ropa, electrónica, alcohol y tabaco.' },
+    ...state.reduced.map((rate, index) => ({
+      rate,
+      name:index === 0 ? 'Reducido' : 'Reducido adicional',
+      examples:index === 0
+        ? 'Alimentación en general, hostelería, transporte de viajeros y vivienda nueva.'
+        : 'Bienes y servicios incluidos expresamente en este tipo reducido.'
+    })),
+    ...(state.superReduced !== null ? [{
+      rate:state.superReduced,
+      name:'Superreducido',
+      examples:'Pan, leche, huevos, fruta, verdura, aceite de oliva, libros y medicamentos.'
+    }] : []),
+    ...(state.parking !== null ? [{
+      rate:state.parking,
+      name:'Especial',
+      examples:'Casos concretos previstos expresamente para este tipo.'
+    }] : []),
+    { rate:0, name:'Cero', examples:'Casos concretos, como ciertos donativos de bienes a entidades sin fines lucrativos.' }
   ];
   return `<section class="home-card flat-section home-reveal vat-card" data-home-widget="vat" aria-label="Tipos de IVA en España">
     <div class="vat-head"><div><h2 class="home-card-title">Tipos de IVA en España</h2>
-    <p>Península y Baleares. En Canarias se aplica el IGIC y en Ceuta y Melilla, el IPSI.</p></div></div>
+    <p id="vat-meta">${esc(vatMetaText(state))}</p></div>
+    <button type="button" class="btn btn-ghost vat-refresh" id="btn-vat-refresh">Actualizar</button></div>
     <div class="vat-rates">${rates.map(item => `<div class="vat-rate">
-      <strong class="tabular">${item.rate}</strong>
+      <strong class="tabular">${formatVatRate(item.rate)}</strong>
       <div><h3>${item.name}</h3><p>${item.examples}</p></div>
     </div>`).join('')}</div>
-    <p class="vat-note">Además, algunas operaciones están exentas de IVA, como ciertos servicios sanitarios y educativos o el alquiler de vivienda habitual.</p>
+    <p class="vat-note">Además, algunas operaciones están exentas de IVA, como ciertos servicios sanitarios y educativos o el alquiler de vivienda habitual. Los tipos se comprueban solos una vez al día en TEDB, la base de la Comisión Europea.</p>
   </section>`;
+}
+async function fetchVatRates(force) {
+  if (vatFetchInFlight) return;
+  const cached = loadVatState();
+  const fetchedMs = cached.fetchedAt ? new Date(cached.fetchedAt).getTime() : NaN;
+  const stale = !Number.isFinite(fetchedMs) || (Date.now() - fetchedMs > VAT_CACHE_TTL_MS);
+  if (!force && cached.fetchedAt && !stale) return;
+  if (!force && vatLastAttemptAt && Date.now() - vatLastAttemptAt < VAT_RETRY_MS) return;
+  vatLastAttemptAt = Date.now();
+  vatFetchInFlight = true;
+  const btn = document.getElementById('btn-vat-refresh');
+  if (btn) { btn.disabled = true; btn.textContent = 'Actualizando…'; }
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeout = controller ? setTimeout(() => controller.abort(), 10000) : null;
+  try {
+    const resp = await fetch('https://api.vatcomply.com/vat_rates?country_code=ES', {
+      signal: controller ? controller.signal : undefined,
+      cache: 'no-store'
+    });
+    if (!resp.ok) throw new Error('VAT ' + resp.status);
+    const payload = await resp.json();
+    const row = Array.isArray(payload)
+      ? payload.find(item => String(item?.country_code || '').toUpperCase() === 'ES')
+      : payload;
+    const next = normalizeVatState({ ...row, fetchedAt:new Date().toISOString() });
+    if (!next) throw new Error('VAT datos no válidos');
+    const unchanged = vatStateSignature(cached) === vatStateSignature(next);
+    saveVatState(next);
+    const card = document.querySelector('[data-home-widget="vat"]');
+    if (card && unchanged) {
+      const meta = document.getElementById('vat-meta');
+      if (meta) meta.textContent = vatMetaText(next);
+      const freshBtn = document.getElementById('btn-vat-refresh');
+      if (freshBtn) { freshBtn.disabled = false; freshBtn.textContent = 'Actualizar'; }
+    } else if (card) {
+      const order = card.style.order;
+      const hidden = card.classList.contains('home-custom-hidden');
+      card.outerHTML = buildVatHtml();
+      const fresh = document.querySelector('[data-home-widget="vat"]');
+      if (fresh) { fresh.style.order = order; fresh.classList.toggle('home-custom-hidden', hidden); }
+      bindVatWidget(true);
+    }
+  } catch (_) {
+    const meta = document.getElementById('vat-meta');
+    if (meta && !loadVatState().fetchedAt) {
+      meta.textContent = 'Península y Baleares · no se pudo comprobar ahora; se muestran los últimos tipos conocidos.';
+    }
+    const freshBtn = document.getElementById('btn-vat-refresh');
+    if (freshBtn) { freshBtn.disabled = false; freshBtn.textContent = 'Actualizar'; }
+  } finally {
+    if (timeout) clearTimeout(timeout);
+    vatFetchInFlight = false;
+  }
+}
+function maybeRefreshVat() {
+  if (document.visibilityState && document.visibilityState !== 'visible') return;
+  const card = document.querySelector('[data-home-widget="vat"]');
+  if (!card || card.classList.contains('home-custom-hidden')) return;
+  if (!isHomeWidgetVisible('vat')) return;
+  fetchVatRates(false);
+}
+function bindVatWidget(skipFetch) {
+  const btn = document.getElementById('btn-vat-refresh');
+  if (btn) btn.onclick = () => fetchVatRates(true);
+  if (!vatAutoRefreshBound) {
+    vatAutoRefreshBound = true;
+    document.addEventListener('visibilitychange', maybeRefreshVat);
+    window.addEventListener('focus', maybeRefreshVat);
+    window.addEventListener('online', maybeRefreshVat);
+    setInterval(maybeRefreshVat, VAT_CHECK_MS);
+  }
+  if (!skipFetch) maybeRefreshVat();
 }
 
 // v193 · Inflación en España (widget de Inicio, personalizable).
