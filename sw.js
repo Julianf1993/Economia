@@ -1,39 +1,39 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-26-fecha-cobro-v231';
+const SW_ASSET_VERSION = '2026-12-26-falta-cobrar-v232';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
   './',
   './index.html',
-  './css/styles.css?v=231',
-  './css/visual-enhancements.css?v=231',
-  './js/core.js?v=231',
-  './js/storage-sync.js?v=231',
-  './js/ui-helpers.js?v=231',
-  './js/resumen.js?v=231',
-  './js/sueldo.js?v=231',
-  './js/presupuesto.js?v=231',
-  './js/nominas.js?v=231',
-  './js/customization-backup.js?v=231',
-  './js/simulador.js?v=231',
-  './js/deudas.js?v=231',
-  './js/ahorro.js?v=231',
-  './js/calendario.js?v=231',
-  './js/qr-code.js?v=231',
-  './js/share.js?v=231',
-  './js/app-lock.js?v=231',
-  './js/app.js?v=231',
-  './js/mejoras-v116.js?v=231',
-  './js/asistente-v117.js?v=231',
-  './js/mejoras-v123.js?v=231',
-  './js/mejoras-v124.js?v=231',
-  './js/mejoras-v125.js?v=231',
-  './js/mejoras-v126.js?v=231',
-  './js/mejoras-v127.js?v=231',
-  './js/visual-enhancements.js?v=231',
-  './js/visual-v155.js?v=231',
-  './js/gestos-busqueda-v156.js?v=231',
-  './js/calendario-clima-v159.js?v=231',
+  './css/styles.css?v=232',
+  './css/visual-enhancements.css?v=232',
+  './js/core.js?v=232',
+  './js/storage-sync.js?v=232',
+  './js/ui-helpers.js?v=232',
+  './js/resumen.js?v=232',
+  './js/sueldo.js?v=232',
+  './js/presupuesto.js?v=232',
+  './js/nominas.js?v=232',
+  './js/customization-backup.js?v=232',
+  './js/simulador.js?v=232',
+  './js/deudas.js?v=232',
+  './js/ahorro.js?v=232',
+  './js/calendario.js?v=232',
+  './js/qr-code.js?v=232',
+  './js/share.js?v=232',
+  './js/app-lock.js?v=232',
+  './js/app.js?v=232',
+  './js/mejoras-v116.js?v=232',
+  './js/asistente-v117.js?v=232',
+  './js/mejoras-v123.js?v=232',
+  './js/mejoras-v124.js?v=232',
+  './js/mejoras-v125.js?v=232',
+  './js/mejoras-v126.js?v=232',
+  './js/mejoras-v127.js?v=232',
+  './js/visual-enhancements.js?v=232',
+  './js/visual-v155.js?v=232',
+  './js/gestos-busqueda-v156.js?v=232',
+  './js/calendario-clima-v159.js?v=232',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
@@ -268,7 +268,7 @@ self.addEventListener('fetch', event => {
           }
           return resp;
         })
-        .catch(async () => (await caches.match(req, { ignoreSearch: true })) || (await caches.match('./js/asistente-v117.js?v=231', { ignoreSearch: true })))
+        .catch(async () => (await caches.match(req, { ignoreSearch: true })) || (await caches.match('./js/asistente-v117.js?v=232', { ignoreSearch: true })))
     );
     return;
   }

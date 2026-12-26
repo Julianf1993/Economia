@@ -1250,6 +1250,14 @@ function renderCalendarTab() {
     const title = diffDays <= 0 ? '¡Estás de vacaciones!' : diffDays === 1 ? '¡Mañana empiezan tus vacaciones!' : `Faltan ${diffDays} días para tus vacaciones`;
     return '<div class="cal-next-holiday cal-vacation-countdown"><span class="cal-next-holiday-icon">🏖️</span><span><strong>' + esc(title) + '</strong><small>' + esc(formatSpanishLongDate(nextVacationEntry[0])) + '</small></span></div>';
   })();
+  const paydayCountdownHtml = (() => {
+    if (!nextPaydayIso) return '<div class="cal-next-holiday cal-payday-countdown"><span class="cal-next-holiday-icon">💶</span><span><strong>Cobro</strong><small>Marcá un día como «Cobro» o configurá la fecha automática y acá ves cuánto falta.</small></span></div>';
+    const [py, pm, pd] = nextPaydayIso.split('-').map(Number);
+    const [ty, tm, td] = todayHolidayIso.split('-').map(Number);
+    const diffDays = Math.round((Date.UTC(py, pm - 1, pd) - Date.UTC(ty, tm - 1, td)) / 86400000);
+    const title = diffDays <= 0 ? '¡Hoy cobrás!' : diffDays === 1 ? '¡Mañana cobrás!' : `Faltan ${diffDays} días para cobrar`;
+    return '<div class="cal-next-holiday cal-payday-countdown"><span class="cal-next-holiday-icon">💶</span><span><strong>' + esc(title) + '</strong><small>' + esc(formatSpanishLongDate(nextPaydayIso)) + '</small></span></div>';
+  })();
   const nextHolidayHtml = nextHolidayEntry ? (() => {
     const holidayTag = (nextHolidayEntry[1].tagIds || []).map(id => tagsMap.get(id)).find(tag => tag && visibleHolidayIds.has(tag.id));
     return '<div class="cal-next-holiday"><span class="cal-next-holiday-icon">☀️</span><span><strong>Próximo festivo</strong><small>' + esc(formatShortIsoSpanish(nextHolidayEntry[0])) + (holidayTag?.name ? ' · ' + esc(holidayTag.name) : '') + '</small></span></div>';
@@ -1346,6 +1354,7 @@ function renderCalendarTab() {
         </div>
 
         ${vacationCountdownHtml}
+        ${paydayCountdownHtml}
         ${nextHolidayHtml}
         <div class="cal-weekdays">
           <div class="cal-weekdays-days">${CALENDAR_WEEKDAY_HEADERS.map(d => `<div class="cal-weekday">${d}</div>`).join('')}</div>
