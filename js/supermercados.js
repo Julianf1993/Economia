@@ -1,5 +1,5 @@
 // =========================================================
-// TAB: SUPERMERCADOS (v234)
+// TAB: SUPERMERCADOS (v235)
 // Tickets de compra (foto/PDF con Gemini o carga manual),
 // aumentos en % de productos repetidos y comparación de
 // precios entre supermercados con recomendación del más barato.
@@ -8,7 +8,7 @@
 // sincroniza es el ticket ya leído: súper, fecha e ítems.
 // =========================================================
 let supermarketsState = { tickets: [], translations: {}, external: null };
-const supermarketsUiState = { expandedTicketId: '', query: '', busy: false, comparing: false, translating: false };
+const supermarketsUiState = { expandedTicketId: '', query: '', busy: false, comparing: false, translating: false, compareProgress: '', sections: {} };
 
 function defaultSupermarketsState() { return { tickets: [], translations: {}, external: null }; }
 
@@ -326,10 +326,12 @@ function supermarketGeminiKeyOrToast() {
   return apiKey;
 }
 
+function supermarketSleep(ms) { return new Promise(res => setTimeout(res, ms)); }
+
 async function supermarketGeminiJson(apiKey, prompt, useSearch) {
   const body = {
     contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: useSearch ? { maxOutputTokens: 8192 } : { responseMimeType: 'application/json' }
+    generationConfig: useSearch ? { maxOutputTokens: 4096 } : { responseMimeType: 'application/json' }
   };
   if (useSearch) body.tools = [{ google_search: {} }];
   const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`, {
@@ -338,7 +340,16 @@ async function supermarketGeminiJson(apiKey, prompt, useSearch) {
     body: JSON.stringify(body)
   });
   if (!resp.ok) {
-    throw new Error(`No se pudo consultar la inteligencia artificial (código ${resp.status}). Probá de nuevo en un rato.`);
+    const errData = await resp.json().catch(() => ({}));
+    const err = new Error(resp.status === 429
+      ? 'Se agotó por ahora la cuota gratuita de la inteligencia artificial (código 429). Tus tickets y aumentos quedan como están; probá la comparación de nuevo en unos minutos.'
+      : `No se pudo consultar la inteligencia artificial (código ${resp.status}). Probá de nuevo en un rato.`);
+    err.status = resp.status;
+    const retryInfo = (errData?.error?.details || [])
+      .find(d => String(d?.['@type'] || '').includes('RetryInfo'));
+    const retrySecs = parseFloat(retryInfo?.retryDelay) || parseFloat(resp.headers?.get?.('retry-after')) || 0;
+    err.retryDelayMs = retrySecs > 0 ? retrySecs * 1000 : 0;
+    throw err;
   }
   const data = await resp.json();
   const text = data?.candidates?.[0]?.content?.parts?.map(part => part.text || '').join('') || '';
@@ -388,12 +399,23 @@ async function compareSupermarketsExternal() {
   const apiKey = supermarketGeminiKeyOrToast();
   if (!apiKey) return;
   supermarketsUiState.comparing = true;
+  supermarketsUiState.compareProgress = `Comparando precios… 0/${candidates.length}`;
   renderSupermarketsTab();
+  const translations = { ...(supermarketsState.translations || {}) };
+  const items = [];
+  let partialError = null;
   try {
     const today = new Date().toLocaleDateString('es-ES');
-    const list = candidates.map((c, i) =>
-      `${i}: «${c.name}» — pagado ${c.currentPrice} € en ${c.currentStore}`).join('\n');
-    const parsed = await supermarketGeminiJson(apiKey, `Hoy es ${today}. Buscá en internet los precios actuales en línea en España
+    // Tandas chicas y secuenciales: una sola consulta gigante con
+    // búsqueda para 30 productos agotaba la cuota gratuita (429) y
+    // se perdía todo. Así cada consulta es liviana y, si una tanda
+    // falla, se guarda lo ya comparado.
+    const BATCH = 8;
+    for (let start = 0; start < candidates.length; start += BATCH) {
+      const batch = candidates.slice(start, start + BATCH);
+      const list = batch.map((c, i) =>
+        `${i}: «${c.name}» — pagado ${c.currentPrice} € en ${c.currentStore}`).join('\n');
+      const prompt = `Hoy es ${today}. Buscá en internet los precios actuales en línea en España
 (preferentemente Barcelona o Cataluña) de estos productos en supermercados DISTINTOS
 al que figura como pagado: Mercadona, Lidl, Aldi, Carrefour, Dia, Alcampo, Consum,
 Bonpreu, Caprabo u otros supermercados españoles con precio público en línea.
@@ -407,42 +429,67 @@ Reglas:
 - Marcá match como "exacto" o "casi" según corresponda.
 - Solo precios reales encontrados en la búsqueda, con la dirección de la fuente.
   Si no encontrás un precio fiable y actual, omití ese supermercado. No inventes precios.
-- Hasta 3 supermercados alternativos por producto, del más barato al más caro.
+- Hasta 2 supermercados alternativos por producto, del más barato al más caro.
 - Todo en español: nameEs y productNameEs traducidos al español claro, con marca y tamaño.
 Devolvé exclusivamente un objeto JSON válido con esta forma:
 {"items":[{"index":0,"nameEs":"nombre en español","alternatives":[{"store":"Lidl","productNameEs":"nombre en español","price":1.25,"url":"https://...","match":"exacto"}]}]}
 Productos:
-${list}`, true);
-    const translations = { ...(supermarketsState.translations || {}) };
-    const items = candidates.map((candidate, i) => {
-      const found = (Array.isArray(parsed.items) ? parsed.items : [])
-        .find(item => Number(item.index) === i);
-      const nameEs = String(found?.nameEs || candidate.nameEs).trim().slice(0, 100) || candidate.nameEs;
-      translations[candidate.key] = nameEs;
-      const alternatives = (Array.isArray(found?.alternatives) ? found.alternatives : [])
-        .map(alt => ({
-          store: alt.store,
-          productName: String(alt.productNameEs || alt.productName || nameEs).trim(),
-          price: alt.price, url: alt.url, match: alt.match, exact: alt.exact
-        }))
-        .filter(alt => Number(alt.price) > 0 && Number(alt.price) <= candidate.currentPrice * 3);
-      return {
-        key: candidate.key, name: nameEs,
-        currentStore: candidate.currentStore, currentPrice: candidate.currentPrice,
-        alternatives
-      };
-    });
+${list}`;
+      let parsed = null;
+      for (let attempt = 0; attempt < 2 && !parsed; attempt++) {
+        try {
+          parsed = await supermarketGeminiJson(apiKey, prompt, true);
+        } catch (err) {
+          if (err.status !== 429 || attempt === 1) throw err;
+          const waitMs = Math.min(Math.max(err.retryDelayMs || 20000, 1000), 45000);
+          supermarketsUiState.compareProgress =
+            `Cuota de IA ocupada, reintento en ${Math.round(waitMs / 1000)} s…`;
+          if (uiPrefs.activeTab === 'SUPERMERCADOS') renderSupermarketsTab();
+          await supermarketSleep(waitMs);
+        }
+      }
+      batch.forEach((candidate, i) => {
+        const found = (Array.isArray(parsed.items) ? parsed.items : [])
+          .find(item => Number(item.index) === i);
+        const nameEs = String(found?.nameEs || candidate.nameEs).trim().slice(0, 100) || candidate.nameEs;
+        translations[candidate.key] = nameEs;
+        const alternatives = (Array.isArray(found?.alternatives) ? found.alternatives : [])
+          .map(alt => ({
+            store: alt.store,
+            productName: String(alt.productNameEs || alt.productName || nameEs).trim(),
+            price: alt.price, url: alt.url, match: alt.match, exact: alt.exact
+          }))
+          .filter(alt => Number(alt.price) > 0 && Number(alt.price) <= candidate.currentPrice * 3);
+        items.push({
+          key: candidate.key, name: nameEs,
+          currentStore: candidate.currentStore, currentPrice: candidate.currentPrice,
+          alternatives
+        });
+      });
+      supermarketsUiState.compareProgress =
+        `Comparando precios… ${Math.min(start + BATCH, candidates.length)}/${candidates.length}`;
+      if (uiPrefs.activeTab === 'SUPERMERCADOS') renderSupermarketsTab();
+      if (start + BATCH < candidates.length) await supermarketSleep(2500);
+    }
+  } catch (err) {
+    partialError = err;
+  }
+  try {
     const external = normalizeSupermarketExternal({ checkedAtMillis: Date.now(), items });
     if (!external || !external.items.some(i => i.alternatives.length)) {
-      throw new Error('No se encontraron precios fiables en otros supermercados. Probá de nuevo en un rato.');
+      throw partialError
+        || new Error('No se encontraron precios fiables en otros supermercados. Probá de nuevo en un rato.');
     }
     supermarketsState = normalizeSupermarketsState({ ...supermarketsState, translations, external });
     saveSupermarketsState(true);
-    showToast('Comparación con otros supermercados lista');
+    showToast(partialError
+      ? `Comparación parcial (${items.length} de ${candidates.length} productos): la cuota de IA se agotó, probá de nuevo en unos minutos para completarla.`
+      : 'Comparación con otros supermercados lista');
   } catch (err) {
     showToast(err.message || 'No se pudo comparar con otros supermercados.');
   } finally {
     supermarketsUiState.comparing = false;
+    supermarketsUiState.compareProgress = '';
     if (uiPrefs.activeTab === 'SUPERMERCADOS') renderSupermarketsTab();
   }
 }
@@ -631,6 +678,12 @@ function openSupermarketManualModal() {
 function renderSupermarketsTab() {
   const container = document.getElementById('tab-supermercados');
   if (!container) return;
+  // Conservar qué secciones están plegadas antes de repintar: los
+  // snapshots de la nube repintan la pestaña y, sin esto, todas las
+  // secciones volvían a abrirse solas (plegar una «desplegaba» otra).
+  container.querySelectorAll('[data-super-section]').forEach(el => {
+    supermarketsUiState.sections[el.dataset.superSection] = el.open;
+  });
   if (typeof summaryTabForUiTab === 'function' && summaryTabForUiTab('SUPERMERCADOS')) {
     container.innerHTML = renderHouseholdSummaryPanel(summaryTabForUiTab('SUPERMERCADOS'));
     return;
@@ -654,8 +707,8 @@ function renderSupermarketsTab() {
           || supermarketDisplayName(i.name).toLowerCase().includes(query)))
     : tickets;
 
-  const section = (title, body, open = true) => `
-    <details class="card super-section" ${open ? 'open' : ''}>
+  const section = (id, title, body) => `
+    <details class="card super-section" data-super-section="${id}" ${supermarketsUiState.sections[id] === false ? '' : 'open'}>
       <summary class="super-section-head"><span>${esc(title)}</span><span aria-hidden="true">▾</span></summary>
       <div class="super-section-body">${body}</div>
     </details>`;
@@ -723,7 +776,7 @@ function renderSupermarketsTab() {
           <button class="btn btn-tonal" id="btn-super-manual" type="button" ${readOnly ? 'disabled' : ''}>Cargar a mano</button>
           ${tickets.length ? `
           <button class="btn btn-tonal" id="btn-super-compare" type="button" ${readOnly || supermarketsUiState.comparing ? 'disabled' : ''}>
-            ${supermarketsUiState.comparing ? 'Comparando precios…' : 'Comparar con otros supermercados'}</button>
+            ${supermarketsUiState.comparing ? esc(supermarketsUiState.compareProgress || 'Comparando precios…') : 'Comparar con otros supermercados'}</button>
           <button class="btn btn-ghost" id="btn-super-translate" type="button" ${readOnly || supermarketsUiState.translating ? 'disabled' : ''}>
             ${supermarketsUiState.translating ? 'Traduciendo…' : 'Traducir productos al español'}</button>` : ''}
           <input type="file" id="super-ticket-input" accept="application/pdf,image/*" class="hidden" />
@@ -735,17 +788,17 @@ function renderSupermarketsTab() {
           </div>` : ''}
       </div>
 
-      ${tickets.length ? section(
+      ${tickets.length ? section('externa',
         `Comparación con otros supermercados${external ? ` · ${external.compared} productos` : ''}`,
         externalBody) : ''}
 
-      ${increases.length ? section(`Subieron de precio · ${increases.length}`,
+      ${increases.length ? section('subieron', `Subieron de precio · ${increases.length}`,
         increases.map(changeRow).join('')) : ''}
 
-      ${decreases.length ? section(`Bajaron de precio · ${decreases.length}`,
+      ${decreases.length ? section('bajaron', `Bajaron de precio · ${decreases.length}`,
         decreases.map(changeRow).join('')) : ''}
 
-      ${recommendations.length ? section(
+      ${recommendations.length ? section('recomendaciones',
         `Más baratos en otro súper de tus tickets · ${recommendations.length}`,
         recommendations.map(r => `
           <div class="super-row">
@@ -757,7 +810,7 @@ function renderSupermarketsTab() {
             <span class="super-pct is-down">${esc(supermarketPctLabel(r.pct))}</span>
           </div>`).join('')) : ''}
 
-      ${basket ? section(`Canasta comparable · ${basket.count} productos`,
+      ${basket ? section('canasta', `Canasta comparable · ${basket.count} productos`,
         basket.totals.map((t, i) => `
           <div class="super-row">
             <div class="super-row-main"><strong>${esc(t.store)}</strong>
@@ -766,7 +819,7 @@ function renderSupermarketsTab() {
               ${i > 0 ? `<small>${esc(supermarketPctLabel(supermarketPctChange(basket.totals[0].total, t.total)))}</small>` : ''}</span>
           </div>`).join('')) : ''}
 
-      ${section(`Tickets guardados · ${tickets.length}`, tickets.length ? `
+      ${section('tickets', `Tickets guardados · ${tickets.length}`, tickets.length ? `
           <input class="input" id="super-search" type="search" placeholder="Buscar producto o súper"
             value="${esc(supermarketsUiState.query)}" style="margin-bottom:10px" />
           ${visibleTickets.map(t => `
@@ -812,6 +865,9 @@ function renderSupermarketsTab() {
       if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch (_) {} }
     };
   }
+  container.querySelectorAll('[data-super-section]').forEach(el => {
+    el.ontoggle = () => { supermarketsUiState.sections[el.dataset.superSection] = el.open; };
+  });
   container.querySelectorAll('[data-super-toggle]').forEach(btn => {
     btn.onclick = () => {
       const id = btn.dataset.superToggle;
