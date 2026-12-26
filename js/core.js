@@ -1990,14 +1990,19 @@ function getBudgetMonthAssociations(state = financeState) {
     }
     return metricsCache.get(profile.id);
   };
-  // v174: en un hogar con acceso solo-ver, monthSalaryProfileIds apunta
-  // a sueldos guardados locales del titular que no viajan a esta cuenta;
-  // usarlos (o un id local coincidente) mostraría un sueldo vacío/ajeno.
-  // El presupuesto compartido se calcula con el sueldo principal
-  // compartido que trae financeState.
-  const financeReadOnly = typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance');
+  // v228: la asociación manda también en Inicio (sobra, salud y
+  // gráfico), no solo en Presupuesto. Solo se ignora en vista compartida
+  // sin detalle de sueldo, donde los perfiles en memoria pueden ser los
+  // propios y un id coincidente mostraría un sueldo ajeno. Con detalle
+  // (o siendo titular) los perfiles son los del hogar y el sueldo
+  // asignado a cada mes se respeta aunque finance sea solo-ver.
+  const sharedView = typeof isOwnDataView === 'function' && !isOwnDataView()
+    && typeof getMembershipHouseholdCode === 'function' && Boolean(getMembershipHouseholdCode());
+  const salaryDetail = !sharedView
+    || (typeof getEffectiveShareLevels === 'function' && getEffectiveShareLevels().salary === 'detail')
+    || (typeof isCurrentUserHouseholdOwner === 'function' && isCurrentUserHouseholdOwner());
   return months.map((_, idx) => {
-    const explicitId = financeReadOnly ? '' : (ids[idx] || '');
+    const explicitId = salaryDetail ? (ids[idx] || '') : '';
     const explicit = explicitId ? profiles.find(p => p && p.id === explicitId) || null : null;
     const profile = explicit || primary;
     const metrics = metricsFor(profile);

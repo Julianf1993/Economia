@@ -19,9 +19,10 @@ function budgetScopeChangedSince(scopeAtOpen) {
     && getUiScopeKey() !== scopeAtOpen);
 }
 
-/* v227 · Check cumplido + conexión a Deudas/Ahorro.
-   Solo hojas: concepto sin subítems o cada subítem. El check de un
-   concepto con subítems marca/desmarca todos sus subítems del mes. */
+/* v228 · Check cumplido + conexión a Deudas/Ahorro.
+   Solo hojas: concepto sin subítems o cada subítem. Un concepto con
+   subítems solo está cumplido cuando todos sus subítems con importe
+   del mes tienen check; su indicador no marca el conjunto. */
 function ensureBudgetCheckFields(leaf) {
   if (!leaf || typeof leaf !== 'object') return leaf;
   const fields = normalizeBudgetCheckFields(leaf, financeState.months || []);
@@ -296,6 +297,9 @@ function toggleBudgetCheck(cIdx, subId, mIdx) {
   if (guardBudgetEdit('marcar gastos cumplidos')) return;
   const cat = financeState.categories[cIdx];
   if (!cat || !Number.isInteger(mIdx) || mIdx < 0 || mIdx >= financeState.months.length) return;
+  // v228: el concepto padre no se marca de una vez; hay que marcar
+  // cada subítem. Su botón solo despliega la lista (ver bindBudgetEvents).
+  if (!subId && Array.isArray(cat.subItems) && cat.subItems.length) return;
   const leaves = subId
     ? (Array.isArray(cat.subItems) ? cat.subItems.filter(s => s.id === subId) : [])
     : budgetLeavesOfCategory(cat);
@@ -373,13 +377,15 @@ function toggleBudgetCheck(cIdx, subId, mIdx) {
     showToast(desired ? '✓ Marcado como cumplido' : 'Check quitado');
   }
 }
-function buildBudgetCheckButtonHtml({ cIdx, subId = '', mIdx, done, partial = false, label, readOnly = false }) {
-  const stateLabel = done ? 'Cumplido' : (partial ? 'Parcialmente cumplido' : 'Marcar cumplido');
+function buildBudgetCheckButtonHtml({ cIdx, subId = '', mIdx, done, partial = false, label, readOnly = false, aggregate = false }) {
+  const stateLabel = aggregate
+    ? (done ? 'Cumplido: todos los subítems marcados' : (partial ? 'Parcialmente cumplido: faltan subítems por marcar' : 'Marcar cada subítem para cumplirlo'))
+    : (done ? 'Cumplido' : (partial ? 'Parcialmente cumplido' : 'Marcar cumplido'));
   return `<button type="button" class="budget-check-btn${done ? ' is-done' : ''}${partial ? ' is-partial' : ''}"
-    data-budget-check-c="${cIdx}" data-budget-check-sub="${esc(subId)}" data-budget-check-m="${mIdx}"
+    ${aggregate ? `data-budget-check-aggregate="${cIdx}"` : `data-budget-check-c="${cIdx}" data-budget-check-sub="${esc(subId)}" data-budget-check-m="${mIdx}"`}
     role="checkbox" aria-checked="${partial ? 'mixed' : (done ? 'true' : 'false')}"
     aria-label="${stateLabel}: ${esc(label)}" title="${stateLabel}${readOnly ? ' (solo ver)' : ''}"
-    ${readOnly ? 'disabled' : ''}>${done || partial ? '✓' : ''}</button>`;
+    ${readOnly && !aggregate ? 'disabled' : ''}>${done || partial ? '✓' : ''}</button>`;
 }
 function budgetLinkOptionsHtml(selectedValue) {
   const options = ['<option value="">Sin conexión</option>'];
@@ -649,12 +655,13 @@ function renderBudgetTab() {
                     const cellTotal = Number(bm.monthTotals[mIdx] ?? 0);
                     const sharePct = cellTotal > 0 && Number(v) > 0 ? Math.min(100, Math.round((Number(v) / cellTotal) * 100)) : 0;
                     const shareColor = `color-mix(in srgb, var(--primary) ${Math.min(34, Math.max(8, sharePct))}%, var(--text-main))`;
-                    const doneCount = subs.filter(sub => budgetLeafDone(sub, mIdx)).length;
-                    const allDone = subCount > 0 && doneCount === subCount;
+                    const positiveSubs = subs.filter(sub => Number(sub.values?.[mIdx] ?? 0) > 0.005);
+                    const doneCount = positiveSubs.filter(sub => budgetLeafDone(sub, mIdx)).length;
+                    const allDone = positiveSubs.length > 0 && doneCount === positiveSubs.length;
                     return `
                       <td class="${activeCls}${allDone ? ' is-budget-done' : ''}">
                         <div class="budget-cell-check-wrap">
-                          ${buildBudgetCheckButtonHtml({ cIdx, mIdx, done: allDone, partial: doneCount > 0 && !allDone, label: `${cat.name} en ${financeState.months[mIdx] || ''}`, readOnly: isReadOnlyFinance })}
+                          ${buildBudgetCheckButtonHtml({ cIdx, mIdx, done: allDone, partial: doneCount > 0 && !allDone, label: `${cat.name} en ${financeState.months[mIdx] || ''}`, readOnly: isReadOnlyFinance, aggregate: true })}
                           <button type="button" class="budget-cell-sum" style="color:${shareColor}" data-cat-open="${cIdx}" title="Suma de ${subCount} subítem(s). Toca para gestionar">${formatEuro(v)}</button>
                         </div>
                       </td>
@@ -1757,6 +1764,18 @@ function bindBudgetEvents() {
         button.dataset.budgetCheckSub || '',
         Number(button.dataset.budgetCheckM)
       );
+    };
+  });
+  if (container) container.querySelectorAll('[data-budget-check-aggregate]').forEach(button => {
+    button.onclick = event => {
+      event.preventDefault();
+      event.stopPropagation();
+      const cIdx = Number(button.dataset.budgetCheckAggregate);
+      const cat = financeState.categories[cIdx];
+      if (!cat) return;
+      // Solo despliega para marcar cada subítem; no cambia checks ni importes.
+      expandedBudgetCatIds.add(cat.id);
+      renderBudgetTab();
     };
   });
   const sortAmountBtn = container?.querySelector('[data-budget-sort-amount]');

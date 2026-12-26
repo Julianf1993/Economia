@@ -488,6 +488,9 @@ function attachAccountDataListener(user) {
       const rec = meta[sec] || {};
       const localDirty = accountDataDirty.has(sec)
         || (rec.hash && rec.syncedHash && rec.hash !== rec.syncedHash);
+      // v228: el mes de presupuesto recién tocado no lo pisa una foto
+      // vieja de uiSession; si no, Inicio volvía al mes principal.
+      if (sec === 'uiSession' && localDirty) { needUpload = true; return; }
       if (localDirty && (Number(rec.at) || 0) > cloudAt) { needUpload = true; return; }
       if (rec.syncedHash === accountHash(cloudJson)) return; // eco propio
       if (sec === 'salaryProfiles' || cloudAt >= (Number(rec.at) || 0) || !rec.at) {
@@ -2579,6 +2582,9 @@ function saveUiPrefs(skipCloud = false) {
   if (!skipCloud && cloudState.user && cloudState.user.uid) {
     appearanceCloudErrorAt = 0;
     scheduleAppearanceCloudSave(false);
+    // v228: budgetFocusMonthIdx viaja en uiSession; sin esto la nube
+    // conservaba el mes anterior y lo reponía sobre el recién elegido.
+    if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('uiSession');
   }
 }
 
@@ -6818,7 +6824,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v227 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check conectado por mes) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v228 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check por subítems y sueldo asignado en Inicio) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
