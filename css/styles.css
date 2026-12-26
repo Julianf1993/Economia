@@ -15440,6 +15440,7 @@ html[data-entry-state="checking"] #entry-gate-actions,
 html[data-entry-state="checking"] #entry-gate-alt-actions,
 html[data-entry-state="checking"] #entry-gate-note,
 html[data-entry-state="checking"] #entry-gate-diagnostic,
+html[data-entry-state="checking"] .entry-diagnostic-actions,
 html[data-entry-state="checking"] #entry-gate-sub { display: none !important; }
 /* Las animaciones de entrada/gráficos no se repiten en cada repintado
    de la primera sincronización; el contenido aparece ya en su sitio. */
@@ -15482,3 +15483,29 @@ body.entry-direct #app-lock-screen.app-lock-screen { transition: none !important
 .whats-new-card h3 { margin: 0 0 .7rem; font-size: 1.05rem; }
 .whats-new-card ul { margin: 0 0 1rem; padding-left: 1.15rem; display: grid; gap: .5rem; font-size: .92rem; line-height: 1.45; }
 .whats-new-card .btn { width: 100%; min-height: 44px; }
+
+
+/* v253: log diagnóstico, toast Deshacer y movimiento reducido global */
+.entry-diagnostic-actions { display:flex; gap:.5rem; flex-wrap:wrap; }
+.entry-diagnostic-actions .btn { flex:1 1 8rem; min-height:44px; }
+.toast.has-action { pointer-events:auto; display:flex; align-items:center; gap:.8rem; }
+.toast .toast-text { min-width:0; }
+.toast-action {
+  appearance:none; border:0; background:transparent; color:#7dd3fc;
+  font:inherit; font-weight:850; cursor:pointer; min-height:44px;
+  padding:.35rem .25rem; flex:0 0 auto;
+}
+.toast-action:focus-visible { outline:2px solid currentColor; outline-offset:2px; border-radius:8px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .spinner, .skel-line, .ai-thinking-dots span,
+  .home-calendar-day.is-today, .calendar-day.is-today,
+  [data-calendar-day].is-today { animation: none !important; }
+  .card:hover, .home-card:hover, .debt-card:hover,
+  .savings-goal-card:hover, .payslip-card:hover { transform: none !important; }
+}

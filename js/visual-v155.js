@@ -365,12 +365,12 @@
   }
   const originalToast = typeof window.showToast === 'function' ? window.showToast : null;
   if (originalToast) {
-    window.showToast = function (msg) {
-      if (typeof msg === 'string' && SAVE_RE.test(msg) && !document.body.classList.contains('app-gated')) {
+    window.showToast = function (msg, options) {
+      if (!options?.onAction && typeof msg === 'string' && SAVE_RE.test(msg) && !document.body.classList.contains('app-gated')) {
         showSaveCheck(msg);
         return;
       }
-      return originalToast.call(this, msg);
+      return originalToast.call(this, msg, options);
     };
   }
 

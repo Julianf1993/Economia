@@ -354,7 +354,12 @@ function cloneDebtDeep(d) {
   });
 }
 
-function purgeSettledDebts(pushCloud = true) {
+function purgeSettledDebts(pushCloud = true, safetySnapshot = true) {
+  const willPurge = debts.some(d => Array.isArray(d.subDebts)
+    && d.subDebts.some(s => (Number(s.remainingAmount) || 0) <= 0.005));
+  if (willPurge && safetySnapshot && typeof saveSafetySnapshot === 'function') {
+    saveSafetySnapshot('antes de depurar deudas saldadas');
+  }
   const deletedDebtIds = [];
   const deletedDebtNames = [];
   const deletedSubNames = [];
@@ -458,7 +463,7 @@ function applyDueMonthlyDebtReductions(pushCloud = true) {
   });
 
   if (appliedCount > 0) {
-    const purged = purgeSettledDebts(pushCloud);
+    const purged = purgeSettledDebts(pushCloud, false);
     const purgedSet = new Set([...purged.deletedDebtIds, ...purged.updatedParents.map(p => p.id)]);
     if (!purged.changed) saveDebts();
     if (pushCloud && cloudState.user) {

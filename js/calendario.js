@@ -271,6 +271,17 @@ function computeCalendarStats(year, monthIdx, rangeStart = '', rangeEnd = '', ho
   };
 }
 
+/* v253: deshacer de Calendario con instantánea previa del estado. */
+function showCalendarUndoToast(message, before) {
+  showUndoToast(message, () => {
+    if (typeof guardCalendarEdit === 'function' && guardCalendarEdit('deshacer cambios del calendario')) return;
+    calendarState = normalizeCalendarState(clone(before));
+    saveCalendarState(true);
+    renderCalendarTab();
+    showToast('Cambio del calendario deshecho');
+  });
+}
+
 function applyTagToSelectedCalendarDays(action) {
   if (guardCalendarEdit('asignar etiquetas')) return;
   const dates = Array.from(new Set(calendarUiState.selectedDates || [])).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d));
@@ -282,6 +293,7 @@ function applyTagToSelectedCalendarDays(action) {
   const validIds = new Set(tagsMap.keys());
 
   if (action === 'CLEAR') {
+    const beforeClear = clone(calendarState);
     let removed = 0;
     dates.forEach(iso => {
       if (calendarState.days[iso]) {
@@ -292,7 +304,8 @@ function applyTagToSelectedCalendarDays(action) {
     calendarUiState.selectedDates = [];
     if (removed > 0) saveCalendarState(true);
     renderCalendarTab();
-    showToast(removed > 0 ? `Marcas borradas en ${removed} día${removed === 1 ? '' : 's'}` : 'Los días seleccionados no tenían marcas');
+    if (removed > 0) showCalendarUndoToast(`Marcas borradas en ${removed} día${removed === 1 ? '' : 's'}`, beforeClear);
+    else showToast('Los días seleccionados no tenían marcas');
     return;
   }
 
@@ -302,6 +315,7 @@ function applyTagToSelectedCalendarDays(action) {
     return;
   }
   const tagName = tagsMap.get(tagId).name;
+  const beforeTagChange = clone(calendarState);
   let changed = 0;
 
   dates.forEach(iso => {
@@ -329,8 +343,10 @@ function applyTagToSelectedCalendarDays(action) {
   renderCalendarTab();
   if (action === 'ADD') {
     showToast(`Etiqueta «${tagName}» asignada a ${dates.length} día${dates.length === 1 ? '' : 's'}`);
+  } else if (changed > 0) {
+    showCalendarUndoToast(`Etiqueta «${tagName}» quitada de ${changed} día${changed === 1 ? '' : 's'}`, beforeTagChange);
   } else {
-    showToast(`Etiqueta «${tagName}» quitada de ${changed} día${changed === 1 ? '' : 's'}`);
+    showToast(`Etiqueta «${tagName}» quitada de 0 días`);
   }
 }
 
@@ -556,11 +572,12 @@ function openCalendarDayModal(isoDate) {
     if (delBtn) {
       delBtn.onclick = () => {
         if (guardCalendarEdit('editar días')) { closeModal(); return; }
+        const beforeDay = clone(calendarState);
         delete calendarState.days[isoDate];
         saveCalendarState(true);
         closeModal();
         renderCalendarTab();
-        showToast('Día limpiado');
+        showCalendarUndoToast('Día limpiado', beforeDay);
       };
     }
 
@@ -815,6 +832,7 @@ function openCalendarTagsManagerModal(onCloseBack = null) {
         const tid = btn.dataset.calDelTag;
         const target = tags.find(t => t.id === tid);
         if (!target) return;
+        const beforeTagDelete = clone(calendarState);
         calendarState.tags = calendarState.tags.filter(t => t.id !== tid);
         Object.keys(calendarState.days).forEach(k => {
           const day = calendarState.days[k];
@@ -835,7 +853,14 @@ function openCalendarTagsManagerModal(onCloseBack = null) {
         saveCalendarState(true);
         renderCalendarTab();
         draw();
-        showToast(`Etiqueta «${target.name}» eliminada`);
+        showUndoToast(`Etiqueta «${target.name}» eliminada`, () => {
+          if (guardCalendarEdit('deshacer cambios del calendario')) return;
+          calendarState = normalizeCalendarState(beforeTagDelete);
+          saveCalendarState(true);
+          renderCalendarTab();
+          draw();
+          showToast('Etiqueta restaurada');
+        });
       };
     });
   }
@@ -1673,12 +1698,14 @@ function renderCalendarTab() {
         confirmLabel: 'Borrar todo',
         isDestructive: true,
         onConfirm: () => {
+          if (typeof saveSafetySnapshot === 'function') saveSafetySnapshot('antes de borrar todo el calendario');
+          const beforeClearAll = clone(calendarState);
           calendarState.days = {};
           calendarUiState.filterTagId = null;
           calendarUiState.selectedDates = [];
           saveCalendarState(true);
           renderCalendarTab();
-          showToast('Todos los días del calendario han sido borrados');
+          showCalendarUndoToast('Todos los días del calendario han sido borrados', beforeClearAll);
         }
       });
     };
@@ -1766,11 +1793,12 @@ function renderCalendarTab() {
   container.querySelectorAll('[data-cal-warranty-del]').forEach(btn => {
     btn.onclick = () => {
       if (guardCalendarEdit('eliminar garantías o renovaciones')) return;
+      const beforeWarranty = clone(calendarState);
       calendarState.warranties = (calendarState.warranties || [])
         .filter(w => w.id !== btn.dataset.calWarrantyDel);
       saveCalendarState(true);
       renderCalendarTab();
-      showToast('Eliminada');
+      showCalendarUndoToast('Eliminada', beforeWarranty);
     };
   });
   const toggleHoursBtn = document.getElementById('btn-cal-toggle-hours');

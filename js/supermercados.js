@@ -906,13 +906,20 @@ function renderSupermarketsTab() {
   container.querySelectorAll('[data-super-delete]').forEach(btn => {
     btn.onclick = () => {
       if (supermarketsReadOnly()) return;
+      const before = clone(supermarketsState);
       supermarketsState = normalizeSupermarketsState({
         ...supermarketsState,
         tickets: supermarketsState.tickets.filter(t => t.id !== btn.dataset.superDelete)
       });
       saveSupermarketsState(true);
       renderSupermarketsTab();
-      showToast('Ticket borrado');
+      showUndoToast('Ticket borrado', () => {
+        if (supermarketsReadOnly()) return;
+        supermarketsState = normalizeSupermarketsState(before);
+        saveSupermarketsState(true);
+        renderSupermarketsTab();
+        showToast('Ticket restaurado');
+      });
     };
   });
 }

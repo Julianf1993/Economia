@@ -247,6 +247,7 @@ function budgetMonthFullyDone(mIdx) {
 }
 function deleteCompletedBudgetMonth(mIdx) {
   const monthName = financeState.months[mIdx] || `Mes ${mIdx + 1}`;
+  if (typeof saveSafetySnapshot === 'function') saveSafetySnapshot(`antes de eliminar el mes cumplido ${monthName}`);
   if (financeState.months.length > 1) {
     financeState.months.splice(mIdx, 1);
     if (Array.isArray(financeState.monthNotes)) financeState.monthNotes.splice(mIdx, 1);
@@ -370,7 +371,7 @@ function toggleBudgetCheck(cIdx, subId, mIdx) {
   renderBudgetTab();
   renderSummaryStrip();
   if (completedMonthName) {
-    showToast(`✓ Presupuesto de ${completedMonthName} cumplido y eliminado. Podés deshacerlo.`);
+    showUndoToast(`✓ Presupuesto de ${completedMonthName} cumplido y eliminado.`, () => performUndo());
   } else if (notes.length) {
     showToast(`${desired ? '✓ Cumplido' : 'Check quitado'} · ${notes.join(' · ')}`);
   } else {
@@ -1303,7 +1304,7 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
             if (rmIdx >= 0) financeState.categories.splice(rmIdx, 1);
             saveFinanceState();
             renderBudgetTab();
-            showToast(`Concepto "${cName}" eliminado`);
+            showUndoToast(`Concepto "${cName}" eliminado`, () => performUndo());
           }
         });
       };
@@ -1663,7 +1664,7 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
     if (focusSelector) {
       setTimeout(() => {
         const el = root.querySelector(focusSelector);
-        if (el) { el.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        if (el) { el.focus(); el.scrollIntoView({ behavior: (typeof prefersReducedMotion === 'function' && prefersReducedMotion()) ? 'auto' : 'smooth', block: 'center' }); }
       }, 30);
     } else {
       const newScrollEl = root.querySelector('.bcat-modal-scroll');
@@ -2025,6 +2026,7 @@ function bindBudgetEvents() {
         confirmLabel: 'Eliminar',
         onConfirm: () => {
           if (guardBudgetEdit('eliminar meses')) return;
+          if (typeof saveSafetySnapshot === 'function') saveSafetySnapshot(`antes de eliminar el mes ${mName} de Presupuesto`);
           const monthEntries = (financeState.categories || [])
             .flatMap(c => collectBudgetAppliedEntries(budgetLeavesOfCategory(c), mIdx));
           const monthValidation = validateBudgetAppliedReversals(monthEntries);
@@ -2063,7 +2065,7 @@ function bindBudgetEvents() {
           });
           saveFinanceState();
           renderBudgetTab();
-          showToast(`Mes "${mName}" eliminado`);
+          showUndoToast(`Mes "${mName}" eliminado`, () => performUndo());
         }
       });
     };

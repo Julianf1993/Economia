@@ -443,26 +443,67 @@ function renderBrandLogo(el) {
 // HELPERS & TOAST / DIALOGS
 // =========================================================
 let toastTimer = null;
+let toastAction = null;
 function hideToast() {
   const el = document.getElementById('toast');
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = null;
-  if (el) el.classList.remove('show');
+  toastAction = null;
+  if (el) {
+    el.classList.remove('show');
+    el.classList.remove('has-action');
+    el.replaceChildren();
+  }
 }
-function showToast(msg) {
+/* v253: toast global con acción opcional. Sin opciones se comporta
+   como siempre (3 s); con Deshacer dura 5 s y el botón es tocable. */
+function showToast(msg, options = {}) {
   const el = document.getElementById('toast');
   if (!el) return;
   if (toastTimer) clearTimeout(toastTimer);
-  // Lote C: el toast se anuncia a lectores de pantalla.
+  const actionLabel = options && typeof options.onAction === 'function'
+    ? String(options.actionLabel || 'Deshacer') : '';
+  toastAction = actionLabel ? options.onAction : null;
   el.setAttribute('role', 'status');
   el.setAttribute('aria-live', 'polite');
   el.setAttribute('aria-atomic', 'true');
-  // Vaciar y reponer en el frame siguiente para que repetir el mismo
-  // mensaje también se anuncie.
-  el.textContent = '';
-  requestAnimationFrame(() => { el.textContent = msg; });
+  el.classList.toggle('has-action', Boolean(actionLabel));
+  el.replaceChildren();
+  const text = document.createElement('span');
+  text.className = 'toast-text';
+  text.textContent = String(msg ?? '');
+  el.appendChild(text);
+  if (actionLabel) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-action';
+    btn.textContent = actionLabel;
+    btn.onclick = () => {
+      const fn = toastAction;
+      hideToast();
+      if (typeof fn === 'function') fn();
+    };
+    el.appendChild(btn);
+  }
   el.classList.add('show');
-  toastTimer = setTimeout(hideToast, 3000);
+  const duration = Number(options?.duration) > 0
+    ? Number(options.duration) : (actionLabel ? 5000 : 3000);
+  toastTimer = setTimeout(hideToast, duration);
+}
+function showUndoToast(msg, onUndo) {
+  const scopeAtShow = typeof getUiScopeKey === 'function' ? getUiScopeKey() : '';
+  showToast(msg, {
+    actionLabel: 'Deshacer',
+    duration: 5000,
+    onAction: () => {
+      if (scopeAtShow && typeof getUiScopeKey === 'function'
+          && getUiScopeKey() !== scopeAtShow) {
+        showToast('Cambió el acceso compartido; ese deshacer ya no aplica.');
+        return;
+      }
+      if (typeof onUndo === 'function') onUndo();
+    }
+  });
 }
 
 /* Lote C: token de generación de modales. Cada apertura toma un token;
@@ -658,6 +699,7 @@ function checkUiScopeChange() {
   // Deshacer (global y asistente) quedan invalidados ante cualquier
   // cambio de alcance, también al subir de nivel.
   if (typeof clearUndoForScopeChange === 'function') clearUndoForScopeChange();
+  hideToast();
   if (typeof window.__clearAssistantUndoForScope === 'function') {
     try { window.__clearAssistantUndoForScope(); } catch (_) {}
   }

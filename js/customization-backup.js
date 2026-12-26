@@ -368,6 +368,21 @@ function openCustomizationSheet() {
             <button class="btn btn-tonal" id="sheet-export-json" type="button">Exportar copia de seguridad</button>
             <button class="btn" id="sheet-import-json" type="button">Importar copia de seguridad</button>
           </div>
+          <div style="font-size:0.78rem;color:var(--text-muted);margin-top:0.65rem">
+            <strong style="color:var(--text-main)">Instantánea de seguridad local</strong><br>
+            ${(() => { const snap = typeof readSafetySnapshot === 'function' ? readSafetySnapshot() : null; return snap ? `Guardada el ${esc(new Date(snap.at).toLocaleString('es-ES'))} · ${esc(snap.label || 'antes de una acción masiva')}. Solo en este dispositivo.` : 'Todavía no hay ninguna. Se guarda sola antes de importar una copia o borrar en masa.'; })()}
+          </div>
+          <div class="backup-actions-col">
+            <button class="btn" id="sheet-restore-safety" type="button" ${typeof readSafetySnapshot === 'function' && readSafetySnapshot() ? '' : 'disabled'}>Restaurar instantánea de seguridad</button>
+          </div>
+          <div style="font-size:0.78rem;color:var(--text-muted);margin-top:0.65rem">
+            <strong style="color:var(--text-main)">Diagnóstico local</strong><br>
+            Últimos ${window.__economiaErrorLog?.read?.().length || 0} error(es) registrados en este dispositivo (máximo 30). No se envían a ningún servidor.
+          </div>
+          <div class="backup-actions-col">
+            <button class="btn" id="sheet-copy-error-log" type="button">Copiar log de errores</button>
+            <button class="btn btn-ghost" id="sheet-clear-error-log" type="button">Borrar log de errores</button>
+          </div>
         </div>
 
         <!-- GEMINI API KEY -->
@@ -729,6 +744,17 @@ function openCustomizationSheet() {
 
       document.getElementById('sheet-export-json').onclick = exportBackupJson;
       document.getElementById('sheet-import-json').onclick = () => document.getElementById('json-import-input').click();
+      const restoreSafetyBtn = document.getElementById('sheet-restore-safety');
+      if (restoreSafetyBtn) restoreSafetyBtn.onclick = () => restoreSafetySnapshot();
+      const copyLogBtn = document.getElementById('sheet-copy-error-log');
+      if (copyLogBtn) copyLogBtn.onclick = async () => {
+        try { await window.__economiaErrorLog.copy(); showToast('Log de errores copiado'); }
+        catch (_) { showToast('No se pudo copiar el log'); }
+      };
+      const clearLogBtn = document.getElementById('sheet-clear-error-log');
+      if (clearLogBtn) clearLogBtn.onclick = () => {
+        window.__economiaErrorLog?.clear?.(); drawSheet(); showToast('Log de errores borrado');
+      };
     }
 
     if (themePreviewSnapshot) {
@@ -881,6 +907,52 @@ function buildBackupPayload() {
   payload.scope.includedSections = included;
   payload.scope.omittedSections = omitted;
   return payload;
+}
+
+/* v253: instantánea de seguridad local (una ranura) antes de
+   acciones masivas. Reutiliza el payload de copia v6, sin clave
+   Gemini, y solo vive en este dispositivo. Restaurarla pasa por la
+   misma validación/alcance que importar una copia. */
+const SAFETY_SNAPSHOT_KEY = 'economia-safety-snapshot-v253';
+let restoringSafetySnapshot = false;
+function readSafetySnapshot() {
+  try {
+    const snap = JSON.parse(localStorage.getItem(SAFETY_SNAPSHOT_KEY) || 'null');
+    return snap && snap.payload && typeof snap.payload === 'object' ? snap : null;
+  } catch (_) { return null; }
+}
+function saveSafetySnapshot(label) {
+  if (restoringSafetySnapshot) return false;
+  try {
+    const snap = {
+      at: new Date().toISOString(),
+      label: String(label || 'antes de una acción masiva').slice(0, 120),
+      scope: typeof getUiScopeKey === 'function' ? getUiScopeKey() : '',
+      payload: buildBackupPayload()
+    };
+    localStorage.setItem(SAFETY_SNAPSHOT_KEY, JSON.stringify(snap));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+async function restoreSafetySnapshot() {
+  const snap = readSafetySnapshot();
+  if (!snap) { showToast('No hay instantánea de seguridad guardada'); return false; }
+  const validation = validateAndSummarizeBackup(JSON.stringify(snap.payload));
+  if (!validation.ok) {
+    showToast(validation.error || 'La instantánea guardada no es válida');
+    return false;
+  }
+  validation.scopeAtPreview = typeof getUiScopeKey === 'function' ? getUiScopeKey() : '';
+  restoringSafetySnapshot = true;
+  try {
+    const ok = await applyValidatedBackup(validation);
+    if (ok) showToast('Instantánea de seguridad restaurada');
+    return ok;
+  } finally {
+    restoringSafetySnapshot = false;
+  }
 }
 
 function exportBackupJson() {
@@ -1119,6 +1191,7 @@ async function applyValidatedBackup(v) {
   }
   const writable = key => backupSectionWritable(key);
   const skippedNow = (v.presentSections || []).filter(k => !writable(k));
+  if (!restoringSafetySnapshot) saveSafetySnapshot('antes de importar una copia de seguridad');
 
   if (v.normalizedFinance && writable('finance')) {
     commitPendingTypingSnapshot();

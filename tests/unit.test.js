@@ -167,7 +167,7 @@ test('v252: Gemini central, demo, novedades, táctil 44px y conflicto hogar', ()
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /seedGuestDemoData/);
   assert.match(app, /GUEST_SUPERMARKETS/);
-  assert.match(app, /showWhatsNewV252/);
+  assert.match(app, /showWhatsNewV25\d/);
   const sync = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
   assert.match(sync, /noteHouseholdRemoteEdit/);
   assert.match(sync, /edición más nueva en la nube/);
@@ -175,4 +175,40 @@ test('v252: Gemini central, demo, novedades, táctil 44px y conflicto hogar', ()
   assert.match(css, /\.dropdown-item, \.tab-btn \{ min-height: 44px; \}/);
   assert.match(css, /\.budget-check-btn \{ min-width: 44px; min-height: 44px; \}/);
   assert.match(css, /\.whats-new-card/);
+});
+
+test('v253: log errores, deshacer global, instantánea, caché divisas y movimiento reducido', () => {
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(index, /economia-error-log-v253/);
+  assert.match(index, /unhandledrejection/);
+  assert.match(index, /btn-copy-error-log/);
+  assert.match(index, /slice\(-MAX\)/);
+  const ui = fs.readFileSync(path.join(root, 'js/ui-helpers.js'), 'utf8');
+  assert.match(ui, /function showUndoToast/);
+  assert.match(ui, /duration: 5000/);
+  assert.match(ui, /toast-action/);
+  for (const f of ['js/presupuesto.js', 'js/supermercados.js', 'js/calendario.js']) {
+    assert.ok(fs.readFileSync(path.join(root, f), 'utf8').includes('showUndoToast'), f);
+  }
+  const backup = fs.readFileSync(path.join(root, 'js/customization-backup.js'), 'utf8');
+  assert.match(backup, /economia-safety-snapshot-v253/);
+  assert.match(backup, /function saveSafetySnapshot/);
+  assert.match(backup, /function restoreSafetySnapshot/);
+  assert.match(backup, /antes de importar una copia/);
+  assert.match(backup, /sheet-restore-safety/);
+  assert.match(backup, /sheet-copy-error-log/);
+  const pres = fs.readFileSync(path.join(root, 'js/presupuesto.js'), 'utf8');
+  assert.match(pres, /antes de eliminar el mes/);
+  const deudas = fs.readFileSync(path.join(root, 'js/deudas.js'), 'utf8');
+  assert.match(deudas, /antes de depurar deudas saldadas/);
+  const resumen = fs.readFileSync(path.join(root, 'js/resumen.js'), 'utf8');
+  assert.match(resumen, /FX_CACHE_TTL_MS = 12 \* 3600000/);
+  assert.match(resumen, /fetchedAt/);
+  assert.match(resumen, /sin conexión, último tipo guardado/);
+  const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
+  assert.match(css, /v253: log diagnóstico, toast Deshacer y movimiento reducido global/);
+  assert.match(css, /animation-iteration-count: 1 !important/);
+  assert.match(css, /\.toast\.has-action/);
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  assert.match(app, /showWhatsNewV253/);
 });

@@ -828,6 +828,8 @@ function buildHomeCalendarPreviewHtml() {
 
 // v114 · Conversor EUR -> ARS/USD (tipo editable, guardado local; API pública sin clave)
 const FX_STORAGE_KEY = 'economia-currency-converter-v1';
+const FX_CACHE_TTL_MS = 12 * 3600000; // v253: caché 12 h, usable sin conexión
+const FX_RETRY_MS = 30 * 60000;
 let fxFetchInFlight = false;
 function loadFxState() {
   try {
@@ -838,21 +840,27 @@ function loadFxState() {
       usdRate: Number(raw.usdRate) > 0 ? Number(raw.usdRate) : 0,
       rateDate: String(raw.rateDate || ''),
       source: String(raw.source || ''),
-      manual: Boolean(raw.manual)
+      manual: Boolean(raw.manual),
+      fetchedAt: Number(raw.fetchedAt) || 0,
+      lastAttemptAt: Number(raw.lastAttemptAt) || 0
     };
-  } catch (_) { return { amount: 100, arsRate: 0, usdRate: 0, rateDate: '', source: '', manual: false }; }
+  } catch (_) { return { amount: 100, arsRate: 0, usdRate: 0, rateDate: '', source: '', manual: false, fetchedAt: 0, lastAttemptAt: 0 }; }
 }
 function saveFxState(state) { try { localStorage.setItem(FX_STORAGE_KEY, JSON.stringify(state)); } catch (_) {} if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('fx'); }
 function formatFxMoney(value, code) {
   if (!(value > 0)) return '—';
   return new Intl.NumberFormat('es-ES', { style: 'currency', currency: code, maximumFractionDigits: code === 'ARS' ? 0 : 2 }).format(value);
 }
+function fxMetaLabel(fx) {
+  if (!(fx.arsRate > 0)) return 'Sin tipo cargado: actualizalo o escribilo a mano.';
+  const dateLabel = fx.rateDate ? new Date(fx.rateDate).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const cached = !fx.manual && fx.fetchedAt > 0;
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  return `1 € = ${fx.arsRate.toLocaleString('es-ES', { maximumFractionDigits: 2 })} ARS · ${fx.usdRate.toLocaleString('es-ES', { maximumFractionDigits: 4 })} USD${dateLabel ? ` · ${dateLabel}` : ''}${fx.manual ? ' · manual' : (cached ? ' · caché 12 h' : '')}${offline ? ' · sin conexión, último tipo guardado' : ''}`;
+}
 function buildCurrencyConverterHtml() {
   const fx = loadFxState();
-  const dateLabel = fx.rateDate ? new Date(fx.rateDate).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-  const meta = fx.arsRate > 0
-    ? `1 € = ${fx.arsRate.toLocaleString('es-ES', { maximumFractionDigits: 2 })} ARS · ${fx.usdRate.toLocaleString('es-ES', { maximumFractionDigits: 4 })} USD${dateLabel ? ` · ${dateLabel}` : ''}${fx.manual ? ' · manual' : ''}`
-    : 'Sin tipo cargado: actualizalo o escribilo a mano.';
+  const meta = fxMetaLabel(fx);
   return `
       <details class="home-card flat-section home-reveal fx-card" data-home-widget="fx" style="--stagger:2" aria-label="Conversor de euros a pesos y dólares">
         <summary class="fx-summary"><span class="home-card-title">💱 Euros a pesos y dólares</span><span class="fx-chevron" aria-hidden="true">⌄</span></summary>
@@ -880,10 +888,7 @@ function refreshFxResults() {
   if (ars) ars.textContent = formatFxMoney(fx.amount * fx.arsRate, 'ARS');
   if (usd) usd.textContent = formatFxMoney(fx.amount * fx.usdRate, 'USD');
   if (meta) {
-    const dateLabel = fx.rateDate ? new Date(fx.rateDate).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-    meta.textContent = fx.arsRate > 0
-      ? `1 € = ${fx.arsRate.toLocaleString('es-ES', { maximumFractionDigits: 2 })} ARS · ${fx.usdRate.toLocaleString('es-ES', { maximumFractionDigits: 4 })} USD${dateLabel ? ` · ${dateLabel}` : ''}${fx.manual ? ' · manual' : ''}`
-      : 'Sin tipo cargado: actualizalo o escribilo a mano.';
+    meta.textContent = fxMetaLabel(fx);
   }
   const ra = document.getElementById('fx-rate-ars'); const ru = document.getElementById('fx-rate-usd');
   if (ra && document.activeElement !== ra) ra.value = fx.arsRate || '';
@@ -892,8 +897,17 @@ function refreshFxResults() {
 async function fetchFxRates(force) {
   if (fxFetchInFlight) return;
   const fx = loadFxState();
-  const stale = !fx.rateDate || (Date.now() - new Date(fx.rateDate).getTime() > 12 * 3600000);
-  if (!force && (fx.manual || (fx.arsRate > 0 && !stale))) return;
+  const cacheAt = fx.fetchedAt || (fx.rateDate ? new Date(fx.rateDate).getTime() : 0);
+  const stale = !cacheAt || (Date.now() - cacheAt > FX_CACHE_TTL_MS);
+  const retryTooSoon = fx.lastAttemptAt > 0 && (Date.now() - fx.lastAttemptAt < FX_RETRY_MS);
+  if (!force && (fx.manual || (fx.arsRate > 0 && !stale) || retryTooSoon)) {
+    refreshFxResults();
+    return;
+  }
+  if (!force && typeof navigator !== 'undefined' && navigator.onLine === false) {
+    refreshFxResults();
+    return;
+  }
   fxFetchInFlight = true;
   const btn = document.getElementById('btn-fx-refresh');
   if (btn) { btn.disabled = true; btn.textContent = 'Actualizando…'; }
@@ -903,11 +917,15 @@ async function fetchFxRates(force) {
     const ars = Number(data?.rates?.ARS); const usd = Number(data?.rates?.USD);
     if (!(ars > 0) || !(usd > 0)) throw new Error('sin tasas');
     const cur = loadFxState();
-    saveFxState({ ...cur, arsRate: ars, usdRate: usd, rateDate: data.time_last_update_utc || new Date().toISOString(), source: 'open.er-api.com', manual: false });
+    saveFxState({ ...cur, arsRate: ars, usdRate: usd, rateDate: data.time_last_update_utc || new Date().toISOString(), source: 'open.er-api.com', manual: false, fetchedAt: Date.now(), lastAttemptAt: Date.now() });
     refreshFxResults();
   } catch (_) {
+    const cur = loadFxState();
+    saveFxState({ ...cur, lastAttemptAt: Date.now() });
+    refreshFxResults();
     const meta = document.getElementById('fx-meta');
-    if (meta && !(loadFxState().arsRate > 0)) meta.textContent = 'No se pudo traer el tipo. Escribilo a mano abajo.';
+    if (meta && !(cur.arsRate > 0)) meta.textContent = 'No se pudo traer el tipo. Escribilo a mano abajo.';
+    else if (meta) meta.textContent = `${fxMetaLabel(cur)} · no se pudo actualizar`;
   } finally {
     fxFetchInFlight = false;
     const b = document.getElementById('btn-fx-refresh');
@@ -923,7 +941,7 @@ function bindCurrencyConverter() {
     if (!el) return;
     el.addEventListener('input', () => {
       const fx = loadFxState(); fx[key] = Math.max(0, Number(el.value) || 0);
-      fx.manual = true; fx.rateDate = new Date().toISOString(); fx.source = 'manual';
+      fx.manual = true; fx.rateDate = new Date().toISOString(); fx.source = 'manual'; fx.fetchedAt = Date.now(); fx.lastAttemptAt = Date.now();
       saveFxState(fx); refreshFxResults();
     });
   };

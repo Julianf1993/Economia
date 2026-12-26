@@ -820,7 +820,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const errEl = document.getElementById('entry-gate-error');
         if (errEl) { errEl.textContent = detail; errEl.classList.remove('hidden'); }
         const diagEl = document.getElementById('entry-gate-diagnostic');
-        if (diagEl) diagEl.textContent = `Diagnóstico v252 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado) · error al ingresar · ${code}`;
+        if (diagEl) diagEl.textContent = `Diagnóstico v253 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido) · error al ingresar · ${code}`;
         safeBoot('toast-google', () => showToast(detail));
       } finally {
         gateGoogleBtn.disabled = false;
@@ -835,6 +835,22 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!standalone) gateBrowserBtn.classList.add('hidden');
     } catch (_) {}
     gateBrowserBtn.onclick = () => { try { openGoogleSignInInBrowser(); } catch (_) {} };
+  }
+  const copyLogBtn = document.getElementById('btn-copy-error-log');
+  if (copyLogBtn) {
+    const refreshLogBtn = () => {
+      const n = window.__economiaErrorLog?.read?.().length || 0;
+      copyLogBtn.textContent = n ? `Copiar log (${n})` : 'Copiar log';
+    };
+    refreshLogBtn();
+    copyLogBtn.onclick = async () => {
+      try { await window.__economiaErrorLog.copy(); showToast('Log de errores copiado'); }
+      catch (_) { showToast('No se pudo copiar el log'); }
+    };
+    const clearLogBtn = document.getElementById('btn-clear-error-log');
+    if (clearLogBtn) clearLogBtn.onclick = () => {
+      window.__economiaErrorLog?.clear?.(); refreshLogBtn(); showToast('Log de errores borrado');
+    };
   }
   const gateUpdateBtn = document.getElementById('gate-btn-force-update');
   if (gateUpdateBtn) gateUpdateBtn.onclick = () => { try { forceAppUpdateFromGate(); } catch (_) { window.location.reload(); } };
@@ -855,7 +871,7 @@ document.addEventListener('DOMContentLoaded', () => {
   } catch (_) {}
   try { renderEntryGateDiagnostic(); } catch (err) {
     const diagEl = document.getElementById('entry-gate-diagnostic');
-    if (diagEl) diagEl.textContent = `Diagnóstico v252 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado) · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
+    if (diagEl) diagEl.textContent = `Diagnóstico v253 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido) · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
   }
   const gateGuestBtn = document.getElementById('gate-btn-guest');
   if (gateGuestBtn) {
@@ -949,43 +965,43 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  /* v252: mini Novedades, una vez por versión y reabrible desde el menú. */
-  window.showWhatsNewV252 = () => {
-    try { localStorage.setItem('economia-novedades-v252', '1'); } catch (_) {}
-    document.getElementById('whats-new-v252')?.remove();
+  /* v253: mini Novedades, una vez por versión y reabrible desde el menú. */
+  window.showWhatsNewV253 = () => {
+    try { localStorage.setItem('economia-novedades-v253', '1'); } catch (_) {}
+    document.getElementById('whats-new-v253')?.remove();
     const wrap = document.createElement('div');
-    wrap.id = 'whats-new-v252';
+    wrap.id = 'whats-new-v253';
     wrap.className = 'whats-new-backdrop';
     wrap.innerHTML = `
-      <div class="whats-new-card" role="dialog" aria-modal="true" aria-label="Novedades v252">
-        <h3>✨ Novedades v252</h3>
+      <div class="whats-new-card" role="dialog" aria-modal="true" aria-label="Novedades v253">
+        <h3>✨ Novedades v253</h3>
         <ul>
-          <li><strong>Hogar:</strong> aviso si hay una edición más nueva en la nube mientras tenés cambios pendientes, y última edición en el menú.</li>
-          <li><strong>Demo:</strong> «Probar con datos de ejemplo» en el acceso invitado.</li>
-          <li><strong>Toque cómodo:</strong> botones, checks y celdas con zona táctil de 44 px.</li>
-          <li><strong>Gemini:</strong> modelo y alternativos centralizados, más estable.</li>
-          <li><strong>Antes:</strong> ciudad del clima, CSV y garantías/renovaciones.</li>
+          <li><strong>Deshacer:</strong> aviso flotante de 5 segundos al borrar en Presupuesto, Supermercados y Calendario.</li>
+          <li><strong>Instantánea de seguridad:</strong> antes de importar una copia o borrar en masa queda una recuperación local en Ajustes → IA y datos.</li>
+          <li><strong>Diagnóstico:</strong> últimos 30 errores guardados en el dispositivo, con botón para copiar el log.</li>
+          <li><strong>Divisas y movimiento:</strong> tipo EUR/ARS/USD en caché 12 h para usar sin conexión y respeto global a «reducir movimiento».</li>
+          <li><strong>Antes:</strong> conflictos de Hogar, demo invitado y zonas táctiles de 44 px.</li>
         </ul>
-        <button class="btn" type="button" id="whats-new-v252-close">Entendido</button>
+        <button class="btn" type="button" id="whats-new-v253-close">Entendido</button>
       </div>`;
     document.body.appendChild(wrap);
     const close = () => wrap.remove();
-    wrap.querySelector('#whats-new-v252-close')?.addEventListener('click', close);
+    wrap.querySelector('#whats-new-v253-close')?.addEventListener('click', close);
     wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
   };
-  window.maybeShowWhatsNewV252 = () => {
+  window.maybeShowWhatsNewV253 = () => {
     try {
-      if (localStorage.getItem('economia-novedades-v252') === '1') return;
+      if (localStorage.getItem('economia-novedades-v253') === '1') return;
     } catch (_) { return; }
     setTimeout(() => {
-      if (!document.body.classList.contains('app-gated')) window.showWhatsNewV252();
+      if (!document.body.classList.contains('app-gated')) window.showWhatsNewV253();
     }, 900);
   };
   const whatsNewMenuBtn = document.getElementById('menu-whats-new');
   if (whatsNewMenuBtn) {
     whatsNewMenuBtn.onclick = () => {
       document.getElementById('toolbar-dropdown')?.classList.add('hidden');
-      window.showWhatsNewV252();
+      window.showWhatsNewV253();
     };
   }
 
