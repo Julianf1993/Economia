@@ -15222,3 +15222,16 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 /* v223 · Inicio: sin reanclaje de scroll del navegador al repintar,
    para que la página no se mueva sola hacia abajo. */
 #tab-resumen,#tab-resumen .home-wrap{overflow-anchor:none}
+
+
+/* v224 · Tipos de IVA en España */
+.vat-card{padding:1rem}
+.vat-head p{margin:.25rem 0 0;color:var(--text-muted);font-size:.84rem;line-height:1.45}
+.vat-rates{display:grid;gap:.65rem;margin-top:.85rem}
+.vat-rate{display:grid;grid-template-columns:72px minmax(0,1fr);align-items:start;gap:.8rem;padding:.75rem;border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--primary) 6%,transparent)}
+.vat-rate>strong{font-size:1.55rem;line-height:1;color:var(--primary)}
+.vat-rate h3{margin:0;font-size:.95rem}
+.vat-rate p{margin:.2rem 0 0;color:var(--text-muted);font-size:.82rem;line-height:1.4}
+.vat-note{margin:.8rem 0 0;color:var(--text-muted);font-size:.8rem;line-height:1.45}
+#tab-resumen .home-wrap.is-mosaic .vat-rate{grid-template-columns:1fr;gap:.35rem}
+#tab-resumen .home-wrap.is-mosaic .vat-rate>strong{font-size:1.35rem}

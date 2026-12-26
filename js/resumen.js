@@ -578,6 +578,7 @@ const HOME_WIDGETS = [
   { key:'hero', label:'Libre del mes', group:'Tarjetas', def:true },
   { key:'health', label:'Salud financiera 0-100', group:'Tarjetas', def:true },
   { key:'inflation', label:'Inflación en España (IPC)', group:'Tarjetas', def:true },
+  { key:'vat', label:'Tipos de IVA en España', group:'Tarjetas', def:true },
   { key:'quick-edit', label:'Acceso rápido editable', group:'Tarjetas', def:true },
   { key:'debts', label:'Deudas', group:'Tarjetas', def:true },
   { key:'savings', label:'Progreso de ahorro', group:'Tarjetas', def:true },
@@ -606,9 +607,13 @@ function getHomeWidgetOrder() {
     order.splice(order.indexOf('inflation'), 1);
     order.splice(Math.max(0, order.indexOf('health') + 1), 0, 'inflation');
   }
+  if (!raw.includes('vat')) {
+    order.splice(order.indexOf('vat'), 1);
+    order.splice(Math.max(0, order.indexOf('inflation') + 1), 0, 'vat');
+  }
   if (!raw.includes('quick-edit')) {
     order.splice(order.indexOf('quick-edit'), 1);
-    order.splice(Math.max(0, order.indexOf('inflation') + 1), 0, 'quick-edit');
+    order.splice(Math.max(0, order.indexOf('vat') + 1), 0, 'quick-edit');
   }
   return order;
 }
@@ -1034,6 +1039,7 @@ function renderResumenTab() {
 
       ${buildFinancialHealthHtml(data)}
       ${buildInflationHtml()}
+      ${buildVatHtml()}
       ${buildHomeQuickEditHtml()}
 
       <!-- TWO FLAT KPI ROWS (LEFT TITLE / RIGHT VALUE) -->
@@ -1484,6 +1490,26 @@ function buildFinancialHealthHtml(data) {
   </section>`;
 }
 
+
+
+// v224 · Tipos de IVA en España (widget de Inicio, personalizable).
+function buildVatHtml() {
+  const rates = [
+    { rate:'21%', name:'General', examples:'La mayoría de productos y servicios: ropa, electrónica, alcohol y tabaco.' },
+    { rate:'10%', name:'Reducido', examples:'Alimentación en general, hostelería, transporte de viajeros y vivienda nueva.' },
+    { rate:'4%', name:'Superreducido', examples:'Pan, leche, huevos, fruta, verdura, aceite de oliva, libros y medicamentos.' },
+    { rate:'0%', name:'Cero', examples:'Casos concretos, como ciertos donativos de bienes a entidades sin fines lucrativos.' }
+  ];
+  return `<section class="home-card flat-section home-reveal vat-card" data-home-widget="vat" aria-label="Tipos de IVA en España">
+    <div class="vat-head"><div><h2 class="home-card-title">Tipos de IVA en España</h2>
+    <p>Península y Baleares. En Canarias se aplica el IGIC y en Ceuta y Melilla, el IPSI.</p></div></div>
+    <div class="vat-rates">${rates.map(item => `<div class="vat-rate">
+      <strong class="tabular">${item.rate}</strong>
+      <div><h3>${item.name}</h3><p>${item.examples}</p></div>
+    </div>`).join('')}</div>
+    <p class="vat-note">Además, algunas operaciones están exentas de IVA, como ciertos servicios sanitarios y educativos o el alquiler de vivienda habitual.</p>
+  </section>`;
+}
 
 // v193 · Inflación en España (widget de Inicio, personalizable).
 // Último dato oficial mensual del IPC (INE, API pública sin clave), con
