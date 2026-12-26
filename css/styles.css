@@ -15237,3 +15237,75 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 .vat-note{margin:.8rem 0 0;color:var(--text-muted);font-size:.8rem;line-height:1.45}
 #tab-resumen .home-wrap.is-mosaic .vat-rate{grid-template-columns:1fr;gap:.35rem}
 #tab-resumen .home-wrap.is-mosaic .vat-rate>strong{font-size:1.35rem}
+
+/* v226 · Check cumplido de Presupuesto + conexión Deudas/Ahorro */
+.budget-cell-check-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.budget-cell-check-wrap .budget-cell-input,
+.budget-cell-check-wrap .budget-cell-sum,
+.budget-cell-check-wrap .budget-sub-row-amt {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.budget-check-btn {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  background: transparent;
+  color: transparent;
+  font-size: 0.95rem;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+.budget-check-btn:hover:not(:disabled),
+.budget-check-btn:focus-visible {
+  border-color: var(--secondary, #22c55e);
+  color: var(--secondary, #22c55e);
+  outline: none;
+}
+.budget-check-btn:active:not(:disabled) { transform: scale(0.92); }
+.budget-check-btn.is-done {
+  background: var(--secondary, #22c55e);
+  border-color: var(--secondary, #22c55e);
+  color: #fff;
+}
+.budget-check-btn.is-partial {
+  background: color-mix(in srgb, var(--secondary, #22c55e) 35%, transparent);
+  border-color: var(--secondary, #22c55e);
+  color: var(--secondary, #22c55e);
+}
+.budget-check-btn:disabled { opacity: 0.55; cursor: default; }
+#tab-presupuesto td.is-budget-done .budget-cell-input,
+#tab-presupuesto td.is-budget-done .budget-cell-sum,
+#tab-presupuesto td.is-budget-done .budget-sub-row-amt {
+  text-decoration: line-through;
+  opacity: 0.62;
+}
+.budget-link-badge {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--secondary, #22c55e);
+  border: 1px solid color-mix(in srgb, var(--secondary, #22c55e) 45%, transparent);
+  border-radius: 999px;
+  padding: 0.08rem 0.4rem;
+}
+.budget-link-field { margin-top: 0.15rem; }
+.budget-link-select { width: 100%; min-height: 40px; }

@@ -1282,7 +1282,12 @@ Orden: ${JSON.stringify(String(text || ''))}`;
         if (!Array.isArray(cat.subItems)) cat.subItems = [];
         let note = '';
         if (!cat.subItems.length && (cat.values || []).some(v => Number(v) > 0.005)) {
-          cat.subItems.push({ id: uid('sub'), name: 'General', values: (cat.values || []).slice(0, monthsLen()) });
+          cat.subItems.push({ id: uid('sub'), name: 'General', values: (cat.values || []).slice(0, monthsLen()),
+            linkType: cat.linkType || '', linkId: cat.linkId || '', linkSubId: cat.linkSubId || '',
+            doneMonths: (cat.doneMonths || []).slice(), appliedAmounts: (cat.appliedAmounts || []).slice(),
+            appliedLinks: (cat.appliedLinks || []).slice() });
+          cat.linkType = ''; cat.linkId = ''; cat.linkSubId = '';
+          cat.doneMonths = []; cat.appliedAmounts = []; cat.appliedLinks = [];
           note = ' Conservé el importe anterior como subítem «General».';
         }
         const sub = exactByName(cat.subItems, cmd.name);
@@ -1317,7 +1322,15 @@ Orden: ${JSON.stringify(String(text || ''))}`;
         return { confirm: `¿Eliminar «${cat.name}» de Presupuesto?`,
           last: { section: 'presupuesto', name: cat.name, amount: Number(cat.values?.[typeof getBudgetFocusMonthIndex === 'function' ? getBudgetFocusMonthIndex() : 0]) || 0 },
           run: () => {
-          budgetSnapshot();
+          /* v226: revertir lo que los checks de este concepto movieron
+             en Deudas/Ahorro antes de borrarlo (con deshacer vinculado). */
+          if (typeof reverseBudgetCategoryApplications === 'function') {
+            if (!reverseBudgetCategoryApplications(cat)) {
+              return { message: `No eliminé «${cat.name}»: no pude revertir lo aplicado por sus checks.` };
+            }
+          } else {
+            budgetSnapshot();
+          }
           financeState.categories = financeState.categories.filter(c => c.id !== cat.id);
           return { ...afterBudget(`Eliminé «${cat.name}» de Presupuesto.`), last: null };
         } };
@@ -2030,7 +2043,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <span class="ai-chat-status-dot" aria-hidden="true"></span>
           </span>
           <div class="ai-chat-title">
-            <strong>Asistente IA <small>v225</small></strong>
+            <strong>Asistente IA <small>v226</small></strong>
             <p id="v142-chat-status" aria-live="polite"></p>
           </div>
           <button type="button" class="ai-chat-avatar-btn" id="v142-avatar-toggle"

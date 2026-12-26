@@ -18,6 +18,399 @@ function budgetScopeChangedSince(scopeAtOpen) {
   return Boolean(scopeAtOpen && typeof getUiScopeKey === 'function'
     && getUiScopeKey() !== scopeAtOpen);
 }
+
+/* v226 · Check cumplido + conexión a Deudas/Ahorro.
+   Solo hojas: concepto sin subítems o cada subítem. El check de un
+   concepto con subítems marca/desmarca todos sus subítems del mes. */
+function ensureBudgetCheckFields(leaf) {
+  if (!leaf || typeof leaf !== 'object') return leaf;
+  const fields = normalizeBudgetCheckFields(leaf, financeState.months || []);
+  Object.assign(leaf, fields);
+  return leaf;
+}
+function budgetLeavesOfCategory(cat) {
+  if (!cat) return [];
+  return Array.isArray(cat.subItems) && cat.subItems.length ? cat.subItems : [cat];
+}
+function budgetLeafDone(leaf, mIdx) {
+  return Boolean(leaf && Array.isArray(leaf.doneMonths) && leaf.doneMonths[mIdx]);
+}
+function encodeBudgetLink(linkType, linkId, linkSubId = '') {
+  if (!['debt', 'savings'].includes(linkType) || !linkId) return '';
+  return [linkType, String(linkId), linkType === 'debt' ? String(linkSubId || '') : ''].join('|');
+}
+function parseBudgetLink(value) {
+  const parts = String(value || '').split('|');
+  if (!['debt', 'savings'].includes(parts[0]) || !parts[1]) return null;
+  return { type: parts[0], id: parts[1], subId: parts[0] === 'debt' ? (parts[2] || '') : '' };
+}
+function budgetLeafLinkValue(leaf) {
+  return leaf ? encodeBudgetLink(leaf.linkType, leaf.linkId, leaf.linkSubId) : '';
+}
+function resolveBudgetLinkTarget(link) {
+  if (!link) return { ok: true, none: true };
+  if (typeof isCurrentSectionReadOnly === 'function'
+      && isCurrentSectionReadOnly(link.type === 'debt' ? 'debts' : 'savings')) {
+    return { ok: false, message: link.type === 'debt'
+      ? 'Deudas está en solo ver: no puedo descontar el check.'
+      : 'Ahorro está en solo ver: no puedo sumar el check.' };
+  }
+  if (link.type === 'savings') {
+    const goal = (Array.isArray(savingsGoals) ? savingsGoals : []).find(g => g && g.id === link.id);
+    return goal
+      ? { ok: true, type: 'savings', goal, label: `Ahorro · ${goal.name || 'Meta'}` }
+      : { ok: false, message: 'La meta de ahorro conectada ya no está disponible en esta vista.' };
+  }
+  const debt = (Array.isArray(debts) ? debts : []).find(d => d && d.id === link.id);
+  if (!debt) return { ok: false, message: 'La deuda conectada ya no está disponible en esta vista.' };
+  const subs = Array.isArray(debt.subDebts) ? debt.subDebts : [];
+  if (link.subId) {
+    const sub = subs.find(s => s && s.id === link.subId);
+    return sub
+      ? { ok: true, type: 'debt', debt, sub, label: `Deuda · ${debt.name || 'Deuda'} · ${sub.name || 'Concepto'}` }
+      : { ok: false, message: 'El concepto de deuda conectado ya no está disponible; reconectalo desde Editar.' };
+  }
+  if (subs.length) {
+    return { ok: false, message: `«${debt.name || 'Deuda'}» tiene conceptos: elegí el concepto exacto desde Editar.` };
+  }
+  return { ok: true, type: 'debt', debt, sub: null, label: `Deuda · ${debt.name || 'Deuda'}` };
+}
+function budgetLinkLabel(leaf) {
+  const link = parseBudgetLink(budgetLeafLinkValue(leaf));
+  if (!link) return '';
+  const target = resolveBudgetLinkTarget(link);
+  return target.label || (link.type === 'debt' ? 'Deuda conectada' : 'Ahorro conectado');
+}
+function collectBudgetAppliedEntries(leaves, monthIdx = null) {
+  const entries = [];
+  (Array.isArray(leaves) ? leaves : []).forEach(leaf => {
+    ensureBudgetCheckFields(leaf);
+    (financeState.months || []).forEach((_, mIdx) => {
+      if (monthIdx !== null && mIdx !== monthIdx) return;
+      const amount = round2(Number(leaf.appliedAmounts?.[mIdx]) || 0);
+      const link = parseBudgetLink(leaf.appliedLinks?.[mIdx]);
+      if (amount > 0.005 && link) entries.push({ leaf, mIdx, amount, link });
+    });
+  });
+  return entries;
+}
+function budgetAppliedTargetIds(entries, leaves = []) {
+  const debtIds = new Set();
+  const goalIds = new Set();
+  (entries || []).forEach(entry => {
+    if (entry.link.type === 'debt') debtIds.add(entry.link.id);
+    else goalIds.add(entry.link.id);
+  });
+  (leaves || []).forEach(leaf => {
+    const link = parseBudgetLink(budgetLeafLinkValue(leaf));
+    if (!link) return;
+    if (link.type === 'debt') debtIds.add(link.id);
+    else goalIds.add(link.id);
+  });
+  return { debtIds, goalIds };
+}
+function pushBudgetLinkedUndoSnapshot(entries = [], leaves = []) {
+  if (typeof commitPendingTypingSnapshot === 'function') commitPendingTypingSnapshot();
+  const { debtIds, goalIds } = budgetAppliedTargetIds(entries, leaves);
+  const debtSnapshots = {};
+  debtIds.forEach(id => {
+    const found = (Array.isArray(debts) ? debts : []).find(d => d && d.id === id);
+    debtSnapshots[id] = found ? clone(found) : null;
+  });
+  const goalSnapshots = {};
+  goalIds.forEach(id => {
+    const found = (Array.isArray(savingsGoals) ? savingsGoals : []).find(g => g && g.id === id);
+    goalSnapshots[id] = found ? clone(found) : null;
+  });
+  pushUndoSnapshot({
+    __budgetLinkedUndo: true,
+    financeState: clone(financeState),
+    debts: debtSnapshots,
+    savingsGoals: goalSnapshots
+  });
+}
+function persistBudgetLinkTargets(debtIds, goalIds) {
+  if (debtIds && debtIds.size) {
+    saveDebts();
+    debtIds.forEach(id => {
+      const debt = (Array.isArray(debts) ? debts : []).find(d => d && d.id === id);
+      if (debt && typeof scheduleDebtCloudSave === 'function') scheduleDebtCloudSave(debt, true);
+    });
+  }
+  if (goalIds && goalIds.size) {
+    saveSavingsGoals();
+    goalIds.forEach(id => {
+      const goal = (Array.isArray(savingsGoals) ? savingsGoals : []).find(g => g && g.id === id);
+      if (goal && typeof scheduleSavingsCloudSave === 'function') scheduleSavingsCloudSave(goal, true);
+    });
+  }
+}
+function applyBudgetLinkAmount(link, amount, direction) {
+  /* direction 1 = check (descuenta deuda / suma ahorro);
+     direction -1 = desmarcar (revierte el importe aplicado). */
+  const target = resolveBudgetLinkTarget(link);
+  if (!target.ok) return target;
+  if (target.none) return { ok: true, applied: 0, label: '' };
+  const wanted = clamp(round2(Number(amount) || 0), 0, 1e7);
+  if (target.type === 'savings') {
+    const goal = target.goal;
+    const before = clamp(round2(Number(goal.currentAmount) || 0), 0, 1e7);
+    const after = clamp(round2(before + direction * wanted), 0, 1e7);
+    const applied = round2(Math.abs(after - before));
+    if (applied > 0.005) {
+      const at = Date.now();
+      const date = new Date(at);
+      goal.currentAmount = after;
+      goal.movementHistory = [
+        ...(Array.isArray(goal.movementHistory) ? goal.movementHistory : []),
+        {
+          month: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`,
+          delta: direction > 0 ? applied : -applied,
+          atMillis: at
+        }
+      ].slice(-120);
+      goal.updatedAtMillis = at;
+    }
+    return { ok: true, applied, label: target.label, goalId: goal.id };
+  }
+  const debt = target.debt;
+  const holder = target.sub || debt;
+  const before = clamp(round2(Number(holder.remainingAmount) || 0), 0, 1e7);
+  const after = clamp(round2(before - direction * wanted), 0, 1e7);
+  const applied = round2(Math.abs(after - before));
+  if (applied > 0.005) {
+    holder.remainingAmount = after;
+    holder.originalAmount = clamp(Math.max(round2(Number(holder.originalAmount) || 0), after), 0, 1e7);
+    if (target.sub && typeof syncParentFromSubDebts === 'function') syncParentFromSubDebts(debt);
+    debt.updatedAtMillis = Date.now();
+  }
+  return { ok: true, applied, label: target.label, debtId: debt.id };
+}
+function validateBudgetAppliedReversals(entries) {
+  for (const entry of entries || []) {
+    const target = resolveBudgetLinkTarget(entry.link);
+    if (!target.ok) return target;
+  }
+  return { ok: true };
+}
+function reverseBudgetAppliedEntries(entries) {
+  const validation = validateBudgetAppliedReversals(entries);
+  if (!validation.ok) return validation;
+  const debtIds = new Set();
+  const goalIds = new Set();
+  let reversed = 0;
+  for (const entry of entries || []) {
+    const result = applyBudgetLinkAmount(entry.link, entry.amount, -1);
+    if (!result.ok) return result;
+    reversed = round2(reversed + (result.applied || 0));
+    if (result.debtId) debtIds.add(result.debtId);
+    if (result.goalId) goalIds.add(result.goalId);
+  }
+  persistBudgetLinkTargets(debtIds, goalIds);
+  return { ok: true, reversed, debtIds, goalIds };
+}
+/* Borrar un concepto no puede dejar el dinero aplicado huérfano:
+   primero se revierte todo lo que sus checks movieron. */
+function reverseBudgetCategoryApplications(cat, { pushUndo = true } = {}) {
+  const leaves = budgetLeavesOfCategory(cat);
+  const entries = collectBudgetAppliedEntries(leaves);
+  const validation = validateBudgetAppliedReversals(entries);
+  if (!validation.ok) {
+    showToast(validation.message || 'No pude revertir lo aplicado por este concepto.');
+    return false;
+  }
+  if (pushUndo) pushBudgetLinkedUndoSnapshot(entries, leaves);
+  const result = reverseBudgetAppliedEntries(entries);
+  if (!result.ok) {
+    showToast(result.message || 'No pude revertir lo aplicado por este concepto.');
+    return false;
+  }
+  return true;
+}
+function budgetMonthFullyDone(mIdx) {
+  let positive = 0;
+  for (const cat of financeState.categories || []) {
+    for (const leaf of budgetLeavesOfCategory(cat)) {
+      if (Number(leaf.values?.[mIdx] ?? 0) > 0.005) {
+        positive++;
+        if (!budgetLeafDone(leaf, mIdx)) return false;
+      }
+    }
+  }
+  return positive > 0;
+}
+function deleteCompletedBudgetMonth(mIdx) {
+  const monthName = financeState.months[mIdx] || `Mes ${mIdx + 1}`;
+  if (financeState.months.length > 1) {
+    financeState.months.splice(mIdx, 1);
+    if (Array.isArray(financeState.monthNotes)) financeState.monthNotes.splice(mIdx, 1);
+    if (Array.isArray(financeState.monthSalaryProfileIds)) financeState.monthSalaryProfileIds.splice(mIdx, 1);
+    (financeState.categories || []).forEach(cat => {
+      ensureBudgetCheckFields(cat);
+      cat.values.splice(mIdx, 1);
+      cat.doneMonths.splice(mIdx, 1);
+      cat.appliedAmounts.splice(mIdx, 1);
+      cat.appliedLinks.splice(mIdx, 1);
+      (Array.isArray(cat.subItems) ? cat.subItems : []).forEach(sub => {
+        ensureBudgetCheckFields(sub);
+        sub.values.splice(mIdx, 1);
+        sub.doneMonths.splice(mIdx, 1);
+        sub.appliedAmounts.splice(mIdx, 1);
+        sub.appliedLinks.splice(mIdx, 1);
+      });
+      if (Array.isArray(cat.subItems) && cat.subItems.length) {
+        syncCategoryFromSubItems(cat, financeState.months.length);
+      }
+    });
+    uiPrefs.budgetFocusMonthIdx = Math.min(mIdx, financeState.months.length - 1);
+  } else {
+    /* Único mes: se borra el presupuesto de ese mes (importes y
+       checks); quedan conceptos y conexiones para volver a cargar. */
+    (financeState.categories || []).forEach(cat => {
+      budgetLeavesOfCategory(cat).forEach(leaf => {
+        ensureBudgetCheckFields(leaf);
+        leaf.values[mIdx] = 0;
+        leaf.doneMonths[mIdx] = false;
+        leaf.appliedAmounts[mIdx] = 0;
+        leaf.appliedLinks[mIdx] = '';
+      });
+      if (Array.isArray(cat.subItems) && cat.subItems.length) {
+        syncCategoryFromSubItems(cat, financeState.months.length);
+      } else {
+        cat.values[mIdx] = 0;
+      }
+    });
+  }
+  if (typeof saveUiPrefs === 'function') saveUiPrefs();
+  return monthName;
+}
+function toggleBudgetCheck(cIdx, subId, mIdx) {
+  if (guardBudgetEdit('marcar gastos cumplidos')) return;
+  const cat = financeState.categories[cIdx];
+  if (!cat || !Number.isInteger(mIdx) || mIdx < 0 || mIdx >= financeState.months.length) return;
+  const leaves = subId
+    ? (Array.isArray(cat.subItems) ? cat.subItems.filter(s => s.id === subId) : [])
+    : budgetLeavesOfCategory(cat);
+  if (!leaves.length) return;
+  leaves.forEach(ensureBudgetCheckFields);
+  const desired = !leaves.every(leaf => budgetLeafDone(leaf, mIdx));
+  const toChange = leaves.filter(leaf => budgetLeafDone(leaf, mIdx) !== desired);
+
+  /* Validar todos los destinos antes de mover un euro (bulk atómico). */
+  for (const leaf of toChange) {
+    const link = desired
+      ? parseBudgetLink(budgetLeafLinkValue(leaf))
+      : parseBudgetLink(leaf.appliedLinks?.[mIdx]);
+    if (!link) continue;
+    const target = resolveBudgetLinkTarget(link);
+    if (!target.ok) {
+      showToast(target.message || 'La conexión no está disponible.');
+      return;
+    }
+  }
+
+  const entries = collectBudgetAppliedEntries(toChange, mIdx);
+  pushBudgetLinkedUndoSnapshot(entries, toChange);
+  const debtIds = new Set();
+  const goalIds = new Set();
+  const notes = [];
+  for (const leaf of toChange) {
+    if (desired) {
+      const amount = clamp(round2(Number(leaf.values?.[mIdx] ?? 0)), 0, 1e6);
+      const link = parseBudgetLink(budgetLeafLinkValue(leaf));
+      let applied = 0;
+      if (link && amount > 0.005) {
+        const result = applyBudgetLinkAmount(link, amount, 1);
+        if (!result.ok) { showToast(result.message || 'No pude aplicar la conexión.'); return; }
+        applied = result.applied || 0;
+        if (result.debtId) debtIds.add(result.debtId);
+        if (result.goalId) goalIds.add(result.goalId);
+        notes.push(`${result.label}: ${link.type === 'debt' ? '−' : '+'}${formatEuro(applied)}`);
+        if (applied < amount - 0.005) {
+          notes.push(link.type === 'debt' ? 'saldo menor al importe' : 'tope de la meta');
+        }
+      }
+      leaf.doneMonths[mIdx] = true;
+      leaf.appliedAmounts[mIdx] = applied;
+      leaf.appliedLinks[mIdx] = applied > 0.005 ? encodeBudgetLink(link.type, link.id, link.subId) : '';
+    } else {
+      const applied = round2(Number(leaf.appliedAmounts?.[mIdx]) || 0);
+      const link = parseBudgetLink(leaf.appliedLinks?.[mIdx]);
+      if (link && applied > 0.005) {
+        const result = applyBudgetLinkAmount(link, applied, -1);
+        if (!result.ok) { showToast(result.message || 'No pude revertir la conexión.'); return; }
+        if (result.debtId) debtIds.add(result.debtId);
+        if (result.goalId) goalIds.add(result.goalId);
+        notes.push(`${result.label}: revertido ${formatEuro(result.applied || 0)}`);
+      }
+      leaf.doneMonths[mIdx] = false;
+      leaf.appliedAmounts[mIdx] = 0;
+      leaf.appliedLinks[mIdx] = '';
+    }
+  }
+  persistBudgetLinkTargets(debtIds, goalIds);
+
+  let completedMonthName = '';
+  if (desired && budgetMonthFullyDone(mIdx)) {
+    completedMonthName = deleteCompletedBudgetMonth(mIdx);
+  }
+  saveFinanceState(true);
+  renderBudgetTab();
+  renderSummaryStrip();
+  if (completedMonthName) {
+    showToast(`✓ Presupuesto de ${completedMonthName} cumplido y eliminado. Podés deshacerlo.`);
+  } else if (notes.length) {
+    showToast(`${desired ? '✓ Cumplido' : 'Check quitado'} · ${notes.join(' · ')}`);
+  } else {
+    showToast(desired ? '✓ Marcado como cumplido' : 'Check quitado');
+  }
+}
+function buildBudgetCheckButtonHtml({ cIdx, subId = '', mIdx, done, partial = false, label, readOnly = false }) {
+  const stateLabel = done ? 'Cumplido' : (partial ? 'Parcialmente cumplido' : 'Marcar cumplido');
+  return `<button type="button" class="budget-check-btn${done ? ' is-done' : ''}${partial ? ' is-partial' : ''}"
+    data-budget-check-c="${cIdx}" data-budget-check-sub="${esc(subId)}" data-budget-check-m="${mIdx}"
+    role="checkbox" aria-checked="${partial ? 'mixed' : (done ? 'true' : 'false')}"
+    aria-label="${stateLabel}: ${esc(label)}" title="${stateLabel}${readOnly ? ' (solo ver)' : ''}"
+    ${readOnly ? 'disabled' : ''}>${done || partial ? '✓' : ''}</button>`;
+}
+function budgetLinkOptionsHtml(selectedValue) {
+  const options = ['<option value="">Sin conexión</option>'];
+  const seen = new Set(['']);
+  (Array.isArray(debts) ? debts : []).forEach(debt => {
+    if (!debt || !debt.id) return;
+    const subs = Array.isArray(debt.subDebts) ? debt.subDebts : [];
+    if (subs.length) {
+      subs.forEach(sub => {
+        const value = encodeBudgetLink('debt', debt.id, sub.id);
+        seen.add(value);
+        options.push(`<option value="${esc(value)}" ${value === selectedValue ? 'selected' : ''}>Deuda · ${esc(debt.name || 'Deuda')} · ${esc(sub.name || 'Concepto')}</option>`);
+      });
+    } else {
+      const value = encodeBudgetLink('debt', debt.id);
+      seen.add(value);
+      options.push(`<option value="${esc(value)}" ${value === selectedValue ? 'selected' : ''}>Deuda · ${esc(debt.name || 'Deuda')}</option>`);
+    }
+  });
+  (Array.isArray(savingsGoals) ? savingsGoals : []).forEach(goal => {
+    if (!goal || !goal.id) return;
+    const value = encodeBudgetLink('savings', goal.id);
+    seen.add(value);
+    options.push(`<option value="${esc(value)}" ${value === selectedValue ? 'selected' : ''}>Ahorro · ${esc(goal.name || 'Meta')}</option>`);
+  });
+  if (selectedValue && !seen.has(selectedValue)) {
+    options.push(`<option value="${esc(selectedValue)}" selected>Conexión no disponible en esta vista</option>`);
+  }
+  return options.join('');
+}
+function buildBudgetLinkSelectHtml(attrs, selectedValue) {
+  return `<div class="field-group budget-link-field">
+    <label class="field-label">Al marcar cumplido, conectar con</label>
+    <select class="input budget-link-select" ${attrs} aria-label="Conectar con deuda o ahorro">
+      ${budgetLinkOptionsHtml(selectedValue)}
+    </select>
+    <small class="subtle-meta-text">Deuda: se descuenta el importe del mes. Ahorro: se suma a la meta. Al desmarcar, se revierte.</small>
+  </div>`;
+}
 function renderBudgetTab() {
   const container = document.getElementById('tab-presupuesto');
   const sm = computeSalaryMetrics(financeState);
@@ -223,6 +616,7 @@ function renderBudgetTab() {
                           <span class="budget-cat-icon" style="--budget-cat-icon-color:${cat.color || budgetCategoryColors.get(cat.id) || 'var(--text-muted)'};color:${cat.color || budgetCategoryColors.get(cat.id) || 'var(--text-muted)'}" aria-hidden="true">${cat.icon && cat.icon !== 'default' ? ({home:'⌂',food:'🍽️',car:'🚗',heart:'♥',shopping:'🛒',briefcase:'▣',plane:'✈',gift:'🎁',star:'★',wallet:'€',tag:'◆'}[cat.icon] || '◆') : renderCategoryIconSvg(cat.name, 17)}</span>
                           ${cat.id === topBudgetCategoryId ? '<span class="budget-top-category-crown" title="Categoría con mayor importe del mes" aria-label="Mayor categoría del mes">♛</span>' : ''}
                           <span class="budget-cat-trigger-name">${esc(cat.name)}</span>
+                          ${!hasSubs && budgetLinkLabel(cat) ? `<span class="budget-link-badge" title="Conectado al marcar cumplido">↗ ${esc(budgetLinkLabel(cat))}</span>` : ''}
                           ${cat.id === topBudgetGrowthId ? '<span class="budget-growth-badge" title="Mayor aumento respecto al mes anterior">↑ ' + formatEuro(topBudgetGrowthAmount) + '</span>' : ''}
                           <span class="budget-major-share-badge" title="Esta categoría supera la mitad del presupuesto del mes">Más del 50%</span>
                         </span>
@@ -242,18 +636,27 @@ function renderBudgetTab() {
                     const cellTotal = Number(bm.monthTotals[mIdx] ?? 0);
                     const sharePct = cellTotal > 0 && Number(v) > 0 ? Math.min(100, Math.round((Number(v) / cellTotal) * 100)) : 0;
                     const shareColor = `color-mix(in srgb, var(--primary) ${Math.min(34, Math.max(8, sharePct))}%, var(--text-main))`;
+                    const doneCount = subs.filter(sub => budgetLeafDone(sub, mIdx)).length;
+                    const allDone = subCount > 0 && doneCount === subCount;
                     return `
-                      <td class="${activeCls}">
-                        <button type="button" class="budget-cell-sum" style="color:${shareColor}" data-cat-open="${cIdx}" title="Suma de ${subCount} subítem(s). Toca para gestionar">${formatEuro(v)}</button>
+                      <td class="${activeCls}${allDone ? ' is-budget-done' : ''}">
+                        <div class="budget-cell-check-wrap">
+                          ${buildBudgetCheckButtonHtml({ cIdx, mIdx, done: allDone, partial: doneCount > 0 && !allDone, label: `${cat.name} en ${financeState.months[mIdx] || ''}`, readOnly: isReadOnlyFinance })}
+                          <button type="button" class="budget-cell-sum" style="color:${shareColor}" data-cat-open="${cIdx}" title="Suma de ${subCount} subítem(s). Toca para gestionar">${formatEuro(v)}</button>
+                        </div>
                       </td>
                     `;
                   }
                   const cellTotal = Number(bm.monthTotals[mIdx] ?? 0);
                   const sharePct = cellTotal > 0 && Number(v) > 0 ? Math.min(100, Math.round((Number(v) / cellTotal) * 100)) : 0;
                   const shareColor = `color-mix(in srgb, var(--primary) ${Math.min(34, Math.max(8, sharePct))}%, var(--text-main))`;
+                  const catDone = budgetLeafDone(cat, mIdx);
                   return `
-                    <td class="${activeCls}">
-                      <input class="budget-cell-input" style="color:${shareColor}" type="number" step="0.01" min="0" value="${v}" data-cell-c="${cIdx}" data-cell-m="${mIdx}" ${isReadOnlyFinance ? 'readonly aria-readonly="true" tabindex="-1"' : ''} aria-label="${esc(cat.name)} en ${esc(financeState.months[mIdx] || '')}" />
+                    <td class="${activeCls}${catDone ? ' is-budget-done' : ''}">
+                      <div class="budget-cell-check-wrap">
+                        ${buildBudgetCheckButtonHtml({ cIdx, mIdx, done: catDone, label: `${cat.name} en ${financeState.months[mIdx] || ''}`, readOnly: isReadOnlyFinance })}
+                        <input class="budget-cell-input" style="color:${shareColor}" type="number" step="0.01" min="0" value="${v}" data-cell-c="${cIdx}" data-cell-m="${mIdx}" ${isReadOnlyFinance ? 'readonly aria-readonly="true" tabindex="-1"' : ''} aria-label="${esc(cat.name)} en ${esc(financeState.months[mIdx] || '')}" />
+                      </div>
                     </td>
                   `;
                 }).join('')}
@@ -266,7 +669,7 @@ function renderBudgetTab() {
               <tr class="budget-sub-row">
                 <td class="sticky-col-cell">
                   <div class="budget-sub-row-inner">
-                    <span class="budget-sub-row-label-wrap"><span class="budget-sub-row-name" title="${esc(sub.name)}">${esc(sub.name)}</span><span class="budget-sub-proportion" role="img" aria-label="Proporción del subítem dentro de la categoría: ${subFocusSharePct.toFixed(0)}%"><i style="width:${subFocusSharePct.toFixed(1)}%"></i></span></span>
+                    <span class="budget-sub-row-label-wrap"><span class="budget-sub-row-name" title="${esc(sub.name)}">${esc(sub.name)}</span>${budgetLinkLabel(sub) ? `<span class="budget-link-badge" title="Conectado al marcar cumplido">↗ ${esc(budgetLinkLabel(sub))}</span>` : ''}<span class="budget-sub-proportion" role="img" aria-label="Proporción del subítem dentro de la categoría: ${subFocusSharePct.toFixed(0)}%"><i style="width:${subFocusSharePct.toFixed(1)}%"></i></span></span>
                     ${isReadOnlyFinance ? '' : `<button type="button" class="pencil-edit-btn bcat-pencil-sm" data-sub-quick-edit-c="${cIdx}" data-sub-quick-edit-id="${esc(sub.id)}" title="Editar ${esc(sub.name)}" aria-label="Editar ${esc(sub.name)}">
                       ${PENCIL_ICON_SVG}
                     </button>`}
@@ -278,9 +681,13 @@ function renderBudgetTab() {
                   const cellTotal = Number(bm.monthTotals[mIdx] ?? 0);
                   const sharePct = cellTotal > 0 && Number(sv) > 0 ? Math.min(100, Math.round((Number(sv) / cellTotal) * 100)) : 0;
                   const shareColor = `color-mix(in srgb, var(--primary) ${Math.min(34, Math.max(8, sharePct))}%, var(--text-main))`;
+                  const subDone = budgetLeafDone(sub, mIdx);
                   return `
-                    <td class="${activeCls}">
-                      <button type="button" class="budget-sub-row-amt" style="color:${shareColor}" data-sub-quick-edit-c="${cIdx}" data-sub-quick-edit-id="${esc(sub.id)}" title="Editar ${esc(sub.name)}">${formatEuro(sv)}</button>
+                    <td class="${activeCls}${subDone ? ' is-budget-done' : ''}">
+                      <div class="budget-cell-check-wrap">
+                        ${buildBudgetCheckButtonHtml({ cIdx, subId: sub.id, mIdx, done: subDone, label: `${sub.name} en ${financeState.months[mIdx] || ''}`, readOnly: isReadOnlyFinance })}
+                        <button type="button" class="budget-sub-row-amt" style="color:${shareColor}" data-sub-quick-edit-c="${cIdx}" data-sub-quick-edit-id="${esc(sub.id)}" title="Editar ${esc(sub.name)}">${formatEuro(sv)}</button>
+                      </div>
                     </td>
                   `;
                 }).join('')}
@@ -513,11 +920,13 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
     icon: cat.icon || 'default',
     color: /^#[0-9a-f]{6}$/i.test(String(cat.color || '')) ? cat.color : (budgetCategoryPalette[cIdx % budgetCategoryPalette.length] || '#64748B'),
     values: months.map((_, mIdx) => clamp(round2(parseNum(cat.values?.[mIdx] ?? 0)), 0, 1e6)),
+    ...normalizeBudgetCheckFields(cat, months),
     subItems: Array.isArray(cat.subItems)
       ? cat.subItems.map((s, idx) => ({
           id: s.id || `subcat_${uid('sc')}_${idx}`,
           name: String(s.name || '').slice(0, 60),
-          values: months.map((_, mIdx) => clamp(round2(parseNum(s.values?.[mIdx] ?? 0)), 0, 1e6))
+          values: months.map((_, mIdx) => clamp(round2(parseNum(s.values?.[mIdx] ?? 0)), 0, 1e6)),
+          ...normalizeBudgetCheckFields(s, months)
         }))
       : []
   };
@@ -739,6 +1148,7 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
                             ` : ''}
                           </div>
                         ` : ''}
+                        ${buildBudgetLinkSelectHtml(`data-bcat-sublink="${sIdx}"`, budgetLeafLinkValue(sub))}
                         <div class="bcat-subitem-done-row">
                           <button type="button" class="bcat-inline-link" data-bcat-subdone="${sIdx}">Listo</button>
                         </div>
@@ -753,6 +1163,7 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
                 <div class="bcat-sub-tools">
                   <span class="field-label">Importes por mes</span>
                 </div>
+                ${buildBudgetLinkSelectHtml('id="bcat-direct-link"', budgetLeafLinkValue(draft))}
                 <div class="bcat-months-grid">
                   ${months.map((mName, mIdx) => `
                     <div class="bcat-month-field">
@@ -818,8 +1229,7 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
           confirmLabel: 'Eliminar',
           onConfirm: () => {
             if (guardBudgetEdit('eliminar conceptos') || budgetScopeChangedSince(scopeAtOpen)) return;
-            commitPendingTypingSnapshot();
-            pushUndoSnapshot(financeState);
+            if (!reverseBudgetCategoryApplications(target)) return;
             expandedBudgetCatIds.delete(target.id);
             const rmIdx = financeState.categories.findIndex(c => c.id === target.id);
             if (rmIdx >= 0) financeState.categories.splice(rmIdx, 1);
@@ -845,10 +1255,16 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
         copy.id = uid('cat');
         copy.name = `${String(src.name || 'Concepto').slice(0, 52)} (copia)`.slice(0, 60);
         copy.values = financeState.months.map((_, mIdx) => clamp(round2(parseNum(src.values?.[mIdx] ?? 0)), 0, 1e6));
+        copy.doneMonths = financeState.months.map(() => false);
+        copy.appliedAmounts = financeState.months.map(() => 0);
+        copy.appliedLinks = financeState.months.map(() => '');
         copy.subItems = (Array.isArray(src.subItems) ? src.subItems : []).map(s => ({
           ...clone(s),
           id: uid('subcat'),
-          values: financeState.months.map((_, mIdx) => clamp(round2(parseNum(s.values?.[mIdx] ?? 0)), 0, 1e6))
+          values: financeState.months.map((_, mIdx) => clamp(round2(parseNum(s.values?.[mIdx] ?? 0)), 0, 1e6)),
+          doneMonths: financeState.months.map(() => false),
+          appliedAmounts: financeState.months.map(() => 0),
+          appliedLinks: financeState.months.map(() => '')
         }));
         financeState.categories.splice((srcIdx >= 0 ? srcIdx : cIdx) + 1, 0, copy);
         saveFinanceState();
@@ -864,6 +1280,21 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
     if (iconSelect) iconSelect.onchange = e => { draft.icon = e.target.value; isDirty = true; };
     const colorInput = document.getElementById('bcat-color-input');
     if (colorInput) colorInput.oninput = e => { draft.color = e.target.value; isDirty = true; };
+    const applyDraftLink = (leaf, value) => {
+      const link = parseBudgetLink(value);
+      leaf.linkType = link ? link.type : '';
+      leaf.linkId = link ? link.id : '';
+      leaf.linkSubId = link ? link.subId : '';
+      isDirty = true;
+    };
+    const directLinkSelect = document.getElementById('bcat-direct-link');
+    if (directLinkSelect) directLinkSelect.onchange = e => applyDraftLink(draft, e.target.value);
+    root.querySelectorAll('[data-bcat-sublink]').forEach(sel => {
+      sel.onchange = e => {
+        const sub = draft.subItems[Number(sel.dataset.bcatSublink)];
+        if (sub) applyDraftLink(sub, e.target.value);
+      };
+    });
 
     const subSearchInp = document.getElementById('bcat-sub-search');
     if (subSearchInp) {
@@ -907,15 +1338,26 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
             draft.subItems.push({
               id: uid('subcat'),
               name: 'General',
-              values: draft.values.slice()
+              values: draft.values.slice(),
+              linkType: draft.linkType || '',
+              linkId: draft.linkId || '',
+              linkSubId: draft.linkSubId || '',
+              doneMonths: (draft.doneMonths || []).slice(),
+              appliedAmounts: (draft.appliedAmounts || []).slice(),
+              appliedLinks: (draft.appliedLinks || []).slice()
             });
+            draft.linkType = ''; draft.linkId = ''; draft.linkSubId = '';
+            draft.doneMonths = months.map(() => false);
+            draft.appliedAmounts = months.map(() => 0);
+            draft.appliedLinks = months.map(() => '');
           }
         }
         const newId = uid('subcat');
         draft.subItems.push({
           id: newId,
           name: '',
-          values: new Array(months.length).fill(0)
+          values: new Array(months.length).fill(0),
+          ...normalizeBudgetCheckFields(null, months)
         });
         initialSubOrder.push(newId);
         expandedSubIds.add(newId);
@@ -1093,21 +1535,49 @@ function openBudgetCategoryModalFull(cIdx, initialEditSubId = null) {
         cleanSubs.push({
           id: s.id || uid('subcat'),
           name: sName || `Subítem ${cleanSubs.length + 1}`,
-          values: months.map((_, mIdx) => clamp(round2(parseNum(s.values?.[mIdx] ?? 0)), 0, 1e6))
+          values: months.map((_, mIdx) => clamp(round2(parseNum(s.values?.[mIdx] ?? 0)), 0, 1e6)),
+          ...normalizeBudgetCheckFields(s, months)
         });
       }
 
-      commitPendingTypingSnapshot();
-      pushUndoSnapshot(financeState);
       const target = financeState.categories.find(c => c.id === targetCatId) || financeState.categories[cIdx];
       if (!target) {
         closeModal();
         showToast('No se encontró el concepto');
         return;
       }
+      /* v226: si al editar desaparece una hoja con dinero ya aplicado
+         (subítem quitado), se revierte ese importe. La herencia a
+         «General» conserva la misma entrada y no se revierte. */
+      const entryKey = entry => `${entry.mIdx}|${encodeBudgetLink(entry.link.type, entry.link.id, entry.link.subId)}|${entry.amount.toFixed(2)}`;
+      const newLeaves = cleanSubs.length ? cleanSubs : [draft];
+      const newEntryCounts = new Map();
+      collectBudgetAppliedEntries(newLeaves).forEach(entry => {
+        const key = entryKey(entry);
+        newEntryCounts.set(key, (newEntryCounts.get(key) || 0) + 1);
+      });
+      const removedEntries = [];
+      collectBudgetAppliedEntries(budgetLeavesOfCategory(target)).forEach(entry => {
+        const key = entryKey(entry);
+        const count = newEntryCounts.get(key) || 0;
+        if (count > 0) newEntryCounts.set(key, count - 1);
+        else removedEntries.push(entry);
+      });
+      const reversalValidation = validateBudgetAppliedReversals(removedEntries);
+      if (!reversalValidation.ok) {
+        showToast(reversalValidation.message || 'No pude revertir lo aplicado por el subítem quitado.');
+        return;
+      }
+      pushBudgetLinkedUndoSnapshot(removedEntries, budgetLeavesOfCategory(target));
+      const reversal = reverseBudgetAppliedEntries(removedEntries);
+      if (!reversal.ok) {
+        showToast(reversal.message || 'No pude revertir lo aplicado por el subítem quitado.');
+        return;
+      }
       target.name = cleanName;
       target.icon = draft.icon;
       target.color = draft.color;
+      Object.assign(target, normalizeBudgetCheckFields(draft, months));
       target.subItems = cleanSubs;
       if (cleanSubs.length > 0) {
         syncCategoryFromSubItems(target, financeState.months.length);
@@ -1190,8 +1660,22 @@ function openCopyBudgetMonthModal() {
       showToast('Elige un mes de destino distinto al de origen');
       return;
     }
-    commitPendingTypingSnapshot();
-    pushUndoSnapshot(financeState);
+    const existingTargetIdx = toRaw === 'NEW' ? -1 : Number(toRaw);
+    const overwrittenEntries = existingTargetIdx >= 0
+      ? (financeState.categories || []).flatMap(c => collectBudgetAppliedEntries(budgetLeavesOfCategory(c), existingTargetIdx))
+      : [];
+    const overwriteValidation = validateBudgetAppliedReversals(overwrittenEntries);
+    if (!overwriteValidation.ok) {
+      showToast(overwriteValidation.message || 'No pude revertir lo aplicado en el mes destino.');
+      return;
+    }
+    pushBudgetLinkedUndoSnapshot(overwrittenEntries,
+      (financeState.categories || []).flatMap(c => budgetLeavesOfCategory(c)));
+    const overwriteReversal = reverseBudgetAppliedEntries(overwrittenEntries);
+    if (!overwriteReversal.ok) {
+      showToast(overwriteReversal.message || 'No pude revertir lo aplicado en el mes destino.');
+      return;
+    }
     let targetIdx;
     if (toRaw === 'NEW') {
       if (financeState.months.length >= 24) {
@@ -1206,9 +1690,15 @@ function openCopyBudgetMonthModal() {
       financeState.monthSalaryProfileIds.push(String(financeState.monthSalaryProfileIds[fromIdx] || ''));
       targetIdx = financeState.months.length - 1;
       financeState.categories.forEach(c => {
+        ensureBudgetCheckFields(c);
         c.values.push(0);
+        c.doneMonths.push(false); c.appliedAmounts.push(0); c.appliedLinks.push('');
         if (Array.isArray(c.subItems)) {
-          c.subItems.forEach(s => s.values.push(0));
+          c.subItems.forEach(s => {
+            ensureBudgetCheckFields(s);
+            s.values.push(0);
+            s.doneMonths.push(false); s.appliedAmounts.push(0); s.appliedLinks.push('');
+          });
         }
       });
     } else {
@@ -1216,6 +1706,12 @@ function openCopyBudgetMonthModal() {
     }
 
     financeState.categories.forEach(c => {
+      budgetLeavesOfCategory(c).forEach(leaf => {
+        ensureBudgetCheckFields(leaf);
+        leaf.doneMonths[targetIdx] = false;
+        leaf.appliedAmounts[targetIdx] = 0;
+        leaf.appliedLinks[targetIdx] = '';
+      });
       if (Array.isArray(c.subItems) && c.subItems.length > 0) {
         c.subItems.forEach(s => {
           s.values[targetIdx] = clamp(round2(parseNum(s.values?.[fromIdx] ?? 0)), 0, 1e6);
@@ -1237,6 +1733,17 @@ function openCopyBudgetMonthModal() {
 
 function bindBudgetEvents() {
   const container = document.getElementById('tab-presupuesto');
+  if (container) container.querySelectorAll('[data-budget-check-c]').forEach(button => {
+    button.onclick = event => {
+      event.preventDefault();
+      event.stopPropagation();
+      toggleBudgetCheck(
+        Number(button.dataset.budgetCheckC),
+        button.dataset.budgetCheckSub || '',
+        Number(button.dataset.budgetCheckM)
+      );
+    };
+  });
   const sortAmountBtn = container?.querySelector('[data-budget-sort-amount]');
   if (sortAmountBtn) sortAmountBtn.onclick = () => { uiPrefs.budgetSortByAmount = !Boolean(uiPrefs.budgetSortByAmount); saveUiPrefs(); renderBudgetTab(); };
   const salaryAssocSelect = container?.querySelector('[data-budget-salary-assoc]');
@@ -1395,9 +1902,15 @@ function bindBudgetEvents() {
     financeState.monthSalaryProfileIds = financeState.months.slice(0, -1).map((_, i) => String(financeState.monthSalaryProfileIds?.[i] || ''));
     financeState.monthSalaryProfileIds.push('');
     financeState.categories.forEach(c => {
+      ensureBudgetCheckFields(c);
       c.values.push(0);
+      c.doneMonths.push(false); c.appliedAmounts.push(0); c.appliedLinks.push('');
       if (Array.isArray(c.subItems)) {
-        c.subItems.forEach(s => s.values.push(0));
+        c.subItems.forEach(s => {
+          ensureBudgetCheckFields(s);
+          s.values.push(0);
+          s.doneMonths.push(false); s.appliedAmounts.push(0); s.appliedLinks.push('');
+        });
       }
     });
     saveFinanceState();
@@ -1426,15 +1939,37 @@ function bindBudgetEvents() {
         confirmLabel: 'Eliminar',
         onConfirm: () => {
           if (guardBudgetEdit('eliminar meses')) return;
-          commitPendingTypingSnapshot();
-          pushUndoSnapshot(financeState);
+          const monthEntries = (financeState.categories || [])
+            .flatMap(c => collectBudgetAppliedEntries(budgetLeavesOfCategory(c), mIdx));
+          const monthValidation = validateBudgetAppliedReversals(monthEntries);
+          if (!monthValidation.ok) {
+            showToast(monthValidation.message || 'No pude revertir lo aplicado en ese mes.');
+            return;
+          }
+          pushBudgetLinkedUndoSnapshot(monthEntries,
+            (financeState.categories || []).flatMap(c => budgetLeavesOfCategory(c)));
+          const monthReversal = reverseBudgetAppliedEntries(monthEntries);
+          if (!monthReversal.ok) {
+            showToast(monthReversal.message || 'No pude revertir lo aplicado en ese mes.');
+            return;
+          }
           financeState.months.splice(mIdx, 1);
           if (Array.isArray(financeState.monthNotes)) financeState.monthNotes.splice(mIdx, 1);
           if (Array.isArray(financeState.monthSalaryProfileIds)) financeState.monthSalaryProfileIds.splice(mIdx, 1);
           financeState.categories.forEach(c => {
+            ensureBudgetCheckFields(c);
             c.values.splice(mIdx, 1);
+            c.doneMonths.splice(mIdx, 1);
+            c.appliedAmounts.splice(mIdx, 1);
+            c.appliedLinks.splice(mIdx, 1);
             if (Array.isArray(c.subItems) && c.subItems.length > 0) {
-              c.subItems.forEach(s => s.values.splice(mIdx, 1));
+              c.subItems.forEach(s => {
+                ensureBudgetCheckFields(s);
+                s.values.splice(mIdx, 1);
+                s.doneMonths.splice(mIdx, 1);
+                s.appliedAmounts.splice(mIdx, 1);
+                s.appliedLinks.splice(mIdx, 1);
+              });
               syncCategoryFromSubItems(c, financeState.months.length);
             }
           });
@@ -1495,8 +2030,8 @@ function bindBudgetEvents() {
       confirmLabel: 'Eliminar',
       onConfirm: () => {
         if (guardBudgetEdit('eliminar conceptos')) return;
-        commitPendingTypingSnapshot();
-        pushUndoSnapshot(financeState);
+        const targetCat = financeState.categories[cIdx];
+        if (!targetCat || !reverseBudgetCategoryApplications(targetCat)) return;
         if (cId) expandedBudgetCatIds.delete(cId);
         financeState.categories.splice(cIdx, 1);
         saveFinanceState();
@@ -1521,7 +2056,7 @@ function bindBudgetEvents() {
         rowEl,
         listContainerEl: budgetTbody,
         siblingSelector: 'tr[data-cat-row]',
-        ignoreClosest: 'input, textarea, select, a, .budget-cat-trigger, .budget-cat-edit-btn, .overflow-menu-wrap, .row-action-btns',
+        ignoreClosest: 'input, textarea, select, a, .budget-cat-trigger, .budget-cat-edit-btn, .budget-check-btn, .overflow-menu-wrap, .row-action-btns',
         enableSwipe: false,
         enableLongPress: financeState.categories.length > 1,
         holdMs: 280,

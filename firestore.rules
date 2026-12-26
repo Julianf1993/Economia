@@ -491,9 +491,20 @@ service cloud.firestore {
              (list.size() == 0 || isValidPartnerItem(list[0]));
     }
 
+    // v226: check de Presupuesto conectado a Deudas/Ahorro.
+    function isValidBudgetCheckFields(item) {
+      return (!('linkType' in item) || item.linkType in ['', 'debt', 'savings']) &&
+             (!('linkId' in item) || (item.linkId is string && item.linkId.size() <= 120)) &&
+             (!('linkSubId' in item) || (item.linkSubId is string && item.linkSubId.size() <= 120)) &&
+             (!('doneMonths' in item) || (item.doneMonths is list && item.doneMonths.size() <= 24)) &&
+             (!('appliedAmounts' in item) || (item.appliedAmounts is list && item.appliedAmounts.size() <= 24)) &&
+             (!('appliedLinks' in item) || (item.appliedLinks is list && item.appliedLinks.size() <= 24));
+    }
+
     function isValidCategorySubItem(item) {
       return item is map &&
-             item.keys().hasOnly(['id', 'name', 'values']) &&
+             item.keys().hasOnly(['id', 'name', 'values', 'linkType', 'linkId', 'linkSubId', 'doneMonths', 'appliedAmounts', 'appliedLinks']) &&
+             isValidBudgetCheckFields(item) &&
              (!('id' in item) || (item.id is string && item.id.size() >= 1 && item.id.size() <= 80)) &&
              item.name is string && item.name.size() <= 60 &&
              item.values is list && item.values.size() <= 24;
@@ -507,7 +518,8 @@ service cloud.firestore {
 
     function isValidCategoryItem(cat) {
       return cat is map &&
-             cat.keys().hasOnly(['id', 'name', 'icon', 'color', 'values', 'subItems']) &&
+             cat.keys().hasOnly(['id', 'name', 'icon', 'color', 'values', 'subItems', 'linkType', 'linkId', 'linkSubId', 'doneMonths', 'appliedAmounts', 'appliedLinks']) &&
+             isValidBudgetCheckFields(cat) &&
              (!('id' in cat) || (cat.id is string && cat.id.size() >= 1 && cat.id.size() <= 80)) &&
              (!('icon' in cat) || (cat.icon is string && cat.icon.size() <= 24)) &&
              (!('color' in cat) || (cat.color is string && cat.color.size() <= 7)) &&

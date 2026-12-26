@@ -2876,11 +2876,18 @@ function buildFirestoreFinanceDoc(userId, state, forCreate) {
       color: /^#[0-9a-f]{6}$/i.test(String(c.color || '')) ? String(c.color) : '',
       values: safeMonths.map((_, mIdx) => clamp(round2(Number(c.values?.[mIdx] ?? 0)), 0, 1e6))
     };
+    /* v226: check/conexión viajan en el documento finance (detalle).
+       Las categorías sintéticas de solo-total/no-compartir no llevan
+       estos campos: las reglas exigen su forma exacta. */
+    if (!['cat_total', 'cat_none'].includes(out.id)) {
+      Object.assign(out, normalizeBudgetCheckFields(c, safeMonths));
+    }
     if (Array.isArray(c.subItems) && c.subItems.length > 0) {
       out.subItems = c.subItems.slice(0, 40).map((s, sIdx) => ({
         id: clipUtf8(s?.id || `${out.id}_sub_${sIdx}`, 80),
         name: clipUtf8(s?.name ?? `Subítem ${sIdx + 1}`, 60),
-        values: safeMonths.map((_, mIdx) => clamp(round2(Number(s?.values?.[mIdx] ?? 0)), 0, 1e6))
+        values: safeMonths.map((_, mIdx) => clamp(round2(Number(s?.values?.[mIdx] ?? 0)), 0, 1e6)),
+        ...normalizeBudgetCheckFields(s, safeMonths)
       }));
     }
     return out;
@@ -3013,9 +3020,16 @@ function preserveLocalFinanceFields(cloudRaw, normalized, localState) {
       if (!rawCat.id && localCat.id) cat.id = localCat.id;
       if (!rawCat.icon && localCat.icon) cat.icon = localCat.icon;
       if (!rawCat.color && localCat.color) cat.color = localCat.color;
+      if (!Array.isArray(rawCat.doneMonths)) {
+        Object.assign(cat, normalizeBudgetCheckFields(localCat, normalized.months));
+      }
       if (Array.isArray(cat.subItems) && Array.isArray(localCat.subItems)) {
         cat.subItems.forEach((sub, sIdx) => {
+          const localSub = localCat.subItems.find(x => x && x.id === sub.id) || localCat.subItems[sIdx];
           if (!rawCat.subItems?.[sIdx]?.id && localCat.subItems[sIdx]?.id) sub.id = localCat.subItems[sIdx].id;
+          if (localSub && !Array.isArray(rawCat.subItems?.[sIdx]?.doneMonths)) {
+            Object.assign(sub, normalizeBudgetCheckFields(localSub, normalized.months));
+          }
         });
       }
     });
@@ -6796,7 +6810,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v225 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v226 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check conectado) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
@@ -7328,7 +7342,39 @@ function performUndo() {
     return;
   }
   if (undoHistory.length === 0) return;
-  financeState = undoHistory.pop();
+  const snapshot = undoHistory.pop();
+  if (snapshot && snapshot.__budgetLinkedUndo) {
+    /* v226: deshacer un check/borrado conectado restaura también la
+       deuda/meta afectada, no solo Presupuesto. */
+    financeState = snapshot.financeState;
+    const restoreCollection = (listName, snapshots, saveFn, scheduleFn, deleteFn) => {
+      let list = listName === 'debts' ? debts : savingsGoals;
+      if (!Array.isArray(list)) list = [];
+      Object.entries(snapshots || {}).forEach(([id, record]) => {
+        const idx = list.findIndex(item => item && item.id === id);
+        if (!record) {
+          if (idx >= 0) list.splice(idx, 1);
+        } else if (idx >= 0) {
+          list[idx] = clone(record);
+        } else {
+          list.push(clone(record));
+        }
+      });
+      if (listName === 'debts') debts = list;
+      else savingsGoals = list;
+      if (Object.keys(snapshots || {}).length) {
+        saveFn();
+        Object.entries(snapshots || {}).forEach(([id, record]) => {
+          if (record) scheduleFn(record, true);
+          else if (cloudState.user) deleteFn(id);
+        });
+      }
+    };
+    restoreCollection('debts', snapshot.debts, saveDebts, scheduleDebtCloudSave, deleteDebtFromCloud);
+    restoreCollection('savingsGoals', snapshot.savingsGoals, saveSavingsGoals, scheduleSavingsCloudSave, deleteSavingsGoalFromCloud);
+  } else {
+    financeState = snapshot;
+  }
   saveFinanceState(true);
   updateUndoButton();
   renderActiveTab();

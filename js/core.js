@@ -801,10 +801,13 @@ let calendarState = defaultCalendarState();
 let calendarUiState = {
   year: new Date().getFullYear(),
   month: new Date().getMonth(),
-  brushMode: 'EDIT', // 'EDIT' | 'MULTI' (v201: sin herramientas)
+  brushMode: 'EDIT', // 'EDIT' | 'TAG' | 'ERASE' | 'MULTI'
+  brushTagId: null,
   filterTagId: null,
+  toolsExpanded: false,
   statsExpanded: false,
   hoursExpanded: false,
+  listExpanded: false,
   rangeStart: '',
   rangeEnd: '',
   hoursRangeStart: '',
@@ -1036,7 +1039,7 @@ function getUiScopeKey() {
 function isUiScopeResolved() {
   if (!cloudState.user) return true; // invitado / sin sesión: alcance local
   if (!cloudState.profileLoaded) return false;
-  if (getMembershipHouseholdCode() && !cloudState.householdMetaExists && !cloudState.householdOwnerFromPointer) return false;
+  if (getMembershipHouseholdCode() && !cloudState.householdMetaExists) return false;
   return true;
 }
 const SHARE_LEVEL_RANK = { none: 0, summary: 1, detail: 2 };
@@ -1058,10 +1061,7 @@ function uiScopeDowngraded(prevKey, nextKey) {
   return false;
 }
 function isHouseholdOwnerKnown() {
-  // v211: titular verificado y guardado en el puntero local cuenta
-  // aunque la meta no cargue (cuota agotada); las reglas mandan igual.
-  return Boolean(cloudState.user
-    && (cloudState.householdMetaExists || cloudState.householdOwnerFromPointer)
+  return Boolean(cloudState.user && cloudState.householdMetaExists
     && cloudState.householdOwnerUid === cloudState.user.uid);
 }
 function isOwnDataView() {
@@ -1107,7 +1107,6 @@ let cloudState = {
   householdMetaExists: false,
   householdOwnerUid: '',
   householdRole: 'viewer',
-  householdOwnerFromPointer: false,
   sharedSections: noSharedSections(),
   profileLoaded: false,
   activeScope: null,
@@ -1666,6 +1665,31 @@ function normalizeMonthSalaryProfileIds(raw, months) {
   return list.map((_, i) => String(source[i] || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64));
 }
 
+/* v226 · Check de Presupuesto conectado a Deudas/Ahorro.
+   link* = destino elegido para futuros checks. doneMonths = check por
+   mes. appliedAmounts/appliedLinks = importe y destino REALMENTE
+   aplicados en cada check, para revertir exacto al desmarcar aunque
+   después cambien el importe o la conexión. */
+function normalizeBudgetCheckFields(raw, months) {
+  const list = Array.isArray(months) ? months : [];
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const linkType = ['debt', 'savings'].includes(src.linkType) ? src.linkType : '';
+  const cleanId = value => String(value || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
+  return {
+    linkType,
+    linkId: linkType ? cleanId(src.linkId) : '',
+    linkSubId: linkType === 'debt' ? cleanId(src.linkSubId) : '',
+    doneMonths: list.map((_, i) => Boolean(Array.isArray(src.doneMonths) && src.doneMonths[i])),
+    appliedAmounts: list.map((_, i) => clamp(round2(parseNum(Array.isArray(src.appliedAmounts) ? src.appliedAmounts[i] : 0)), 0, 1e7)),
+    appliedLinks: list.map((_, i) => {
+      const value = Array.isArray(src.appliedLinks) ? String(src.appliedLinks[i] || '') : '';
+      const parts = value.split('|');
+      if (!['debt', 'savings'].includes(parts[0]) || !parts[1]) return '';
+      return [parts[0], cleanId(parts[1]), parts[0] === 'debt' ? cleanId(parts[2]) : ''].join('|');
+    })
+  };
+}
+
 function normalizeFinanceState(raw) {
   const base = originalFinanceState();
   if (!raw || typeof raw !== 'object') return base;
@@ -1710,14 +1734,16 @@ function normalizeFinanceState(raw) {
         return {
           id: String(sub?.id || `legacy_sub_${idx}_${subIdx}`),
           name: String(sub?.name ?? sub?.label ?? sub?.title ?? `Subítem ${subIdx + 1}`).slice(0, 60),
-          values
+          values,
+          ...normalizeBudgetCheckFields(sub, bMonths)
         };
       });
       return {
         id: c.id || `cat_${idx}`,
         name: String(c.name || `Concepto ${idx + 1}`).slice(0, 60),
         values: categoryValues,
-        subItems
+        subItems,
+        ...normalizeBudgetCheckFields(c, bMonths)
       };
     }) : base.categories.map(c => ({ ...c, subItems: [] }));
     return {
@@ -1755,7 +1781,7 @@ function normalizeFinanceState(raw) {
             else rawValue = s?.amount ?? s?.value ?? s?.monthlyAmount ?? 0;
             return clamp(round2(parseNum(rawValue)), 0, 1e6);
           });
-          return { id: String(s?.id || `subcat_${i}_${sIdx}_${uid('sc')}`), name: String(s?.name ?? s?.label ?? `Subítem ${sIdx + 1}`).slice(0, 60), values };
+          return { id: String(s?.id || `subcat_${i}_${sIdx}_${uid('sc')}`), name: String(s?.name ?? s?.label ?? `Subítem ${sIdx + 1}`).slice(0, 60), values, ...normalizeBudgetCheckFields(s, months) };
         });
         const cat = {
           id: String(c.id || `cat_${i}_${uid('c')}`),
@@ -1763,7 +1789,8 @@ function normalizeFinanceState(raw) {
           icon: ['default','home','food','car','heart','shopping','briefcase','plane','gift','star','wallet','tag'].includes(c.icon) ? c.icon : 'default',
           color: /^#[0-9a-f]{6}$/i.test(String(c.color || '')) ? String(c.color) : '',
           values: months.map((_, mIdx) => clamp(round2(parseNum(c.values?.[mIdx] ?? 0)), 0, 1e6)),
-          subItems
+          subItems,
+          ...normalizeBudgetCheckFields(c, months)
         };
         // Preserve the existing category amount if legacy subitems contain no usable values.
         const hasSubAmounts = subItems.some(sub => sub.values.some(value => value > 0.005));
