@@ -513,12 +513,10 @@ function openCustomizationSheet() {
       document.querySelectorAll('[data-font-scale]').forEach(b => b.onclick = () => {
         const req = b.dataset.fontScale;
         const val = typeof normalizeFontScale === 'function' ? normalizeFontScale(req) : req;
-        console.log('[FontScaleDiag] Clicked font scale button:', { requested: req, normalized: val, previous: customization.fontScale });
         customization.fontScale = val;
         saveCustomization();
         applyCustomizationStyles();
         drawSheet();
-        console.log('[FontScaleDiag] Applied font scale in sheet:', { fontScale: customization.fontScale, rootSize: getComputedStyle(document.documentElement).fontSize });
       });
 
       document.querySelectorAll('[data-palette]').forEach(b => b.onclick = () => {

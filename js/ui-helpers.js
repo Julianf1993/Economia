@@ -153,7 +153,6 @@ function applyCustomizationStyles() {
   const densityAttr = densityRaw === 'COMPACT' ? 'compact' : 'comfortable';
   document.documentElement.setAttribute('data-density', densityAttr);
   document.documentElement.setAttribute('data-font-scale', fontScaleAttr);
-  console.log('[FontScaleDiag] applyCustomizationStyles:', { raw: customization.fontScale, attr: fontScaleAttr, computedRootSize: typeof getComputedStyle !== 'undefined' ? getComputedStyle(document.documentElement).fontSize : 'unknown' });
   document.documentElement.setAttribute('data-font-family', fontKey.toLowerCase());
   document.documentElement.setAttribute('data-seasonal-theme', seasonalKey.toLowerCase());
   document.documentElement.setAttribute('data-full-theme', (customization.fullTheme || 'NONE').toLowerCase());
@@ -649,6 +648,7 @@ function closeScopeBoundOverlays() {
   if (typeof closeQuickFabMenu === 'function') closeQuickFabMenu();
 }
 function checkUiScopeChange() {
+  if (typeof document !== 'undefined' && document.hidden) return;
   if (typeof getUiScopeKey !== 'function') return;
   const next = getUiScopeKey();
   if (lastUiScopeKey === null) { lastUiScopeKey = next; return; }

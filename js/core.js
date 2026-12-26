@@ -1761,7 +1761,7 @@ function normalizeFinanceState(raw) {
       ? [{ id: 'partner_0', name: String(s.etiquetaNovia || 'Nómina adicional').slice(0, 60), amount: clamp(s.sueldoNovia, 0, 1e6) }]
       : [];
     const bMonths = Array.isArray(raw.budget?.months) && raw.budget.months.length ? raw.budget.months.slice(0, 24).map((m, i) => String(m || `Mes ${i + 1}`).slice(0, 40)) : base.months;
-    const bCats = Array.isArray(raw.budget?.categories) && raw.budget.categories.length ? raw.budget.categories.slice(0, 50).map((c, idx) => {
+    const bCats = Array.isArray(raw.budget?.categories) && raw.budget.categories.length ? raw.budget.categories.slice(0, 50).map((c0, idx) => { const c = c0 && typeof c0==='object' ? c0 : {};
       const categoryValues = bMonths.map((_, mIdx) => clamp(round2(parseNum(c.values?.[mIdx] ?? 0)), 0, 1e6));
       const sourceSubs = Array.isArray(c.subItems) ? c.subItems
         : (c.subItems && typeof c.subItems === 'object'
@@ -1810,7 +1810,7 @@ function normalizeFinanceState(raw) {
     : base.months;
 
   const categories = Array.isArray(raw.categories) && raw.categories.length
-    ? raw.categories.slice(0, 50).map((c, i) => {
+    ? raw.categories.slice(0, 50).map((c0, i) => { const c = c0 && typeof c0==='object' ? c0 : {};
         // Accept current arrays and legacy keyed objects without discarding existing subitems.
         const rawSubItems = Array.isArray(c.subItems)
           ? c.subItems
@@ -1848,7 +1848,7 @@ function normalizeFinanceState(raw) {
     : base.categories.map(c => ({ ...c, subItems: [] }));
 
   const earnings = Array.isArray(raw.earnings)
-    ? raw.earnings.slice(0, 30).map((e, i) => {
+    ? raw.earnings.slice(0, 30).map((e0, i) => { const e = e0 && typeof e0==='object' ? e0 : {};
         const type = e.type === 'quantity_rate' ? 'quantity_rate' : 'fixed';
         const eId = String(e.id || `earn_${i}`);
         const calcMode = type === 'quantity_rate'
@@ -1894,7 +1894,7 @@ function normalizeFinanceState(raw) {
   syncEarningsNormalizedValues(earnings, baremoGeneral);
 
   const deductions = Array.isArray(raw.deductions)
-    ? raw.deductions.slice(0, 30).map((d, i) => {
+    ? raw.deductions.slice(0, 30).map((d0, i) => { const d = d0 && typeof d0==='object' ? d0 : {};
         const type = d.type === 'fixed' ? 'fixed' : 'percentage';
         return {
           id: String(d.id || `ded_${i}_${uid('d')}`),
@@ -1906,11 +1906,11 @@ function normalizeFinanceState(raw) {
     : base.deductions;
 
   const partnerSalaries = Array.isArray(raw.partnerSalaries)
-    ? raw.partnerSalaries.slice(0, 20).map((p, i) => ({
+    ? raw.partnerSalaries.slice(0, 20).map((p0, i) => { const p = p0 && typeof p0==='object' ? p0 : {}; return {
         id: String(p.id || `partner_${i}_${uid('p')}`),
         name: String(p.name ?? 'Nómina adicional').slice(0, 60),
         amount: clamp(p.amount ?? 0, 0, 1e6)
-      }))
+      }; })
     : base.partnerSalaries;
 
   return {

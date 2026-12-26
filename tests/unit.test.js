@@ -100,3 +100,13 @@ test('v249 ingreso directo: sin skeleton ni doble entrada, repintados coalescido
   assert.match(css, /html\[data-entry-state="checking"\] #entry-gate-actions/);
   assert.match(css, /body\.entry-direct \.tab-enter/);
 });
+
+test('v250 auditoría: nulos, SW offline y polling oculto', () => {
+  const core=fs.readFileSync(path.join(root,'js/core.js'),'utf8');
+  const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
+  const ui=fs.readFileSync(path.join(root,'js/ui-helpers.js'),'utf8');
+  assert.match(core,/c0 && typeof c0==='object'/);
+  assert.match(sw,/Response\.error\(\)/);
+  assert.match(ui,/document\.hidden/);
+  assert.doesNotMatch(ui,/FontScaleDiag/);
+});
