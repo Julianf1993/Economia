@@ -1174,24 +1174,52 @@
 Campos según el tipo: name, amount, cuota, delta, category, tag, iso (YYYY-MM-DD), isos (lista YYYY-MM-DD, máximo 62, para rangos de calendar_mark), query (${AI_QUERIES.join('|')}), tab (${Object.keys(AI_TABS).join('|')}), currency (USD|ARS, solo para convert; omití amount si se refiere al importe anterior), section (presupuesto|ahorro|deudas|calendario|consultas, solo para help), message.
 Hoy es ${today}.${lastText}${historyText}
 Nombres existentes (solo nombres, sin importes): ${JSON.stringify(safeNames)}.
-Reglas: resolvé la orden usando la conversación reciente: si el asistente preguntó un dato (por ejemplo a qué destinar un importe) y la orden actual es la respuesta corta (por ejemplo un nombre como «Vacaciones»), completá la acción con el importe y el contexto de esa conversación, sin volver a preguntar lo ya respondido; si se preguntó el destino de un importe y la respuesta es un nombre, creá una meta de ahorro goal_create con ese nombre e importe, salvo que el contexto diga explícitamente Presupuesto o Deudas. Un nombre con importe y sin fecha nunca es calendar_mark: calendario solo si hay día, fecha o rango explícitos o se pide marcar/etiquetar. «Agregá <nombre> <importe>» sin sección: si el nombre ya existe, usá su sección; si es un propósito de ahorro (vacaciones, viaje, auto, casa, fondo), goal_create; si es un gasto recurrente claro, budget_add; si no, preguntá la sección. No inventes importes, fechas, nombres ni secciones; usá un nombre existente solo si la orden o el contexto lo menciona o es inequívoco; si falta un dato o es ambiguo, devolvé {"actions":[],"message":"pregunta breve de aclaración en español"}; message solo sirve para explicar o preguntar, nunca afirmes que ya ejecutaste un cambio ni des cifras financieras que no estén en la orden; máximo 5 acciones; solo JSON válido, sin markdown.
+Ejemplo obligatorio: «Agregar coml meta de ahorro Vacaciones con un valor de 3000» (con errores de tipeo) => {"actions":[{"type":"goal_create","name":"Vacaciones","amount":3000}],"message":""}. Si la orden dice explícitamente meta/objetivo de ahorro con nombre e importe, devolvé siempre goal_create; nunca actions vacío ni pidas reformular. amount debe ser número JSON sin € ni comillas. Corregí errores de tipeo evidentes según contexto. Reglas: resolvé la orden usando la conversación reciente: si el asistente preguntó un dato (por ejemplo a qué destinar un importe) y la orden actual es la respuesta corta (por ejemplo un nombre como «Vacaciones»), completá la acción con el importe y el contexto de esa conversación, sin volver a preguntar lo ya respondido; si se preguntó el destino de un importe y la respuesta es un nombre, creá una meta de ahorro goal_create con ese nombre e importe, salvo que el contexto diga explícitamente Presupuesto o Deudas. Un nombre con importe y sin fecha nunca es calendar_mark: calendario solo si hay día, fecha o rango explícitos o se pide marcar/etiquetar. «Agregá <nombre> <importe>» sin sección: si el nombre ya existe, usá su sección; si es un propósito de ahorro (vacaciones, viaje, auto, casa, fondo), goal_create; si es un gasto recurrente claro, budget_add; si no, preguntá la sección. No inventes importes, fechas, nombres ni secciones; usá un nombre existente solo si la orden o el contexto lo menciona o es inequívoco; si falta un dato o es ambiguo, devolvé {"actions":[],"message":"pregunta breve de aclaración en español"}; message solo sirve para explicar o preguntar, nunca afirmes que ya ejecutaste un cambio ni des cifras financieras que no estén en la orden; máximo 5 acciones; solo JSON válido, sin markdown.
 Orden: ${JSON.stringify(String(text || ''))}`;
+  }
+  function normalizeAiAction(a) {
+    if (!a || typeof a !== 'object') return a;
+    const aliases = { create_goal:'goal_create', goal:'goal_create', meta_create:'goal_create', crear_meta:'goal_create',
+      add_goal:'goal_create', savings_goal_create:'goal_create', add_budget:'budget_add', create_budget:'budget_add',
+      add_debt:'debt_add', create_debt:'debt_add', mark_calendar:'calendar_mark' };
+    const rawType = String(a.type || a.action || a.tipo || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const amountRaw = a.amount ?? a.importe ?? a.valor ?? a.monto ?? a.objetivo ?? a.target;
+    const amount = typeof amountRaw === 'string'
+      ? Number(amountRaw.replace(/[^0-9,.-]/g, '').replace(/\.(?=\d{3}(?:\D|$))/g, '').replace(',', '.'))
+      : amountRaw;
+    return { ...a, type: aliases[rawType] || rawType,
+      name: a.name ?? a.nombre ?? a.meta ?? a.goal ?? a.titulo,
+      amount,
+      category: a.category ?? a.categoria,
+      tag: a.tag ?? a.etiqueta,
+      message: a.message ?? a.mensaje ?? a.pregunta };
   }
   function parseGeminiResponse(data) {
     const content = data?.candidates?.[0]?.content?.parts?.map(part => part?.text || '').join('') || '';
     if (!content.trim()) {
       const reason = data?.promptFeedback?.blockReason || data?.candidates?.[0]?.finishReason || 'sin contenido';
-      throw new Error(`Gemini no devolvió contenido (${reason})`);
+      const err = new Error(`Gemini no devolvió contenido (${reason})`); err.emptyResponse = true; throw err;
     }
     let json;
-    try { json = JSON.parse(content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/g, '').trim()); }
-    catch (_) { throw new Error(`Gemini devolvió una respuesta no válida: ${content.trim().slice(0, 160)}`); }
-    return { actions: validateAiActions(json.actions),
-      message: String(json.message || '').trim().slice(0, 600) };
+    const cleaned = content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/g, '').trim();
+    try { json = JSON.parse(cleaned); }
+    catch (_) {
+      const start = cleaned.indexOf('{'), end = cleaned.lastIndexOf('}');
+      try { json = JSON.parse(cleaned.slice(start, end + 1)); }
+      catch (_) { const err = new Error('Gemini devolvió una respuesta no válida'); err.emptyResponse = true; throw err; }
+    }
+    if (Array.isArray(json)) json = { actions: json };
+    if (json?.result && typeof json.result === 'object') json = json.result;
+    let rawActions = json?.actions ?? json?.acciones ?? json?.action ?? json?.accion ?? [];
+    if (rawActions && !Array.isArray(rawActions)) rawActions = [rawActions];
+    if (!rawActions.length && json?.type) rawActions = [json];
+    const actions = validateAiActions(rawActions.map(normalizeAiAction));
+    const message = String(json?.message || json?.mensaje || json?.pregunta || '').trim().slice(0, 600);
+    return { actions, message };
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { parseAssistantCommand, parseAssistantCommands, splitCommands, parseWhen, parseWhenRange, MAX_RANGE_DAYS, wordsToNumbers, parseAmountToken, resolveByName, exactByName, findByName, existingSections, editDistance, typoThreshold, typoCandidates, correctTypoName, convertAmount, parseFollowUp, lastFromCmd, normalizeSection, canonicalizeText, describeCommand, needsConfirmation, HELP_EXAMPLES, ALLOWED_AI_TYPES, validateAiActions, isComplexAssistantText, shouldUseGemini, shouldUseGeminiFirst, buildGeminiPrompt, parseGeminiResponse, isUndoLastCommand, CHAT_HISTORY_KEY, CHAT_HISTORY_MAX, sanitizeChatHistory, appendChatMessage, CHANGE_HISTORY_KEY, CHANGE_HISTORY_MAX, sanitizeChangeHistory, appendChangeEntry, markChangeUndone };
+    module.exports = { parseAssistantCommand, parseAssistantCommands, splitCommands, parseWhen, parseWhenRange, MAX_RANGE_DAYS, wordsToNumbers, parseAmountToken, resolveByName, exactByName, findByName, existingSections, editDistance, typoThreshold, typoCandidates, correctTypoName, convertAmount, parseFollowUp, lastFromCmd, normalizeSection, canonicalizeText, describeCommand, needsConfirmation, HELP_EXAMPLES, ALLOWED_AI_TYPES, validateAiActions, isComplexAssistantText, shouldUseGemini, shouldUseGeminiFirst, buildGeminiPrompt, parseGeminiResponse, normalizeAiAction, isUndoLastCommand, CHAT_HISTORY_KEY, CHAT_HISTORY_MAX, sanitizeChatHistory, appendChatMessage, CHANGE_HISTORY_KEY, CHANGE_HISTORY_MAX, sanitizeChangeHistory, appendChangeEntry, markChangeUndone };
     return;
   }
 
@@ -1691,21 +1719,42 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       etiquetas: (calendarState?.tags || []).map(t => t.name).filter(Boolean)
     };
     const prompt = buildGeminiPrompt(text, names, isoOf(new Date()), last, history);
-    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel()}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0 }
-      })
-    });
-    if (!resp.ok) {
-      const errData = await resp.json().catch(() => ({}));
-      const err = new Error(errData?.error?.message || `HTTP ${resp.status}`);
-      err.status = resp.status;
-      throw err;
+    /* v245: si el modelo principal está saturado (503), sin cuota
+       (429) o no devuelve acción, se reintenta con modelos Gemini
+       alternativos disponibles antes de mostrar error. */
+    const models = [...new Set([geminiModel(), 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'].filter(Boolean))];
+    let lastErr = null;
+    for (let i = 0; i < models.length; i++) {
+      if (i) await new Promise(r => setTimeout(r, 650));
+      try {
+        const repair = i ? '\nReintento: devolvé solo el JSON pedido. Si la orden es crear una meta de ahorro con nombre e importe, la única salida válida es una acción goal_create con name y amount numérico; no devuelvas actions vacío.' : '';
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(models[i])}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt + repair }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0 }
+          })
+        });
+        if (!resp.ok) {
+          const errData = await resp.json().catch(() => ({}));
+          const err = new Error(errData?.error?.message || `HTTP ${resp.status}`);
+          err.status = resp.status;
+          throw err;
+        }
+        const result = parseGeminiResponse(await resp.json());
+        if (result.actions.length || result.message) return result;
+        const err = new Error('Gemini respondió sin una acción segura ni una pregunta');
+        err.emptyResponse = true;
+        throw err;
+      } catch (err) {
+        lastErr = err;
+        const detail = String(err?.message || '');
+        if (/api key|api_key|invalid.*key|key.*invalid/i.test(detail)) break;
+        if (!err?.emptyResponse && ![400, 404, 408, 429, 500, 502, 503, 504].includes(err?.status) && err?.status) break;
+      }
     }
-    return parseGeminiResponse(await resp.json());
+    throw lastErr || new Error('Gemini no respondió');
   }
 
   /* ---------- Avatar editable (v143) ----------
@@ -2056,7 +2105,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <span class="ai-chat-status-dot" aria-hidden="true"></span>
           </span>
           <div class="ai-chat-title">
-            <strong>Asistente IA <small>v244</small></strong>
+            <strong>Asistente IA <small>v245</small></strong>
             <p id="v142-chat-status" aria-live="polite"></p>
           </div>
           <button type="button" class="ai-chat-avatar-btn" id="v142-avatar-toggle"
@@ -2497,7 +2546,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       /* v140: con clave de Google en Ajustes, la orden va directo a
          Gemini, sin pasar por el parser local. El parser local solo
          actúa si no hay clave; si Gemini falla se muestra el error
-         real y no se ejecuta nada (v244). Las acciones que
+         real y no se ejecuta nada (v245). Las acciones que
          devuelve Gemini ya vienen validadas contra la lista blanca y
          pasan por la misma confirmación Sí/No y deshacer de siempre. */
       if (shouldUseGeminiFirst(geminiApiKey())) {
@@ -2523,9 +2572,19 @@ Orden: ${JSON.stringify(String(text || ''))}`;
         } catch (err) {
           thinking.remove();
           const status = err?.status ? ` (${err.status})` : '';
-          const detail = String(err?.message || err || 'error desconocido').slice(0, 300);
-          const hint = err?.status === 429
-            ? ' Es la cuota gratuita de Gemini: esperá unos minutos y probá de nuevo.'
+          const detail = err?.status === 503
+            ? 'el modelo está saturado por alta demanda'
+            : err?.status === 429
+              ? 'se alcanzó el límite gratuito de uso'
+              : err?.status === 403
+                ? 'la clave no tiene permiso para usar Gemini'
+                : err?.status === 400
+                  ? 'Google rechazó la solicitud o la clave'
+                  : err?.emptyResponse
+                    ? 'respondió sin una acción segura ni una pregunta, incluso tras reintentar con otros modelos'
+                    : 'hubo un problema de conexión o del servicio';
+          const hint = err?.status === 429 || err?.status === 503
+            ? ' Ya probé modelos alternativos; esperá unos minutos y probá de nuevo.'
             : (err?.status === 400 || err?.status === 403)
               ? ' Revisá la clave de Gemini en Ajustes.'
               : '';
