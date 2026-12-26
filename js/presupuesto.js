@@ -430,6 +430,26 @@ function buildBudgetMonthLinkSelectHtml(attrs, leaf, mIdx, monthLabel) {
       ${budgetLinkOptionsHtml(budgetLeafLinkValue(leaf, mIdx))}
     </select>`;
 }
+/* v251: CSV del presupuesto planeado (todos los meses cargados). */
+function buildBudgetCsvText(state) {
+  const months = Array.isArray(state?.months) ? state.months : [];
+  const rows = [['Concepto', 'Subítem', ...months.map((m, i) => String(m || `Mes ${i + 1}`)), 'Total']];
+  const totals = months.map(() => 0);
+  (Array.isArray(state?.categories) ? state.categories : []).forEach(cat => {
+    const values = months.map((_, i) => Math.max(0, Number(cat?.values?.[i]) || 0));
+    values.forEach((v, i) => { totals[i] += v; });
+    rows.push([String(cat?.name || ''), '', ...values.map(csvAmount),
+      csvAmount(values.reduce((s, v) => s + v, 0))]);
+    (Array.isArray(cat?.subItems) ? cat.subItems : []).forEach(sub => {
+      const subValues = months.map((_, i) => Math.max(0, Number(sub?.values?.[i]) || 0));
+      rows.push([String(cat?.name || ''), String(sub?.name || ''), ...subValues.map(csvAmount),
+        csvAmount(subValues.reduce((s, v) => s + v, 0))]);
+    });
+  });
+  rows.push(['TOTAL', '', ...totals.map(csvAmount), csvAmount(totals.reduce((s, v) => s + v, 0))]);
+  return buildCsvText(rows);
+}
+
 function renderBudgetTab() {
   const container = document.getElementById('tab-presupuesto');
   const sm = computeSalaryMetrics(financeState);
@@ -554,6 +574,7 @@ function renderBudgetTab() {
         <div class="budget-toolbar-actions">
           ${isReadOnlyBudget ? '<span class="subtle-meta-text">Solo ver</span>' : '<button class="btn btn-primary" id="btn-add-concept" type="button" style="min-height:44px;padding:0.45rem 0.95rem">+ Concepto</button>'}
           <button class="btn btn-ghost budget-sort-amount-btn ${budgetSortByAmount ? 'is-active' : ''}" id="btn-budget-sort-amount" type="button" data-budget-sort-amount aria-pressed="${budgetSortByAmount ? 'true' : 'false'}" title="Ordenar categorías por importe del mes" aria-label="Ordenar categorías por importe del mes">${budgetSortByAmount ? 'Importe ↓' : 'Ordenar'}</button>
+          <button class="btn btn-ghost" id="btn-budget-csv" type="button" title="Exportar el presupuesto a CSV (Excel)" aria-label="Exportar el presupuesto a CSV">CSV</button>
         </div>
         ${numMonths > 1 ? `
           <div class="budget-month-strip" role="tablist" aria-label="Seleccionar mes del presupuesto">
@@ -1806,6 +1827,11 @@ function bindBudgetEvents() {
   });
   const sortAmountBtn = container?.querySelector('[data-budget-sort-amount]');
   if (sortAmountBtn) sortAmountBtn.onclick = () => { uiPrefs.budgetSortByAmount = !Boolean(uiPrefs.budgetSortByAmount); saveUiPrefs(); renderBudgetTab(); };
+  const budgetCsvBtn = container?.querySelector('#btn-budget-csv');
+  if (budgetCsvBtn) budgetCsvBtn.onclick = () => {
+    downloadCsvText(`presupuesto_${new Date().toISOString().slice(0, 10)}.csv`, buildBudgetCsvText(financeState));
+    showToast('Presupuesto exportado a CSV');
+  };
   const salaryAssocSelect = container?.querySelector('[data-budget-salary-assoc]');
   if (salaryAssocSelect) salaryAssocSelect.onchange = () => {
     if (guardBudgetEdit('asociar sueldos')) { renderBudgetTab(); return; }

@@ -1,21 +1,49 @@
-/* v159: clima junto a los turnos del calendario.
-   Capa visual aditiva con Open-Meteo (sin clave) para Barcelona:
-   no pide ubicación ni permisos, no modifica cálculos, datos del
-   calendario ni sincronización. Si la API falla, simplemente no
-   se muestra clima o se conserva una caché reciente. */
+/* v159 + v251: clima junto a los turnos del calendario.
+   Capa visual aditiva con Open-Meteo (sin clave). Ciudad configurable
+   (v251): Barcelona por defecto; se puede buscar otra ciudad o usar
+   la ubicación del móvil solo al tocar el botón (nunca sola). La
+   ciudad elegida viaja en la nube de la cuenta y en la copia. Si la
+   API falla, simplemente no se muestra clima o se conserva una
+   caché reciente de esa ciudad. */
 (() => {
   'use strict';
 
-  const LOCATION = { name: 'Barcelona', latitude: 41.3874, longitude: 2.1686 };
-  const TIME_ZONE = 'Europe/Madrid';
-  const CACHE_KEY = 'economia-calendar-weather-v159-barcelona';
+  const DEFAULT_LOCATION = { name: 'Barcelona', latitude: 41.3874, longitude: 2.1686, timezone: 'Europe/Madrid' };
+  const CITY_KEY = 'economia-weather-city-v251';
   const CACHE_TTL_MS = 3 * 60 * 60 * 1000;
   const CACHE_MAX_STALE_MS = 24 * 60 * 60 * 1000;
   const RETRY_MS = 15 * 60 * 1000;
-  const API_URL = 'https://api.open-meteo.com/v1/forecast'
-    + `?latitude=${LOCATION.latitude}&longitude=${LOCATION.longitude}`
-    + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'
-    + `&timezone=${encodeURIComponent(TIME_ZONE)}&past_days=7&forecast_days=16`;
+
+  function sanitizeWeatherCity(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const latitude = Number(raw.latitude);
+    const longitude = Number(raw.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+        || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
+    const timezone = /^[A-Za-z_]+\/[A-Za-z_+-]+$/.test(String(raw.timezone || ''))
+      ? String(raw.timezone) : 'Europe/Madrid';
+    return {
+      name: String(raw.name || 'Ciudad').trim().slice(0, 60) || 'Ciudad',
+      latitude: Math.round(latitude * 10000) / 10000,
+      longitude: Math.round(longitude * 10000) / 10000,
+      timezone
+    };
+  }
+  function buildWeatherApiUrl(location) {
+    const loc = sanitizeWeatherCity(location) || DEFAULT_LOCATION;
+    return 'https://api.open-meteo.com/v1/forecast'
+      + `?latitude=${loc.latitude}&longitude=${loc.longitude}`
+      + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'
+      + `&timezone=${encodeURIComponent(loc.timezone)}&past_days=7&forecast_days=16`;
+  }
+  function parseGeocodingResults(data) {
+    const results = data && Array.isArray(data.results) ? data.results : [];
+    return results.slice(0, 6).map(r => sanitizeWeatherCity({
+      name: [r?.name, r?.admin1, r?.country].filter(Boolean).join(', '),
+      latitude: r?.latitude, longitude: r?.longitude, timezone: r?.timezone
+    })).filter(Boolean);
+  }
+  const API_URL = buildWeatherApiUrl(DEFAULT_LOCATION);
 
   const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
   const finiteOrNull = value => {
@@ -112,13 +140,19 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { weatherInfo, sanitizeDay, sanitizeDays, parseOpenMeteo, weatherText, API_URL };
+    module.exports = { weatherInfo, sanitizeDay, sanitizeDays, parseOpenMeteo, weatherText, API_URL,
+      sanitizeWeatherCity, buildWeatherApiUrl, parseGeocodingResults, DEFAULT_LOCATION };
   }
   if (typeof document === 'undefined') return;
 
   let weatherByDate = {};
   let cacheFetchedAt = 0;
   let cacheLoaded = false;
+  let currentLocation = (() => {
+    try { return sanitizeWeatherCity(JSON.parse(localStorage.getItem(CITY_KEY) || 'null')) || DEFAULT_LOCATION; }
+    catch (_) { return DEFAULT_LOCATION; }
+  })();
+  const cacheKey = () => `economia-calendar-weather-v251-${currentLocation.latitude.toFixed(3)}-${currentLocation.longitude.toFixed(3)}`;
   let fetchPromise = null;
   let lastAttemptAt = 0;
   let observer = null;
@@ -128,7 +162,7 @@
     if (cacheLoaded) return;
     cacheLoaded = true;
     try {
-      const raw = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+      const raw = JSON.parse(localStorage.getItem(cacheKey()) || 'null');
       const fetchedAt = finiteOrNull(raw?.fetchedAt);
       const days = sanitizeDays(raw?.days);
       if (fetchedAt && Date.now() - fetchedAt <= CACHE_MAX_STALE_MS && Object.keys(days).length) {
@@ -142,7 +176,7 @@
     cacheFetchedAt = Date.now();
     weatherByDate = days;
     try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify({ fetchedAt: cacheFetchedAt, days }));
+      localStorage.setItem(cacheKey(), JSON.stringify({ fetchedAt: cacheFetchedAt, days }));
     } catch (_) {}
   }
 
@@ -176,7 +210,7 @@
       try {
         const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
         if (controller) timer = setTimeout(() => controller.abort(), 8000);
-        const response = await fetch(API_URL, {
+        const response = await fetch(buildWeatherApiUrl(currentLocation), {
           headers: { Accept: 'application/json' },
           signal: controller?.signal
         });
@@ -221,7 +255,7 @@
     }
     cell.classList.add('has-weather');
     if (!cell.dataset.calWeatherBaseTitle) cell.dataset.calWeatherBaseTitle = cell.title || '';
-    const title = `${cell.dataset.calWeatherBaseTitle} · Clima en ${LOCATION.name}: ${weatherText(day)}`;
+    const title = `${cell.dataset.calWeatherBaseTitle} · Clima en ${currentLocation.name}: ${weatherText(day)}`;
     if (cell.title !== title) cell.title = title;
     if (cell.getAttribute('aria-label') !== title) cell.setAttribute('aria-label', title);
     return true;
@@ -257,7 +291,7 @@
     if (detail.dataset.signature !== signature) {
       detail.dataset.signature = signature;
       detail.innerHTML = `<span class="cal-weather-detail-icon is-${info.kind}">${weatherIconSvg(info.kind)}</span>`
-        + `<span><strong>${info.label}</strong><small>${LOCATION.name} · ${day.max}° / ${day.min}°${day.rain === null ? '' : ` · lluvia ${day.rain}%`}</small></span>`;
+        + `<span><strong>${info.label}</strong><small>${currentLocation.name} · ${day.max}° / ${day.min}°${day.rain === null ? '' : ` · lluvia ${day.rain}%`}</small></span>`;
     }
   }
 
@@ -285,14 +319,28 @@
 
       const grid = section.querySelector('.cal-days-grid');
       let source = section.querySelector(':scope .cal-weather-source');
-      if (decorated > 0 && grid) {
+      if (grid) {
         if (!source) {
           source = document.createElement('div');
           source.className = 'cal-weather-source';
           grid.insertAdjacentElement('afterend', source);
         }
-        const text = `Clima en ${LOCATION.name} · Open-Meteo`;
-        if (source.textContent !== text) source.textContent = text;
+        const label = decorated > 0
+          ? `Clima en ${currentLocation.name} · Open-Meteo`
+          : `Clima: ${currentLocation.name}`;
+        const sig = `${label}|${currentLocation.latitude},${currentLocation.longitude}`;
+        if (source.dataset.sig !== sig) {
+          source.dataset.sig = sig;
+          source.innerHTML = '';
+          const span = document.createElement('span');
+          span.textContent = label;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'cal-weather-city-btn';
+          btn.textContent = 'Cambiar ciudad';
+          btn.onclick = openWeatherCityPicker;
+          source.append(span, btn);
+        }
       } else {
         source?.remove();
       }
@@ -313,12 +361,116 @@
     });
   }
 
+  function applyWeatherCity(city) {
+    const clean = sanitizeWeatherCity(city);
+    if (!clean) return;
+    currentLocation = clean;
+    try { localStorage.setItem(CITY_KEY, JSON.stringify(clean)); } catch (_) {}
+    if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('uiSession');
+    weatherByDate = {};
+    cacheFetchedAt = 0;
+    cacheLoaded = false;
+    lastAttemptAt = 0;
+    document.querySelectorAll('#tab-calendario .cal-day-cell').forEach(clearCellWeather);
+    scheduleDecorate();
+  }
+
+  function openWeatherCityPicker() {
+    document.getElementById('v251-weather-city-overlay')?.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'v251-weather-city-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', 'Ciudad del clima');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:1rem';
+    overlay.innerHTML = `<div style="background:var(--bg-card);color:var(--text-main);border:1px solid var(--border);border-radius:var(--radius-lg,16px);width:min(480px,100%);max-height:86vh;display:flex;flex-direction:column;padding:.9rem;box-shadow:var(--shadow-md)">
+      <strong>🌤️ Ciudad del clima</strong>
+      <p style="margin:.45rem 0;color:var(--text-muted);font-size:.86rem">Ahora: ${currentLocation.name.replace(/</g, '&lt;')}. Buscá otra ciudad o usá tu ubicación; queda guardada en tu cuenta.</p>
+      <div style="display:flex;gap:.45rem;flex-wrap:wrap">
+        <input id="v251-city-query" class="input" type="search" maxlength="60" style="flex:1;min-width:160px" placeholder="Ej. Buenos Aires, Madrid, Girona" aria-label="Buscar ciudad" />
+        <button type="button" class="btn btn-primary" id="v251-city-search">Buscar</button>
+      </div>
+      <div id="v251-city-results" style="overflow-y:auto;margin-top:.6rem;font-size:.9rem"></div>
+      <div style="display:flex;gap:.5rem;justify-content:space-between;margin-top:.8rem;flex-wrap:wrap">
+        <button type="button" class="btn btn-tonal" id="v251-city-geo">📍 Usar mi ubicación</button>
+        <span style="display:flex;gap:.5rem">
+          <button type="button" class="btn btn-ghost" id="v251-city-default">Barcelona</button>
+          <button type="button" class="btn btn-ghost" id="v251-city-close">Cerrar</button>
+        </span>
+      </div>
+    </div>`;
+    document.body.appendChild(overlay);
+    const resultsEl = overlay.querySelector('#v251-city-results');
+    const queryEl = overlay.querySelector('#v251-city-query');
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+    overlay.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    overlay.querySelector('#v251-city-close').onclick = close;
+    overlay.querySelector('#v251-city-default').onclick = () => { applyWeatherCity(DEFAULT_LOCATION); close(); };
+    overlay.querySelector('#v251-city-geo').onclick = () => {
+      if (!navigator.geolocation) { resultsEl.textContent = 'Este dispositivo no ofrece ubicación.'; return; }
+      resultsEl.textContent = 'Pidiendo tu ubicación…';
+      navigator.geolocation.getCurrentPosition(pos => {
+        applyWeatherCity({ name: 'Mi ubicación', latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid' });
+        close();
+      }, () => { resultsEl.textContent = 'No se pudo obtener tu ubicación. Buscá la ciudad a mano.'; },
+      { timeout: 10000, maximumAge: 600000 });
+    };
+    const search = async () => {
+      const q = queryEl.value.trim();
+      if (q.length < 2) { resultsEl.textContent = 'Escribí al menos 2 letras.'; return; }
+      resultsEl.textContent = 'Buscando…';
+      try {
+        const url = 'https://geocoding-api.open-meteo.com/v1/search?name='
+          + encodeURIComponent(q) + '&count=6&language=es&format=json';
+        const response = await fetch(url, { headers: { Accept: 'application/json' } });
+        if (!response.ok) throw new Error(String(response.status));
+        const cities = parseGeocodingResults(await response.json());
+        if (!cities.length) { resultsEl.textContent = 'No encontré esa ciudad. Probá con otro nombre.'; return; }
+        resultsEl.innerHTML = '';
+        cities.forEach(city => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-ghost';
+          btn.style.cssText = 'display:block;width:100%;text-align:left;margin:.25rem 0';
+          btn.textContent = city.name;
+          btn.onclick = () => { applyWeatherCity(city); close(); };
+          resultsEl.appendChild(btn);
+        });
+      } catch (_) {
+        resultsEl.textContent = 'No se pudo buscar ahora (conexión). Probá de nuevo en un rato.';
+      }
+    };
+    overlay.querySelector('#v251-city-search').onclick = search;
+    queryEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
+    setTimeout(() => queryEl.focus(), 30);
+  }
+
   function start() {
     const section = document.getElementById('tab-calendario');
     if (!section) return;
     observer = new MutationObserver(scheduleDecorate);
     observer.observe(section, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
     observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    document.addEventListener('click', e => {
+      if (e.target.closest?.('#btn-cal-weather-city')) openWeatherCityPicker();
+    });
+    window.addEventListener('economia-weather-city', () => {
+      try {
+        const next = sanitizeWeatherCity(JSON.parse(localStorage.getItem(CITY_KEY) || 'null'));
+        if (next && (next.latitude !== currentLocation.latitude
+            || next.longitude !== currentLocation.longitude || next.name !== currentLocation.name)) {
+          currentLocation = next;
+          weatherByDate = {};
+          cacheFetchedAt = 0;
+          cacheLoaded = false;
+          lastAttemptAt = 0;
+          scheduleDecorate();
+        }
+      } catch (_) {}
+    });
     scheduleDecorate();
   }
 

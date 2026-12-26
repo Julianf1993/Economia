@@ -321,7 +321,8 @@ function collectAccountSections(uid) {
     mobileLedgersExpanded: uiPrefs.mobileLedgersExpanded,
     calSyncExpanded: uiPrefs.calSyncExpanded, budgetSortByAmount: uiPrefs.budgetSortByAmount,
     homeSavingsExpanded: uiPrefs.homeSavingsExpanded, homeUpcomingExpanded: uiPrefs.homeUpcomingExpanded,
-    calendarUiState: (typeof calendarUiState !== 'undefined' ? calendarUiState : null) });
+    calendarUiState: (typeof calendarUiState !== 'undefined' ? calendarUiState : null),
+    weatherCity: adGet('economia-weather-city-v251') || '' });
   return out;
 }
 function mergeSalarySection(localJson, cloudJson, uid) {
@@ -414,6 +415,11 @@ function applyAccountSection(section, json, uid) {
         });
         if (s.calendarUiState && typeof calendarUiState !== 'undefined') {
           try { Object.assign(calendarUiState, s.calendarUiState); } catch (_) {}
+        }
+        // v251: ciudad del clima de la cuenta (viaja en uiSession).
+        if (typeof s.weatherCity === 'string' && s.weatherCity) {
+          adSet('economia-weather-city-v251', s.weatherCity);
+          try { window.dispatchEvent(new CustomEvent('economia-weather-city')); } catch (_) {}
         }
         saveUiPrefs(true);
         break;
@@ -2264,7 +2270,8 @@ function sanitizeCalendarForCloud(state) {
       }
     }
   });
-  return { tags: safeTags, days: safeDays, paydayRule: normalizeCalendarPaydayRule(norm.paydayRule) };
+  return { tags: safeTags, days: safeDays, paydayRule: normalizeCalendarPaydayRule(norm.paydayRule),
+    warranties: normalizeCalendarWarranties(norm.warranties) };
 }
 
 function hasPendingAppearanceSync(userId) {
@@ -2467,7 +2474,8 @@ async function flushCalendarToCloud() {
   }
   syncCalendarPendingRev(userId);
   const rawPayload = queueEntry ? queueEntry.payload : sanitizeCalendarForCloud(calendarState);
-  const payload = { ...rawPayload, paydayRule: normalizeCalendarPaydayRule(rawPayload?.paydayRule) };
+  const payload = { ...rawPayload, paydayRule: normalizeCalendarPaydayRule(rawPayload?.paydayRule),
+    warranties: normalizeCalendarWarranties(rawPayload?.warranties) };
   const revAtStart = queueEntry ? (Number(queueEntry.rev) || 1)
     : Math.max(latestCalendarSaveRev, readPendingDocSyncRev(KEYS.CALENDAR_PENDING, userId), 1);
   latestCalendarSaveRev = Math.max(latestCalendarSaveRev, revAtStart);
@@ -2492,7 +2500,7 @@ async function flushCalendarToCloud() {
       }
       if (calLevel === 'detail' && cloudState.householdRole === 'editor') {
         await fns.setDoc(fns.doc(fb.db, 'households', hhCode, 'calendar', 'main'), {
-          userId, tags: payload.tags, days: payload.days, paydayRule: payload.paydayRule, updatedAt: fns.serverTimestamp()
+          userId, tags: payload.tags, days: payload.days, paydayRule: payload.paydayRule, warranties: payload.warranties, updatedAt: fns.serverTimestamp()
         }, { merge: true });
       }
       // solo-ver / solo-total: nunca escribir el calendario del hogar
@@ -2516,6 +2524,7 @@ async function flushCalendarToCloud() {
           tags: payload.tags,
           days: payload.days,
           paydayRule: payload.paydayRule,
+          warranties: payload.warranties,
           updatedAt: fns.serverTimestamp()
         });
       } catch (updErr) {
@@ -2527,6 +2536,7 @@ async function flushCalendarToCloud() {
             tags: payload.tags,
             days: payload.days,
             paydayRule: payload.paydayRule,
+            warranties: payload.warranties,
             createdAt: fns.serverTimestamp(),
             updatedAt: fns.serverTimestamp()
           });
@@ -2541,6 +2551,7 @@ async function flushCalendarToCloud() {
         tags: payload.tags,
         days: payload.days,
         paydayRule: payload.paydayRule,
+        warranties: payload.warranties,
         createdAt: fns.serverTimestamp(),
         updatedAt: fns.serverTimestamp()
       });
@@ -2552,7 +2563,7 @@ async function flushCalendarToCloud() {
     const publishCode = queueEntry ? (queueEntry.code || '') : membership;
     if (publishCode && publishCode === membership && isHouseholdOwnerScope(publishCode)) {
       await fns.setDoc(fns.doc(fb.db, 'households', publishCode, 'calendar', 'main'), {
-        userId, tags: payload.tags, days: payload.days, paydayRule: payload.paydayRule, updatedAt: fns.serverTimestamp()
+        userId, tags: payload.tags, days: payload.days, paydayRule: payload.paydayRule, warranties: payload.warranties, updatedAt: fns.serverTimestamp()
       }, { merge: true }).catch(err => console.warn('Calendario del hogar no publicado:', err?.code || err));
     }
     if (queueEntry) removeCalendarQueueEntry(userId, queueEntry);
@@ -6654,7 +6665,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         if (firstHhCalendar) markSeeded(userId, `households:${membershipCode}`, 'calendar');
         firstHhCalendar = false;
         const data = snap.data() || {};
-        const nextCal = normalizeCalendarState({ tags: data.tags, days: data.days, paydayRule: data.paydayRule });
+        const nextCal = normalizeCalendarState({ tags: data.tags, days: data.days, paydayRule: data.paydayRule, warranties: data.warranties });
         if (stableCollectionJson(nextCal) === stableCollectionJson(calendarState)) return;
         // v179: respetar pendientes también del titular.
         const hasPendingCal = latestCalendarSaveRev > syncedCalendarSaveRev
@@ -7268,7 +7279,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v250 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v251 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la

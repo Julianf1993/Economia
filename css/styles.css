@@ -15456,3 +15456,17 @@ body.entry-direct .home-bar-rect {
 body.entry-direct .home-bar-rect { transform: none !important; opacity: 1 !important; }
 body.entry-direct .nav-active-pill { transition: none !important; }
 body.entry-direct #app-lock-screen.app-lock-screen { transition: none !important; transform: none !important; }
+
+/* v251: ciudad del clima configurable + garantías/renovaciones */
+#tab-calendario .cal-weather-source { display:flex; gap:.5rem; align-items:center; justify-content:flex-end; flex-wrap:wrap; }
+#tab-calendario .cal-weather-city-btn { background:none; border:none; color:var(--primary); font:inherit; font-weight:800; cursor:pointer; padding:.15rem 0; }
+#tab-calendario .cal-warranty-badge { font-size:.62rem; line-height:1; }
+#tab-calendario .cal-warranties-list { display:grid; gap:.45rem; margin-top:.6rem; }
+#tab-calendario .cal-warranty-row { display:flex; gap:.6rem; align-items:center; justify-content:space-between; border:1px solid var(--border); border-radius:var(--radius-md,12px); padding:.55rem .65rem; background:var(--bg-card); }
+#tab-calendario .cal-warranty-row.is-soon { border-color:color-mix(in srgb, #f59e0b 55%, var(--border)); }
+#tab-calendario .cal-warranty-row.is-expired { opacity:.65; }
+#tab-calendario .cal-warranty-main { display:grid; gap:.1rem; min-width:0; font-size:.88rem; }
+#tab-calendario .cal-warranty-main small { color:var(--text-muted); overflow-wrap:anywhere; }
+#tab-calendario .cal-warranty-form { display:grid; gap:.5rem; margin-top:.7rem; }
+#tab-calendario .cal-warranty-form-row { display:flex; gap:.5rem; flex-wrap:wrap; }
+#tab-calendario .cal-warranty-form .input { flex:1; min-width:130px; }

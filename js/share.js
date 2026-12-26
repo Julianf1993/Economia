@@ -550,7 +550,7 @@ async function seedHouseholdSectionsForLevels(prevLevels, nextLevels, householdC
     const payload = sanitizeCalendarForCloud(calendarState);
     jobs.push(fb.fns.setDoc(
       fb.fns.doc(fb.db, 'households', householdCode, 'calendar', 'main'),
-      { userId: user.uid, tags: payload.tags, days: payload.days, updatedAt: fb.fns.serverTimestamp() },
+      { userId: user.uid, tags: payload.tags, days: payload.days, paydayRule: payload.paydayRule, warranties: payload.warranties, updatedAt: fb.fns.serverTimestamp() },
       { merge: true }
     ));
   }

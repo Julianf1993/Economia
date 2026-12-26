@@ -675,6 +675,27 @@ function openSupermarketManualModal() {
   };
 }
 
+/* v251: CSV de tickets (una fila por producto). */
+function buildSupermarketsCsvText(tickets) {
+  const rows = [['Fecha', 'Supermercado', 'Producto', 'Cantidad', 'Precio unidad', 'Total ítem', 'Total ticket']];
+  [...(Array.isArray(tickets) ? tickets : [])]
+    .sort((a, b) => String(a?.date || '').localeCompare(String(b?.date || '')))
+    .forEach(ticket => {
+      (Array.isArray(ticket?.items) ? ticket.items : []).forEach(item => {
+        rows.push([
+          String(ticket?.date || ''),
+          String(ticket?.store || ''),
+          typeof supermarketDisplayName === 'function' ? supermarketDisplayName(item?.name || '') : String(item?.name || ''),
+          csvAmount(item?.qty ?? 1),
+          csvAmount(item?.unitPrice ?? 0),
+          csvAmount(item?.total ?? 0),
+          csvAmount(ticket?.total ?? 0)
+        ]);
+      });
+    });
+  return buildCsvText(rows);
+}
+
 function renderSupermarketsTab() {
   const container = document.getElementById('tab-supermercados');
   if (!container) return;
@@ -778,7 +799,8 @@ function renderSupermarketsTab() {
           <button class="btn btn-tonal" id="btn-super-compare" type="button" ${readOnly || supermarketsUiState.comparing ? 'disabled' : ''}>
             ${supermarketsUiState.comparing ? esc(supermarketsUiState.compareProgress || 'Comparando precios…') : 'Comparar con otros supermercados'}</button>
           <button class="btn btn-ghost" id="btn-super-translate" type="button" ${readOnly || supermarketsUiState.translating ? 'disabled' : ''}>
-            ${supermarketsUiState.translating ? 'Traduciendo…' : 'Traducir productos al español'}</button>` : ''}
+            ${supermarketsUiState.translating ? 'Traduciendo…' : 'Traducir productos al español'}</button>
+          <button class="btn btn-ghost" id="btn-super-csv" type="button" title="Exportar tickets a CSV (Excel)">Exportar CSV</button>` : ''}
           <input type="file" id="super-ticket-input" accept="application/pdf,image/*" class="hidden" />
         </div>
         ${monthly ? `
@@ -855,6 +877,12 @@ function renderSupermarketsTab() {
   if (compareBtn) compareBtn.onclick = () => compareSupermarketsExternal();
   const translateBtn = document.getElementById('btn-super-translate');
   if (translateBtn) translateBtn.onclick = () => translateSupermarketProducts();
+  const superCsvBtn = document.getElementById('btn-super-csv');
+  if (superCsvBtn) superCsvBtn.onclick = () => {
+    downloadCsvText(`supermercados_${new Date().toISOString().slice(0, 10)}.csv`,
+      buildSupermarketsCsvText(supermarketsState.tickets || []));
+    showToast('Tickets exportados a CSV');
+  };
   const search = document.getElementById('super-search');
   if (search) {
     search.oninput = () => {
@@ -895,6 +923,6 @@ if (typeof module !== 'undefined' && module.exports) {
     supermarketPriceChanges, supermarketRecommendations,
     supermarketBasketComparison, supermarketMonthlySpend,
     supermarketExternalCandidates, supermarketExternalSummary,
-    parseSupermarketManualItems
+    parseSupermarketManualItems, buildSupermarketsCsvText
   };
 }

@@ -1033,7 +1033,7 @@ function renderCalendarTab() {
       if (!btn) return;
       // Lote C allowlist mirar: hoy, mes (flechas y selector),
       // filtros de etiqueta/rango, stats/horas/lista, inspeccionar día.
-      if (btn.closest('#btn-cal-today, .cal-month-arrow, #btn-cal-month-picker, [data-cal-filter-tag], #btn-cal-clear-filter, [data-cal-date], [data-cal-edit-row], #btn-cal-toggle-stats, #btn-cal-toggle-hours, [data-cal-range-preset], [data-cal-hours-preset], #btn-cal-range-clear, #btn-cal-hours-range-clear, #cal-range-start, #cal-range-end, #cal-hours-range-start, #cal-hours-range-end')) return;
+      if (btn.closest('#btn-cal-today, .cal-month-arrow, #btn-cal-month-picker, [data-cal-filter-tag], #btn-cal-clear-filter, [data-cal-date], [data-cal-edit-row], #btn-cal-toggle-stats, #btn-cal-toggle-hours, #btn-cal-toggle-warranties, #btn-cal-weather-city, .cal-weather-city-btn, [data-cal-range-preset], [data-cal-hours-preset], #btn-cal-range-clear, #btn-cal-hours-range-clear, #cal-range-start, #cal-range-end, #cal-hours-range-start, #cal-hours-range-end')) return;
       e.preventDefault();
       e.stopPropagation();
       showToast('Solo ver: el calendario compartido no se puede editar con tu acceso.');
@@ -1170,7 +1170,9 @@ function renderCalendarTab() {
         }).join(', ') + ')'
       : '';
 
+    const dayWarranties = (calendarState.warranties || []).filter(w => w.date === iso);
     const titleParts = [formatSpanishLongDate(iso)];
+    dayWarranties.forEach(w => titleParts.push(`${w.kind === 'renovacion' ? 'Renovación' : 'Fin de garantía'}: ${w.name}`));
     if (isNextWorked) titleParts.push('Próximo día trabajado');
     if (isNextPayday) titleParts.push('Próximo cobro');
     if (dayTags.length) titleParts.push(dayTags.map(t => t.name).join(', '));
@@ -1194,6 +1196,7 @@ function renderCalendarTab() {
         </div>
         <div class="cal-day-badges">
           ${cellIcons.length > 0 ? `<div class="cal-day-emoji-row">${cellIcons.map(t => `<span class="cal-day-icon-chip">${getCalendarTagIconSvg(t, 11, 'var(--primary)')}</span>`).join('')}</div>` : ''}
+          ${dayWarranties.length ? `<span class="cal-warranty-badge" aria-hidden="true" title="${esc(dayWarranties.map(w => w.name).join(', '))}">${dayWarranties.some(w => w.kind === 'renovacion') ? '🔁' : '🛡️'}</span>` : ''}
         </div>
         ${dayEventDots.length ? `<span class="cal-day-event-dots" aria-hidden="true">${dayEventDots.map(tag => {
           const type = getCalendarSemanticType(tag);
@@ -1311,6 +1314,73 @@ function renderCalendarTab() {
     workedStreak++;
   }
   const selectedMultiTag = calendarUiState.multiTagId ? tagsMap.get(calendarUiState.multiTagId) : null;
+  // v251: garantías y renovaciones (vencimientos enlazados al calendario).
+  const warranties = normalizeCalendarWarranties(calendarState.warranties);
+  const warrantiesOpen = Boolean(calendarUiState.warrantiesExpanded);
+  const warrantyDaysLeft = w => {
+    const [wy, wm, wd] = w.date.split('-').map(Number);
+    const [ty, tm, td] = todayIso.split('-').map(Number);
+    return Math.round((Date.UTC(wy, wm - 1, wd) - Date.UTC(ty, tm - 1, td)) / 86400000);
+  };
+  const nextWarranty = warranties.find(w => warrantyDaysLeft(w) >= 0) || null;
+  const warrantiesSummary = nextWarranty
+    ? `${nextWarranty.name} · ${warrantyDaysLeft(nextWarranty) === 0 ? 'hoy' : warrantyDaysLeft(nextWarranty) === 1 ? 'mañana' : `en ${warrantyDaysLeft(nextWarranty)} días`}`
+    : (warranties.length ? 'sin vencimientos próximos' : 'sin cargar');
+  const warrantiesHtml = `
+      <div class="cal-collapse-card flat-section ${warrantiesOpen ? 'is-open' : ''}">
+        <button type="button" class="cal-collapse-head" id="btn-cal-toggle-warranties" aria-expanded="${warrantiesOpen ? 'true' : 'false'}">
+          <div class="cal-collapse-title-wrap">
+            <span class="cal-collapse-title">🛡️ Garantías y renovaciones</span>
+          </div>
+          <div class="cal-collapse-right">
+            ${warrantiesOpen ? '' : `<span class="subtle-meta-text">${esc(warrantiesSummary)}</span>`}
+            ${calChevronSvg}
+          </div>
+        </button>
+        ${warrantiesOpen ? `
+          <div class="cal-collapse-body">
+            ${warranties.length ? `<div class="cal-warranties-list">${warranties.map(w => {
+              const left = warrantyDaysLeft(w);
+              const soon = left >= 0 && left <= w.remindDays;
+              return `<div class="cal-warranty-row ${left < 0 ? 'is-expired' : soon ? 'is-soon' : ''}">
+                <span class="cal-warranty-main">
+                  <strong>${w.kind === 'renovacion' ? '🔁' : '🛡️'} ${esc(w.name)}</strong>
+                  <small>${w.kind === 'renovacion' ? 'Renueva' : 'Garantía hasta'} el ${esc(formatSpanishLongDate(w.date))} · ${left < 0 ? `vencida hace ${Math.abs(left)} día${Math.abs(left) === 1 ? '' : 's'}` : left === 0 ? '¡hoy!' : left === 1 ? 'mañana' : `faltan ${left} días`}${w.remindDays ? ` · aviso ${w.remindDays} días antes` : ''}${w.note ? ` · ${esc(w.note)}` : ''}</small>
+                </span>
+                ${calendarReadOnly() ? '' : `<button type="button" class="btn btn-ghost" data-cal-warranty-del="${esc(w.id)}" aria-label="Eliminar ${esc(w.name)}">🗑</button>`}
+              </div>`;
+            }).join('')}</div>`
+            : '<p style="font-size:0.86rem;color:var(--text-muted);line-height:1.5;margin:0">Cargá el fin de garantía de una compra grande o una renovación anual (seguro, ITV…) y queda marcada en el calendario con su cuenta atrás.</p>'}
+            ${calendarReadOnly() ? '<p style="font-size:0.84rem;color:var(--text-muted);margin:.6rem 0 0">Solo ver: no se puede editar con tu acceso.</p>' : `
+            <div class="cal-warranty-form">
+              <div class="cal-warranty-form-row">
+                <input class="input" id="cal-warranty-name" type="text" maxlength="80" placeholder="Ej. Heladera, seguro del coche, ITV" aria-label="Nombre" />
+                <select class="input" id="cal-warranty-kind" aria-label="Tipo" style="flex:0 1 150px">
+                  <option value="garantia">🛡️ Garantía</option>
+                  <option value="renovacion">🔁 Renovación</option>
+                </select>
+              </div>
+              <div class="cal-warranty-form-row">
+                <label style="display:grid;gap:.2rem;font-size:.8rem;color:var(--text-muted);flex:1;min-width:140px">Vence el
+                  <input class="input" id="cal-warranty-date" type="date" aria-label="Fecha de vencimiento" /></label>
+                <label style="display:grid;gap:.2rem;font-size:.8rem;color:var(--text-muted);flex:0 1 160px">Avisar antes
+                  <select class="input" id="cal-warranty-remind" aria-label="Avisar días antes">
+                    <option value="0">Sin aviso</option>
+                    <option value="7">7 días</option>
+                    <option value="15">15 días</option>
+                    <option value="30" selected>30 días</option>
+                    <option value="60">60 días</option>
+                    <option value="90">90 días</option>
+                  </select></label>
+              </div>
+              <div class="cal-warranty-form-row">
+                <input class="input" id="cal-warranty-note" type="text" maxlength="200" placeholder="Nota (opcional): dónde, nº de póliza…" aria-label="Nota opcional" />
+                <button type="button" class="btn btn-primary" id="btn-cal-warranty-add" style="flex:0 0 auto">Añadir</button>
+              </div>
+            </div>`}
+          </div>` : ''}
+      </div>
+  `;
 
 
   container.innerHTML = `
@@ -1330,6 +1400,7 @@ function renderCalendarTab() {
               </button>
               <div class="overflow-menu-popover" data-overflow-menu="cal-actions" role="menu">
                 <button class="overflow-menu-item" type="button" id="btn-cal-payday-rule" role="menuitem">Fecha de cobro automática</button>
+                <button class="overflow-menu-item" type="button" id="btn-cal-weather-city" role="menuitem">Ciudad del clima</button>
                 <button class="overflow-menu-item" type="button" id="btn-cal-manage-tags" role="menuitem">Gestionar etiquetas</button>
                 <button class="overflow-menu-item is-danger" type="button" id="btn-cal-clear-all" role="menuitem" ${stats.totalEntriesAll === 0 ? 'disabled' : ''}>Borrar todo el calendario</button>
               </div>
@@ -1415,6 +1486,8 @@ function renderCalendarTab() {
           </div>
         ` : ''}
       </div>
+
+      ${warrantiesHtml}
 
       <div class="cal-collapse-card flat-section ${hoursOpen ? 'is-open' : ''}">
         <button type="button" class="cal-collapse-head" id="btn-cal-toggle-hours" aria-expanded="${hoursOpen ? 'true' : 'false'}">
@@ -1596,7 +1669,7 @@ function renderCalendarTab() {
       if (Object.keys(calendarState.days || {}).length === 0) return;
       showConfirmDialog({
         title: 'Borrar todo el calendario',
-        message: 'Se borrarán todos los días marcados, colores y notas de todos los meses. Tus etiquetas personalizadas se conservarán.',
+        message: 'Se borrarán todos los días marcados, colores y notas de todos los meses. Tus etiquetas personalizadas y tus garantías/renovaciones se conservarán.',
         confirmLabel: 'Borrar todo',
         isDestructive: true,
         onConfirm: () => {
@@ -1660,6 +1733,46 @@ function renderCalendarTab() {
   const multiEraseBtn = document.getElementById('btn-cal-multi-erase');
   if (multiEraseBtn) multiEraseBtn.onclick = () => applyTagToSelectedCalendarDays('CLEAR');
 
+  const toggleWarrantiesBtn = document.getElementById('btn-cal-toggle-warranties');
+  if (toggleWarrantiesBtn) {
+    toggleWarrantiesBtn.onclick = () => {
+      calendarUiState.warrantiesExpanded = !calendarUiState.warrantiesExpanded;
+      renderCalendarTab();
+    };
+  }
+  const addWarrantyBtn = document.getElementById('btn-cal-warranty-add');
+  if (addWarrantyBtn) {
+    addWarrantyBtn.onclick = () => {
+      if (guardCalendarEdit('añadir garantías o renovaciones')) return;
+      const name = String(document.getElementById('cal-warranty-name')?.value || '').trim();
+      const date = String(document.getElementById('cal-warranty-date')?.value || '');
+      if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        showToast('Escribí el nombre y la fecha de vencimiento');
+        return;
+      }
+      const next = normalizeCalendarWarranty({
+        id: uid('war'), name, date,
+        kind: document.getElementById('cal-warranty-kind')?.value,
+        remindDays: Number(document.getElementById('cal-warranty-remind')?.value) || 0,
+        note: document.getElementById('cal-warranty-note')?.value || ''
+      });
+      if (!next) { showToast('Revisá el nombre y la fecha'); return; }
+      calendarState.warranties = normalizeCalendarWarranties([...(calendarState.warranties || []), next]);
+      saveCalendarState(true);
+      renderCalendarTab();
+      showToast(`«${next.name}» guardada: vence el ${formatShortIsoSpanish(next.date)}`);
+    };
+  }
+  container.querySelectorAll('[data-cal-warranty-del]').forEach(btn => {
+    btn.onclick = () => {
+      if (guardCalendarEdit('eliminar garantías o renovaciones')) return;
+      calendarState.warranties = (calendarState.warranties || [])
+        .filter(w => w.id !== btn.dataset.calWarrantyDel);
+      saveCalendarState(true);
+      renderCalendarTab();
+      showToast('Eliminada');
+    };
+  });
   const toggleHoursBtn = document.getElementById('btn-cal-toggle-hours');
   if (toggleHoursBtn) {
     toggleHoursBtn.onclick = () => {

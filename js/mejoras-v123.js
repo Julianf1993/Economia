@@ -3,7 +3,8 @@
    Capa aditiva: no modifica cálculos, totales ni datos existentes.
    Todo el detalle vive a un toque (tarjetas plegadas / botón en barra);
    lo único visible sin tocar es el aviso de copia cuando toca (>30 días).
-   Estado propio solo en localStorage (claves v123_*), nunca en financeState. */
+   Estado propio en localStorage (claves v123_*), nunca en financeState;
+   viaja en la nube de la cuenta (backupReminder) y en la copia (v251). */
 (() => {
   'use strict';
 

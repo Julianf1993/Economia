@@ -5,8 +5,8 @@
    Capa aditiva:
    no modifica cálculos ni totales existentes; nada se aplica sin
    confirmar la vista previa. Presupuesto planeado: sin registro de
-   gastos. Las plantillas viven solo en este dispositivo (localStorage),
-   no se sincronizan ni entran en la copia de seguridad de la app. */
+   gastos. Las plantillas viajan en la nube de la cuenta (v218,
+   sección templates) y en la copia de seguridad (v251). */
 (() => {
   'use strict';
 
@@ -222,7 +222,7 @@
     const monthName = financeState.months?.[idx] || 'este mes';
     const overlay = overlayShell('v125-templates-overlay', 'Plantillas de presupuesto', `
       <strong>🗂 Plantillas de Presupuesto</strong>
-      <p style="margin:.45rem 0;color:var(--text-muted);font-size:.86rem">Guardá el mes que estás viendo (${escHtml(monthName)}) como plantilla y aplicala a otro mes cuando quieras, con vista previa. Quedan guardadas solo en este dispositivo.</p>
+      <p style="margin:.45rem 0;color:var(--text-muted);font-size:.86rem">Guardá el mes que estás viendo (${escHtml(monthName)}) como plantilla y aplicala a otro mes cuando quieras, con vista previa. Se guardan en tu nube y en la copia de seguridad.</p>
       <div style="display:flex;gap:.45rem;flex-wrap:wrap">
         <input id="v125-tpl-name" class="input" type="text" maxlength="60" style="flex:1;min-width:160px"
           value="${escHtml(monthName)}" aria-label="Nombre de la plantilla" />

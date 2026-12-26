@@ -110,3 +110,45 @@ test('v250 auditoría: nulos, SW offline y polling oculto', () => {
   assert.match(ui,/document\.hidden/);
   assert.doesNotMatch(ui,/FontScaleDiag/);
 });
+
+test('v251 plantillas/v123 en copia, ciudad clima, CSV y garantías', () => {
+  const backup = fs.readFileSync(path.join(root, 'js/customization-backup.js'), 'utf8');
+  const storage = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
+  const core = fs.readFileSync(path.join(root, 'js/core.js'), 'utf8');
+  const cal = fs.readFileSync(path.join(root, 'js/calendario.js'), 'utf8');
+  const rules = fs.readFileSync(path.join(root, 'firestore.rules'), 'utf8');
+  // Copia explícita también invitado + nube ya existente
+  assert.match(backup, /payload\.budgetTemplates/);
+  assert.match(backup, /payload\.v123State/);
+  assert.match(backup, /v\.rawTemplates/);
+  assert.match(storage, /'templates'/);
+  assert.match(storage, /'backupReminder'/);
+  // Ciudad configurable saneada + URL por ciudad
+  const clima = require('../js/calendario-clima-v159.js');
+  assert.equal(clima.sanitizeWeatherCity({ name: 'X', latitude: 999, longitude: 0 }), null);
+  const ba = clima.parseGeocodingResults({ results: [{ name: 'Buenos Aires', admin1: 'CABA', country: 'Argentina', latitude: -34.6, longitude: -58.38, timezone: 'America/Argentina/Buenos_Aires' }] });
+  assert.equal(ba.length, 1);
+  assert.match(clima.buildWeatherApiUrl(ba[0]), /latitude=-34\.6/);
+  assert.match(storage, /weatherCity/);
+  // CSV supermercados con escape y coma decimal
+  global.csvAmount = v => (Math.round((Number(v) || 0) * 100) / 100).toFixed(2).replace('.', ',');
+  global.csvCell = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = `'${s}`; return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  global.buildCsvText = rows => '\uFEFF' + rows.map(r => r.map(global.csvCell).join(';')).join('\r\n') + '\r\n';
+  global.clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  global.uid = p => `${p}_test`;
+  delete require.cache[require.resolve('../js/supermercados.js')];
+  const sup = require('../js/supermercados.js');
+  const csv = sup.buildSupermarketsCsvText([{ date: '2026-12-20', store: 'Consum; Centro', total: 3.5, items: [{ name: '=Leche', qty: 2, unitPrice: 1.75, total: 3.5 }] }]);
+  assert.match(csv, /Fecha;Supermercado;Producto/);
+  assert.match(csv, /"Consum; Centro"/);
+  assert.match(csv, /'=Leche/);
+  assert.match(csv, /1,75/);
+  const pres = fs.readFileSync(path.join(root, 'js/presupuesto.js'), 'utf8');
+  assert.match(pres, /buildBudgetCsvText/);
+  assert.match(pres, /btn-budget-csv/);
+  // Garantías en calendarState + reglas
+  assert.match(core, /normalizeCalendarWarranties/);
+  assert.match(cal, /Garantías y renovaciones/);
+  assert.match(storage, /warranties: payload\.warranties/);
+  assert.match(rules, /isValidCalendarWarranties/);
+});

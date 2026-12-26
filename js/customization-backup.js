@@ -862,6 +862,22 @@ function buildBackupPayload() {
   if (cloudState.user && typeof collectAccountSections === 'function') {
     try { payload.accountSections = collectAccountSections(cloudState.user.uid); } catch (_) {}
   }
+  // v251: plantillas y estado v123 explícitos SIEMPRE (también como
+  // invitado, donde no hay accountSections): antes solo viajaban con
+  // cuenta y una copia de invitado los perdía al cambiar de móvil.
+  try {
+    const tplRaw = localStorage.getItem('economia-budget-templates-v125');
+    payload.budgetTemplates = tplRaw ? JSON.parse(tplRaw) : [];
+  } catch (_) { payload.budgetTemplates = []; }
+  payload.v123State = {
+    backupLast: (() => { try { return localStorage.getItem('v123_backup_last') || ''; } catch (_) { return ''; } })(),
+    backupSnooze: (() => { try { return localStorage.getItem('v123_backup_snooze') || ''; } catch (_) { return ''; } })(),
+    firstSeen: (() => { try { return localStorage.getItem('v123_first_seen') || ''; } catch (_) { return ''; } })()
+  };
+  try {
+    const cityRaw = localStorage.getItem('economia-weather-city-v251');
+    payload.weatherCity = cityRaw ? JSON.parse(cityRaw) : null;
+  } catch (_) { payload.weatherCity = null; }
   payload.scope.includedSections = included;
   payload.scope.omittedSections = omitted;
   return payload;
@@ -910,6 +926,25 @@ function validateAndSummarizeBackup(rawText) {
   const hasTaxRules = Boolean(parsed.taxRules && typeof parsed.taxRules === 'object' && !Array.isArray(parsed.taxRules) && sanitizeIrpfTaxRules(parsed.taxRules));
   const hasCustomization = Boolean(parsed.customization && typeof parsed.customization === 'object' && !Array.isArray(parsed.customization));
   const hasUiPrefs = Boolean(parsed.uiPrefs && typeof parsed.uiPrefs === 'object' && !Array.isArray(parsed.uiPrefs));
+  // v251: plantillas/v123 explícitos o dentro de accountSections.
+  const accountTemplates = (() => {
+    try { return JSON.parse(parsed.accountSections?.templates || 'null'); } catch (_) { return null; }
+  })();
+  const rawTemplates = Array.isArray(parsed.budgetTemplates) ? parsed.budgetTemplates
+    : (Array.isArray(accountTemplates) ? accountTemplates : null);
+  const hasTemplates = Array.isArray(rawTemplates);
+  const accountV123 = (() => {
+    try { return JSON.parse(parsed.accountSections?.backupReminder || 'null'); } catch (_) { return null; }
+  })();
+  const rawV123 = (parsed.v123State && typeof parsed.v123State === 'object' && !Array.isArray(parsed.v123State))
+    ? parsed.v123State
+    : (accountV123 && typeof accountV123 === 'object'
+      ? { backupLast: accountV123.last || '', backupSnooze: accountV123.snooze || '', firstSeen: accountV123.first || '' }
+      : null);
+  const hasV123 = Boolean(rawV123);
+  const hasWeatherCity = Boolean(parsed.weatherCity && typeof parsed.weatherCity === 'object'
+    && Number.isFinite(Number(parsed.weatherCity.latitude))
+    && Number.isFinite(Number(parsed.weatherCity.longitude)));
 
   // Reject malformed array fields
   const arrayFields = ['debts', 'savingsGoals', 'payslips'];
@@ -930,7 +965,8 @@ function validateAndSummarizeBackup(rawText) {
 
   const knownCount = [
     hasFinance, hasDebts, hasSavings, hasPayslips,
-    hasSimulator, hasCalendar, hasSupermarkets, hasTaxRules, hasCustomization, hasUiPrefs
+    hasSimulator, hasCalendar, hasSupermarkets, hasTaxRules, hasCustomization, hasUiPrefs,
+    hasTemplates, hasV123, hasWeatherCity
   ].filter(Boolean).length;
   const hasKnownAppHeader = parsed.app === 'Finanzas Personales';
 
@@ -985,6 +1021,12 @@ function validateAndSummarizeBackup(rawText) {
     summaryRows.push({
       label: 'Objetivos de ahorro',
       value: `${normalizedSavings.length} meta${normalizedSavings.length === 1 ? '' : 's'} (${formatEuro(savedSum)} ahorrado)`
+    });
+  }
+  if (hasTemplates && rawTemplates.length) {
+    summaryRows.push({
+      label: 'Plantillas de Presupuesto',
+      value: `${rawTemplates.length} plantilla${rawTemplates.length === 1 ? '' : 's'}`
     });
   }
   if (normalizedCalendar) {
@@ -1057,7 +1099,10 @@ function validateAndSummarizeBackup(rawText) {
     normalizedTaxRules,
     hasBase,
     hasCustomization,
-    hasUiPrefs
+    hasUiPrefs,
+    rawTemplates: hasTemplates ? rawTemplates : null,
+    rawV123: hasV123 ? rawV123 : null,
+    hasWeatherCity
   };
 }
 
@@ -1198,6 +1243,40 @@ async function applyValidatedBackup(v) {
       if (sec !== 'salaryProfiles') applyAccountSection(sec, String(json ?? ''), cloudState.user.uid);
     });
     if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync();
+  }
+  // v251: plantillas y v123 explícitos se restauran también como
+  // invitado (saneados; si el archivo no los trae, no se toca nada).
+  if (Array.isArray(v.rawTemplates)) {
+    try {
+      const clean = v.rawTemplates.slice(0, 20).filter(t => t && typeof t === 'object'
+        && Array.isArray(t.items) && t.items.length);
+      localStorage.setItem('economia-budget-templates-v125', JSON.stringify(clean));
+    } catch (_) {}
+    if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('templates');
+  }
+  if (v.rawV123 && typeof v.rawV123 === 'object') {
+    try {
+      const setOrRemove = (k, val) => {
+        const s = String(val || '').slice(0, 32);
+        if (/^\d+$/.test(s)) localStorage.setItem(k, s); else localStorage.removeItem(k);
+      };
+      setOrRemove('v123_backup_last', v.rawV123.backupLast);
+      setOrRemove('v123_backup_snooze', v.rawV123.backupSnooze);
+      setOrRemove('v123_first_seen', v.rawV123.firstSeen);
+    } catch (_) {}
+    if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('backupReminder');
+  }
+  if (v.hasWeatherCity) {
+    try {
+      localStorage.setItem('economia-weather-city-v251', JSON.stringify({
+        name: String(parsed.weatherCity.name || 'Ciudad').slice(0, 60),
+        latitude: Math.max(-90, Math.min(90, Number(parsed.weatherCity.latitude))),
+        longitude: Math.max(-180, Math.min(180, Number(parsed.weatherCity.longitude))),
+        timezone: String(parsed.weatherCity.timezone || 'Europe/Madrid').slice(0, 60)
+      }));
+      window.dispatchEvent(new CustomEvent('economia-weather-city'));
+    } catch (_) {}
+    if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('uiSession');
   }
 
   closeModal();

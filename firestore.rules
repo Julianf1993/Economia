@@ -835,17 +835,26 @@ service cloud.firestore {
               data.paydayRule.day >= 1 && data.paydayRule.day <= 31);
     }
 
+    // v251: garantías y renovaciones del calendario (lista acotada;
+    // cada ítem se sanea en el cliente, acá se acota forma y tamaño).
+    function isValidCalendarWarranties(data) {
+      return !('warranties' in data) ||
+             (data.warranties is list && data.warranties.size() <= 100);
+    }
+
     match /users/{userId}/calendar/{docId} {
       allow get: if isOwner(userId) && docId == 'main';
       allow list: if isOwner(userId);
       allow create: if isOwner(userId) && docId == 'main' &&
-                       incoming().keys().hasOnly(['userId', 'tags', 'days', 'paydayRule', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'tags', 'days', 'paydayRule', 'warranties', 'createdAt', 'updatedAt']) &&
                        isValidCalendarPaydayRule(incoming()) &&
+                       isValidCalendarWarranties(incoming()) &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
       allow update: if isOwner(userId) && docId == 'main' &&
                        isValidCalendarPaydayRule(incoming()) &&
+                       isValidCalendarWarranties(incoming()) &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'tags', 'days', 'paydayRule', 'createdAt', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'tags', 'days', 'paydayRule', 'warranties', 'createdAt', 'updatedAt']);
       allow delete: if isOwner(userId) && docId == 'main';
     }
 
@@ -1749,8 +1758,9 @@ service cloud.firestore {
       allow list: if false;
       allow create, update: if docId == 'main' &&
                        canAccessHouseholdSection(householdId, 'calendar', true) &&
-                       incoming().keys().hasOnly(['userId', 'tags', 'days', 'paydayRule', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'tags', 'days', 'paydayRule', 'warranties', 'createdAt', 'updatedAt']) &&
                        isValidCalendarPaydayRule(incoming()) &&
+                       isValidCalendarWarranties(incoming()) &&
                        incoming().userId == request.auth.uid &&
                        incoming().tags is list && incoming().tags.size() <= 100 &&
                        incoming().days is map && incoming().days.size() <= 2000 &&

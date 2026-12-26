@@ -672,8 +672,60 @@ function defaultCalendarState() {
   return {
     tags: defaultCalendarTags(),
     days: {},
-    paydayRule: { mode: 'off', day: 1 }
+    paydayRule: { mode: 'off', day: 1 },
+    warranties: []
   };
+}
+
+/* v251: garantías y renovaciones enlazadas al calendario. Viven en
+   calendarState: viajan en su nube (propia y, en detalle, del hogar)
+   y en la copia de seguridad, como el resto del calendario. */
+function normalizeCalendarWarranty(raw, idx = 0) {
+  if (!raw || typeof raw !== 'object') return null;
+  const name = String(raw.name || '').trim().slice(0, 80);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.date || '')) ? String(raw.date) : '';
+  if (!name || !date) return null;
+  const remindRaw = Math.round(Number(raw.remindDays) || 0);
+  return {
+    id: String(raw.id || `war_${idx}_${uid('w')}`).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60),
+    name,
+    kind: raw.kind === 'renovacion' ? 'renovacion' : 'garantia',
+    date,
+    remindDays: [0, 7, 15, 30, 60, 90].includes(remindRaw) ? remindRaw : 30,
+    note: String(raw.note || '').trim().slice(0, 200)
+  };
+}
+function normalizeCalendarWarranties(raw) {
+  const seen = new Set();
+  return (Array.isArray(raw) ? raw : []).slice(0, 100)
+    .map((w, i) => normalizeCalendarWarranty(w, i))
+    .filter(w => w && !seen.has(w.id) && seen.add(w.id))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+}
+
+/* v251: CSV para Excel en español (; y coma decimal, con BOM). */
+function csvCell(value) {
+  let s = value === null || value === undefined ? '' : String(value);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // anti inyección de fórmulas
+  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+function csvAmount(value) {
+  const n = Math.round((Number(value) || 0) * 100) / 100;
+  return n.toFixed(2).replace('.', ',');
+}
+function buildCsvText(rows) {
+  return '\uFEFF' + (rows || []).map(row => (row || []).map(csvCell).join(';')).join('\r\n') + '\r\n';
+}
+function downloadCsvText(filename, text) {
+  const blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function normalizeCalendarPaydayRule(raw) {
@@ -787,7 +839,8 @@ function normalizeCalendarState(raw) {
       if (normDay) days[dateKey] = normDay;
     }
   }
-  return { tags: finalTags, days, paydayRule: normalizeCalendarPaydayRule(raw.paydayRule) };
+  return { tags: finalTags, days, paydayRule: normalizeCalendarPaydayRule(raw.paydayRule),
+    warranties: normalizeCalendarWarranties(raw.warranties) };
 }
 
 function formatIsoDateLocal(year, monthIdx, dayNum) {
