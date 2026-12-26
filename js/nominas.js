@@ -787,9 +787,9 @@ function buildPayslipAveragesHtml(avg) {
   `;
 }
 
-function applyPayslipAveragesToSimulator(avg) {
+function applyPayslipAveragesToSimulator(avg, options = {}) {
   if (!avg || avg.analyzedCount === 0) {
-    showToast('Necesitas al menos una nómina analizada con desglose');
+    if (!options.silent) showToast('Necesitas al menos una nómina analizada con desglose');
     return false;
   }
   const periods = avg.periods === 14 ? 14 : 12;
@@ -843,7 +843,7 @@ function applyPayslipAveragesToSimulator(avg) {
   });
 
   if (items.length === 0) {
-    showToast('No se encontraron importes mayores a 0 € en el desglose');
+    if (!options.silent) showToast('No se encontraron importes mayores a 0 € en el desglose');
     return false;
   }
 
@@ -859,15 +859,18 @@ function applyPayslipAveragesToSimulator(avg) {
   simulatorState.currentGrossAnnual = computeSimulatorBreakdownTotals(items, simulatorState.currentBaremoGeneral).total;
   if (avg.avgSsPct > 0) {
     simulatorState.currentSsPct = round2(clamp(avg.avgSsPct, 0, 40));
-    simulatorState.offerSsPct = simulatorState.currentSsPct;
+    if (!options.preserveOffer) simulatorState.offerSsPct = simulatorState.currentSsPct;
   }
   if (simulatorState.offerGrossAnnual <= 0) {
     simulatorState.offerGrossAnnual = simulatorState.currentGrossAnnual;
   }
   editingSimItemKey = null;
-  uiPrefs.simCurBreakdownExpanded = true;
-  saveUiPrefs();
+  if (!options.silent) {
+    uiPrefs.simCurBreakdownExpanded = true;
+    saveUiPrefs();
+  }
   saveSimulatorState();
+  if (options.silent) return true;
 
   const simVisible = getVisibleTabs().some(t => t.key === 'SIMULADOR');
   if (simVisible) {
