@@ -72,3 +72,13 @@ test('ningún script cargado está vacío', () => {
     assert.ok(fs.statSync(path.join(root, 'js', f)).size > 0, f);
   }
 });
+
+test('v248 rendimiento: scroll sin parallax táctil ni repintado en pleno desplazamiento', () => {
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
+  assert.match(app, /pointer: coarse/);
+  assert.match(app, /is-scrolling/);
+  assert.match(css, /html\.is-scrolling \.topbar/);
+  assert.match(css, /content-visibility: auto/);
+  assert.match(css, /overflow-anchor: none/);
+});

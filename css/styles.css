@@ -15400,3 +15400,35 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 @media (max-width:560px){.target-budget-row{grid-template-columns:minmax(0,1fr) 104px 38px}.target-budget-row.is-subitem{margin-left:.55rem}}
 body.privacy-mode .target-budget-value:not(:focus),body.privacy-mode .target-budget-item-total,body.privacy-mode .target-budget-card [data-target-budget-total]{filter:blur(7px)}
 
+
+/* v248 · Rendimiento: menos lags y sacudones al desplazar.
+   Sin sacar funciones ni cambiar datos: solo se abarata el pintado
+   mientras el dedo se mueve y se difiere trabajo fuera de pantalla. */
+/* El navegador no debe reanclar el scroll cuando un repintado cambia
+   alturas (causa de saltos en pestañas largas, no solo en Inicio). */
+main.container, main.container > section { overflow-anchor: none; }
+/* Sin retardo de doble toque en controles: respuesta inmediata. */
+button, [role="button"], a, input, select, textarea, summary { touch-action: manipulation; }
+/* En táctil el fondo ya no se mueve (ver app.js): sin capa permanente. */
+@media (pointer: coarse) {
+  .bg-layer, .bg-layer-image { will-change: auto; }
+}
+/* Mientras se desplaza: fuera el blur de barras fijas/pegajosas y
+   pausa de animaciones infinitas decorativas. Vuelven al parar. */
+html.is-scrolling .topbar,
+html.is-scrolling .main-tabs-shell {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.is-scrolling .cal-day-cell.is-today,
+html.is-scrolling .home-calendar-day.is-today,
+html.is-scrolling .skel-line,
+html.is-scrolling .ai-thinking-dots span {
+  animation-play-state: paused !important;
+}
+/* Listas repetidas largas: el navegador salta layout/pintado de las
+   filas fuera de pantalla y recuerda su altura real al pasar. */
+.payslip-card, .debt-card, .savings-goal-item, .super-ticket {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}

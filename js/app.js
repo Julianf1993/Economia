@@ -427,6 +427,15 @@ function isEditableFocused() {
 }
 function flushDeferredRender() {
   if (!deferredRenderPending) return;
+  /* v248: si Julian sigue desplazándose, esperar a que pare para
+     repintar la misma pestaña (un innerHTML en pleno scroll es el
+     sacudón clásico). Tope: el temporizador se reprograma solo
+     mientras la clase is-scrolling siga puesta. */
+  if (document.documentElement.classList.contains('is-scrolling')) {
+    clearTimeout(deferredRenderTimer);
+    deferredRenderTimer = setTimeout(flushDeferredRender, 180);
+    return;
+  }
   if (isEditableFocused() && Date.now() - lastEditableInputAt < 1000) {
     clearTimeout(deferredRenderTimer);
     deferredRenderTimer = setTimeout(flushDeferredRender, 1050);
@@ -442,12 +451,16 @@ document.addEventListener('focusout', () => {
 function renderActiveTab(opts = {}) {
   const scopeKeyNow = typeof getUiScopeKey === 'function' ? getUiScopeKey() : '';
   if (!opts.force && deferredRenderScopeKey === scopeKeyNow
-      && lastRenderedTabForScroll === uiPrefs.activeTab && isEditableFocused()
-      && Date.now() - lastEditableInputAt < 1000
-      && !document.body.classList.contains('app-gated')) {
+      && lastRenderedTabForScroll === uiPrefs.activeTab
+      && !document.body.classList.contains('app-gated')
+      && ((isEditableFocused() && Date.now() - lastEditableInputAt < 1000)
+        || document.documentElement.classList.contains('is-scrolling'))) {
+    /* v248: repintados de la misma pestaña que llegan escribiendo o
+       en pleno scroll se coalescen en uno solo al parar; cambiar de
+       pestaña o de alcance sigue repintando al instante. */
     deferredRenderPending = true;
     clearTimeout(deferredRenderTimer);
-    deferredRenderTimer = setTimeout(flushDeferredRender, 1050);
+    deferredRenderTimer = setTimeout(flushDeferredRender, 180);
     return;
   }
   deferredRenderPending = false;
@@ -829,7 +842,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const errEl = document.getElementById('entry-gate-error');
         if (errEl) { errEl.textContent = detail; errEl.classList.remove('hidden'); }
         const diagEl = document.getElementById('entry-gate-diagnostic');
-        if (diagEl) diagEl.textContent = `Diagnóstico v247 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros) · error al ingresar · ${code}`;
+        if (diagEl) diagEl.textContent = `Diagnóstico v248 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags) · error al ingresar · ${code}`;
         safeBoot('toast-google', () => showToast(detail));
       } finally {
         gateGoogleBtn.disabled = false;
@@ -864,7 +877,7 @@ document.addEventListener('DOMContentLoaded', () => {
   } catch (_) {}
   try { renderEntryGateDiagnostic(); } catch (err) {
     const diagEl = document.getElementById('entry-gate-diagnostic');
-    if (diagEl) diagEl.textContent = `Diagnóstico v247 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros) · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
+    if (diagEl) diagEl.textContent = `Diagnóstico v248 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags) · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
   }
   const gateGuestBtn = document.getElementById('gate-btn-guest');
   if (gateGuestBtn) {
@@ -1569,6 +1582,8 @@ function initAutoPrivacy() {
 }
 
 let parallaxRafPending = false;
+let lastParallaxOffsetY = null;
+let scrollingIdleTimer = null;
 function computeParallaxOffsetY(scrollY, reducedMotion, isGated) {
   if (reducedMotion || isGated) return 0;
   const y = Number(scrollY) || 0;
@@ -1576,15 +1591,32 @@ function computeParallaxOffsetY(scrollY, reducedMotion, isGated) {
 }
 
 function updateBackgroundParallax() {
+  /* v248: en pantallas táctiles el parallax obligaba a recalcular
+     estilos de todo el documento en cada frame de scroll (variable
+     en :root) y era una fuente directa de lags/sacudones en el
+     teléfono. Ahí el fondo queda fijo; en escritorio sigue igual. */
+  const coarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   const reduced = typeof prefersReducedMotion === 'function' && prefersReducedMotion();
   const isGated = document.body.classList.contains('app-gated');
-  const offsetY = computeParallaxOffsetY(window.scrollY || document.documentElement.scrollTop || 0, reduced, isGated);
+  const offsetY = coarse ? 0 : computeParallaxOffsetY(window.scrollY || document.documentElement.scrollTop || 0, reduced, isGated);
+  if (offsetY === lastParallaxOffsetY) return;
+  lastParallaxOffsetY = offsetY;
   document.documentElement.style.setProperty('--bg-parallax-y', `${offsetY}px`);
 }
 
 function initBackgroundParallax() {
   updateBackgroundParallax();
   window.addEventListener('scroll', () => {
+    /* v248: marca de scroll para pausar blur/animaciones caras y
+       diferir repintados hasta que el dedo para. */
+    if (!document.documentElement.classList.contains('is-scrolling')) {
+      document.documentElement.classList.add('is-scrolling');
+    }
+    clearTimeout(scrollingIdleTimer);
+    scrollingIdleTimer = setTimeout(() => {
+      document.documentElement.classList.remove('is-scrolling');
+      if (typeof flushDeferredRender === 'function') flushDeferredRender();
+    }, 140);
     if (parallaxRafPending) return;
     parallaxRafPending = true;
     requestAnimationFrame(() => {
