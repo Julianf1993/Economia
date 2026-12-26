@@ -268,3 +268,23 @@ test('v255: ahorro cuota Gemini sin cambiar orden asistente', () => {
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /showWhatsNewV255/);
 });
+
+
+test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
+  const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
+  assert.match(css, /v256 · Rendimiento 2/);
+  assert.match(css, /scrollbar-gutter: stable/);
+  assert.match(css, /\.home-donut-wrap \{ aspect-ratio: 1 \/ 1; min-height: 184px; \}/);
+  assert.match(css, /#tab-calendario \.cal-weather-detail \{ min-height: 54px; \}/);
+  assert.match(css, /content-visibility: auto/);
+  assert.match(css, /html\.is-scrolling \.card/);
+  assert.match(css, /backdrop-filter: blur\(6px\)/);
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  assert.match(app, /coalescedRenderTimer/);
+  assert.match(app, /renderActiveTab\(\{ coalesced: true \}\)/);
+  assert.match(app, /ptrRafPending/);
+  assert.match(app, /showWhatsNewV256/);
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(index, /\?v=256/);
+  assert.doesNotMatch(index, /\?v=255/);
+});

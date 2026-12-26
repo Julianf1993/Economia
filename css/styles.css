@@ -15525,3 +15525,36 @@ body.entry-direct #app-lock-screen.app-lock-screen { transition: none !important
 .storage-meter-top strong { color:var(--text-main); white-space:nowrap; }
 .storage-meter-note,.storage-meter-empty { font-size:.72rem; }
 #entry-storage-meter:empty { display:none; }
+
+
+/* v256 · Rendimiento 2: menos saltos y scroll más barato.
+   Alturas reservadas, gutter estable, blur menor en táctil/scroll
+   y content-visibility en más listas repetidas. Sin sacar nada. */
+html { scrollbar-gutter: stable; }
+main.container, .super-items-list, .modal-sheet, .dropdown-menu { scrollbar-gutter: stable; }
+.home-donut-wrap { aspect-ratio: 1 / 1; min-height: 184px; }
+.home-donut-svg, .home-bar-svg, .home-chart-svg { aspect-ratio: 16 / 9; min-height: 150px; }
+[data-home-widget^="chart-"] { min-height: 220px; }
+#tab-calendario .cal-day-cell { min-height: 68px; }
+#tab-calendario .cal-weather { min-height: 18px; }
+#tab-calendario .cal-weather-detail { min-height: 54px; }
+#tab-calendario .cal-weather-source { min-height: 44px; }
+.budget-cat-row, .budget-subitem-row, .super-item-row, .cal-warranty-row,
+.target-budget-item, .home-legend-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
+}
+@media (pointer: coarse) {
+  .card, .home-card, .flat-section {
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+}
+html.is-scrolling .card,
+html.is-scrolling .home-card,
+html.is-scrolling .flat-section,
+html.is-scrolling .modal-sheet,
+html.is-scrolling .dropdown-menu {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
