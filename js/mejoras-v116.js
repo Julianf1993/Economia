@@ -194,7 +194,7 @@
         <span>🛟 Fondo de emergencia</span>
         <strong class="tabular">${monthsLabel} ${months >= 0.95 && months < 1.05 ? 'mes' : 'meses'} de presupuesto</strong>
       </button>
-      <div id="v116-emergency-detail" hidden style="margin-top:.55rem;font-size:.85rem;color:var(--text-muted);display:grid;gap:.3rem">
+      <div id="v116-emergency-detail" hidden style="margin-top:.55rem;font-size:.85rem;color:var(--text-muted);gap:.3rem">
         <span>Base: tu presupuesto medio planeado, ${eur(avg)}/mes.</span>
         <span>${falta3 > 0.005 ? `Para cubrir 3 meses te faltan <strong class="tabular">${eur(falta3)}</strong>.` : 'Ya cubres 3 meses de presupuesto. ✓'}</span>
         <span>${falta6 > 0.005 ? `Para cubrir 6 meses te faltan <strong class="tabular">${eur(falta6)}</strong>.` : 'Ya cubres 6 meses de presupuesto. ✓'}</span>
