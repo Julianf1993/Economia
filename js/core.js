@@ -51,6 +51,17 @@ const FIREBASE_CONFIG = {
 };
 const FIRESTORE_DATABASE_ID = "ai-studio-android-finanzas-7fd30b20-7420-4b77-b3fe-c6d780ff8d7e";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
+/* v252: configuración Gemini central (modelo, alternativos y
+   endpoint en un solo sitio: asistente, nóminas, supermercados y
+   búsqueda comparten esto; cambiar de modelo es tocar acá). */
+const GEMINI_FALLBACK_MODELS = ['gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
+const GEMINI_TIMEOUT_MS = 60000;
+function geminiModels() {
+  return [...new Set([GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS].filter(Boolean))];
+}
+function geminiEndpoint(model, apiKey) {
+  return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model || GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(apiKey || '')}`;
+}
 
 const MONTH_SUGGESTIONS = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',

@@ -152,3 +152,27 @@ test('v251 plantillas/v123 en copia, ciudad clima, CSV y garantías', () => {
   assert.match(storage, /warranties: payload\.warranties/);
   assert.match(rules, /isValidCalendarWarranties/);
 });
+
+test('v252: Gemini central, demo, novedades, táctil 44px y conflicto hogar', () => {
+  const core = fs.readFileSync(path.join(root, 'js/core.js'), 'utf8');
+  assert.match(core, /GEMINI_FALLBACK_MODELS/);
+  assert.match(core, /function geminiEndpoint/);
+  assert.match(core, /function geminiModels/);
+  for (const f of ['js/asistente-v117.js', 'js/nominas.js', 'js/supermercados.js', 'js/gestos-busqueda-v156.js']) {
+    assert.ok(fs.readFileSync(path.join(root, f), 'utf8').includes('geminiEndpoint'), f);
+  }
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.ok(index.includes('gate-btn-demo'), 'botón demo');
+  assert.ok(index.includes('menu-whats-new'), 'menú novedades');
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  assert.match(app, /seedGuestDemoData/);
+  assert.match(app, /GUEST_SUPERMARKETS/);
+  assert.match(app, /showWhatsNewV252/);
+  const sync = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
+  assert.match(sync, /noteHouseholdRemoteEdit/);
+  assert.match(sync, /edición más nueva en la nube/);
+  const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
+  assert.match(css, /\.dropdown-item, \.tab-btn \{ min-height: 44px; \}/);
+  assert.match(css, /\.budget-check-btn \{ min-width: 44px; min-height: 44px; \}/);
+  assert.match(css, /\.whats-new-card/);
+});

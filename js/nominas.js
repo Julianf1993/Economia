@@ -1936,7 +1936,7 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con estos campos exactos:
 - actionRecommendation (string consejo concreto a solicitar a la empresa)
 - notes (string resumen breve de los conceptos detectados)`;
 
-  const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+  const resp = await fetch(((typeof geminiEndpoint === 'function') ? geminiEndpoint(GEMINI_MODEL, apiKey) : `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -2175,7 +2175,7 @@ Devuelve EXCLUSIVAMENTE JSON válido con:
 - bracketExplanation (string breve detallando tramo marginal, mínimo personal y comparación estatal/autonómica)
 - actionRecommendation (string concreto para pedir ajuste a RRHH / empresa)`;
 
-    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+    const resp = await fetch(((typeof geminiEndpoint === 'function') ? geminiEndpoint(GEMINI_MODEL, apiKey) : `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -2248,7 +2248,7 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
 - art20Slope (number, ej. 1.4917)
 - brackets (array ordenado de { "upToEuro": number|null, "ratePercent": number })`;
 
-    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+    const resp = await fetch(((typeof geminiEndpoint === 'function') ? geminiEndpoint(GEMINI_MODEL, apiKey) : `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

@@ -1722,13 +1722,13 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     /* v245: si el modelo principal está saturado (503), sin cuota
        (429) o no devuelve acción, se reintenta con modelos Gemini
        alternativos disponibles antes de mostrar error. */
-    const models = [...new Set([geminiModel(), 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'].filter(Boolean))];
+    const models = (typeof geminiModels === 'function') ? geminiModels() : [...new Set([geminiModel(), 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'].filter(Boolean))];
     let lastErr = null;
     for (let i = 0; i < models.length; i++) {
       if (i) await new Promise(r => setTimeout(r, 650));
       try {
         const repair = i ? '\nReintento: devolvé solo el JSON pedido. Si la orden es crear una meta de ahorro con nombre e importe, la única salida válida es una acción goal_create con name y amount numérico; no devuelvas actions vacío.' : '';
-        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(models[i])}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        const resp = await fetch((typeof geminiEndpoint === 'function') ? geminiEndpoint(models[i], apiKey) : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(models[i])}:generateContent?key=${encodeURIComponent(apiKey)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

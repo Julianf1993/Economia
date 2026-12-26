@@ -15470,3 +15470,15 @@ body.entry-direct #app-lock-screen.app-lock-screen { transition: none !important
 #tab-calendario .cal-warranty-form { display:grid; gap:.5rem; margin-top:.7rem; }
 #tab-calendario .cal-warranty-form-row { display:flex; gap:.5rem; flex-wrap:wrap; }
 #tab-calendario .cal-warranty-form .input { flex:1; min-width:130px; }
+
+/* v252: zonas táctiles 44px + mini Novedades */
+.dropdown-item, .tab-btn { min-height: 44px; }
+.overflow-menu-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+.budget-check-btn { min-width: 44px; min-height: 44px; }
+.cal-day-cell { min-height: 56px; }
+#tab-calendario .cal-weather-city-btn { min-height: 44px; padding: .35rem .25rem; }
+.whats-new-backdrop { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(0,0,0,.55); }
+.whats-new-card { max-width: 430px; width: 100%; max-height: 85vh; overflow: auto; background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border); border-radius: var(--radius-md, 14px); padding: 1.1rem; box-shadow: 0 18px 50px rgba(0,0,0,.35); }
+.whats-new-card h3 { margin: 0 0 .7rem; font-size: 1.05rem; }
+.whats-new-card ul { margin: 0 0 1rem; padding-left: 1.15rem; display: grid; gap: .5rem; font-size: .92rem; line-height: 1.45; }
+.whats-new-card .btn { width: 100%; min-height: 44px; }

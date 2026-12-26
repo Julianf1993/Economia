@@ -334,7 +334,7 @@ async function supermarketGeminiJson(apiKey, prompt, useSearch) {
     generationConfig: useSearch ? { maxOutputTokens: 4096 } : { responseMimeType: 'application/json' }
   };
   if (useSearch) body.tools = [{ google_search: {} }];
-  const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+  const resp = await fetch(((typeof geminiEndpoint === 'function') ? geminiEndpoint(GEMINI_MODEL, apiKey) : `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
@@ -514,7 +514,7 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con estos campos exactos:
 - items (array con TODOS los productos del ticket, sin omitir ninguno). Cada elemento:
   { "name": string (nombre del producto traducido al español claro, con marca, formato y tamaño si figuran; desarrollá las abreviaturas), "qty": number (cantidad, 1 si no figura; para peso usa los kg), "unitPrice": number (precio por unidad en €), "total": number (importe de la línea en €) }
 No incluyas líneas de IVA, subtotales, descuentos generales ni el total como producto.`;
-  const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+  const resp = await fetch(((typeof geminiEndpoint === 'function') ? geminiEndpoint(GEMINI_MODEL, apiKey) : `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

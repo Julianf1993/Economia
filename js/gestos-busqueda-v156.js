@@ -292,7 +292,7 @@
       + `Elegí el destino más probable de esta lista (solo nombres, sin importes):\n${list}\n`
       + 'Respondé solo JSON: {"index": número, "reason": "frase corta en español rioplatense"}. '
       + 'Si ninguno encaja, {"index": -1, "reason": "…"}.';
-    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+    const resp = await fetch(((typeof geminiEndpoint === 'function') ? geminiEndpoint(model, apiKey) : `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

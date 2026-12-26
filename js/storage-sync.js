@@ -1291,6 +1291,44 @@ function clearPendingFinanceSync(userId, householdCode, confirmedRev, sharedOver
   writeAllPendingFinanceSync(userId, scopes);
 }
 
+
+/* v252: conflictos Hogar/multidispositivo sin tocar reglas ni payload.
+   Si llega una edición de servidor mientras hay cambios locales
+   pendientes de subir, se avisa una vez por edición (la última
+   escritura pisa la anterior). La última edición queda en el título
+   del chip Hogar y de la pastilla de sincronización. */
+let householdConflictWarnedKey = '';
+let householdLastEditLabel = '';
+function noteHouseholdRemoteEdit(snap, userId, hasPendingLocal) {
+  try {
+    if (!snap || !snap.exists()) return;
+    const data = snap.data() || {};
+    const ts = data.updatedAt;
+    const ms = ts && typeof ts.toMillis === 'function' ? ts.toMillis()
+      : (ts && Number(ts.seconds) ? Number(ts.seconds) * 1000 : Number(data.updatedAtMs) || 0);
+    if (ms > 0) {
+      const when = new Date(ms).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const who = data.updatedBy && data.updatedBy !== userId ? 'otra persona' : 'vos/otro dispositivo';
+      householdLastEditLabel = `Última edición del hogar: ${when} (${who})`;
+      const chip = document.getElementById('btn-household-chip');
+      if (chip) chip.title = `Espacio Compartido / Hogar · ${householdLastEditLabel}`;
+      const pill = document.getElementById('cloud-sync-pill');
+      if (pill) pill.title = `Estado de almacenamiento y sincronización · ${householdLastEditLabel}`;
+    }
+    const fromServer = !(snap.metadata && snap.metadata.hasPendingWrites);
+    const otherEditor = data.updatedBy && data.updatedBy !== userId;
+    if (hasPendingLocal && fromServer && ms > 0 && (otherEditor || !data.updatedBy)) {
+      const key = `${ms}:${data.updatedBy || ''}`;
+      if (householdConflictWarnedKey !== key) {
+        householdConflictWarnedKey = key;
+        if (typeof showToast === 'function') {
+          showToast('⚠️ Hay una edición más nueva en la nube y cambios pendientes acá: al sincronizar, lo último que suba pisa lo anterior.');
+        }
+      }
+    }
+  } catch (_) {}
+}
+
 function hasPendingFinanceSyncForScope(userId, householdCode, sharedOverride = null, configId = 'current') {
   return Boolean(readPendingFinanceSync(userId, householdCode, sharedOverride, configId));
 }
@@ -6283,6 +6321,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
     // v179: pendiente solo de este alcance.
     const hasPendingLocal = !readOnlyFinance && !financeMissHere
       && hasPendingFinanceSyncForScope(userId, householdCode, activeShared, 'current');
+    if (householdCode) noteHouseholdRemoteEdit(snap, userId, hasPendingLocal);
     if (snap.exists()) {
       cloudState.currentExists = true;
       if (hasPendingLocal) {
@@ -7203,6 +7242,7 @@ function enterAppSession(via) {
   }
   // La huella nunca espera sincronización: shell visible = listo.
   try { window.AppLocalLock?.appReady?.(); } catch (_) {}
+  try { window.maybeShowWhatsNewV252?.(); } catch (_) {}
 }
 
 /* v181: acceso robusto.
@@ -7279,7 +7319,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v251 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v252 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
