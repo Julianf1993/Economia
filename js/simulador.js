@@ -12,113 +12,6 @@ function saveSimulatorState() {
   if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('simulator');
 }
 
-// v242 · Los simuladores se llenan solos desde las nóminas cargadas en
-// la pestaña Nóminas (promedios de bruto/neto/IRPF/Seg. Social, desglose
-// y baremo cuando hay análisis). La firma guarda qué nóminas ya se
-// aplicaron: editar un simulador a mano se respeta hasta que cambian
-// las nóminas; el botón «Sincronizar nóminas» fuerza la recarga. La
-// oferta no se pisa (solo se rellena si está vacía). En vista
-// compartida de un receptor no se sincroniza: el simulador es privado
-// y las nóminas en pantalla serían las del titular.
-function payslipSimulatorSignature(list) {
-  const parts = list.map(p => [
-    String(p.id || ''), Number(p.grossSalary) || 0, Number(p.netSalary) || 0,
-    Number(p.irpfWithheldAmount) || 0, Number(p.irpfRateApplied) || 0,
-    Number(p.socialSecurityAmount) || 0, Number(p.payPeriodsPerYear) || 12,
-    JSON.stringify((typeof payslipBreakdowns !== 'undefined' && p.id && payslipBreakdowns[p.id]) || null)
-  ].join(':')).sort();
-  const raw = `${cloudState.user?.uid || 'guest'}|${uiPrefs.annualPeriodsOverride || 0}|${parts.join('|')}`;
-  let h1 = 0x811c9dc5, h2 = 5381;
-  for (let i = 0; i < raw.length; i++) {
-    const c = raw.charCodeAt(i);
-    h1 = Math.imul(h1 ^ c, 0x01000193);
-    h2 = Math.imul(h2, 33) ^ c;
-  }
-  return `v242-${list.length}-${(h1 >>> 0).toString(16)}-${(h2 >>> 0).toString(16)}-${raw.length}`;
-}
-function syncSimulatorsFromPayslips(options = {}) {
-  if (typeof payslips === 'undefined' || !Array.isArray(payslips)) return false;
-  if (typeof computePayslipAveragesSummary !== 'function') return false;
-  if (cloudState.user && typeof isUiScopeResolved === 'function' && !isUiScopeResolved()) return false;
-  const ownPayslips = !cloudState.user
-    || (typeof isOwnDataView === 'function' && isOwnDataView())
-    || !(typeof getMembershipHouseholdCode === 'function' && getMembershipHouseholdCode())
-    || (typeof isHouseholdOwnerKnown === 'function' && isHouseholdOwnerKnown());
-  if (!ownPayslips) return false;
-  const list = payslips.filter(p => p && ((Number(p.grossSalary) || 0) > 0.005 || (Number(p.netSalary) || 0) > 0.005));
-  if (list.length === 0) return false;
-  const avg = computePayslipAveragesSummary(list, typeof payslipBreakdowns !== 'undefined' ? payslipBreakdowns : {});
-  if (!avg) return false;
-  const signature = payslipSimulatorSignature(list);
-  const tools = loadToolsState();
-  if (!options.force
-      && simulatorState.payslipSyncSignature === signature
-      && tools.payslipSyncSignature === signature) return false;
-
-  const periods = avg.periods === 14 ? 14 : 12;
-  const analyzed = avg.analyzedCount > 0;
-  const annualGross = round2(analyzed && avg.annualProjection?.total > 0
-    ? avg.annualProjection.total
-    : (Number(avg.allAvgGross) || 0) * periods);
-  const avgNetPerPay = analyzed ? (Number(avg.avgNetAnalyzed) || 0) : (Number(avg.allAvgNet) || 0);
-  const netMonthly = round2(avgNetPerPay * periods / 12);
-  const ssPct = analyzed ? (Number(avg.avgSsPct) || 0) : (Number(avg.allAvgSsPct) || 0);
-  const irpfPct = analyzed ? (Number(avg.avgIrpfPct) || 0) : (Number(avg.allAvgIrpfPct) || 0);
-  const annualSs = round2((Number(avg.allAvgSsAmt) || 0) * periods);
-  const bases = list
-    .map(p => Number(payslipBreakdowns?.[p.id]?.baseCotizacion) || 0)
-    .filter(v => v > 0.005);
-  const paroBase = bases.length > 0
-    ? round2(bases.reduce((s, v) => s + v, 0) / bases.length)
-    : round2(annualGross / 12);
-
-  // Sueldo: desglose promedio si hay nóminas analizadas; si no, bruto
-  // anual medio. IRPF manual queda precargado con la retención media
-  // (el modo auto/manual elegido no se cambia).
-  let appliedBreakdown = false;
-  if (analyzed && typeof applyPayslipAveragesToSimulator === 'function') {
-    appliedBreakdown = applyPayslipAveragesToSimulator(avg, { silent: true, preserveOffer: true });
-  }
-  if (!appliedBreakdown) {
-    simulatorState.currentItems = [];
-    simulatorState.currentUseBreakdown = false;
-    simulatorState.currentGrossAnnual = annualGross;
-    simulatorState.currentPeriods = periods;
-    if (ssPct > 0) simulatorState.currentSsPct = round2(clamp(ssPct, 0, 40));
-    if (simulatorState.offerGrossAnnual <= 0) simulatorState.offerGrossAnnual = annualGross;
-  }
-  if (irpfPct > 0) simulatorState.currentIrpfManualPct = round2(clamp(irpfPct, 0, 75));
-  simulatorState.payslipSyncSignature = signature;
-  saveSimulatorState();
-
-  // Resto de simuladores: solo el campo que sale de la nómina; los
-  // demás datos (meses cotizados, hijos, antigüedad, horas…) quedan.
-  if (paroBase > 0) tools.paro.base = paroBase;
-  if (netMonthly > 0) tools.rent.netIncome = netMonthly;
-  if (annualGross > 0) {
-    tools.despido.annualGross = annualGross;
-    tools.irpf.annualGross = annualGross;
-    tools.hours.annualGross = annualGross;
-  }
-  if (annualSs > 0) tools.irpf.annualSs = annualSs;
-  else if (annualGross > 0 && ssPct > 0) tools.irpf.annualSs = round2(annualGross * clamp(ssPct, 0, 40) / 100);
-  tools.payslipSyncSignature = signature;
-  saveToolsState(tools);
-  return true;
-}
-function bindPayslipSyncButton(id) {
-  const btn = document.getElementById(id);
-  if (!btn) return;
-  btn.onclick = () => {
-    if (syncSimulatorsFromPayslips({ force: true })) {
-      renderSimulatorTab();
-      showToast('Simuladores sincronizados con tus nóminas');
-    } else {
-      showToast('Cargá primero una nómina en la pestaña Nóminas');
-    }
-  };
-}
-
 function computeJobScenario(grossAnnual, bonusAnnual, periods, ssPct, irpfMode, irpfManualPct, rules) {
   const baseGross = round2(Math.max(0, Number(grossAnnual) || 0));
   const bonusGross = round2(Math.max(0, Number(bonusAnnual) || 0));
@@ -543,7 +436,6 @@ function renderSimulatorTab() {
   // las simulaciones guardadas del hogar estén en «solo total».
   const container = document.getElementById('tab-simulador');
   if (!container) return;
-  syncSimulatorsFromPayslips();
   if (simulatorState.currentUseBreakdown) {
     simulatorState.currentGrossAnnual = computeSimulatorBreakdownTotals(simulatorState.currentItems, simulatorState.currentBaremoGeneral).total;
   }
@@ -571,7 +463,7 @@ function renderSimulatorTab() {
               <div class="card-header-title">Situación actual</div>
             </div>
             <button class="btn btn-ghost" id="btn-sim-load-salary" type="button" style="min-height:44px;padding:0.3rem 0.65rem;font-size:0.78rem">
-              Sincronizar nóminas
+              Cargar de Sueldo
             </button>
           </div>
           <div class="card-body">
@@ -1252,7 +1144,105 @@ function bindSimulatorEvents(cur, off) {
     };
   }
 
-  bindPayslipSyncButton('btn-sim-load-salary');
+  document.getElementById('btn-sim-load-salary').onclick = () => {
+    const m = computeSalaryMetrics(financeState);
+    if (m.totalBruto <= 0) {
+      showToast('Añade primero un importe en 1. Sueldo o escribe tu bruto anual directamente');
+      return;
+    }
+    const periods = uiPrefs.annualPeriodsOverride === 14 ? 14 : 12;
+    const salBaremo = clamp(round4(Number(m.baremoGeneral || financeState.baremoGeneral) || 0), 0, 1e6);
+    const simFlatItems = [];
+    m.earningsBreakdown.forEach(({ item, subtotal, subBreakdown }) => {
+      if (subBreakdown && subBreakdown.length > 0) {
+        subBreakdown.forEach(({ sub, subtotal: subAmt }) => {
+          if (subAmt <= 0.005) return;
+          const subName = sub.name || 'Concepto';
+          const subBaremo = (sub.baremoMode && sub.baremoMode !== 'none') ? clamp(round4(Number(sub.baremo) || 0), 0, 1e6) : 0;
+          if (sub.calcMode === 'qty_rate') {
+            simFlatItems.push(defaultSimulatorItem({
+              name: subName,
+              kind: 'variable',
+              mode: 'qty_monthly',
+              quantity: Number(sub.quantity) || 0,
+              rate: Number(sub.rate) || 0,
+              baremo: subBaremo
+            }));
+          } else {
+            const isVarName = /incentiv|bonus|comisi|variab|nocturn|festiv|guardi|hora\s*extra/i.test(subName);
+            const isExtra = isExtraProrrateadaName(subName);
+            simFlatItems.push(defaultSimulatorItem({
+              name: subName,
+              kind: isVarName ? 'variable' : 'fixed',
+              mode: 'monthly',
+              simRole: inferSimItemRoleByName(subName),
+              amount: subAmt,
+              periods: isExtra ? 12 : periods,
+              baremo: subBaremo
+            }));
+          }
+        });
+      } else if (subtotal > 0.005) {
+        const itemName = item.name || 'Concepto';
+        const itemBaremo = (item.baremoMode && item.baremoMode !== 'none') ? clamp(round4(Number(item.baremo) || 0), 0, 1e6) : 0;
+        if (item.type === 'quantity_rate') {
+          simFlatItems.push(defaultSimulatorItem({
+            name: itemName,
+            kind: 'variable',
+            mode: 'qty_monthly',
+            quantity: Number(item.quantity) || 0,
+            rate: Number(item.rate) || 0,
+            baremo: itemBaremo
+          }));
+        } else {
+          const isVarName = /incentiv|bonus|comisi|variab|nocturn|festiv|guardi|hora\s*extra/i.test(itemName);
+          const isExtra = isExtraProrrateadaName(itemName);
+          simFlatItems.push(defaultSimulatorItem({
+            name: itemName,
+            kind: isVarName ? 'variable' : 'fixed',
+            mode: 'monthly',
+            simRole: inferSimItemRoleByName(itemName),
+            amount: subtotal,
+            periods: isExtra ? 12 : periods,
+            baremo: itemBaremo
+          }));
+        }
+      }
+    });
+    if (salBaremo > 0) {
+      simulatorState.currentBaremoGeneral = salBaremo;
+      if (simulatorState.offerBaremoGeneral <= 0) simulatorState.offerBaremoGeneral = salBaremo;
+    }
+    const hasVariablesOrMulti = simFlatItems.length > 1 || simFlatItems.some(it => it.mode === 'qty_monthly');
+    if (hasVariablesOrMulti) {
+      simulatorState.currentItems = simFlatItems;
+      simulatorState.currentUseBreakdown = true;
+      uiPrefs.simCurBreakdownExpanded = true;
+      simulatorState.currentGrossAnnual = computeSimulatorBreakdownTotals(simulatorState.currentItems, simulatorState.currentBaremoGeneral).total;
+      editingSimItemKey = null;
+    } else {
+      simulatorState.currentUseBreakdown = false;
+      simulatorState.currentGrossAnnual = round2(m.totalBruto * periods);
+    }
+    simulatorState.currentPeriods = periods;
+    const ssSum = financeState.deductions
+      .filter(d => d.type === 'percentage' && /contingencia|desempleo|formaci[oó]n|mei|seg\.?\s*social/i.test(d.name || ''))
+      .reduce((s, d) => s + (Number(d.value) || 0), 0);
+    if (ssSum > 0) {
+      simulatorState.currentSsPct = round2(clamp(ssSum, 0, 40));
+      simulatorState.offerSsPct = simulatorState.currentSsPct;
+    }
+    if (simulatorState.offerGrossAnnual <= 0) {
+      simulatorState.offerGrossAnnual = simulatorState.currentGrossAnnual;
+    }
+    saveUiPrefs();
+    saveSimulatorState();
+    renderSimulatorTab();
+    showToast(hasVariablesOrMulti
+      ? `Cargados ${simulatorState.currentItems.length} ítems desde 1. Sueldo (${periods} pagas)`
+      : `Bruto anual cargado desde 1. Sueldo (${periods} pagas)`);
+  };
+
   const bindNum = (id, key, min, max) => {
     const el = document.getElementById(id);
     if (!el || el.readOnly) return;
@@ -1492,7 +1482,7 @@ function computeParoEstimate(paro) {
 }
 function buildParoResultsHtml(paro) {
   const r = computeParoEstimate(paro);
-  if (r.base <= 0) return `<div class="paro-empty">Escribe tu base reguladora o carga una nómina para que se complete sola.</div>`;
+  if (r.base <= 0) return `<div class="paro-empty">Escribe tu base reguladora o cárgala desde tu sueldo para ver la estimación.</div>`;
   if (r.durationDays === 0) return `<div class="paro-empty">Con ${formatPercent(r.months)} meses cotizados aún no llegas a los 360 días mínimos de la prestación contributiva. Te faltarían unos ${Math.max(0, 360 - r.cotizedDays)} días cotizados en los últimos 6 años.</div>`;
   return `<div class="paro-results">
     <div class="paro-result-main"><span>Primeros 180 días · 70%</span><strong class="tabular">${formatEuro(r.gross1)}<small>/mes bruto</small></strong><small>≈ ${formatEuro(r.net1)} tras cotización (sin IRPF)</small></div>
@@ -1516,7 +1506,7 @@ function renderParoTab(container) {
     <div class="card flat-section paro-card">
       <div class="card-header"><div><div class="card-header-title">Calculadora de paro</div>
       <div class="subtle-meta-text">Prestación contributiva por desempleo · estimación</div></div>
-      <button class="btn btn-ghost" id="btn-paro-load-salary" type="button" style="min-height:44px">Sincronizar nóminas</button></div>
+      <button class="btn btn-ghost" id="btn-paro-load-salary" type="button" style="min-height:44px">Cargar de Sueldo</button></div>
       <div class="card-body">
         <div class="paro-fields">
           <div class="field-group"><label class="field-label" for="paro-base">Base reguladora mensual (€)</label>
@@ -1555,7 +1545,13 @@ function renderParoTab(container) {
   });
   const childrenEl = document.getElementById('paro-children');
   if (childrenEl) childrenEl.onchange = refresh;
-  bindPayslipSyncButton('btn-paro-load-salary');
+  const loadBtn = document.getElementById('btn-paro-load-salary');
+  if (loadBtn) loadBtn.onclick = () => {
+    const gross = computeSalaryMetrics(financeState).totalBruto;
+    const input = document.getElementById('paro-base');
+    if (input && gross > 0) { input.value = gross; refresh(); }
+    else showToast('No hay un bruto cargado en Sueldo');
+  };
 }
 
 
@@ -1587,7 +1583,7 @@ function computeRentEstimate(rent) {
 }
 function buildRentResultsHtml(rent) {
   const r = computeRentEstimate(rent);
-  if (r.income <= 0) return `<div class="paro-empty">Escribe el ingreso neto mensual del hogar o carga una nómina para que se complete solo.</div>`;
+  if (r.income <= 0) return `<div class="paro-empty">Escribe el ingreso neto mensual del hogar o cárgalo desde Sueldo para ver el alquiler máximo orientativo.</div>`;
   return `<div class="paro-results rent-results">
     <div class="paro-result-main rent-result-main"><span>Alquiler máximo al ${formatPercent(r.percent)}%</span><strong class="tabular">${formatEuro(r.maxRent)}<small>/mes</small></strong><small>De un presupuesto de vivienda de ${formatEuro(r.housingBudget)}${r.housingCosts > 0 ? `, descontando ${formatEuro(r.housingCosts)} de suministros/comunidad` : ''}.</small></div>
     <div class="paro-result-grid rent-range-grid">
@@ -1612,12 +1608,12 @@ function renderRentTab(container) {
     <div class="card flat-section paro-card rent-card">
       <div class="card-header"><div><div class="card-header-title">Alquiler máximo</div>
       <div class="subtle-meta-text">Según el ingreso neto mensual del hogar</div></div>
-      <button class="btn btn-ghost" id="btn-rent-load-salary" type="button" style="min-height:44px">Sincronizar nóminas</button></div>
+      <button class="btn btn-ghost" id="btn-rent-load-salary" type="button" style="min-height:44px">Cargar de Sueldo</button></div>
       <div class="card-body">
         <div class="paro-fields">
           <div class="field-group"><label class="field-label" for="rent-net-income">Ingreso neto mensual (€)</label>
             <input class="input" id="rent-net-income" type="number" min="0" step="0.01" inputmode="decimal" value="${rent.netIncome || ''}">
-            <small class="paro-hint">Se completa solo con el neto medio de tus nóminas; si sois dos, suma el otro ingreso abajo.</small></div>
+            <small class="paro-hint">Usa el neto que entra en casa; si sois dos, suma ambos o carga el conjunto desde Sueldo.</small></div>
           <div class="field-group"><label class="field-label" for="rent-other-income">Otros ingresos netos (€/mes)</label>
             <input class="input" id="rent-other-income" type="number" min="0" step="0.01" inputmode="decimal" value="${rent.otherIncome || ''}"></div>
           <div class="field-group"><label class="field-label" for="rent-percent">Porcentaje máximo para vivienda (%)</label>
@@ -1660,7 +1656,13 @@ function renderRentTab(container) {
       refresh();
     };
   });
-  bindPayslipSyncButton('btn-rent-load-salary');
+  const loadBtn = document.getElementById('btn-rent-load-salary');
+  if (loadBtn) loadBtn.onclick = () => {
+    const net = computeSalaryMetrics(financeState).activeSyncedIncome;
+    const input = document.getElementById('rent-net-income');
+    if (input && net > 0) { input.value = round2(net); refresh(); }
+    else showToast('No hay un neto cargado en Sueldo');
+  };
 }
 
 // v189 · Simulador de despido e indemnización por años (pestaña interna).
@@ -1731,7 +1733,7 @@ function renderDespidoTab(container) {
     <div class="card flat-section paro-card despido-card">
       <div class="card-header"><div><div class="card-header-title">Simulador de despido</div>
       <div class="subtle-meta-text">Indemnización estimada según antigüedad</div></div>
-      <button class="btn btn-ghost" id="btn-despido-load-salary" type="button" style="min-height:44px">Sincronizar nóminas</button></div>
+      <button class="btn btn-ghost" id="btn-despido-load-salary" type="button" style="min-height:44px">Cargar de Sueldo</button></div>
       <div class="card-body">
         <div class="paro-fields">
           <div class="field-group"><label class="field-label" for="despido-annual-gross">Salario bruto anual (€)</label>
@@ -1767,7 +1769,15 @@ function renderDespidoTab(container) {
   });
   const typeEl = document.getElementById('despido-type');
   if (typeEl) typeEl.onchange = refresh;
-  bindPayslipSyncButton('btn-despido-load-salary');
+  const loadBtn = document.getElementById('btn-despido-load-salary');
+  if (loadBtn) loadBtn.onclick = () => {
+    const gross = (Number(simulatorState.currentGrossAnnual) || 0) > 0
+      ? Number(simulatorState.currentGrossAnnual)
+      : computeSalaryMetrics(financeState).totalBruto * 12;
+    const input = document.getElementById('despido-annual-gross');
+    if (input && gross > 0) { input.value = round2(gross); refresh(); }
+    else showToast('No hay un bruto cargado en Sueldo');
+  };
 }
 
 
@@ -1882,14 +1892,14 @@ function renderIrpfCommunityTab(container) {
     <div class="card flat-section paro-card irpf-card">
       <div class="card-header"><div><div class="card-header-title">IRPF por comunidad</div>
       <div class="subtle-meta-text">Cuota anual estimada ${dataset.taxYear} y comparación entre comunidades</div></div>
-      <button class="btn btn-ghost" id="btn-irpf-load-salary" type="button" style="min-height:44px">Sincronizar nóminas</button></div>
+      <button class="btn btn-ghost" id="btn-irpf-load-salary" type="button" style="min-height:44px">Cargar de Sueldo</button></div>
       <div class="card-body">
         <div class="paro-fields">
           <div class="field-group"><label class="field-label" for="irpf-annual-gross">Bruto anual (€)</label>
             <input class="input" id="irpf-annual-gross" type="number" min="0" step="0.01" inputmode="decimal" value="${irpf.annualGross || ''}"></div>
           <div class="field-group"><label class="field-label" for="irpf-annual-ss">Seguridad Social anual (€)</label>
             <input class="input" id="irpf-annual-ss" type="number" min="0" step="0.01" inputmode="decimal" value="${irpf.annualSs || ''}">
-            <small class="paro-hint">Cotizaciones del trabajador en el año, completadas solas desde tus nóminas.</small></div>
+            <small class="paro-hint">Cotizaciones del trabajador en el año. Al cargar de Sueldo se estima con tu % de Seg. Social del simulador.</small></div>
           <div class="field-group"><label class="field-label" for="irpf-community">Comunidad de residencia</label>
             <select class="input" id="irpf-community">${options}</select></div>
           <div class="field-group"><label class="field-label" for="irpf-children">Hijos a cargo</label>
@@ -1939,7 +1949,19 @@ function renderIrpfCommunityTab(container) {
     try { await refreshIrpfTablesFromPublicSource({ force: true, toast: true }); }
     finally { renderIrpfCommunityTab(container); }
   };
-  bindPayslipSyncButton('btn-irpf-load-salary');
+  const loadBtn = document.getElementById('btn-irpf-load-salary');
+  if (loadBtn) loadBtn.onclick = () => {
+    const gross = (Number(simulatorState.currentGrossAnnual) || 0) > 0
+      ? Number(simulatorState.currentGrossAnnual)
+      : computeSalaryMetrics(financeState).totalBruto * 12;
+    const grossInput = document.getElementById('irpf-annual-gross');
+    const ssInput = document.getElementById('irpf-annual-ss');
+    if (grossInput && gross > 0) {
+      grossInput.value = round2(gross);
+      if (ssInput) ssInput.value = round2(gross * (clamp(Number(simulatorState.currentSsPct) || 6.48, 0, 40) / 100));
+      refresh();
+    } else showToast('No hay un bruto cargado en Sueldo');
+  };
 }
 
 
@@ -2008,7 +2030,7 @@ function renderHoursTab(container) {
     <div class="card flat-section paro-card hours-card">
       <div class="card-header"><div><div class="card-header-title">Cambio de horas</div>
       <div class="subtle-meta-text">Cómo cambia tu sueldo si aumentás o reducís la jornada</div></div>
-      <button class="btn btn-ghost" id="btn-hours-load-salary" type="button" style="min-height:44px">Sincronizar nóminas</button></div>
+      <button class="btn btn-ghost" id="btn-hours-load-salary" type="button" style="min-height:44px">Cargar de Sueldo</button></div>
       <div class="card-body">
         <div class="paro-fields">
           <div class="field-group"><label class="field-label" for="hours-annual-gross">Bruto anual actual (€)</label>
@@ -2070,6 +2092,14 @@ function renderHoursTab(container) {
       refresh();
     };
   });
-  bindPayslipSyncButton('btn-hours-load-salary');
+  const loadBtn = document.getElementById('btn-hours-load-salary');
+  if (loadBtn) loadBtn.onclick = () => {
+    const gross = (Number(simulatorState.currentGrossAnnual) || 0) > 0
+      ? Number(simulatorState.currentGrossAnnual)
+      : computeSalaryMetrics(financeState).totalBruto * 12;
+    const input = document.getElementById('hours-annual-gross');
+    if (input && gross > 0) { input.value = round2(gross); refresh(); }
+    else showToast('No hay un bruto cargado en Sueldo');
+  };
 }
 

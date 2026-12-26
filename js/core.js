@@ -459,8 +459,7 @@ function defaultSimulatorState() {
     offerUseBreakdown: false,
     offerBaremoGeneral: 0,
     offerScaleBaseWithBaremo: true,
-    offerItems: [],
-    payslipSyncSignature: ''
+    offerItems: []
   };
 }
 
@@ -470,7 +469,6 @@ function normalizeSimulatorState(raw) {
   merged.currentBaremoGeneral = clamp(round4(Number(merged.currentBaremoGeneral) || 0), 0, 1e6);
   merged.offerBaremoGeneral = clamp(round4(Number(merged.offerBaremoGeneral) || 0), 0, 1e6);
   merged.offerScaleBaseWithBaremo = merged.offerScaleBaseWithBaremo !== false;
-  merged.payslipSyncSignature = typeof merged.payslipSyncSignature === 'string' ? merged.payslipSyncSignature.slice(0, 80) : '';
   merged.currentItems = Array.isArray(merged.currentItems)
     ? merged.currentItems.map(it => defaultSimulatorItem(it))
     : [];

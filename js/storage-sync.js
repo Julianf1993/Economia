@@ -6438,7 +6438,6 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       if (breakdownsChanged) savePayslipBreakdowns({ fromCloud: true });
       savePayslips({ fromCloud: true });
       if (uiPrefs.activeTab === 'NOMINAS') withScrollPreserved(() => renderPayslipsTab());
-      else if (uiPrefs.activeTab === 'SIMULADOR' && typeof renderSimulatorTab === 'function') withScrollPreserved(() => renderSimulatorTab());
       if (hasPendingPayslips && !collectionsFlushInFlight) {
         flushPendingCollectionOps('payslips', householdCode, activeShared);
       }
@@ -7216,7 +7215,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v242 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + simuladores desde nóminas) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v243 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la

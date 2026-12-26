@@ -2223,7 +2223,7 @@ function getToolsStorageKey() {
   return `economia-tools-v187:${uid}`;
 }
 function loadToolsState() {
-  const fallback = { simTab:'salary', subsExpanded:false, selected:{}, custom:[], paro:{ base:0, months:36, children:0, partTime:100 }, rent:{ netIncome:0, otherIncome:0, percent:30, housingCosts:0, proposedRent:0 }, despido:{ annualGross:0, years:5, months:0, type:'improcedente' }, irpf:{ annualGross:0, annualSs:0, community:'cataluna', children:0, under3:0 }, hours:{ annualGross:0, currentHours:40, newHours:44 }, fiscalExpanded:false, fiscalYear:0, payslipSyncSignature:'' };
+  const fallback = { simTab:'salary', subsExpanded:false, selected:{}, custom:[], paro:{ base:0, months:36, children:0, partTime:100 }, rent:{ netIncome:0, otherIncome:0, percent:30, housingCosts:0, proposedRent:0 }, despido:{ annualGross:0, years:5, months:0, type:'improcedente' }, irpf:{ annualGross:0, annualSs:0, community:'cataluna', children:0, under3:0 }, hours:{ annualGross:0, currentHours:40, newHours:44 }, fiscalExpanded:false, fiscalYear:0 };
   try {
     const raw = JSON.parse(localStorage.getItem(getToolsStorageKey()) || 'null');
     if (!raw || typeof raw !== 'object') return fallback;
@@ -2238,8 +2238,7 @@ function loadToolsState() {
       irpf: { ...fallback.irpf, ...(raw.irpf && typeof raw.irpf === 'object' ? raw.irpf : {}) },
       hours: { ...fallback.hours, ...(raw.hours && typeof raw.hours === 'object' ? raw.hours : {}) },
       fiscalExpanded: Boolean(raw.fiscalExpanded),
-      fiscalYear: Math.max(0, Math.round(Number(raw.fiscalYear) || 0)),
-      payslipSyncSignature: typeof raw.payslipSyncSignature === 'string' ? raw.payslipSyncSignature.slice(0, 80) : ''
+      fiscalYear: Math.max(0, Math.round(Number(raw.fiscalYear) || 0))
     };
   } catch (_) { return fallback; }
 }
