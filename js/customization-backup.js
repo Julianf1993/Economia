@@ -12,6 +12,8 @@ function openCustomizationSheet() {
      teclado mientras Julian corrige/borra un carácter. */
   let geminiKeyDraft = null;
   let geminiKeyFocusState = null;
+  /* v262: resultado de «Probar clave», sobrevive a repintados. */
+  let geminiKeyTestState = null; // {testing, ok, message}
   const beginThemePreview = () => {
     if (!themePreviewSnapshot) themePreviewSnapshot = clone(customization);
   };
@@ -418,8 +420,10 @@ function openCustomizationSheet() {
             <input class="input" id="gemini-key-input" type="${showGeminiKeyPlain ? 'text' : 'password'}" placeholder="Pega aquí tu API Key (AIza...)" value="${esc(geminiKeyDraft ?? customization.geminiApiKey ?? '')}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="done" aria-label="Clave API de Gemini" style="flex:1;min-width:180px" />
             <button class="btn" id="btn-sheet-toggle-key-vis" type="button" title="Mostrar u ocultar clave" style="padding:0.45rem 0.7rem">${showGeminiKeyPlain ? 'Ocultar' : 'Ver'}</button>
             <button class="btn btn-ghost" id="btn-clear-gemini-key" type="button" title="Borrar la clave API guardada">Borrar</button>
+            <button class="btn" id="btn-test-gemini-key" type="button" title="Probar la clave con una llamada mínima a Gemini" ${geminiKeyTestState?.testing ? 'disabled' : ''}>${geminiKeyTestState?.testing ? 'Probando…' : 'Probar clave'}</button>
             <button class="btn btn-primary" id="btn-save-gemini-key" type="button">Guardar</button>
           </div>
+          <div id="gemini-key-test-status" aria-live="polite" style="font-size:0.78rem;min-height:1rem;color:${geminiKeyTestState ? (geminiKeyTestState.ok ? 'var(--success,#2e9e5b)' : 'var(--danger,#e5484d)') : 'var(--text-muted)'}">${esc(geminiKeyTestState?.message || 'Probar clave hace una llamada mínima (casi cero consumo) y también sirve antes de guardarla.')}</div>
           <div style="font-size:0.74rem;color:var(--text-muted);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
             <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:700;text-decoration:none">Obtener clave gratis ↗</a>
           </div>
@@ -750,7 +754,7 @@ function openCustomizationSheet() {
     } else {
       const geminiKeyInput = document.getElementById('gemini-key-input');
       if (geminiKeyInput) {
-        geminiKeyInput.oninput = () => { geminiKeyDraft = geminiKeyInput.value; };
+        geminiKeyInput.oninput = () => { geminiKeyDraft = geminiKeyInput.value; geminiKeyTestState = null; const st = document.getElementById('gemini-key-test-status'); if (st) st.textContent = 'Clave modificada: tocá Probar clave para verificarla.'; };
         geminiKeyInput.onkeydown = e => {
           if (e.key === 'Enter') {
             e.preventDefault();
@@ -788,6 +792,7 @@ function openCustomizationSheet() {
       };
 
       document.getElementById('btn-clear-gemini-key').onclick = () => {
+        geminiKeyTestState = null;
         geminiKeyDraft = '';
         customization.geminiApiKey = '';
         saveCustomization(true);
@@ -797,6 +802,20 @@ function openCustomizationSheet() {
         geminiKeyFocusState = { start: 0, end: 0 };
         drawSheet();
         showToast('API Key eliminada');
+      };
+
+      document.getElementById('btn-test-gemini-key').onclick = async () => {
+        if (geminiKeyTestState?.testing) return;
+        const val = (document.getElementById('gemini-key-input')?.value ?? geminiKeyDraft ?? customization.geminiApiKey ?? '').trim();
+        geminiKeyDraft = document.getElementById('gemini-key-input')?.value ?? geminiKeyDraft;
+        geminiKeyTestState = { testing: true, ok: false, message: 'Probando la clave con Gemini…' };
+        drawSheet();
+        const result = typeof geminiTestApiKey === 'function'
+          ? await geminiTestApiKey(val)
+          : { ok: false, message: 'No se pudo probar la clave en esta versión.' };
+        geminiKeyTestState = { testing: false, ok: Boolean(result.ok), message: result.message };
+        if (sheetOpen) drawSheet();
+        showToast(result.ok ? 'Clave de Gemini válida' : 'La clave no pasó la prueba');
       };
 
       document.getElementById('btn-save-gemini-key').onclick = () => {

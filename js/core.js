@@ -63,6 +63,44 @@ function geminiEndpoint(model, apiKey) {
   return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model || GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(apiKey || '')}`;
 }
 
+/* v262: prueba mínima de clave. GET /v1beta/models no genera texto
+   (consumo prácticamente cero) y confirma clave válida, permiso y
+   disponibilidad del modelo principal antes de un ticket/nómina.
+   La clave va en cabecera, no en la URL, y no suma al contador de
+   generación. Devuelve {ok, status, message} ya en español. */
+async function geminiTestApiKey(apiKey) {
+  const key = String(apiKey || '').trim();
+  if (!key) return { ok: false, status: 0, message: 'Pegá una clave primero.' };
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
+  try {
+    const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+      method: 'GET',
+      headers: { 'x-goog-api-key': key },
+      ...(controller ? { signal: controller.signal } : {})
+    });
+    if (resp.ok) {
+      let modelListed = null;
+      try {
+        const data = await resp.clone().json();
+        const names = Array.isArray(data?.models) ? data.models.map(m => String(m?.name || '')) : [];
+        if (names.length) modelListed = names.includes(`models/${GEMINI_MODEL}`);
+      } catch (_) {}
+      return { ok: true, status: resp.status,
+        message: modelListed === false
+          ? `Clave válida, pero ${GEMINI_MODEL} no aparece en tu proyecto.`
+          : 'Clave válida: Gemini responde y el modelo principal está disponible.' };
+    }
+    if (resp.status === 429) return { ok: false, status: 429, message: 'La clave existe, pero Google responde sin cuota (429). Esperá a que se renueve (~09:00 en España).' };
+    if ([400, 401, 403].includes(resp.status)) return { ok: false, status: resp.status, message: `Clave no aceptada (${resp.status}): revisá que esté completa y activa en AI Studio.` };
+    return { ok: false, status: resp.status, message: `Gemini respondió ${resp.status}; probá de nuevo en un rato.` };
+  } catch (err) {
+    return { ok: false, status: 0, message: err?.name === 'AbortError'
+      ? 'La prueba tardó demasiado; revisá la conexión y reintentá.'
+      : 'No se pudo contactar a Gemini; revisá la conexión y reintentá.' };
+  } finally { if (timer) clearTimeout(timer); }
+}
+
 /* v255: ahorro de cuota Gemini sin cambiar el orden del asistente.
    Contador local diario, anti doble toque (misma petición en curso),
    timeout, compresión de fotos, texto de PDF digital en local y

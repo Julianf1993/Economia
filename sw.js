@@ -1,40 +1,40 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-27-utiles4-v261';
+const SW_ASSET_VERSION = '2026-12-27-utiles5-v262';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
   './',
   './index.html',
-  './css/styles.css?v=261',
-  './css/visual-enhancements.css?v=261',
-  './js/core.js?v=261',
-  './js/storage-sync.js?v=261',
-  './js/ui-helpers.js?v=261',
-  './js/resumen.js?v=261',
-  './js/sueldo.js?v=261',
-  './js/presupuesto.js?v=261',
-  './js/nominas.js?v=261',
-  './js/customization-backup.js?v=261',
-  './js/simulador.js?v=261',
-  './js/deudas.js?v=261',
-  './js/ahorro.js?v=261',
-  './js/calendario.js?v=261',
-  './js/supermercados.js?v=261',
-  './js/qr-code.js?v=261',
-  './js/share.js?v=261',
-  './js/app-lock.js?v=261',
-  './js/app.js?v=261',
-  './js/mejoras-v116.js?v=261',
-  './js/asistente-v117.js?v=261',
-  './js/mejoras-v123.js?v=261',
-  './js/mejoras-v124.js?v=261',
-  './js/mejoras-v125.js?v=261',
-  './js/mejoras-v126.js?v=261',
-  './js/mejoras-v127.js?v=261',
-  './js/visual-enhancements.js?v=261',
-  './js/visual-v155.js?v=261',
-  './js/gestos-busqueda-v156.js?v=261',
-  './js/calendario-clima-v159.js?v=261',
+  './css/styles.css?v=262',
+  './css/visual-enhancements.css?v=262',
+  './js/core.js?v=262',
+  './js/storage-sync.js?v=262',
+  './js/ui-helpers.js?v=262',
+  './js/resumen.js?v=262',
+  './js/sueldo.js?v=262',
+  './js/presupuesto.js?v=262',
+  './js/nominas.js?v=262',
+  './js/customization-backup.js?v=262',
+  './js/simulador.js?v=262',
+  './js/deudas.js?v=262',
+  './js/ahorro.js?v=262',
+  './js/calendario.js?v=262',
+  './js/supermercados.js?v=262',
+  './js/qr-code.js?v=262',
+  './js/share.js?v=262',
+  './js/app-lock.js?v=262',
+  './js/app.js?v=262',
+  './js/mejoras-v116.js?v=262',
+  './js/asistente-v117.js?v=262',
+  './js/mejoras-v123.js?v=262',
+  './js/mejoras-v124.js?v=262',
+  './js/mejoras-v125.js?v=262',
+  './js/mejoras-v126.js?v=262',
+  './js/mejoras-v127.js?v=262',
+  './js/visual-enhancements.js?v=262',
+  './js/visual-v155.js?v=262',
+  './js/gestos-busqueda-v156.js?v=262',
+  './js/calendario-clima-v159.js?v=262',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
@@ -114,36 +114,50 @@ async function pruneOldCaches(keepCacheName) {
   } catch (_) {}
 }
 
-/* Lote C: true solo si el precache quedó COMPLETO; incompleto = no activar ni podar el caché bueno anterior. */
+/* v262: precache sin "todo o nada". Cada archivo se reintenta una
+   vez y Promise.allSettled deja terminar al resto aunque uno falle
+   por un microcorte. Solo un fallo CRÍTICO (index, manifest, CSS o
+   JS) marca incompleto y evita activar/podar el caché bueno; un
+   icono que falle no tira la actualización entera. */
+function isCriticalShellUrl(url) {
+  return url === './' || url === './index.html' ||
+    url === './manifest.webmanifest' ||
+    url.startsWith('./css/') || url.startsWith('./js/');
+}
+async function cacheShellAsset(cache, url) {
+  const cacheMode = isCriticalShellUrl(url) ? 'no-store' : 'no-cache';
+  let lastError = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const resp = await fetchWithTimeout(url, { cache: cacheMode }, 8000);
+      if (!resp || !resp.ok) throw new Error(`HTTP ${resp ? resp.status : 'sin respuesta'}`);
+      await cache.put(url, resp);
+      return true;
+    } catch (err) {
+      lastError = err;
+      if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 350));
+    }
+  }
+  if (lastError) throw lastError;
+  return false;
+}
 async function populateShellCache(cacheName, preFetchedIndexResp = null) {
   const cache = await caches.open(cacheName);
   let complete = true;
   if (preFetchedIndexResp && preFetchedIndexResp.ok) {
-    await Promise.all([
+    const indexResults = await Promise.allSettled([
       cache.put('./index.html', preFetchedIndexResp.clone()),
       cache.put('./', preFetchedIndexResp.clone())
     ]);
+    if (indexResults.some(r => r.status === 'rejected')) complete = false;
   }
   const rest = preFetchedIndexResp
     ? APP_SHELL.filter(u => u !== './' && u !== './index.html')
     : APP_SHELL;
-
-  await Promise.all(
-    rest.map(url => {
-      const isFreshCritical =
-        url === './' ||
-        url === './index.html' ||
-        url === './manifest.webmanifest' ||
-        url.startsWith('./css/') ||
-        url.startsWith('./js/');
-      return fetch(new Request(url, { cache: isFreshCritical ? 'no-store' : 'no-cache' }))
-        .then(async resp => {
-          if (resp && resp.ok) { await cache.put(url, resp); }
-          else { complete = false; }
-        })
-        .catch(() => { complete = false; });
-    })
-  );
+  const results = await Promise.allSettled(rest.map(url => cacheShellAsset(cache, url)));
+  results.forEach((result, i) => {
+    if (result.status === 'rejected' && isCriticalShellUrl(rest[i])) complete = false;
+  });
   return complete;
 }
 
