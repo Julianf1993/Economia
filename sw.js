@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-27-utiles6-v263';
+const SW_ASSET_VERSION = '2026-12-27-appcheck-emergency-fix-v264';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
@@ -24,7 +24,7 @@ const APP_SHELL = [
   './js/share.js?v=263',
   './js/app-lock.js?v=263',
   './js/app.js?v=263',
-  './js/mejoras-v116.js?v=263',
+  './js/mejoras-v116.js?v=264',
   './js/asistente-v117.js?v=263',
   './js/mejoras-v123.js?v=263',
   './js/mejoras-v124.js?v=263',
