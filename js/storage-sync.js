@@ -7319,7 +7319,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v260 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v261 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
@@ -7913,12 +7913,27 @@ async function deleteMyAccountAndData() {
   if (typed !== 'BORRAR') { showToast('Borrado cancelado'); return false; }
   try { if (typeof saveSafetySnapshot === 'function') saveSafetySnapshot('antes de borrar cuenta y datos'); } catch (_) {}
   const uid = user.uid, fns = fb.fns;
-  const ownDocs = [['users',uid,'profile','accountData'],['users',uid,'profile','appearance'],['users',uid,'profile','settings'],['users',uid,'calendar','main'],['users',uid,'supermarkets','main'],['users',uid,'financeConfigs','current'],['users',uid,'financeConfigs','base'],['householdMemberships',uid]];
-  const ownCols = [['users',uid,'payslips'],['users',uid,'debts'],['users',uid,'savingsGoals'],['users',uid,'loans']];
+  const ownDocs = [['users',uid,'profile','accountData'],['users',uid,'profile','appearance'],['users',uid,'profile','settings'],['users',uid,'calendar','main'],['users',uid,'supermarkets','main'],['users',uid,'financeConfigs','current'],['users',uid,'financeConfigs','base']];
+  // v261: la colección real es loanSimulations (antes decía loans y
+  // esos docs quedaban sin borrar); profile se enumera entero para
+  // incluir documentos legados, y se borra el propio doc de miembro
+  // del hogar (no el meta ni los datos compartidos de otras personas).
+  const ownCols = [['users',uid,'profile'],['users',uid,'payslips'],['users',uid,'debts'],['users',uid,'savingsGoals'],['users',uid,'loanSimulations']];
   try {
+    let householdCode = '';
+    try {
+      const idx = await fns.getDoc(fns.doc(fb.db, 'householdMemberships', uid));
+      if (idx.exists()) householdCode = String(idx.data()?.householdCode || '');
+    } catch (_) {}
     for (const segs of ownCols) {
       try { const snap = await fns.getDocs(fns.collection(fb.db, ...segs)); for (const d of snap.docs) await fns.deleteDoc(d.ref).catch(()=>{}); } catch (_) {}
     }
+    try {
+      const invites = await fns.getDocs(fns.query(fns.collection(fb.db, 'householdInvites'), fns.where('ownerUid', '==', uid)));
+      for (const d of invites.docs) await fns.deleteDoc(d.ref).catch(()=>{});
+    } catch (_) {}
+    if (householdCode) await fns.deleteDoc(fns.doc(fb.db, 'households', householdCode, 'members', uid)).catch(()=>{});
+    await fns.deleteDoc(fns.doc(fb.db, 'householdMemberships', uid)).catch(()=>{});
     for (const segs of ownDocs) await fns.deleteDoc(fns.doc(fb.db, ...segs)).catch(()=>{});
     let accountDeleted = false;
     try { await user.delete(); accountDeleted = true; } catch (_) { try { await fns.signOut(fb.auth); } catch (_) {} }

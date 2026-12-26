@@ -823,7 +823,10 @@ service cloud.firestore {
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                          incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'sections', 'sectionUpdatedAt', 'createdAt', 'updatedAt'])));
 
-      allow delete: if isOwner(userId) && docId in ['settings', 'appearance', 'accountData'];
+      // v261: el dueño puede borrar cualquier doc de su profile
+      // (incluidos legados) al borrar su cuenta; crear/actualizar
+      // sigue limitado a settings/appearance/accountData.
+      allow delete: if isOwner(userId) && isValidId(docId);
     }
 
     function isValidCalendarPaydayRule(data) {
@@ -1061,7 +1064,13 @@ service cloud.firestore {
                        ('sections' in incoming()) && ('shareLevels' in incoming()) &&
                        isConsistentSectionsLevels(incoming().sections, incoming().shareLevels) &&
                        incoming().diff(existing()).affectedKeys().hasOnly(['ownerLabel', 'sections', 'shareLevels', 'updatedAt']);
-      allow delete: if false;
+      // v261: solo el titular, y solo si su doc de miembro ya no
+      // existe tras la operación (rollback de una meta recién creada
+      // en el mismo batch, o disolución deliberada en dos pasos).
+      // Nunca un miembro común ni con la membresía del titular viva.
+      allow delete: if isHouseholdOwner(householdId) &&
+                       docId == 'config' &&
+                       !existsAfter(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid));
     }
 
     match /households/{householdId}/members/{memberUid} {
@@ -1195,10 +1204,13 @@ service cloud.firestore {
                          canRedeemMemberCreate(householdId, memberUid)
                        );
 
+      // v261: cualquiera puede borrar su propio doc de miembro
+      // (salir del hogar / borrar su cuenta, también el titular);
+      // el titular además puede borrar miembros no titulares.
       allow delete: if isSignedIn() &&
                        isValidHouseholdCode(householdId) &&
-                       existing().role != 'owner' &&
-                       (isHouseholdOwner(householdId) || isOwner(memberUid));
+                       (isOwner(memberUid) ||
+                        (existing().role != 'owner' && isHouseholdOwner(householdId)));
     }
 
     // v172/v173: índice inverso propio para descubrir el hogar sin puntero

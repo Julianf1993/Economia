@@ -1,40 +1,40 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-27-teclado-v260';
+const SW_ASSET_VERSION = '2026-12-27-utiles4-v261';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
   './',
   './index.html',
-  './css/styles.css?v=260',
-  './css/visual-enhancements.css?v=260',
-  './js/core.js?v=260',
-  './js/storage-sync.js?v=260',
-  './js/ui-helpers.js?v=260',
-  './js/resumen.js?v=260',
-  './js/sueldo.js?v=260',
-  './js/presupuesto.js?v=260',
-  './js/nominas.js?v=260',
-  './js/customization-backup.js?v=260',
-  './js/simulador.js?v=260',
-  './js/deudas.js?v=260',
-  './js/ahorro.js?v=260',
-  './js/calendario.js?v=260',
-  './js/supermercados.js?v=260',
-  './js/qr-code.js?v=260',
-  './js/share.js?v=260',
-  './js/app-lock.js?v=260',
-  './js/app.js?v=260',
-  './js/mejoras-v116.js?v=260',
-  './js/asistente-v117.js?v=260',
-  './js/mejoras-v123.js?v=260',
-  './js/mejoras-v124.js?v=260',
-  './js/mejoras-v125.js?v=260',
-  './js/mejoras-v126.js?v=260',
-  './js/mejoras-v127.js?v=260',
-  './js/visual-enhancements.js?v=260',
-  './js/visual-v155.js?v=260',
-  './js/gestos-busqueda-v156.js?v=260',
-  './js/calendario-clima-v159.js?v=260',
+  './css/styles.css?v=261',
+  './css/visual-enhancements.css?v=261',
+  './js/core.js?v=261',
+  './js/storage-sync.js?v=261',
+  './js/ui-helpers.js?v=261',
+  './js/resumen.js?v=261',
+  './js/sueldo.js?v=261',
+  './js/presupuesto.js?v=261',
+  './js/nominas.js?v=261',
+  './js/customization-backup.js?v=261',
+  './js/simulador.js?v=261',
+  './js/deudas.js?v=261',
+  './js/ahorro.js?v=261',
+  './js/calendario.js?v=261',
+  './js/supermercados.js?v=261',
+  './js/qr-code.js?v=261',
+  './js/share.js?v=261',
+  './js/app-lock.js?v=261',
+  './js/app.js?v=261',
+  './js/mejoras-v116.js?v=261',
+  './js/asistente-v117.js?v=261',
+  './js/mejoras-v123.js?v=261',
+  './js/mejoras-v124.js?v=261',
+  './js/mejoras-v125.js?v=261',
+  './js/mejoras-v126.js?v=261',
+  './js/mejoras-v127.js?v=261',
+  './js/visual-enhancements.js?v=261',
+  './js/visual-v155.js?v=261',
+  './js/gestos-busqueda-v156.js?v=261',
+  './js/calendario-clima-v159.js?v=261',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
@@ -49,6 +49,19 @@ function fnv1aHex(str) {
     h = Math.imul(h, 0x01000193);
   }
   return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+/* v261: fetch con timeout real (AbortController) y temporizador
+   cancelado en cuanto la red responde; sin esto, en cobertura mala
+   navegación/manifest/JS/CSS podían quedar colgados sin caer al caché. */
+async function fetchWithTimeout(input, init, timeoutMs) {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    return await fetch(input, controller ? { ...(init || {}), signal: controller.signal } : init);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 async function computeResponseVersionTag(resp) {
@@ -179,10 +192,7 @@ self.addEventListener('fetch', event => {
 
   if (isNavigation) {
     event.respondWith(
-      Promise.race([
-        fetch(req.url, { cache: 'no-store' }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('nav-timeout')), 4000))
-      ])
+      fetchWithTimeout(req.url, { cache: 'no-store' }, 4000)
         .then(resp => {
           if (resp && resp.ok && resp.type === 'basic') {
             const bgCopy = resp.clone();
@@ -227,10 +237,7 @@ self.addEventListener('fetch', event => {
 
   if (isManifest) {
     event.respondWith(
-      Promise.race([
-        fetch(req.url, { cache: 'no-store' }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('nav-timeout')), 4000))
-      ])
+      fetchWithTimeout(req.url, { cache: 'no-store' }, 4000)
         .then(resp => {
           if (resp && resp.ok && resp.type === 'basic') {
             const copy = resp.clone();
@@ -253,27 +260,9 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  if (url.pathname.endsWith('/js/asistente-v117.js')) {
-    event.respondWith(
-      fetch(req, { cache: 'no-store' })
-        .then(resp => {
-          if (resp && resp.ok && resp.type === 'basic') {
-            const copy = resp.clone();
-            event.waitUntil((async () => {
-              try {
-                const activeName = await getActiveCacheName();
-                const cache = await caches.open(activeName);
-                await cache.put(req, copy);
-              } catch (_) {}
-            })());
-          }
-          return resp;
-        })
-        .catch(async () => (await caches.match(req, { ignoreSearch: true })) || (await caches.match('./js/asistente-v117.js', { ignoreSearch: true })) || Response.error())
-    );
-    return;
-  }
-
+  /* v261: asistente-v117.js ya no tiene bloque propio; va por el
+     camino común isCode (network-first, timeout si hay caché y
+     fallback v230 ante 404/5xx transitorios). */
   event.respondWith((async () => {
     const activeName = await getActiveCacheName();
     const cache = await caches.open(activeName);
@@ -285,7 +274,11 @@ self.addEventListener('fetch', event => {
        puerta de acceso podía quedar con handlers de otra versión.
        Sin red, cae al caché (ignoreSearch incluido). */
     const isCode = url.pathname.endsWith('.js') || url.pathname.endsWith('.css');
-    const networkFetch = fetch(req, isCode ? { cache: 'no-store' } : undefined)
+    /* v261: JS/CSS con copia en caché cortan a los 4 s y caen a esa
+       copia; sin copia se espera a la red (mejor lento que roto). */
+    const networkFetch = (isCode && cached
+      ? fetchWithTimeout(req.url, { cache: 'no-store' }, 4000)
+      : fetch(req, isCode ? { cache: 'no-store' } : undefined))
       .then(resp => {
         if (resp && resp.ok && resp.type === 'basic') {
           const copy = resp.clone();

@@ -286,7 +286,7 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /ptrRafPending/);
   assert.match(app, /showWhatsNewV260/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=260/);
+  assert.match(index, /\?v=261/);
   assert.doesNotMatch(index, /\?v=259/);
 });
 
@@ -318,12 +318,12 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(backup, /autocomplete="off" autocapitalize="none" autocorrect="off"/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /showWhatsNewV259/);
-  assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV260/);
+  assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV261/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=260/);
+  assert.match(index, /\?v=261/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /2026-12-27-teclado-v260/);
+  assert.match(sw, /2026-12-27-utiles4-v261/);
 });
 
 
@@ -353,10 +353,10 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /Límite Gemini/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=260/);
+  assert.match(index, /\?v=261/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /2026-12-27-teclado-v260/);
+  assert.match(sw, /2026-12-27-utiles4-v261/);
 });
 
 
@@ -380,11 +380,45 @@ test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal'
   assert.match(backup, /shouldSuppressFocusRestore\(geminiKeyInput\)/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /showWhatsNewV260/);
-  assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV260/);
+  assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV261/);
   assert.match(app, /Teclado:/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=260/);
+  assert.match(index, /\?v=261/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /2026-12-27-teclado-v260/);
+  assert.match(sw, /2026-12-27-utiles4-v261/);
+});
+
+test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
+  const rules = fs.readFileSync(path.join(root, 'firestore.rules'), 'utf8');
+  assert.match(rules, /allow delete: if isOwner\(userId\) && isValidId\(docId\);/);
+  assert.match(rules, /allow delete: if isHouseholdOwner\(householdId\) &&\s+docId == 'config' &&\s+!existsAfter/);
+  assert.doesNotMatch(rules, /match \/households\/\{householdId\}\/meta\/\{docId\} \{[^}]*allow delete: if false;/s);
+  assert.match(rules, /isOwner\(memberUid\) \|\|\s+\(existing\(\)\.role != 'owner' && isHouseholdOwner\(householdId\)\)/);
+  const storage = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
+  assert.match(storage, /'loanSimulations'/);
+  assert.doesNotMatch(storage, /\['users',uid,'loans'\]/);
+  assert.match(storage, /\['users',uid,'profile'\]/);
+  assert.match(storage, /householdInvites/);
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.match(sw, /async function fetchWithTimeout/);
+  assert.match(sw, /clearTimeout\(timer\)/);
+  assert.match(sw, /controller\.abort\(\)/);
+  assert.doesNotMatch(sw, /Promise\.race/);
+  assert.doesNotMatch(sw, /url\.pathname\.endsWith\('\/js\/asistente-v117\.js'\)/);
+  assert.match(sw, /isCode && cached\s+\? fetchWithTimeout\(req\.url, \{ cache: 'no-store' \}, 4000\)/);
+  assert.match(sw, /2026-12-27-utiles4-v261/);
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
+  assert.equal(manifest.id, './');
+  assert.equal(manifest.orientation, 'any');
+  assert.deepEqual(manifest.shortcuts.slice(0, 4).map(s => s.name),
+    ['Asistente IA', 'Presupuesto', 'Supermercados', 'Buscar con IA']);
+  assert.ok(manifest.shortcuts.every(s => s.id));
+  assert.equal(manifest.screenshots.length, 2);
+  for (const shot of manifest.screenshots) {
+    assert.ok(fs.existsSync(path.join(root, shot.src.replace('./', ''))), shot.src);
+  }
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(index, /\?v=261/);
+  assert.doesNotMatch(index, /\?v=260/);
 });
