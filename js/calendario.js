@@ -569,7 +569,11 @@ function openCalendarDayModal(isoDate) {
       const norm = normalizeCalendarDay({
         tagIds: selectedTagIds,
         color: customColor,
-        note: noteText
+        note: noteText,
+        autoPayday: Boolean(existing.autoPayday && selectedTagIds.some(id => {
+          const tag = (calendarState.tags || []).find(t => t.id === id);
+          return tag && getCalendarSemanticType(tag) === 'type-payday';
+        }))
       }, validIds);
       if (norm) calendarState.days[isoDate] = norm;
       else delete calendarState.days[isoDate];
@@ -846,6 +850,165 @@ function ensureCalendarSemanticTags() {
   if (before !== after) saveCalendarState(true);
 }
 
+/* v231: fecha de cobro automática. La regla se guarda con el
+   calendario (nube/copia) y materializa la etiqueta Cobro en el
+   mes actual y los próximos 24 meses; al abrir Calendario se
+   reconcilia también el mes visible. Las marcas automáticas llevan
+   autoPayday para no tocar cobros marcados a mano al cambiarla. */
+function getCalendarPaydayTag() {
+  return (calendarState.tags || []).find(tag => getCalendarSemanticType(tag) === 'type-payday') || null;
+}
+
+function computeCalendarPaydayIso(year, monthIdx) {
+  const rule = normalizeCalendarPaydayRule(calendarState.paydayRule);
+  if (rule.mode === 'off') return '';
+  const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+  let day = rule.mode === 'fixedDay' ? Math.min(rule.day, daysInMonth) : daysInMonth;
+  if (rule.mode === 'lastBusinessDay') {
+    const holidayIds = new Set((calendarState.tags || [])
+      .filter(tag => getCalendarSemanticType(tag) === 'type-holiday')
+      .map(tag => tag.id));
+    while (day > 1) {
+      const dow = new Date(year, monthIdx, day).getDay();
+      const iso = formatIsoDateLocal(year, monthIdx, day);
+      const markedHoliday = (calendarState.days[iso]?.tagIds || []).some(id => holidayIds.has(id));
+      if (dow >= 1 && dow <= 5 && !markedHoliday) break;
+      day--;
+    }
+  }
+  return formatIsoDateLocal(year, monthIdx, day);
+}
+
+function removeAutoPaydayMark(iso, paydayTagId) {
+  const day = calendarState.days[iso];
+  if (!day?.autoPayday) return false;
+  const next = { ...day, tagIds: (day.tagIds || []).filter(id => id !== paydayTagId) };
+  delete next.autoPayday;
+  const norm = normalizeCalendarDay(next, new Set((calendarState.tags || []).map(t => t.id)));
+  if (norm) calendarState.days[iso] = norm;
+  else delete calendarState.days[iso];
+  return true;
+}
+
+function ensureCalendarPaydayMarks(visibleYear = null, visibleMonth = null) {
+  calendarState.paydayRule = normalizeCalendarPaydayRule(calendarState.paydayRule);
+  const paydayTag = getCalendarPaydayTag();
+  if (!paydayTag) return false;
+  let changed = false;
+  if (calendarState.paydayRule.mode === 'off') {
+    Object.keys(calendarState.days || {}).forEach(iso => {
+      if (removeAutoPaydayMark(iso, paydayTag.id)) changed = true;
+    });
+    return changed;
+  }
+  const now = new Date();
+  const months = new Map();
+  for (let offset = 0; offset <= 24; offset++) {
+    const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+    months.set(`${d.getFullYear()}-${d.getMonth()}`, [d.getFullYear(), d.getMonth()]);
+  }
+  if (Number.isInteger(visibleYear) && Number.isInteger(visibleMonth)) {
+    months.set(`${visibleYear}-${visibleMonth}`, [visibleYear, visibleMonth]);
+  }
+  const validIds = new Set((calendarState.tags || []).map(t => t.id));
+  months.forEach(([year, monthIdx]) => {
+    const targetIso = computeCalendarPaydayIso(year, monthIdx);
+    const prefix = `${String(year).padStart(4, '0')}-${String(monthIdx + 1).padStart(2, '0')}-`;
+    Object.keys(calendarState.days || {}).forEach(iso => {
+      if (iso.startsWith(prefix) && iso !== targetIso && removeAutoPaydayMark(iso, paydayTag.id)) changed = true;
+    });
+    const cur = calendarState.days[targetIso] ? clone(calendarState.days[targetIso]) : { tagIds: [] };
+    if (!Array.isArray(cur.tagIds)) cur.tagIds = [];
+    if (!cur.tagIds.includes(paydayTag.id)) {
+      cur.tagIds.push(paydayTag.id);
+      cur.autoPayday = true;
+      changed = true;
+    }
+    const norm = normalizeCalendarDay(cur, validIds);
+    if (norm && JSON.stringify(norm) !== JSON.stringify(calendarState.days[targetIso] || null)) {
+      calendarState.days[targetIso] = norm;
+      changed = true;
+    }
+  });
+  return changed;
+}
+
+function openCalendarPaydayRuleModal() {
+  if (guardCalendarEdit('configurar la fecha de cobro')) return;
+  ensureCalendarSemanticTags();
+  const root = document.getElementById('modal-root');
+  let mode = normalizeCalendarPaydayRule(calendarState.paydayRule).mode;
+  let fixedDay = normalizeCalendarPaydayRule(calendarState.paydayRule).day;
+
+  function draw() {
+    root.innerHTML = `
+      <div class="modal-backdrop" id="cal-payday-backdrop">
+        <div class="modal-card" role="dialog" aria-modal="true" style="max-width:440px">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
+            <div>
+              <div class="modal-title">Fecha de cobro automática</div>
+              <div style="font-size:0.78rem;color:var(--text-muted)">Se marca «Cobro» solo cada mes, sin cargarlo mes a mes.</div>
+            </div>
+            <button class="icon-btn" id="cal-payday-close" type="button" aria-label="Cerrar">
+              <svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </button>
+          </div>
+          <div class="field-group" role="radiogroup" aria-label="Regla de fecha de cobro">
+            <label style="display:flex;gap:0.6rem;align-items:flex-start;padding:0.65rem;border:1px solid var(--border);border-radius:var(--radius-md);cursor:pointer">
+              <input type="radio" name="cal-payday-mode" value="lastBusinessDay" ${mode === 'lastBusinessDay' ? 'checked' : ''} style="margin-top:0.2rem" />
+              <span><strong>Último día hábil del mes</strong><br><small style="color:var(--text-muted)">Lunes a viernes; si ese día está marcado como Festivo, pasa al hábil anterior.</small></span>
+            </label>
+            <label style="display:flex;gap:0.6rem;align-items:flex-start;padding:0.65rem;border:1px solid var(--border);border-radius:var(--radius-md);cursor:pointer">
+              <input type="radio" name="cal-payday-mode" value="fixedDay" ${mode === 'fixedDay' ? 'checked' : ''} style="margin-top:0.2rem" />
+              <span style="flex:1"><strong>Día fijo cada mes</strong><br><small style="color:var(--text-muted)">Si el mes es más corto, se usa su último día.</small></span>
+              <input class="input" id="cal-payday-fixed-day" type="number" min="1" max="31" step="1" inputmode="numeric" value="${fixedDay}" aria-label="Día fijo de cobro" style="width:76px;text-align:center" ${mode === 'fixedDay' ? '' : 'disabled'} />
+            </label>
+            <label style="display:flex;gap:0.6rem;align-items:flex-start;padding:0.65rem;border:1px solid var(--border);border-radius:var(--radius-md);cursor:pointer">
+              <input type="radio" name="cal-payday-mode" value="off" ${mode === 'off' ? 'checked' : ''} style="margin-top:0.2rem" />
+              <span><strong>Sin fecha automática</strong><br><small style="color:var(--text-muted)">Solo quedan los cobros que marques a mano.</small></span>
+            </label>
+          </div>
+          <div class="modal-actions">
+            <button class="btn" id="cal-payday-cancel" type="button">Cancelar</button>
+            <button class="btn btn-primary" id="cal-payday-save" type="button">Guardar</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById('cal-payday-close').onclick = closeModal;
+    document.getElementById('cal-payday-cancel').onclick = closeModal;
+    document.getElementById('cal-payday-backdrop').onclick = e => { if (e.target.id === 'cal-payday-backdrop') closeModal(); };
+    root.querySelectorAll('input[name="cal-payday-mode"]').forEach(input => {
+      input.onchange = () => { mode = input.value; draw(); };
+    });
+    const dayInput = document.getElementById('cal-payday-fixed-day');
+    if (dayInput) dayInput.oninput = e => { fixedDay = e.target.value; };
+    document.getElementById('cal-payday-save').onclick = () => {
+      if (guardCalendarEdit('configurar la fecha de cobro')) { closeModal(); return; }
+      const day = Math.min(31, Math.max(1, Math.round(Number(fixedDay) || 1)));
+      const previousRule = normalizeCalendarPaydayRule(calendarState.paydayRule);
+      const nextRule = normalizeCalendarPaydayRule({ mode, day });
+      if (JSON.stringify(previousRule) !== JSON.stringify(nextRule)) {
+        const paydayTag = getCalendarPaydayTag();
+        if (paydayTag) {
+          Object.keys(calendarState.days || {}).forEach(iso => removeAutoPaydayMark(iso, paydayTag.id));
+        }
+        calendarState.paydayRule = nextRule;
+        ensureCalendarPaydayMarks(calendarUiState.year, calendarUiState.month);
+        saveCalendarState(true);
+      }
+      closeModal();
+      renderCalendarTab();
+      showToast(nextRule.mode === 'off'
+        ? 'Fecha de cobro automática desactivada'
+        : nextRule.mode === 'lastBusinessDay'
+          ? 'Cobro automático: último día hábil de cada mes'
+          : `Cobro automático: día ${nextRule.day} de cada mes`);
+    };
+  }
+  draw();
+}
+
 
 function renderCalendarTab() {
   // v177: «solo total» -> panel resumen, nunca la lista (vacía) de detalle.
@@ -855,6 +1018,9 @@ function renderCalendarTab() {
     return;
   }
   ensureCalendarSemanticTags();
+  if (!calendarReadOnly() && ensureCalendarPaydayMarks(calendarUiState.year, calendarUiState.month)) {
+    saveCalendarState(true);
+  }
   const container = document.getElementById('tab-calendario');
   if (!container) return;
   // v178: calendario compartido solo-ver: bloquear edición en la UI
@@ -1155,6 +1321,7 @@ function renderCalendarTab() {
                 <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
               </button>
               <div class="overflow-menu-popover" data-overflow-menu="cal-actions" role="menu">
+                <button class="overflow-menu-item" type="button" id="btn-cal-payday-rule" role="menuitem">Fecha de cobro automática</button>
                 <button class="overflow-menu-item" type="button" id="btn-cal-manage-tags" role="menuitem">Gestionar etiquetas</button>
                 <button class="overflow-menu-item is-danger" type="button" id="btn-cal-clear-all" role="menuitem" ${stats.totalEntriesAll === 0 ? 'disabled' : ''}>Borrar todo el calendario</button>
               </div>
@@ -1412,6 +1579,7 @@ function renderCalendarTab() {
   }
 
   document.getElementById('btn-cal-month-picker').onclick = openCalendarMonthPickerModal;
+  document.getElementById('btn-cal-payday-rule').onclick = () => openCalendarPaydayRuleModal();
   document.getElementById('btn-cal-manage-tags').onclick = () => openCalendarTagsManagerModal();
   const clearAllBtn = document.getElementById('btn-cal-clear-all');
   if (clearAllBtn) {

@@ -2196,12 +2196,13 @@ function sanitizeCalendarForCloud(state) {
       const entry = { tagIds: Array.isArray(v.tagIds) ? v.tagIds.slice(0, 12) : [] };
       if (v.color && /^#[0-9A-Fa-f]{6}$/.test(v.color)) entry.color = v.color.toUpperCase();
       if (v.note) entry.note = String(v.note).slice(0, 280);
+      if (v.autoPayday === true && entry.tagIds.length > 0) entry.autoPayday = true;
       if (entry.tagIds.length > 0 || entry.color || entry.note) {
         safeDays[k] = entry;
       }
     }
   });
-  return { tags: safeTags, days: safeDays };
+  return { tags: safeTags, days: safeDays, paydayRule: normalizeCalendarPaydayRule(norm.paydayRule) };
 }
 
 function hasPendingAppearanceSync(userId) {
@@ -2403,7 +2404,8 @@ async function flushCalendarToCloud() {
     break;
   }
   syncCalendarPendingRev(userId);
-  const payload = queueEntry ? queueEntry.payload : sanitizeCalendarForCloud(calendarState);
+  const rawPayload = queueEntry ? queueEntry.payload : sanitizeCalendarForCloud(calendarState);
+  const payload = { ...rawPayload, paydayRule: normalizeCalendarPaydayRule(rawPayload?.paydayRule) };
   const revAtStart = queueEntry ? (Number(queueEntry.rev) || 1)
     : Math.max(latestCalendarSaveRev, readPendingDocSyncRev(KEYS.CALENDAR_PENDING, userId), 1);
   latestCalendarSaveRev = Math.max(latestCalendarSaveRev, revAtStart);
@@ -2428,7 +2430,7 @@ async function flushCalendarToCloud() {
       }
       if (calLevel === 'detail' && cloudState.householdRole === 'editor') {
         await fns.setDoc(fns.doc(fb.db, 'households', hhCode, 'calendar', 'main'), {
-          userId, tags: payload.tags, days: payload.days, updatedAt: fns.serverTimestamp()
+          userId, tags: payload.tags, days: payload.days, paydayRule: payload.paydayRule, updatedAt: fns.serverTimestamp()
         }, { merge: true });
       }
       // solo-ver / solo-total: nunca escribir el calendario del hogar
@@ -2451,6 +2453,7 @@ async function flushCalendarToCloud() {
         await fns.updateDoc(docRef, {
           tags: payload.tags,
           days: payload.days,
+          paydayRule: payload.paydayRule,
           updatedAt: fns.serverTimestamp()
         });
       } catch (updErr) {
@@ -2461,6 +2464,7 @@ async function flushCalendarToCloud() {
             userId,
             tags: payload.tags,
             days: payload.days,
+            paydayRule: payload.paydayRule,
             createdAt: fns.serverTimestamp(),
             updatedAt: fns.serverTimestamp()
           });
@@ -2474,6 +2478,7 @@ async function flushCalendarToCloud() {
         userId,
         tags: payload.tags,
         days: payload.days,
+        paydayRule: payload.paydayRule,
         createdAt: fns.serverTimestamp(),
         updatedAt: fns.serverTimestamp()
       });
@@ -2485,7 +2490,7 @@ async function flushCalendarToCloud() {
     const publishCode = queueEntry ? (queueEntry.code || '') : membership;
     if (publishCode && publishCode === membership && isHouseholdOwnerScope(publishCode)) {
       await fns.setDoc(fns.doc(fb.db, 'households', publishCode, 'calendar', 'main'), {
-        userId, tags: payload.tags, days: payload.days, updatedAt: fns.serverTimestamp()
+        userId, tags: payload.tags, days: payload.days, paydayRule: payload.paydayRule, updatedAt: fns.serverTimestamp()
       }, { merge: true }).catch(err => console.warn('Calendario del hogar no publicado:', err?.code || err));
     }
     if (queueEntry) removeCalendarQueueEntry(userId, queueEntry);
@@ -6324,7 +6329,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         if (firstHhCalendar) markSeeded(userId, `households:${membershipCode}`, 'calendar');
         firstHhCalendar = false;
         const data = snap.data() || {};
-        const nextCal = normalizeCalendarState({ tags: data.tags, days: data.days });
+        const nextCal = normalizeCalendarState({ tags: data.tags, days: data.days, paydayRule: data.paydayRule });
         if (stableCollectionJson(nextCal) === stableCollectionJson(calendarState)) return;
         // v179: respetar pendientes también del titular.
         const hasPendingCal = latestCalendarSaveRev > syncedCalendarSaveRev
@@ -6824,7 +6829,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v230 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v231 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la

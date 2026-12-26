@@ -667,8 +667,15 @@ function defaultCalendarTags() {
 function defaultCalendarState() {
   return {
     tags: defaultCalendarTags(),
-    days: {}
+    days: {},
+    paydayRule: { mode: 'off', day: 1 }
   };
+}
+
+function normalizeCalendarPaydayRule(raw) {
+  const mode = raw && ['lastBusinessDay', 'fixedDay'].includes(raw.mode) ? raw.mode : 'off';
+  const day = Math.min(31, Math.max(1, Math.round(Number(raw?.day) || 1)));
+  return { mode, day };
 }
 
 function normalizeHex6(raw, fallback = '#4F46E5') {
@@ -734,10 +741,12 @@ function normalizeCalendarDay(raw, validTagIds = null) {
   const colorRaw = String(raw.color || '').trim();
   const color = /^#[0-9A-Fa-f]{6}$/.test(colorRaw) ? colorRaw.toUpperCase() : '';
   const note = String(raw.note || '').trim().slice(0, 280);
+  const autoPayday = raw.autoPayday === true && tagIds.length > 0;
   if (tagIds.length === 0 && !color && !note) return null;
   const out = { tagIds };
   if (color) out.color = color;
   if (note) out.note = note;
+  if (autoPayday) out.autoPayday = true;
   return out;
 }
 
@@ -774,7 +783,7 @@ function normalizeCalendarState(raw) {
       if (normDay) days[dateKey] = normDay;
     }
   }
-  return { tags: finalTags, days };
+  return { tags: finalTags, days, paydayRule: normalizeCalendarPaydayRule(raw.paydayRule) };
 }
 
 function formatIsoDateLocal(year, monthIdx, dayNum) {
