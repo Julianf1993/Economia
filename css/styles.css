@@ -15311,3 +15311,32 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 .budget-link-select { width: 100%; min-height: 40px; }
 
 .budget-link-select-month{width:100%;min-height:36px;margin-top:.3rem;font-size:.78rem}
+
+
+/* v229 · Check visible en cada subítem de Presupuesto */
+#tab-presupuesto .budget-sub-row .budget-cell-check-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+#tab-presupuesto .budget-sub-row .budget-check-btn {
+  display: inline-flex;
+  visibility: visible;
+  flex: 0 0 30px;
+  border-color: color-mix(in srgb, var(--text-muted) 62%, var(--border));
+  background: var(--bg-card);
+}
+#tab-presupuesto .budget-sub-row .budget-check-btn.is-done {
+  background: var(--secondary, #22c55e);
+  border-color: var(--secondary, #22c55e);
+}
+#tab-presupuesto .budget-sub-row .budget-check-btn.is-partial {
+  background: color-mix(in srgb, var(--secondary, #22c55e) 35%, var(--bg-card));
+  border-color: var(--secondary, #22c55e);
+}
+#tab-presupuesto .budget-sub-row .budget-sub-row-amt {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}

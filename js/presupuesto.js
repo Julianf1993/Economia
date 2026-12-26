@@ -19,10 +19,10 @@ function budgetScopeChangedSince(scopeAtOpen) {
     && getUiScopeKey() !== scopeAtOpen);
 }
 
-/* v228 · Check cumplido + conexión a Deudas/Ahorro.
+/* v229 · Check cumplido + conexión a Deudas/Ahorro.
    Solo hojas: concepto sin subítems o cada subítem. Un concepto con
-   subítems solo está cumplido cuando todos sus subítems con importe
-   del mes tienen check; su indicador no marca el conjunto. */
+   subítems solo muestra el check general cuando todos sus subítems
+   internos tienen check; su indicador no marca el conjunto. */
 function ensureBudgetCheckFields(leaf) {
   if (!leaf || typeof leaf !== 'object') return leaf;
   const fields = normalizeBudgetCheckFields(leaf, financeState.months || []);
@@ -297,7 +297,7 @@ function toggleBudgetCheck(cIdx, subId, mIdx) {
   if (guardBudgetEdit('marcar gastos cumplidos')) return;
   const cat = financeState.categories[cIdx];
   if (!cat || !Number.isInteger(mIdx) || mIdx < 0 || mIdx >= financeState.months.length) return;
-  // v228: el concepto padre no se marca de una vez; hay que marcar
+  // v229: el concepto padre no se marca de una vez; hay que marcar
   // cada subítem. Su botón solo despliega la lista (ver bindBudgetEvents).
   if (!subId && Array.isArray(cat.subItems) && cat.subItems.length) return;
   const leaves = subId
@@ -655,9 +655,8 @@ function renderBudgetTab() {
                     const cellTotal = Number(bm.monthTotals[mIdx] ?? 0);
                     const sharePct = cellTotal > 0 && Number(v) > 0 ? Math.min(100, Math.round((Number(v) / cellTotal) * 100)) : 0;
                     const shareColor = `color-mix(in srgb, var(--primary) ${Math.min(34, Math.max(8, sharePct))}%, var(--text-main))`;
-                    const positiveSubs = subs.filter(sub => Number(sub.values?.[mIdx] ?? 0) > 0.005);
-                    const doneCount = positiveSubs.filter(sub => budgetLeafDone(sub, mIdx)).length;
-                    const allDone = positiveSubs.length > 0 && doneCount === positiveSubs.length;
+                    const doneCount = subs.filter(sub => budgetLeafDone(sub, mIdx)).length;
+                    const allDone = subs.length > 0 && doneCount === subs.length;
                     return `
                       <td class="${activeCls}${allDone ? ' is-budget-done' : ''}">
                         <div class="budget-cell-check-wrap">
@@ -2038,16 +2037,16 @@ function bindBudgetEvents() {
       const cIdx = Number(rawIndex);
       if (!Number.isInteger(cIdx) || !financeState.categories[cIdx]) return;
       event.preventDefault();
-      if (budgetReadOnly()) {
-        // Mirar: expandir/contraer subítems, nunca el editor.
-        const cat = financeState.categories[cIdx];
-        if (Array.isArray(cat.subItems) && cat.subItems.length) {
-          if (expandedBudgetCatIds.has(cat.id)) expandedBudgetCatIds.delete(cat.id);
-          else expandedBudgetCatIds.add(cat.id);
-          renderBudgetTab();
-        }
+      const cat = financeState.categories[cIdx];
+      if (Array.isArray(cat.subItems) && cat.subItems.length) {
+        // v229: desplegar/contraer para ver y marcar cada subítem.
+        // El editor queda en el botón Editar de la misma fila.
+        if (expandedBudgetCatIds.has(cat.id)) expandedBudgetCatIds.delete(cat.id);
+        else expandedBudgetCatIds.add(cat.id);
+        renderBudgetTab();
         return;
       }
+      if (budgetReadOnly()) return;
       openBudgetCategoryModal(cIdx);
     });
   });
