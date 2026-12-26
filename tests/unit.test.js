@@ -283,10 +283,10 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /coalescedRenderTimer/);
   assert.match(app, /renderActiveTab\(\{ coalesced: true \}\)/);
   assert.match(app, /ptrRafPending/);
-  assert.match(app, /showWhatsNewV257/);
+  assert.match(app, /showWhatsNewV258/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=257/);
-  assert.doesNotMatch(index, /\?v=256/);
+  assert.match(index, /\?v=258/);
+  assert.doesNotMatch(index, /\?v=257/);
 });
 
 
@@ -303,4 +303,24 @@ test('v257: borrado cuenta seguro y README workflow correcto', () => {
   assert.match(readme, /no está subido/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /showWhatsNewV257/);
+});
+
+
+test('v258: clave API editable y borrable sin repintado que la reponga', () => {
+  const backup = fs.readFileSync(path.join(root, 'js/customization-backup.js'), 'utf8');
+  assert.match(backup, /let geminiKeyDraft = null/);
+  assert.match(backup, /geminiKeyDraft = prevGeminiKeyInput\.value/);
+  assert.match(backup, /value="\$\{esc\(geminiKeyDraft \?\? customization\.geminiApiKey/);
+  assert.match(backup, /id="btn-clear-gemini-key"/);
+  assert.match(backup, /geminiKeyInput\.oninput/);
+  assert.match(backup, /setSelectionRange/);
+  assert.match(backup, /autocomplete="off" autocapitalize="none" autocorrect="off"/);
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  assert.match(app, /showWhatsNewV258/);
+  assert.match(app, /showWhatsNewV257 = window\.showWhatsNewV258/);
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(index, /\?v=258/);
+  assert.doesNotMatch(index, /\?v=257/);
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.match(sw, /2026-12-27-api-v258/);
 });

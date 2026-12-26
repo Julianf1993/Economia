@@ -7,6 +7,11 @@ function openCustomizationSheet() {
   window.__customSheetOpen = true;
   let sheetMounted = false;
   let themePreviewSnapshot = null;
+  /* v258: borrador de la clave API. Un repintado externo (snapshot de
+     apariencia/nube) no debe reponer el valor guardado ni cerrar el
+     teclado mientras Julian corrige/borra un carácter. */
+  let geminiKeyDraft = null;
+  let geminiKeyFocusState = null;
   const beginThemePreview = () => {
     if (!themePreviewSnapshot) themePreviewSnapshot = clone(customization);
   };
@@ -46,6 +51,14 @@ function openCustomizationSheet() {
       return;
     }
     const prevScroll = root.querySelector('.sheet-card')?.scrollTop || 0;
+    const prevGeminiKeyInput = root.querySelector('#gemini-key-input');
+    if (prevGeminiKeyInput) {
+      geminiKeyDraft = prevGeminiKeyInput.value;
+      geminiKeyFocusState = document.activeElement === prevGeminiKeyInput ? {
+        start: prevGeminiKeyInput.selectionStart,
+        end: prevGeminiKeyInput.selectionEnd
+      } : null;
+    }
     const t = resolveThemePaletteSnapshot();
     const hasWallpaper = Boolean(customization.wallpaperDataUrl || customization.wallpaperSourceUrl);
     const hasCustomIcon = Boolean(customization.customIconDataUrl || customization.customIconSourceUrl);
@@ -391,15 +404,16 @@ function openCustomizationSheet() {
         <div class="field-group">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
             <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Inteligencia Artificial (Gemini 3.5 Flash-Lite)</div>
-            <span class="pill-badge ${(customization.geminiApiKey || '').trim() ? 'badge-emerald' : 'badge-violet'}" style="font-size:0.7rem">
-              ${(customization.geminiApiKey || '').trim() ? 'API Key activa' : 'Pendiente de clave'}
+            <span class="pill-badge ${((geminiKeyDraft ?? customization.geminiApiKey) || '').trim() ? 'badge-emerald' : 'badge-violet'}" style="font-size:0.7rem">
+              ${((geminiKeyDraft ?? customization.geminiApiKey) || '').trim() ? 'API Key activa' : 'Pendiente de clave'}
             </span>
           </div>
           <div style="font-size:0.78rem;color:var(--text-muted)">Guarda tu API Key gratuita de Google AI Studio localmente en tu navegador para analizar nóminas, auditar el IRPF y actualizar tramos con búsqueda de Google.</div>
           <div style="font-size:0.78rem;color:var(--text-muted)">${esc(typeof geminiUsageLabel === 'function' ? geminiUsageLabel() : 'Peticiones a Gemini hoy: 0.')}</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <input class="input" id="gemini-key-input" type="${showGeminiKeyPlain ? 'text' : 'password'}" placeholder="Pega aquí tu API Key (AIza...)" value="${esc(customization.geminiApiKey || '')}" style="flex:1;min-width:180px" />
+            <input class="input" id="gemini-key-input" type="${showGeminiKeyPlain ? 'text' : 'password'}" placeholder="Pega aquí tu API Key (AIza...)" value="${esc(geminiKeyDraft ?? customization.geminiApiKey ?? '')}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="done" aria-label="Clave API de Gemini" style="flex:1;min-width:180px" />
             <button class="btn" id="btn-sheet-toggle-key-vis" type="button" title="Mostrar u ocultar clave" style="padding:0.45rem 0.7rem">${showGeminiKeyPlain ? 'Ocultar' : 'Ver'}</button>
+            <button class="btn btn-ghost" id="btn-clear-gemini-key" type="button" title="Borrar la clave API guardada">Borrar</button>
             <button class="btn btn-primary" id="btn-save-gemini-key" type="button">Guardar</button>
           </div>
           <div style="font-size:0.74rem;color:var(--text-muted);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
@@ -730,15 +744,51 @@ function openCustomizationSheet() {
         showToast(currentlyHidden ? `${tabLabel} visible en este dispositivo` : `${tabLabel} oculta en este dispositivo`);
       });
     } else {
+      const geminiKeyInput = document.getElementById('gemini-key-input');
+      if (geminiKeyInput) {
+        geminiKeyInput.oninput = () => { geminiKeyDraft = geminiKeyInput.value; };
+        geminiKeyInput.onkeydown = e => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            document.getElementById('btn-save-gemini-key')?.click();
+          }
+        };
+        if (geminiKeyFocusState) {
+          const focusState = geminiKeyFocusState;
+          geminiKeyFocusState = null;
+          requestAnimationFrame(() => {
+            if (!geminiKeyInput.isConnected) return;
+            try {
+              geminiKeyInput.focus({ preventScroll: true });
+              const len = geminiKeyInput.value.length;
+              geminiKeyInput.setSelectionRange(
+                Math.min(focusState.start ?? len, len),
+                Math.min(focusState.end ?? len, len)
+              );
+            } catch (_) {}
+          });
+        }
+      }
+
       document.getElementById('btn-sheet-toggle-key-vis').onclick = () => {
         showGeminiKeyPlain = !showGeminiKeyPlain;
-        const curVal = document.getElementById('gemini-key-input')?.value ?? customization.geminiApiKey;
-        customization.geminiApiKey = curVal;
+        geminiKeyDraft = document.getElementById('gemini-key-input')?.value ?? geminiKeyDraft ?? customization.geminiApiKey ?? '';
+        geminiKeyFocusState = { start: geminiKeyDraft.length, end: geminiKeyDraft.length };
         drawSheet();
       };
 
+      document.getElementById('btn-clear-gemini-key').onclick = () => {
+        geminiKeyDraft = '';
+        customization.geminiApiKey = '';
+        saveCustomization(true);
+        geminiKeyFocusState = { start: 0, end: 0 };
+        drawSheet();
+        showToast('API Key eliminada');
+      };
+
       document.getElementById('btn-save-gemini-key').onclick = () => {
-        const val = document.getElementById('gemini-key-input').value.trim();
+        const val = (document.getElementById('gemini-key-input')?.value ?? '').trim();
+        geminiKeyDraft = val;
         customization.geminiApiKey = val;
         saveCustomization(true);
         drawSheet();
