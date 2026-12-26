@@ -732,11 +732,13 @@ function renderBudgetTab() {
       </div>
       `}
     </div>
+    ${buildTargetBudgetHtml()}
     ${buildSubscriptionSimulatorHtml(bm, focusIdx)}
   `;
 
   if (window.__monthSlideDirection) { animateMonthChange(container, window.__monthSlideDirection); window.__monthSlideDirection = 0; }
   bindBudgetEvents();
+  bindTargetBudget();
   bindSubscriptionSimulator();
   // v176: centrar la pastilla del mes SOLO en horizontal dentro de su tira.
   // scrollIntoView también desplaza la página en vertical, y en cada
@@ -2317,4 +2319,285 @@ function bindSubscriptionSimulator() {
     s.custom.push({ id, name, monthly }); s.selected[id] = 0;
     saveToolsState(s); renderBudgetTab();
   };
+}
+
+/* v236 · Presupuesto objetivo.
+   Borrador futuro separado de las demás pestañas: no se guarda en
+   financeState ni se suma a Inicio, sueldo, deudas, ahorro ni a ningún
+   total. Con cuenta sí viaja a la nube privada (accountData); como
+   invitado queda local. No se comparte con el hogar. */
+const TARGET_BUDGET_MAX_ITEMS = 50;
+const TARGET_BUDGET_MAX_SUBITEMS = 50;
+let targetBudgetSaveWarned = false;
+function getTargetBudgetStorageKey() {
+  const userId = (typeof cloudState !== 'undefined' && cloudState && cloudState.user && cloudState.user.uid) || 'guest';
+  return `economia-presupuesto-objetivo-v236:${userId}`;
+}
+function normalizeTargetBudgetLeaf(raw, fallbackName) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  return {
+    id: String(source.id || uid('obj')).slice(0, 80),
+    name: String(source.name || fallbackName || '').slice(0, 60),
+    value: clamp(round2(parseNum(source.value ?? 0)), 0, 1e6)
+  };
+}
+function normalizeTargetBudgetState(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const seenItemIds = new Set();
+  const items = (Array.isArray(source.items) ? source.items : [])
+    .slice(0, TARGET_BUDGET_MAX_ITEMS)
+    .map((rawItem, itemIdx) => {
+      const item = normalizeTargetBudgetLeaf(rawItem, `Ítem ${itemIdx + 1}`);
+      while (seenItemIds.has(item.id)) item.id = uid('obj');
+      seenItemIds.add(item.id);
+      const seenSubIds = new Set();
+      const subItems = (Array.isArray(rawItem?.subItems) ? rawItem.subItems : [])
+        .slice(0, TARGET_BUDGET_MAX_SUBITEMS)
+        .map((rawSub, subIdx) => {
+          const sub = normalizeTargetBudgetLeaf(rawSub, `Subítem ${subIdx + 1}`);
+          while (seenSubIds.has(sub.id)) sub.id = uid('objsub');
+          seenSubIds.add(sub.id);
+          return sub;
+        });
+      return { ...item, subItems };
+    });
+  return {
+    expanded: source.expanded !== false,
+    items
+  };
+}
+function loadTargetBudgetState() {
+  try {
+    return normalizeTargetBudgetState(JSON.parse(localStorage.getItem(getTargetBudgetStorageKey()) || 'null'));
+  } catch (_) {
+    return normalizeTargetBudgetState(null);
+  }
+}
+function saveTargetBudgetState(state) {
+  try {
+    localStorage.setItem(getTargetBudgetStorageKey(), JSON.stringify(normalizeTargetBudgetState(state)));
+    targetBudgetSaveWarned = false;
+    if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('targetBudget');
+    return true;
+  } catch (_) {
+    if (!targetBudgetSaveWarned) {
+      targetBudgetSaveWarned = true;
+      showToast('No pude guardar el Presupuesto objetivo.');
+    }
+    return false;
+  }
+}
+function targetBudgetItemTotal(item) {
+  if (!item) return 0;
+  if (Array.isArray(item.subItems) && item.subItems.length) {
+    return clamp(round2(item.subItems.reduce((sum, sub) => sum + clamp(round2(parseNum(sub.value ?? 0)), 0, 1e6), 0)), 0, 1e7);
+  }
+  return clamp(round2(parseNum(item.value ?? 0)), 0, 1e6);
+}
+function targetBudgetTotal(state) {
+  return clamp(round2((state?.items || []).reduce((sum, item) => sum + targetBudgetItemTotal(item), 0)), 0, 1e8);
+}
+function buildTargetBudgetHtml() {
+  const state = loadTargetBudgetState();
+  const total = targetBudgetTotal(state);
+  const itemRows = state.items.map(item => {
+    const hasSubs = Array.isArray(item.subItems) && item.subItems.length > 0;
+    const itemTotal = targetBudgetItemTotal(item);
+    const subRows = hasSubs ? item.subItems.map(sub => `
+      <div class="target-budget-row is-subitem">
+        <input class="input target-budget-name" type="text" maxlength="60" value="${esc(sub.name)}"
+          data-target-sub-name="${esc(item.id)}|${esc(sub.id)}" aria-label="Nombre del subítem objetivo" placeholder="Subítem" />
+        <input class="input target-budget-value tabular" type="number" min="0" step="0.01" inputmode="decimal" value="${sub.value}"
+          data-target-sub-value="${esc(item.id)}|${esc(sub.id)}" aria-label="Valor objetivo de ${esc(sub.name || 'subítem')}" />
+        <button type="button" class="btn btn-ghost target-budget-delete" data-target-sub-delete="${esc(item.id)}|${esc(sub.id)}"
+          aria-label="Eliminar subítem ${esc(sub.name || '')}" title="Eliminar subítem">×</button>
+      </div>`).join('') : '';
+    return `
+      <article class="target-budget-item" data-target-item-card="${esc(item.id)}">
+        <div class="target-budget-row">
+          <input class="input target-budget-name" type="text" maxlength="60" value="${esc(item.name)}"
+            data-target-name="${esc(item.id)}" aria-label="Nombre del ítem objetivo" placeholder="Ítem" />
+          ${hasSubs
+            ? `<span class="target-budget-item-total tabular" data-target-item-total="${esc(item.id)}" title="Suma de sus subítems">${formatEuro(itemTotal)}</span>`
+            : `<input class="input target-budget-value tabular" type="number" min="0" step="0.01" inputmode="decimal" value="${item.value}"
+                data-target-value="${esc(item.id)}" aria-label="Valor objetivo de ${esc(item.name || 'ítem')}" />`}
+          <button type="button" class="btn btn-ghost target-budget-delete" data-target-delete="${esc(item.id)}"
+            aria-label="Eliminar ítem ${esc(item.name || '')}" title="Eliminar ítem">×</button>
+        </div>
+        ${subRows}
+        <button type="button" class="btn btn-ghost target-budget-add-sub" data-target-add-sub="${esc(item.id)}">+ Subítem</button>
+      </article>`;
+  }).join('');
+  return `<section class="card target-budget-card" id="target-budget-card" aria-label="Presupuesto objetivo">
+    <button type="button" class="subs-head target-budget-head" id="target-budget-toggle" aria-expanded="${state.expanded ? 'true' : 'false'}">
+      <span><strong>Presupuesto objetivo</strong><small>Borrador futuro separado · se guarda en tu nube</small></span>
+      <span class="subs-head-total tabular" data-target-budget-total>${formatEuro(total)}<small>/mes</small></span>
+      <span class="subs-chevron ${state.expanded ? 'open' : ''}" aria-hidden="true">⌄</span>
+    </button>
+    ${state.expanded ? `<div class="subs-body target-budget-body">
+      <p class="subs-note target-budget-note">Armá acá el presupuesto que te gustaría tener a futuro, con ítems, subítems y valores como en el presupuesto normal. Se guarda en tu nube privada y no modifica ni se sincroniza con otras pestañas.</p>
+      ${state.items.length ? `<div class="target-budget-list">${itemRows}</div>` : `
+        <div class="empty-state-box target-budget-empty">
+          <div class="empty-state-title">Todavía no hay ítems objetivo</div>
+          <p class="empty-state-sub">Añadí el primer ítem de tu presupuesto futuro.</p>
+        </div>`}
+      <div class="target-budget-footer">
+        <button type="button" class="btn btn-primary" id="target-budget-add">+ Ítem</button>
+        <span class="target-budget-footer-total">Total objetivo <strong class="tabular" data-target-budget-total>${formatEuro(total)}/mes</strong></span>
+      </div>
+    </div>` : ''}
+  </section>`;
+}
+function refreshTargetBudgetSection(focusSelector = null) {
+  const current = document.getElementById('target-budget-card');
+  if (!current) return;
+  const template = document.createElement('template');
+  template.innerHTML = buildTargetBudgetHtml().trim();
+  const next = template.content.firstElementChild;
+  if (!next) return;
+  current.replaceWith(next);
+  bindTargetBudget();
+  if (focusSelector) {
+    const field = next.querySelector(focusSelector);
+    if (field) setTimeout(() => { field.focus(); if (typeof field.select === 'function') field.select(); }, 20);
+  }
+}
+function updateTargetBudgetTotalsInDom(state) {
+  const total = targetBudgetTotal(state);
+  document.querySelectorAll('#target-budget-card [data-target-budget-total]').forEach(el => {
+    el.innerHTML = el.closest('.target-budget-footer-total')
+      ? `${formatEuro(total)}/mes`
+      : `${formatEuro(total)}<small>/mes</small>`;
+  });
+  (state.items || []).forEach(item => {
+    const el = document.querySelector(`#target-budget-card [data-target-item-total="${CSS.escape(item.id)}"]`);
+    if (el) el.textContent = formatEuro(targetBudgetItemTotal(item));
+  });
+}
+function bindTargetBudget() {
+  const card = document.getElementById('target-budget-card');
+  if (!card) return;
+  const toggle = card.querySelector('#target-budget-toggle');
+  if (toggle) toggle.onclick = () => {
+    const state = loadTargetBudgetState();
+    state.expanded = !state.expanded;
+    saveTargetBudgetState(state);
+    refreshTargetBudgetSection();
+  };
+  const addBtn = card.querySelector('#target-budget-add');
+  if (addBtn) addBtn.onclick = () => {
+    const state = loadTargetBudgetState();
+    if (state.items.length >= TARGET_BUDGET_MAX_ITEMS) { showToast(`Máximo de ${TARGET_BUDGET_MAX_ITEMS} ítems objetivo alcanzado`); return; }
+    const item = { id: uid('obj'), name: `Ítem ${state.items.length + 1}`, value: 0, subItems: [] };
+    state.items.push(item);
+    state.expanded = true;
+    if (saveTargetBudgetState(state)) refreshTargetBudgetSection(`[data-target-name="${CSS.escape(item.id)}"]`);
+  };
+  card.querySelectorAll('[data-target-add-sub]').forEach(btn => {
+    btn.onclick = () => {
+      const state = loadTargetBudgetState();
+      const item = state.items.find(entry => entry.id === btn.dataset.targetAddSub);
+      if (!item) return;
+      if (!Array.isArray(item.subItems)) item.subItems = [];
+      if (item.subItems.length >= TARGET_BUDGET_MAX_SUBITEMS) { showToast(`Máximo de ${TARGET_BUDGET_MAX_SUBITEMS} subítems alcanzado`); return; }
+      const sub = {
+        id: uid('objsub'),
+        name: `Subítem ${item.subItems.length + 1}`,
+        value: item.subItems.length ? 0 : clamp(round2(parseNum(item.value ?? 0)), 0, 1e6)
+      };
+      if (!item.subItems.length) item.value = 0;
+      item.subItems.push(sub);
+      if (saveTargetBudgetState(state)) {
+        refreshTargetBudgetSection(`[data-target-sub-name="${CSS.escape(`${item.id}|${sub.id}`)}"]`);
+      }
+    };
+  });
+  card.querySelectorAll('[data-target-name]').forEach(input => {
+    input.oninput = () => {
+      const state = loadTargetBudgetState();
+      const item = state.items.find(entry => entry.id === input.dataset.targetName);
+      if (!item) return;
+      item.name = String(input.value || '').slice(0, 60);
+      saveTargetBudgetState(state);
+    };
+  });
+  card.querySelectorAll('[data-target-value]').forEach(input => {
+    input.oninput = () => {
+      const state = loadTargetBudgetState();
+      const item = state.items.find(entry => entry.id === input.dataset.targetValue);
+      if (!item) return;
+      item.value = clamp(round2(parseNum(input.value)), 0, 1e6);
+      if (saveTargetBudgetState(state)) updateTargetBudgetTotalsInDom(state);
+    };
+  });
+  card.querySelectorAll('[data-target-sub-name]').forEach(input => {
+    input.oninput = () => {
+      const [itemId, subId] = String(input.dataset.targetSubName || '').split('|');
+      const state = loadTargetBudgetState();
+      const sub = state.items.find(entry => entry.id === itemId)?.subItems?.find(entry => entry.id === subId);
+      if (!sub) return;
+      sub.name = String(input.value || '').slice(0, 60);
+      saveTargetBudgetState(state);
+    };
+  });
+  card.querySelectorAll('[data-target-sub-value]').forEach(input => {
+    input.oninput = () => {
+      const [itemId, subId] = String(input.dataset.targetSubValue || '').split('|');
+      const state = loadTargetBudgetState();
+      const sub = state.items.find(entry => entry.id === itemId)?.subItems?.find(entry => entry.id === subId);
+      if (!sub) return;
+      sub.value = clamp(round2(parseNum(input.value)), 0, 1e6);
+      if (saveTargetBudgetState(state)) updateTargetBudgetTotalsInDom(state);
+    };
+  });
+  card.querySelectorAll('[data-target-delete]').forEach(btn => {
+    btn.onclick = () => {
+      const state = loadTargetBudgetState();
+      const item = state.items.find(entry => entry.id === btn.dataset.targetDelete);
+      if (!item) return;
+      const remove = () => {
+        const fresh = loadTargetBudgetState();
+        fresh.items = fresh.items.filter(entry => entry.id !== item.id);
+        if (saveTargetBudgetState(fresh)) {
+          refreshTargetBudgetSection();
+          showToast(`Ítem objetivo «${item.name || 'Ítem'}» eliminado`);
+        }
+      };
+      if (typeof showConfirmDialog === 'function') {
+        showConfirmDialog({
+          title: '¿Eliminar ítem objetivo?',
+          message: `Se eliminará «${item.name || 'Ítem'}»${item.subItems?.length ? ` y sus ${item.subItems.length} subítem(s)` : ''} del Presupuesto objetivo.`,
+          confirmLabel: 'Eliminar',
+          onConfirm: remove
+        });
+      } else remove();
+    };
+  });
+  card.querySelectorAll('[data-target-sub-delete]').forEach(btn => {
+    btn.onclick = () => {
+      const [itemId, subId] = String(btn.dataset.targetSubDelete || '').split('|');
+      const state = loadTargetBudgetState();
+      const item = state.items.find(entry => entry.id === itemId);
+      const sub = item?.subItems?.find(entry => entry.id === subId);
+      if (!item || !sub) return;
+      const remove = () => {
+        const fresh = loadTargetBudgetState();
+        const freshItem = fresh.items.find(entry => entry.id === itemId);
+        if (!freshItem) return;
+        freshItem.subItems = (freshItem.subItems || []).filter(entry => entry.id !== subId);
+        if (saveTargetBudgetState(fresh)) {
+          refreshTargetBudgetSection();
+          showToast(`Subítem objetivo «${sub.name || 'Subítem'}» eliminado`);
+        }
+      };
+      if (typeof showConfirmDialog === 'function') {
+        showConfirmDialog({
+          title: '¿Eliminar subítem objetivo?',
+          message: `Se eliminará «${sub.name || 'Subítem'}» del Presupuesto objetivo.`,
+          confirmLabel: 'Eliminar',
+          onConfirm: remove
+        });
+      } else remove();
+    };
+  });
 }

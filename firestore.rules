@@ -742,8 +742,8 @@ service cloud.firestore {
     function isValidAccountData(data, userId) {
       return data.keys().hasOnly(['userId', 'sections', 'sectionUpdatedAt', 'createdAt', 'updatedAt']) &&
              (!('userId' in data) || data.userId == userId) &&
-             data.sections is map && data.sections.keys().size() <= 19 &&
-             data.sections.keys().hasOnly(['salaryProfiles', 'simulator', 'tools', 'templates', 'assistant', 'fx', 'visual', 'mosaic', 'taxRules', 'aiAudit', 'payslipBreakdowns', 'backupReminder', 'navBadges', 'celebrations', 'hiddenTabs', 'dataView', 'householdOptOuts', 'quickEdit', 'uiSession']) &&
+             data.sections is map && data.sections.keys().size() <= 20 &&
+             data.sections.keys().hasOnly(['salaryProfiles', 'simulator', 'tools', 'templates', 'assistant', 'fx', 'visual', 'mosaic', 'taxRules', 'aiAudit', 'payslipBreakdowns', 'backupReminder', 'navBadges', 'celebrations', 'hiddenTabs', 'dataView', 'householdOptOuts', 'quickEdit', 'uiSession', 'targetBudget']) &&
              (!('salaryProfiles' in data.sections) || (data.sections.salaryProfiles is string && data.sections.salaryProfiles.size() <= 400000)) &&
                (!('simulator' in data.sections) || (data.sections.simulator is string && data.sections.simulator.size() <= 200000)) &&
                (!('tools' in data.sections) || (data.sections.tools is string && data.sections.tools.size() <= 200000)) &&
@@ -763,8 +763,9 @@ service cloud.firestore {
                (!('householdOptOuts' in data.sections) || (data.sections.householdOptOuts is string && data.sections.householdOptOuts.size() <= 200000)) &&
                (!('quickEdit' in data.sections) || (data.sections.quickEdit is string && data.sections.quickEdit.size() <= 200000)) &&
                (!('uiSession' in data.sections) || (data.sections.uiSession is string && data.sections.uiSession.size() <= 200000)) &&
-             data.sectionUpdatedAt is map && data.sectionUpdatedAt.keys().size() <= 19 &&
-             data.sectionUpdatedAt.keys().hasOnly(['salaryProfiles', 'simulator', 'tools', 'templates', 'assistant', 'fx', 'visual', 'mosaic', 'taxRules', 'aiAudit', 'payslipBreakdowns', 'backupReminder', 'navBadges', 'celebrations', 'hiddenTabs', 'dataView', 'householdOptOuts', 'quickEdit', 'uiSession']) &&
+               (!('targetBudget' in data.sections) || (data.sections.targetBudget is string && data.sections.targetBudget.size() <= 200000)) &&
+             data.sectionUpdatedAt is map && data.sectionUpdatedAt.keys().size() <= 20 &&
+             data.sectionUpdatedAt.keys().hasOnly(['salaryProfiles', 'simulator', 'tools', 'templates', 'assistant', 'fx', 'visual', 'mosaic', 'taxRules', 'aiAudit', 'payslipBreakdowns', 'backupReminder', 'navBadges', 'celebrations', 'hiddenTabs', 'dataView', 'householdOptOuts', 'quickEdit', 'uiSession', 'targetBudget']) &&
              (!('salaryProfiles' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.salaryProfiles is number && data.sectionUpdatedAt.salaryProfiles >= 0)) &&
                (!('simulator' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.simulator is number && data.sectionUpdatedAt.simulator >= 0)) &&
                (!('tools' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.tools is number && data.sectionUpdatedAt.tools >= 0)) &&
@@ -783,7 +784,8 @@ service cloud.firestore {
                (!('dataView' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.dataView is number && data.sectionUpdatedAt.dataView >= 0)) &&
                (!('householdOptOuts' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.householdOptOuts is number && data.sectionUpdatedAt.householdOptOuts >= 0)) &&
                (!('quickEdit' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.quickEdit is number && data.sectionUpdatedAt.quickEdit >= 0)) &&
-               (!('uiSession' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.uiSession is number && data.sectionUpdatedAt.uiSession >= 0));
+               (!('uiSession' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.uiSession is number && data.sectionUpdatedAt.uiSession >= 0)) &&
+               (!('targetBudget' in data.sectionUpdatedAt) || (data.sectionUpdatedAt.targetBudget is number && data.sectionUpdatedAt.targetBudget >= 0));
     }
 
     match /users/{userId}/profile/{docId} {

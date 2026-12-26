@@ -184,7 +184,7 @@ function markSeeded(userId, scopeKey, section) {
    (secretos/dispositivo), invitado sin cuenta, cachés públicas
    (inflación/clima), pendientes/operativo y deshacer de sesión.
    ========================================================= */
-const ACCOUNT_DATA_SECTIONS = ['salaryProfiles','simulator','tools','templates','assistant','fx','visual','mosaic','taxRules','aiAudit','payslipBreakdowns','backupReminder','navBadges','celebrations','hiddenTabs','dataView','householdOptOuts','quickEdit','uiSession'];
+const ACCOUNT_DATA_SECTIONS = ['salaryProfiles','simulator','tools','templates','assistant','fx','visual','mosaic','taxRules','aiAudit','payslipBreakdowns','backupReminder','navBadges','celebrations','hiddenTabs','dataView','householdOptOuts','quickEdit','uiSession','targetBudget'];
 let accountDataUnsub = null;
 let householdSalaryUnsub = null;
 let accountDataDirty = new Set();
@@ -310,6 +310,7 @@ function collectAccountSections(uid) {
   out.dataView = adGet(getUserStorageKey(KEYS.DATA_VIEW_LOCAL, uid)) || '';
   out.householdOptOuts = adGet(householdOptOutKey(uid)) || '';
   out.quickEdit = adGet('economia_home_quick_edit_v199') || '';
+  out.targetBudget = adGet(`economia-presupuesto-objetivo-v236:${uid}`) || '';
   out.uiSession = JSON.stringify({ activeTab: uiPrefs.activeTab,
     budgetFocusMonthIdx: uiPrefs.budgetFocusMonthIdx,
     expandedEarningIds: uiPrefs.expandedEarningIds, expandedDebtIds: uiPrefs.expandedDebtIds,
@@ -400,6 +401,7 @@ function applyAccountSection(section, json, uid) {
       case 'dataView': adSet(getUserStorageKey(KEYS.DATA_VIEW_LOCAL, uid), json); break;
       case 'householdOptOuts': adSet(householdOptOutKey(uid), json); break;
       case 'quickEdit': adSet('economia_home_quick_edit_v199', json); break;
+      case 'targetBudget': adSet(`economia-presupuesto-objetivo-v236:${uid}`, json); break;
       case 'uiSession': {
         const s = JSON.parse(json || '{}');
         ['budgetFocusMonthIdx','expandedEarningIds','expandedDebtIds','expandedSavingsIds',
@@ -492,6 +494,10 @@ function attachAccountDataListener(user) {
       // v228: el mes de presupuesto recién tocado no lo pisa una foto
       // vieja de uiSession; si no, Inicio volvía al mes principal.
       if (sec === 'uiSession' && localDirty) { needUpload = true; return; }
+      // v236: una nube vacía no borra un Presupuesto objetivo local.
+      if (sec === 'targetBudget' && !cloudJson && adGet(`economia-presupuesto-objetivo-v236:${uid}`)) {
+        needUpload = true; return;
+      }
       if (localDirty && (Number(rec.at) || 0) > cloudAt) { needUpload = true; return; }
       if (rec.syncedHash === accountHash(cloudJson)) return; // eco propio
       if (sec === 'salaryProfiles' || cloudAt >= (Number(rec.at) || 0) || !rec.at) {
@@ -7202,7 +7208,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v235 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v236 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
