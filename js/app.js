@@ -24,7 +24,7 @@ window.addEventListener('app:unlock-start', () => {
   const sectionIds = {
     RESUMEN: 'tab-resumen', SUELDO: 'tab-sueldo', PRESUPUESTO: 'tab-presupuesto',
     AHORROS: 'tab-ahorros', DEUDAS: 'tab-deudas', NOMINAS: 'tab-nominas',
-    SIMULADOR: 'tab-simulador', CALENDARIO: 'tab-calendario'
+    SIMULADOR: 'tab-simulador', CALENDARIO: 'tab-calendario', SUPERMERCADOS: 'tab-supermercados'
   };
   const section = document.getElementById(sectionIds[uiPrefs.activeTab] || 'tab-resumen');
   if (!section || (typeof prefersReducedMotion === 'function' && prefersReducedMotion())) return;
@@ -195,7 +195,8 @@ function switchTab(tab) {
     DEUDAS: 'tab-deudas',
     NOMINAS: 'tab-nominas',
     SIMULADOR: 'tab-simulador',
-    CALENDARIO: 'tab-calendario'
+    CALENDARIO: 'tab-calendario',
+    SUPERMERCADOS: 'tab-supermercados'
   };
   let activeSection = null;
   Object.entries(sections).forEach(([key, id]) => {
@@ -462,7 +463,8 @@ function renderActiveTab(opts = {}) {
     DEUDAS: 'tab-deudas',
     NOMINAS: 'tab-nominas',
     SIMULADOR: 'tab-simulador',
-    CALENDARIO: 'tab-calendario'
+    CALENDARIO: 'tab-calendario',
+    SUPERMERCADOS: 'tab-supermercados'
   };
   const activeEl = document.getElementById(sectionIds[uiPrefs.activeTab] || 'tab-resumen');
 
@@ -505,6 +507,7 @@ function renderActiveTab(opts = {}) {
     else if (uiPrefs.activeTab === 'SIMULADOR') renderSimulatorTab();
     else if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
     else if (uiPrefs.activeTab === 'CALENDARIO') renderCalendarTab();
+    else if (uiPrefs.activeTab === 'SUPERMERCADOS') renderSupermarketsTab();
     else renderPayslipsTab();
   };
   // Lote C: repintar la misma pestaña conserva foco y scrolls internos
@@ -531,7 +534,7 @@ function renderActiveTab(opts = {}) {
   // (antes el cambio vivía en local y revertía al sincronizar).
   if (activeEl && !activeEl.dataset.readOnlyTabGuard) {
     activeEl.dataset.readOnlyTabGuard = '1';
-    const sectionByTab = { SUELDO: 'finance', PRESUPUESTO: 'finance', NOMINAS: 'payslips', DEUDAS: 'debts', AHORROS: 'savings', CALENDARIO: 'calendar' };
+    const sectionByTab = { SUELDO: 'finance', PRESUPUESTO: 'finance', NOMINAS: 'payslips', DEUDAS: 'debts', AHORROS: 'savings', CALENDARIO: 'calendar', SUPERMERCADOS: 'supermarkets' };
     const guard = e => {
       const sec = sectionByTab[uiPrefs.activeTab];
       if (!sec || typeof isCurrentSectionReadOnly !== 'function' || !isCurrentSectionReadOnly(sec)) return;
@@ -552,6 +555,7 @@ function renderActiveTab(opts = {}) {
         // Presupuesto en solo-ver ya no abre el editor).
         || (el.classList.contains('budget-cat-trigger') && el.dataset.catToggle !== undefined)
         // Calendario mirar: hoy, mes, filtros, stats/horas/lista, día.
+        || el.closest('[data-super-toggle]')
         || el.closest('#btn-cal-today, .cal-month-arrow, #btn-cal-month-picker, [data-cal-filter-tag], #btn-cal-clear-filter, [data-cal-date], [data-cal-edit-row], #btn-cal-toggle-stats, #btn-cal-toggle-hours, [data-cal-range-preset], [data-cal-hours-preset], #btn-cal-range-clear, #btn-cal-hours-range-clear, #cal-range-start, #cal-range-end, #cal-hours-range-start, #cal-hours-range-end')
         ;
       if (mirar) return;
@@ -825,7 +829,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const errEl = document.getElementById('entry-gate-error');
         if (errEl) { errEl.textContent = detail; errEl.classList.remove('hidden'); }
         const diagEl = document.getElementById('entry-gate-diagnostic');
-        if (diagEl) diagEl.textContent = `Diagnóstico v232 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar) · error al ingresar · ${code}`;
+        if (diagEl) diagEl.textContent = `Diagnóstico v233 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados) · error al ingresar · ${code}`;
         safeBoot('toast-google', () => showToast(detail));
       } finally {
         gateGoogleBtn.disabled = false;
@@ -860,7 +864,7 @@ document.addEventListener('DOMContentLoaded', () => {
   } catch (_) {}
   try { renderEntryGateDiagnostic(); } catch (err) {
     const diagEl = document.getElementById('entry-gate-diagnostic');
-    if (diagEl) diagEl.textContent = `Diagnóstico v232 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar) · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
+    if (diagEl) diagEl.textContent = `Diagnóstico v233 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados) · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
   }
   const gateGuestBtn = document.getElementById('gate-btn-guest');
   if (gateGuestBtn) {

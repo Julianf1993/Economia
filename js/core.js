@@ -23,6 +23,8 @@ const KEYS = {
   SAVINGS: 'finanzas_savings_v1',
   CALENDAR: 'finanzas_calendar_v1',
   CALENDAR_PENDING: 'finanzas_calendar_pending_v1',
+  SUPERMARKETS: 'finanzas_supermarkets_v1',
+  SUPERMARKETS_PENDING: 'finanzas_supermarkets_pending_v1',
   AUTH_HINT: 'finanzas_auth_hint_v1',
   GUEST_CURRENT: 'finanzas_guest_state_v1',
   GUEST_DEBTS: 'finanzas_guest_debts_v1',
@@ -32,6 +34,7 @@ const KEYS = {
   GUEST_SIMULATOR: 'finanzas_guest_simulator_v1',
   GUEST_AI_AUDIT: 'finanzas_guest_ai_audit_v1',
   GUEST_CALENDAR: 'finanzas_guest_calendar_v1',
+  GUEST_SUPERMARKETS: 'finanzas_guest_supermarkets_v1',
   SALARY_PROFILES: 'finanzas_salary_profiles_v1',
   GUEST_SALARY_PROFILES: 'finanzas_guest_salary_profiles_v1',
   LEGACY_CURRENT: 'finanzas_personales_current_v1',
@@ -240,7 +243,8 @@ const ALL_TABS = [
   { key: 'DEUDAS', label: 'Deudas', desc: 'Seguimiento de préstamos y cuotas' },
   { key: 'NOMINAS', label: 'Nóminas', desc: 'Historial de recibos y análisis IA' },
   { key: 'SIMULADOR', label: 'Simulador', desc: 'Comparar subidas u ofertas' },
-  { key: 'CALENDARIO', label: 'Calendario', desc: 'Días trabajados, vacaciones, festivos y notas' }
+  { key: 'CALENDARIO', label: 'Calendario', desc: 'Días trabajados, vacaciones, festivos y notas' },
+  { key: 'SUPERMERCADOS', label: 'Supermercados', desc: 'Tickets, aumentos en % y comparación de precios' }
 ];
 
 const COMPACT_COLOR_SWATCHES = [
@@ -876,7 +880,8 @@ const SHAREABLE_TABS = [
   { key: 'payslips', label: 'Nóminas', desc: 'Última nómina o todo el historial', summaryDesc: 'Cantidad y neto de la última' },
   { key: 'debts', label: 'Deudas', desc: 'Total pendiente o cada deuda', summaryDesc: 'Total pendiente y cuota mensual' },
   { key: 'savings', label: 'Ahorros', desc: 'Total ahorrado o cada meta', summaryDesc: 'Total ahorrado y objetivo' },
-  { key: 'calendar', label: 'Calendario', desc: 'Conteo por etiqueta o días y notas', summaryDesc: 'Cantidad de días por etiqueta, sin fechas ni notas' }
+  { key: 'calendar', label: 'Calendario', desc: 'Conteo por etiqueta o días y notas', summaryDesc: 'Cantidad de días por etiqueta, sin fechas ni notas' },
+  { key: 'supermarkets', label: 'Supermercados', desc: 'Tickets y precios o solo el gasto', summaryDesc: 'Cantidad de tickets y gasto del último mes' }
 ];
 // Secciones de almacenamiento legadas (compatibilidad con documentos y
 // clientes anteriores): finance = sueldo+presupuesto. v187: loans queda
@@ -907,7 +912,7 @@ function normalizeSharedSections(raw) {
 
 function defaultShareLevels() {
   // Como hasta v176 (detalle), salvo Calendario, que era privado.
-  return { salary: 'detail', budget: 'detail', payslips: 'detail', debts: 'detail', savings: 'detail', calendar: 'none', simulator: 'none' };
+  return { salary: 'detail', budget: 'detail', payslips: 'detail', debts: 'detail', savings: 'detail', calendar: 'none', supermarkets: 'none', simulator: 'none' };
 }
 function noShareLevels() {
   const out = {};
@@ -942,6 +947,7 @@ function sectionsToShareLevels(sections) {
     debts: s.debts ? 'detail' : 'none',
     savings: s.savings ? 'detail' : 'none',
     calendar: 'none',
+    supermarkets: 'none',
     simulator: 'none'
   };
 }
@@ -1124,6 +1130,7 @@ let cloudState = {
 let profileUnsub = null;
 let appearanceUnsub = null;
 let calendarUnsub = null;
+let supermarketsUnsub = null;
 let appearanceCloudTimer = null;
 let appearanceCloudExists = false;
 let appearanceCloudInFlight = false;
@@ -1144,6 +1151,14 @@ let calendarRetryCount = 0;
 let calendarRetryTimer = null;
 let latestCalendarSaveRev = 0;
 let syncedCalendarSaveRev = 0;
+let supermarketsCloudTimer = null;
+let supermarketsCloudInFlight = false;
+let supermarketsCloudQueued = false;
+let supermarketsCloudErrorAt = 0;
+let supermarketsRetryCount = 0;
+let supermarketsRetryTimer = null;
+let latestSupermarketsSaveRev = 0;
+let syncedSupermarketsSaveRev = 0;
 let cloudUnsubs = [];
 let cloudSyncTimer = null;
 let suppressCloudPushUntil = 0;

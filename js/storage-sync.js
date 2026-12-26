@@ -51,7 +51,7 @@ function applyLocalHiddenTabs(uidOverride = null) {
   return true;
 }
 
-const SECTION_TO_TAB = { finance: null, payslips: 'payslips', debts: 'debts', savings: 'savings', calendar: 'calendar' };
+const SECTION_TO_TAB = { finance: null, payslips: 'payslips', debts: 'debts', savings: 'savings', calendar: 'calendar', supermarkets: 'supermarkets' };
 function levelsForScopeOverride(sharedOverride) {
   // sharedOverride puede ser mapa de niveles o mapa booleano legado.
   if (sharedOverride && typeof sharedOverride === 'object'
@@ -101,6 +101,7 @@ let householdLeaveSaveInFlight = false;
 let householdListenerRetryCount = 0;
 let householdListenerRetryTimer = null;
 let calendarFirstLoadDone = false;
+let supermarketsFirstLoadDone = false;
 // v179: publicar resumen/vistas solo tras la primera carga del alcance.
 let householdFirstLoadScope = '';
 let householdFirstLoadPending = new Set();
@@ -689,6 +690,8 @@ function cacheCurrentScopeState(view, membershipCode) {
       savingsGoals: clone(savingsGoals || []),
       calendarState: (view !== 'own' && getMembershipShareLevels().calendar === 'summary')
         ? null : clone(calendarState || null),
+      supermarketsState: (view !== 'own' && getMembershipShareLevels().supermarkets === 'summary')
+        ? null : clone(supermarketsState || null),
       latestFinanceSaveRev, syncedFinanceSaveRev,
       latestBaseSaveRev, syncedBaseSaveRev,
       financeCloudErrorPermanent, lastFinanceCloudErrorAt
@@ -935,6 +938,26 @@ function restoreScopeState(view, membershipCode) {
       try { localStorage.setItem(getUserStorageKey(KEYS.CALENDAR, cloudState.user.uid), JSON.stringify(calendarState)); } catch (_) {}
     }
   }
+  if (lv.supermarkets !== 'none' || view === 'own') {
+    if (view !== 'own' && lv.supermarkets === 'summary') {
+      supermarketsState = defaultSupermarketsState();
+    } else if (detailUsable('supermarkets') && cache.supermarketsState) {
+      supermarketsState = normalizeSupermarketsState(cache.supermarketsState);
+    } else if (view === 'own' && cache && cache.supermarketsState) {
+      supermarketsState = normalizeSupermarketsState(cache.supermarketsState);
+    } else if (view === 'own') {
+      try {
+        const rawSuper = localStorage.getItem(getUserStorageKey(KEYS.SUPERMARKETS, cloudState.user.uid));
+        supermarketsState = rawSuper ? normalizeSupermarketsState(JSON.parse(rawSuper)) : defaultSupermarketsState();
+      } catch (_) { supermarketsState = defaultSupermarketsState(); }
+    } else if (lv.supermarkets !== 'none') {
+      supermarketsState = defaultSupermarketsState();
+    }
+    if (view === 'own' || lv.supermarkets === 'none'
+        || (typeof isHouseholdOwnerKnown === 'function' && isHouseholdOwnerKnown())) {
+      try { localStorage.setItem(getUserStorageKey(KEYS.SUPERMARKETS, cloudState.user.uid), JSON.stringify(supermarketsState)); } catch (_) {}
+    }
+  }
   undoHistory = [];
   pendingTypingSnapshot = null;
   lastDebtActionUndo = null;
@@ -1004,6 +1027,14 @@ function resetDroppedSharedSections(prevLevels, nextLevels, membershipCode) {
       : defaultCalendarState();
     if (nextLevels.calendar === 'none') {
       try { localStorage.setItem(getUserStorageKey(KEYS.CALENDAR, cloudState.user.uid), JSON.stringify(calendarState)); } catch (_) {}
+    }
+  }
+  if (dropped('supermarkets')) {
+    supermarketsState = nextLevels.supermarkets === 'none'
+      ? (own && own.supermarketsState ? normalizeSupermarketsState(own.supermarketsState) : defaultSupermarketsState())
+      : defaultSupermarketsState();
+    if (nextLevels.supermarkets === 'none') {
+      try { localStorage.setItem(getUserStorageKey(KEYS.SUPERMARKETS, cloudState.user.uid), JSON.stringify(supermarketsState)); } catch (_) {}
     }
   }
   // Pendientes de lo bajado quedan huérfanos: fuera (o cuarentena).
@@ -1822,6 +1853,16 @@ function purgePendingScope(userId, scopeKey, sections = null) {
     });
     if (kept.length !== queue.length) writeCalendarPendingQueue(userId, kept);
   }
+  if (want('supermarkets') && typeof readSupermarketsPendingQueue === 'function') {
+    const queue = readSupermarketsPendingQueue(userId);
+    const kept = queue.filter(e => {
+      const entryScope = e.scope === 'household'
+        ? `households:${e.code || ''}`
+        : (e.code ? `households:${e.code}` : `users:${userId}`);
+      return entryScope !== scopeKey;
+    });
+    if (kept.length !== queue.length) writeSupermarketsPendingQueue(userId, kept);
+  }
 }
 function purgeHouseholdPendings(userId, householdCode) {
   if (householdCode) purgePendingScope(userId, `households:${householdCode}`);
@@ -1840,7 +1881,7 @@ function purgeDowngradedPendings(userId, householdCode, levels, role = null) {
     sections.push('finance');
   }
   [['payslips', 'payslips'], ['debts', 'debts'], ['savings', 'savings'],
-   ['calendar', 'calendar']].forEach(([tab, section]) => {
+   ['calendar', 'calendar'], ['supermarkets', 'supermarkets']].forEach(([tab, section]) => {
     if (effectiveRole !== 'editor' || lv[tab] !== 'detail') sections.push(section);
   });
   if (sections.length) purgePendingScope(userId, `households:${householdCode}`, sections);
@@ -1854,6 +1895,11 @@ function purgeOrphanPendings(userId) {
   PENDING_COLLECTIONS.forEach(col => Object.keys(all[col] || {}).forEach(k => scopes.add(k)));
   if (typeof readCalendarPendingQueue === 'function') {
     readCalendarPendingQueue(userId).forEach(e => {
+      if (e.code) scopes.add(`households:${e.code}`);
+    });
+  }
+  if (typeof readSupermarketsPendingQueue === 'function') {
+    readSupermarketsPendingQueue(userId).forEach(e => {
       if (e.code) scopes.add(`households:${e.code}`);
     });
   }
@@ -2627,6 +2673,207 @@ function saveCalendarState(immediateCloud = false, skipCloud = false) {
   }
 }
 
+/* v233: supermercados, mismo patrón que calendario: documento propio
+   users/{uid}/supermarkets/main y, en detalle, el del hogar
+   households/{code}/supermarkets/main. El contenido viaja como
+   dataJson acotado (como salaryProfiles); con solo-total/no-compartir
+   las reglas deniegan la lectura del detalle. */
+function supermarketsPendingQueueKey(userId) { return `${KEYS.SUPERMARKETS_PENDING}_queue_${userId}`; }
+function readSupermarketsPendingQueue(userId) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(supermarketsPendingQueueKey(userId)) || '[]');
+    return Array.isArray(parsed) ? parsed.filter(e => e && e.payload) : [];
+  } catch (_) { return []; }
+}
+function writeSupermarketsPendingQueue(userId, queue) {
+  try {
+    if (queue.length) localStorage.setItem(supermarketsPendingQueueKey(userId), JSON.stringify(queue));
+    else localStorage.removeItem(supermarketsPendingQueueKey(userId));
+  } catch (_) {}
+}
+function removeSupermarketsQueueEntry(userId, entry) {
+  writeSupermarketsPendingQueue(userId, readSupermarketsPendingQueue(userId)
+    .filter(e => !(e.scope === entry.scope && (e.code || '') === (entry.code || '')
+      && Number(e.rev) === Number(entry.rev))));
+}
+function syncSupermarketsPendingRev(userId) {
+  const queue = readSupermarketsPendingQueue(userId);
+  if (queue.length) {
+    markPendingDocSync(KEYS.SUPERMARKETS_PENDING, userId,
+      Math.max(...queue.map(e => Number(e.rev) || 1)));
+  } else {
+    clearPendingDocSync(KEYS.SUPERMARKETS_PENDING, userId, Number.MAX_SAFE_INTEGER);
+  }
+}
+function hasPendingSupermarketsSync(userId) {
+  return readPendingDocSyncRev(KEYS.SUPERMARKETS_PENDING, userId) > 0
+    || readSupermarketsPendingQueue(userId).length > 0;
+}
+async function flushSupermarketsToCloud() {
+  if (!fb.ready || !fb.db || !cloudState.user || !cloudState.user.uid) return false;
+  if (supermarketsCloudInFlight) { supermarketsCloudQueued = true; return false; }
+  if (supermarketsCloudTimer) { clearTimeout(supermarketsCloudTimer); supermarketsCloudTimer = null; }
+  const userId = cloudState.user.uid;
+  const fns = fb.fns;
+  let queueEntry = readSupermarketsPendingQueue(userId)[0] || null;
+  while (queueEntry && queueEntry.scope === 'household') {
+    const membership = getMembershipHouseholdCode();
+    if (!queueEntry.code || queueEntry.code !== membership) {
+      removeSupermarketsQueueEntry(userId, queueEntry);
+      queueEntry = readSupermarketsPendingQueue(userId)[0] || null;
+      continue;
+    }
+    if (!cloudState.householdMetaExists) {
+      syncSupermarketsPendingRev(userId);
+      clearTimeout(supermarketsRetryTimer);
+      supermarketsRetryTimer = setTimeout(() => {
+        supermarketsRetryTimer = null;
+        flushSupermarketsToCloud();
+      }, 5000);
+      return false;
+    }
+    if (!isHouseholdOwnerScope(queueEntry.code)
+        && (getMembershipShareLevels().supermarkets !== 'detail'
+          || cloudState.householdRole !== 'editor')) {
+      removeSupermarketsQueueEntry(userId, queueEntry);
+      queueEntry = readSupermarketsPendingQueue(userId)[0] || null;
+      continue;
+    }
+    break;
+  }
+  syncSupermarketsPendingRev(userId);
+  const dataJson = queueEntry ? String(queueEntry.payload)
+    : JSON.stringify(normalizeSupermarketsState(supermarketsState));
+  const revAtStart = queueEntry ? (Number(queueEntry.rev) || 1)
+    : Math.max(latestSupermarketsSaveRev, readPendingDocSyncRev(KEYS.SUPERMARKETS_PENDING, userId), 1);
+  latestSupermarketsSaveRev = Math.max(latestSupermarketsSaveRev, revAtStart);
+  markPendingDocSync(KEYS.SUPERMARKETS_PENDING, userId, revAtStart);
+  supermarketsCloudInFlight = true;
+  try {
+    const membership = getMembershipHouseholdCode();
+    const level = getMembershipShareLevels().supermarkets;
+    const entryHousehold = Boolean(queueEntry && queueEntry.scope === 'household');
+    const sharedViewNoEntry = !queueEntry && Boolean(membership
+      && cloudState.dataView !== 'own' && level !== 'none'
+      && !isHouseholdOwnerScope(membership));
+    if ((entryHousehold && !isHouseholdOwnerScope(queueEntry.code)) || sharedViewNoEntry) {
+      const hhCode = entryHousehold ? queueEntry.code : membership;
+      if (!cloudState.householdMetaExists) {
+        clearTimeout(supermarketsRetryTimer);
+        supermarketsRetryTimer = setTimeout(() => {
+          supermarketsRetryTimer = null;
+          flushSupermarketsToCloud();
+        }, 5000);
+        return false;
+      }
+      if (level === 'detail' && cloudState.householdRole === 'editor') {
+        await fns.setDoc(fns.doc(fb.db, 'households', hhCode, 'supermarkets', 'main'), {
+          userId, updatedBy: userId, dataJson,
+          updatedAtMs: Date.now(), updatedAt: fns.serverTimestamp()
+        }, { merge: true });
+      }
+      // solo-ver / solo-total: nunca escribir lo del hogar ni pisar lo propio.
+      if (queueEntry) removeSupermarketsQueueEntry(userId, queueEntry);
+      syncedSupermarketsSaveRev = Math.max(syncedSupermarketsSaveRev, revAtStart);
+      syncSupermarketsPendingRev(userId);
+      supermarketsCloudErrorAt = 0;
+      supermarketsRetryCount = 0;
+      return true;
+    }
+    await fns.setDoc(fns.doc(fb.db, 'users', userId, 'supermarkets', 'main'), {
+      userId, updatedBy: userId, dataJson,
+      updatedAtMs: Date.now(), updatedAt: fns.serverTimestamp()
+    }, { merge: true });
+    const publishCode = queueEntry ? (queueEntry.code || '') : membership;
+    if (publishCode && publishCode === membership && isHouseholdOwnerScope(publishCode)) {
+      await fns.setDoc(fns.doc(fb.db, 'households', publishCode, 'supermarkets', 'main'), {
+        userId, updatedBy: userId, dataJson,
+        updatedAtMs: Date.now(), updatedAt: fns.serverTimestamp()
+      }, { merge: true }).catch(err => console.warn('Supermercados del hogar no publicado:', err?.code || err));
+    }
+    if (queueEntry) removeSupermarketsQueueEntry(userId, queueEntry);
+    syncedSupermarketsSaveRev = Math.max(syncedSupermarketsSaveRev, revAtStart);
+    syncSupermarketsPendingRev(userId);
+    supermarketsCloudErrorAt = 0;
+    supermarketsRetryCount = 0;
+    return true;
+  } catch (err) {
+    console.error('Error guardando supermercados en Firestore:', err);
+    supermarketsCloudErrorAt = Date.now();
+    supermarketsRetryCount = Math.min(supermarketsRetryCount + 1, 8);
+    const backoffMs = Math.min(60000, 2000 * Math.pow(2, supermarketsRetryCount - 1));
+    clearTimeout(supermarketsRetryTimer);
+    supermarketsRetryTimer = setTimeout(() => {
+      supermarketsRetryTimer = null;
+      flushSupermarketsToCloud();
+    }, backoffMs);
+    return false;
+  } finally {
+    supermarketsCloudInFlight = false;
+    if (!supermarketsCloudErrorAt && (supermarketsCloudQueued
+        || readSupermarketsPendingQueue(userId).length > 0
+        || latestSupermarketsSaveRev > syncedSupermarketsSaveRev)) {
+      supermarketsCloudQueued = false;
+      setTimeout(() => flushSupermarketsToCloud(), 120);
+    }
+  }
+}
+function scheduleSupermarketsCloudSave(immediate = false) {
+  if (!cloudState.user || !cloudState.user.uid) return;
+  const userId = cloudState.user.uid;
+  latestSupermarketsSaveRev = Math.max(latestSupermarketsSaveRev,
+    readPendingDocSyncRev(KEYS.SUPERMARKETS_PENDING, userId)) + 1;
+  markPendingDocSync(KEYS.SUPERMARKETS_PENDING, userId, latestSupermarketsSaveRev);
+  const hhCode = getMembershipHouseholdCode();
+  const sharedEditor = Boolean(hhCode && cloudState.dataView !== 'own'
+    && getMembershipShareLevels().supermarkets === 'detail'
+    && !isHouseholdOwnerScope(hhCode) && cloudState.householdRole === 'editor');
+  const entry = {
+    scope: sharedEditor ? 'household' : 'own',
+    code: sharedEditor || (hhCode && isHouseholdOwnerScope(hhCode)) ? hhCode : '',
+    payload: JSON.stringify(normalizeSupermarketsState(supermarketsState)),
+    rev: latestSupermarketsSaveRev
+  };
+  const queue = readSupermarketsPendingQueue(userId)
+    .filter(e => !(e.scope === entry.scope && (e.code || '') === entry.code));
+  queue.push(entry);
+  writeSupermarketsPendingQueue(userId, queue);
+  supermarketsCloudErrorAt = 0;
+  clearTimeout(supermarketsCloudTimer);
+  clearTimeout(supermarketsRetryTimer);
+  supermarketsRetryTimer = null;
+  supermarketsCloudTimer = setTimeout(() => {
+    supermarketsCloudTimer = null;
+    flushSupermarketsToCloud();
+  }, immediate ? 80 : 600);
+}
+function saveSupermarketsState(immediateCloud = false, skipCloud = false) {
+  const sharedView = Boolean(cloudState.user && getMembershipHouseholdCode()
+    && cloudState.dataView !== 'own' && getMembershipShareLevels().supermarkets !== 'none'
+    && !isHouseholdOwnerScope(getMembershipHouseholdCode()));
+  try {
+    const serialized = JSON.stringify(supermarketsState);
+    if (sharedView) {
+      // solo memoria; lo propio queda intacto en su clave
+    } else if (cloudState.user && cloudState.user.uid) {
+      localStorage.setItem(getUserStorageKey(KEYS.SUPERMARKETS, cloudState.user.uid), serialized);
+      localStorage.setItem(KEYS.SUPERMARKETS, serialized);
+    } else {
+      localStorage.setItem(KEYS.GUEST_SUPERMARKETS, serialized);
+    }
+  } catch (err) {
+    console.error('Error guardando supermercados localmente:', err);
+    showToast('No se pudo guardar en este dispositivo');
+  }
+  const readOnly = sharedView
+    && typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('supermarkets');
+  if (!skipCloud && cloudState.user && cloudState.user.uid && !readOnly) {
+    supermarketsCloudErrorAt = 0;
+    scheduleSupermarketsCloudSave(immediateCloud);
+    scheduleHouseholdSummaryPublish();
+  }
+}
+
 function loadPreferencesFromStorage(uidOverride = null) {
   // Restore the guest scope from durable storage before selecting the
   // customization key; this also covers later calls outside DOMContentLoaded.
@@ -2702,6 +2949,7 @@ function loadGuestSessionData(forceReset = false) {
       localStorage.removeItem(KEYS.GUEST_SIMULATOR);
       localStorage.removeItem(KEYS.GUEST_AI_AUDIT);
       localStorage.removeItem(KEYS.GUEST_CALENDAR);
+      localStorage.removeItem(KEYS.GUEST_SUPERMARKETS);
       localStorage.removeItem(KEYS.GUEST_SALARY_PROFILES);
     } catch (_) {}
   }
@@ -2764,6 +3012,11 @@ function loadGuestSessionData(forceReset = false) {
     else calendarState = defaultCalendarState();
   } catch (_) { calendarState = defaultCalendarState(); }
 
+  try {
+    const rawSuper = localStorage.getItem(KEYS.GUEST_SUPERMARKETS);
+    supermarketsState = rawSuper ? normalizeSupermarketsState(JSON.parse(rawSuper)) : defaultSupermarketsState();
+  } catch (_) { supermarketsState = defaultSupermarketsState(); }
+
   purgeSettledDebts(false);
   loadSalaryProfilesFromStorage(forceReset);
   undoHistory = [];
@@ -2782,6 +3035,7 @@ function loadUserSessionData(user) {
   const uAudit = getUserStorageKey(KEYS.AI_AUDIT, user.uid);
   const uSim = getUserStorageKey(KEYS.SIMULATOR, user.uid);
   const uCalendar = getUserStorageKey(KEYS.CALENDAR, user.uid);
+  const uSupermarkets = getUserStorageKey(KEYS.SUPERMARKETS, user.uid);
 
   try {
     const raw = localStorage.getItem(uCurrent) || localStorage.getItem(KEYS.CURRENT);
@@ -2833,6 +3087,11 @@ function loadUserSessionData(user) {
     else calendarState = defaultCalendarState();
   } catch (_) { calendarState = defaultCalendarState(); }
 
+  try {
+    const rawSuper = localStorage.getItem(uSupermarkets) || localStorage.getItem(KEYS.SUPERMARKETS);
+    supermarketsState = rawSuper ? normalizeSupermarketsState(JSON.parse(rawSuper)) : defaultSupermarketsState();
+  } catch (_) { supermarketsState = defaultSupermarketsState(); }
+
   purgeSettledDebts(false);
   loadSalaryProfilesFromStorage(false);
   latestFinanceSaveRev = Math.max(latestFinanceSaveRev, maxPendingFinanceRev(user.uid, 'current'));
@@ -2843,6 +3102,8 @@ function loadUserSessionData(user) {
   syncedBaseSaveRev = latestBaseSaveRev;
   latestCalendarSaveRev = Math.max(latestCalendarSaveRev, readPendingDocSyncRev(KEYS.CALENDAR_PENDING, user.uid));
   syncedCalendarSaveRev = 0;
+  latestSupermarketsSaveRev = Math.max(latestSupermarketsSaveRev, readPendingDocSyncRev(KEYS.SUPERMARKETS_PENDING, user.uid));
+  syncedSupermarketsSaveRev = 0;
   latestAppearanceSaveRev = Math.max(latestAppearanceSaveRev, readPendingDocSyncRev(KEYS.APPEARANCE_PENDING, user.uid));
   syncedAppearanceSaveRev = 0;
   undoHistory = [];
@@ -3135,6 +3396,18 @@ function buildHouseholdSummary() {
       markedDays: Object.keys(calendarState?.days || {}).length,
       tagCounts: cappedTagCounts
     },
+    supermarkets: (() => {
+      const tickets = supermarketsState?.tickets || [];
+      const monthly = typeof supermarketMonthlySpend === 'function'
+        ? supermarketMonthlySpend(tickets) : null;
+      const last = [...tickets].sort((a, b) =>
+        String(b.date || '').localeCompare(String(a.date || '')))[0] || null;
+      return {
+        ticketCount: tickets.length,
+        monthTotal: monthly ? round2(monthly.lastTotal) : 0,
+        lastDate: last ? String(last.date || '').slice(0, 10) : ''
+      };
+    })(),
   };
 }
 
@@ -5557,12 +5830,18 @@ function clearCloudListeners() {
     try { calendarUnsub(); } catch (_) {}
     calendarUnsub = null;
   }
+  if (supermarketsUnsub) {
+    try { supermarketsUnsub(); } catch (_) {}
+    supermarketsUnsub = null;
+  }
   clearTimeout(appearanceCloudTimer);
   appearanceCloudTimer = null;
   appearanceCloudExists = false;
   clearTimeout(calendarCloudTimer);
   calendarCloudTimer = null;
   calendarCloudExists = false;
+  clearTimeout(supermarketsCloudTimer);
+  supermarketsCloudTimer = null;
   clearDataListeners();
 }
 
@@ -5691,7 +5970,10 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
     ...(activeLevels.savings !== 'summary' || iAmOwner ? ['savings'] : []),
     ...(!calendarFirstLoadDone ? ['calendarOwn'] : []),
     ...((cloudState.dataView !== 'own' && (activeLevels.calendar === 'detail' || iAmOwner))
-      ? ['hhCalendar'] : [])
+      ? ['hhCalendar'] : []),
+    ...(!supermarketsFirstLoadDone ? ['supermarketsOwn'] : []),
+    ...((cloudState.dataView !== 'own' && (activeLevels.supermarkets === 'detail' || iAmOwner))
+      ? ['hhSupermarkets'] : [])
   ] : []);
   if (membershipCode && cloudState.dataView !== 'own') {
     pruneOldSharedScopeCaches(userId, membershipCode);
@@ -6351,6 +6633,46 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         noteHouseholdFirstLoadError('hhCalendar', user, membershipCode);
       }));
     }
+
+    // v233: supermercados del hogar, solo detalle (titular siempre).
+    if (activeLevels.supermarkets === 'detail' || iAmOwner) {
+      const hhSuperRef = fns.doc(fb.db, 'households', membershipCode, 'supermarkets', 'main');
+      let firstHhSupermarkets = true;
+      cloudUnsubs.push(fns.onSnapshot(hhSuperRef, snap => {
+        if (gen !== scopeAttachGen) return;
+        noteHouseholdFirstLoad('hhSupermarkets');
+        if (!snap.exists()) {
+          if (firstHhSupermarkets && iAmOwner
+              && !hasSeedMarker(userId, `households:${membershipCode}`, 'supermarkets')) {
+            scheduleSupermarketsCloudSave(true);
+          }
+          if (firstHhSupermarkets) markSeeded(userId, `households:${membershipCode}`, 'supermarkets');
+          firstHhSupermarkets = false;
+          return;
+        }
+        if (firstHhSupermarkets) markSeeded(userId, `households:${membershipCode}`, 'supermarkets');
+        firstHhSupermarkets = false;
+        let nextState = null;
+        try { nextState = normalizeSupermarketsState(JSON.parse(snap.data()?.dataJson || 'null')); }
+        catch (_) { return; }
+        if (stableCollectionJson(nextState) === stableCollectionJson(supermarketsState)) return;
+        const hasPending = latestSupermarketsSaveRev > syncedSupermarketsSaveRev
+          || readSupermarketsPendingQueue(userId).length > 0;
+        if (hasPending) return;
+        supermarketsState = nextState;
+        if (iAmOwner) {
+          saveSupermarketsState(false, true);
+          scheduleSupermarketsCloudSave(false);
+        }
+        if (uiPrefs.activeTab === 'SUPERMERCADOS') {
+          withScrollPreserved(() => renderSupermarketsTab());
+        }
+      }, err => {
+        if (gen !== scopeAttachGen) return;
+        console.warn('Snapshot supermercados hogar error:', err?.code || err);
+        noteHouseholdFirstLoadError('hhSupermarkets', user, membershipCode);
+      }));
+    }
     // v179: el titular republica al completar la primera carga del
     // alcance (noteHouseholdFirstLoad), no desde estado sin cargar.
   }
@@ -6660,6 +6982,57 @@ function attachCloudListeners(user) {
     noteHouseholdFirstLoad('calendarOwn', true);
     scheduleCloudListenerRetry(user);
   });
+
+  let firstSupermarkets = true;
+  const supermarketsRef = fns.doc(fb.db, 'users', userId, 'supermarkets', 'main');
+  supermarketsUnsub = fns.onSnapshot(supermarketsRef, snap => {
+    if (!cloudState.user || cloudState.user.uid !== userId) return;
+    if (snap.exists()) {
+      if (hasPendingSupermarketsSync(userId) || supermarketsCloudTimer || supermarketsCloudInFlight
+          || latestSupermarketsSaveRev > syncedSupermarketsSaveRev) {
+        firstSupermarkets = false;
+        supermarketsFirstLoadDone = true;
+        noteHouseholdFirstLoad('supermarketsOwn');
+        if (!supermarketsCloudInFlight && (Date.now() - supermarketsCloudErrorAt > 15000)) {
+          flushSupermarketsToCloud();
+        }
+        return;
+      }
+      if (!snap.metadata.hasPendingWrites) {
+        const sharedActive = Boolean(getMembershipHouseholdCode()
+          && cloudState.dataView !== 'own'
+          && getMembershipShareLevels().supermarkets !== 'none'
+          && !isHouseholdOwnerScope(getMembershipHouseholdCode()));
+        if (sharedActive) {
+          firstSupermarkets = false;
+          supermarketsFirstLoadDone = true;
+          noteHouseholdFirstLoad('supermarketsOwn');
+          return;
+        }
+        try {
+          supermarketsState = normalizeSupermarketsState(JSON.parse(snap.data()?.dataJson || 'null'));
+        } catch (_) { /* documento ilegible: conservar lo local */ }
+        saveSupermarketsState(false, true);
+        const activeTag = document.activeElement?.tagName;
+        if (uiPrefs.activeTab === 'SUPERMERCADOS'
+            && (firstSupermarkets || (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA'))) {
+          withScrollPreserved(() => renderSupermarketsTab());
+        }
+      }
+    } else if (firstSupermarkets) {
+      if (!hasSeedMarker(userId, `users:${userId}`, 'supermarkets')) flushSupermarketsToCloud();
+    }
+    if (firstSupermarkets) markSeeded(userId, `users:${userId}`, 'supermarkets');
+    firstSupermarkets = false;
+    supermarketsFirstLoadDone = true;
+    cloudListenerRetryCount = 0;
+    noteHouseholdFirstLoad('supermarketsOwn');
+  }, err => {
+    console.warn('Snapshot supermarkets/main error:', err);
+    supermarketsFirstLoadDone = true;
+    noteHouseholdFirstLoad('supermarketsOwn', true);
+    scheduleCloudListenerRetry(user);
+  });
 }
 
 function setAuthHint(isSignedIn) {
@@ -6829,7 +7202,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v232 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v233 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la

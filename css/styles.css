@@ -15340,3 +15340,26 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
   min-width: 0;
   width: auto;
 }
+
+/* v233: Supermercados */
+.super-wrap { display: flex; flex-direction: column; gap: 14px; }
+.super-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.super-monthly { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; font-size: 0.88rem; color: var(--text-main); }
+.super-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.super-row:first-of-type { border-top: none; }
+.super-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.super-row-main strong { font-size: 0.92rem; color: var(--text-main); overflow-wrap: anywhere; }
+.super-row-main span { font-size: 0.8rem; color: var(--text-muted); }
+.super-pct { font-weight: 800; font-size: 0.92rem; white-space: nowrap; }
+.super-pct.is-up { color: var(--rose, #e11d48); }
+.super-pct.is-down { color: var(--emerald, #059669); }
+.super-basket-total { font-weight: 800; white-space: nowrap; text-align: right; }
+.super-basket-total small { display: block; font-weight: 600; color: var(--text-muted); }
+.super-ticket { border-top: 1px solid var(--border); }
+.super-ticket-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 12px 0; background: none; border: none; color: var(--text-main); font: inherit; text-align: left; cursor: pointer; }
+.super-ticket-head small { display: block; color: var(--text-muted); font-size: 0.78rem; }
+.super-items-list { display: flex; flex-direction: column; max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; padding: 4px 12px; margin-bottom: 10px; }
+.super-item-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 0.86rem; color: var(--text-main); }
+.super-item-row:first-child { border-top: none; }
+.super-delete { margin-bottom: 10px; }
+.super-field { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; font-size: 0.84rem; font-weight: 600; color: var(--text-main); }

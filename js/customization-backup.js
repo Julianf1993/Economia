@@ -803,7 +803,8 @@ const BACKUP_SECTIONS = [
   { key: 'payslips', label: 'Nóminas', tabs: ['payslips'] },
   { key: 'debts', label: 'Deudas', tabs: ['debts'] },
   { key: 'savings', label: 'Ahorros', tabs: ['savings'] },
-  { key: 'calendar', label: 'Calendario', tabs: ['calendar'] }
+  { key: 'calendar', label: 'Calendario', tabs: ['calendar'] },
+  { key: 'supermarkets', label: 'Supermercados', tabs: ['supermarkets'] }
 ];
 function backupSectionHasDetail(section) {
   // Sin hogar compartido en pantalla (propio/invitado/titular): detalle.
@@ -816,7 +817,7 @@ function backupSectionHasDetail(section) {
 function backupSectionWritable(sectionKey) {
   const section = BACKUP_SECTIONS.find(x => x.key === sectionKey);
   if (!section || !backupSectionHasDetail(section)) return false;
-  const roKey = sectionKey === 'calendar' ? 'calendar' : sectionKey;
+  const roKey = sectionKey;
   return !(typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly(roKey));
 }
 function buildBackupPayload() {
@@ -859,6 +860,7 @@ function buildBackupPayload() {
   if (has('debts')) payload.debts = clone(debts);
   if (has('savings')) payload.savingsGoals = clone(savingsGoals);
   if (has('calendar')) payload.calendarState = clone(calendarState);
+  if (has('supermarkets')) payload.supermarketsState = clone(supermarketsState);
   if (cloudState.user && typeof collectAccountSections === 'function') {
     try { payload.accountSections = collectAccountSections(cloudState.user.uid); } catch (_) {}
   }
@@ -906,6 +908,7 @@ function validateAndSummarizeBackup(rawText) {
   const hasPayslips = Array.isArray(parsed.payslips);
   const hasSimulator = Boolean(parsed.simulatorState && typeof parsed.simulatorState === 'object' && !Array.isArray(parsed.simulatorState));
   const hasCalendar = Boolean(parsed.calendarState && typeof parsed.calendarState === 'object' && !Array.isArray(parsed.calendarState));
+  const hasSupermarkets = Boolean(parsed.supermarketsState && typeof parsed.supermarketsState === 'object' && !Array.isArray(parsed.supermarketsState));
   const hasTaxRules = Boolean(parsed.taxRules && typeof parsed.taxRules === 'object' && !Array.isArray(parsed.taxRules) && sanitizeIrpfTaxRules(parsed.taxRules));
   const hasCustomization = Boolean(parsed.customization && typeof parsed.customization === 'object' && !Array.isArray(parsed.customization));
   const hasUiPrefs = Boolean(parsed.uiPrefs && typeof parsed.uiPrefs === 'object' && !Array.isArray(parsed.uiPrefs));
@@ -923,10 +926,13 @@ function validateAndSummarizeBackup(rawText) {
   if (parsed.calendarState !== undefined && (typeof parsed.calendarState !== 'object' || parsed.calendarState === null || Array.isArray(parsed.calendarState))) {
     return { ok: false, error: 'Los datos del calendario del archivo no tienen el formato esperado.' };
   }
+  if (parsed.supermarketsState !== undefined && (typeof parsed.supermarketsState !== 'object' || parsed.supermarketsState === null || Array.isArray(parsed.supermarketsState))) {
+    return { ok: false, error: 'Los datos de supermercados del archivo no tienen el formato esperado.' };
+  }
 
   const knownCount = [
     hasFinance, hasDebts, hasSavings, hasPayslips,
-    hasSimulator, hasCalendar, hasTaxRules, hasCustomization, hasUiPrefs
+    hasSimulator, hasCalendar, hasSupermarkets, hasTaxRules, hasCustomization, hasUiPrefs
   ].filter(Boolean).length;
   const hasKnownAppHeader = parsed.app === 'Finanzas Personales';
 
@@ -942,6 +948,7 @@ function validateAndSummarizeBackup(rawText) {
   const normalizedPayslips = hasPayslips ? parsed.payslips.filter(p => p && typeof p === 'object') : null;
   const normalizedSimulator = hasSimulator ? normalizeSimulatorState(parsed.simulatorState) : null;
   const normalizedCalendar = hasCalendar ? normalizeCalendarState(parsed.calendarState) : null;
+  const normalizedSupermarkets = hasSupermarkets ? normalizeSupermarketsState(parsed.supermarketsState) : null;
   const normalizedTaxRules = hasTaxRules ? sanitizeIrpfTaxRules(parsed.taxRules) : null;
 
   let exportedAtLabel = '';
@@ -990,6 +997,12 @@ function validateAndSummarizeBackup(rawText) {
       value: `${markedDaysCount} día${markedDaysCount === 1 ? '' : 's'} marcado${markedDaysCount === 1 ? '' : 's'} · ${tagCount} etiqueta${tagCount === 1 ? '' : 's'}`
     });
   }
+  if (normalizedSupermarkets) {
+    summaryRows.push({
+      label: 'Supermercados',
+      value: `${normalizedSupermarkets.tickets.length} ticket${normalizedSupermarkets.tickets.length === 1 ? '' : 's'} guardado${normalizedSupermarkets.tickets.length === 1 ? '' : 's'}`
+    });
+  }
   if (normalizedPayslips || normalizedSimulator) {
     const extraParts = [];
     if (normalizedPayslips) extraParts.push(`${normalizedPayslips.length} nómina${normalizedPayslips.length === 1 ? '' : 's'}`);
@@ -1018,6 +1031,7 @@ function validateAndSummarizeBackup(rawText) {
   if (normalizedDebts) presentSections.push('debts');
   if (normalizedSavings) presentSections.push('savings');
   if (normalizedCalendar) presentSections.push('calendar');
+  if (normalizedSupermarkets) presentSections.push('supermarkets');
   const skippedSections = presentSections.filter(k => !backupSectionWritable(k));
   const absentSections = BACKUP_SECTIONS.map(x => x.key)
     .filter(k => !presentSections.includes(k));
@@ -1041,6 +1055,7 @@ function validateAndSummarizeBackup(rawText) {
     normalizedPayslips,
     normalizedSimulator,
     normalizedCalendar,
+    normalizedSupermarkets,
     normalizedTaxRules,
     hasBase,
     hasCustomization,
@@ -1139,6 +1154,11 @@ async function applyValidatedBackup(v) {
   if (v.normalizedCalendar && writable('calendar')) {
     calendarState = clone(v.normalizedCalendar);
     saveCalendarState(true);
+  }
+
+  if (v.normalizedSupermarkets && writable('supermarkets')) {
+    supermarketsState = clone(v.normalizedSupermarkets);
+    saveSupermarketsState(true);
   }
 
   // Lote C: perfiles ausentes en el archivo = no tocar los actuales

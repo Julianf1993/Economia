@@ -101,14 +101,15 @@ service cloud.firestore {
     // vista filtrada financeViews/{sueldo}_{presupuesto} que le toca.
     function isValidShareLevels(m) {
       return m is map &&
-             m.keys().hasAll(['salary', 'budget', 'payslips', 'debts', 'savings', 'calendar', 'simulator']) &&
-             m.keys().hasOnly(['salary', 'budget', 'payslips', 'debts', 'savings', 'calendar', 'simulator']) &&
+             m.keys().hasAll(['salary', 'budget', 'payslips', 'debts', 'savings', 'calendar', 'supermarkets', 'simulator']) &&
+             m.keys().hasOnly(['salary', 'budget', 'payslips', 'debts', 'savings', 'calendar', 'supermarkets', 'simulator']) &&
              m.salary in ['none', 'summary', 'detail'] &&
              m.budget in ['none', 'summary', 'detail'] &&
              m.payslips in ['none', 'summary', 'detail'] &&
              m.debts in ['none', 'summary', 'detail'] &&
              m.savings in ['none', 'summary', 'detail'] &&
              m.calendar in ['none', 'summary', 'detail'] &&
+             m.supermarkets in ['none', 'summary', 'detail'] &&
              m.simulator in ['none', 'summary', 'detail'];
     }
 
@@ -125,7 +126,7 @@ service cloud.firestore {
         : (
             (tab == 'salary' || tab == 'budget')
               ? (legacySection(m, 'finance') ? 'detail' : 'none')
-              : (tab == 'calendar'
+              : (tab == 'calendar' || tab == 'supermarkets'
                   ? 'none'
                   : (tab == 'simulator'
                       ? (legacySection(m, 'loans') ? 'detail' : 'none')
@@ -135,7 +136,7 @@ service cloud.firestore {
     function derivedLevel(sections, tab) {
       return (tab == 'salary' || tab == 'budget')
         ? (sections.finance == true ? 'detail' : 'none')
-        : (tab == 'calendar' ? 'none'
+        : (tab == 'calendar' || tab == 'supermarkets' ? 'none'
           : (tab == 'simulator' ? (sections.loans == true ? 'detail' : 'none')
             : (sections[tab] == true ? 'detail' : 'none')));
     }
@@ -272,6 +273,9 @@ service cloud.firestore {
           d.count is int && d.count >= 0 && d.count <= 10000 && d.totalSaved is number && d.totalSaved >= 0 && d.totalSaved <= 1000000000 && d.totalTarget is number && d.totalTarget >= 0 && d.totalTarget <= 1000000000) ||
         (tab == 'calendar' && d.keys().hasAll(['markedDays', 'tagCounts']) && d.keys().hasOnly(['markedDays', 'tagCounts']) &&
           d.markedDays is int && d.markedDays >= 0 && d.markedDays <= 2000 && isValidTagCounts(d.tagCounts)) ||
+        (tab == 'supermarkets' && d.keys().hasAll(['ticketCount', 'monthTotal', 'lastDate']) && d.keys().hasOnly(['ticketCount', 'monthTotal', 'lastDate']) &&
+          d.ticketCount is int && d.ticketCount >= 0 && d.ticketCount <= 10000 && d.monthTotal is number && d.monthTotal >= 0 && d.monthTotal <= 100000000 &&
+          d.lastDate is string && d.lastDate.size() <= 10) ||
         (tab == 'simulator' && d.keys().hasAll(['count']) && d.keys().hasOnly(['count']) && d.count is int && d.count >= 0 && d.count <= 10000)
       );
     }
@@ -353,6 +357,7 @@ service cloud.firestore {
                   req.shareLevels.debts == derivedLevel(inv.sections, 'debts') &&
                   req.shareLevels.savings == derivedLevel(inv.sections, 'savings') &&
                   req.shareLevels.calendar == 'none' &&
+                  req.shareLevels.supermarkets == 'none' &&
                   req.shareLevels.simulator == derivedLevel(inv.sections, 'simulator')));
     }
 
@@ -839,6 +844,20 @@ service cloud.firestore {
                        isValidCalendarPaydayRule(incoming()) &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'tags', 'days', 'paydayRule', 'createdAt', 'updatedAt']);
+      allow delete: if isOwner(userId) && docId == 'main';
+    }
+
+    // v233: supermercados propios (tickets leídos, sin el archivo).
+    match /users/{userId}/supermarkets/{docId} {
+      allow get: if isOwner(userId) && docId == 'main';
+      allow list: if isOwner(userId);
+      allow create, update: if isOwner(userId) && docId == 'main' &&
+                       incoming().keys().hasOnly(['userId', 'updatedBy', 'dataJson', 'updatedAtMs', 'updatedAt']) &&
+                       incoming().userId == userId &&
+                       incoming().updatedBy == request.auth.uid &&
+                       incoming().dataJson is string && incoming().dataJson.size() <= 900000 &&
+                       incoming().updatedAtMs is number && incoming().updatedAtMs >= 0 &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
       allow delete: if isOwner(userId) && docId == 'main';
     }
 
@@ -1465,10 +1484,10 @@ service cloud.firestore {
     // documento con los totales de todo: un miembro con una pestaña
     // en summary leía los totales de las que tenía en none.
     match /households/{householdId}/summaries/{docId} {
-      allow get: if docId in ['salary', 'budget', 'payslips', 'debts', 'savings', 'calendar', 'simulator'] &&
+      allow get: if docId in ['salary', 'budget', 'payslips', 'debts', 'savings', 'calendar', 'supermarkets', 'simulator'] &&
                     canAccessHouseholdSummary(householdId, docId, false);
       allow list: if false;
-      allow create, update: if docId in ['salary', 'budget', 'payslips', 'debts', 'savings', 'calendar', 'simulator'] &&
+      allow create, update: if docId in ['salary', 'budget', 'payslips', 'debts', 'savings', 'calendar', 'supermarkets', 'simulator'] &&
                        canAccessHouseholdSummary(householdId, docId, true) &&
                        incoming().keys().hasOnly(['data', 'updatedAt', 'updatedBy']) &&
                        isValidSummaryData(docId, incoming().data) &&
@@ -1733,6 +1752,21 @@ service cloud.firestore {
                        incoming().userId == request.auth.uid &&
                        incoming().tags is list && incoming().tags.size() <= 100 &&
                        incoming().days is map && incoming().days.size() <= 2000 &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if isHouseholdOwner(householdId);
+    }
+
+    // v233: supermercados del hogar, solo con nivel detalle.
+    match /households/{householdId}/supermarkets/{docId} {
+      allow get: if docId == 'main' && canAccessHouseholdSection(householdId, 'supermarkets', false);
+      allow list: if false;
+      allow create, update: if docId == 'main' &&
+                       canAccessHouseholdSection(householdId, 'supermarkets', true) &&
+                       incoming().keys().hasOnly(['userId', 'updatedBy', 'dataJson', 'updatedAtMs', 'updatedAt']) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().updatedBy == request.auth.uid &&
+                       incoming().dataJson is string && incoming().dataJson.size() <= 900000 &&
+                       incoming().updatedAtMs is number && incoming().updatedAtMs >= 0 &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
       allow delete: if isHouseholdOwner(householdId);
     }

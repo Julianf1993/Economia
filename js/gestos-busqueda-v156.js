@@ -17,7 +17,7 @@
   const SECTION_IDS = {
     RESUMEN: 'tab-resumen', SUELDO: 'tab-sueldo', PRESUPUESTO: 'tab-presupuesto',
     AHORROS: 'tab-ahorros', DEUDAS: 'tab-deudas', NOMINAS: 'tab-nominas',
-    SIMULADOR: 'tab-simulador', CALENDARIO: 'tab-calendario'
+    SIMULADOR: 'tab-simulador', CALENDARIO: 'tab-calendario', SUPERMERCADOS: 'tab-supermercados'
   };
 
   /* ---------- 1. Atajos: ?action=ia / ?action=buscar ----------
@@ -155,6 +155,7 @@
     { tab: 'NOMINAS', kind: 'Sección', name: 'Nóminas', keywords: 'nominas recibos sueldo historial bruto neto' },
     { tab: 'SIMULADOR', kind: 'Sección', name: 'Simulador', keywords: 'simulador oferta subida sueldo comparar' },
     { tab: 'CALENDARIO', kind: 'Sección', name: 'Calendario', keywords: 'calendario turnos vacaciones festivos cobro etiquetas dias trabajados' },
+    { tab: 'SUPERMERCADOS', kind: 'Sección', name: 'Supermercados', keywords: 'supermercados super tickets compra precios aumentos comparar mercadona' },
     { tab: null, action: 'settings', kind: 'Ajustes', name: 'Personalización y ajustes', keywords: 'ajustes personalizacion tema color acento densidad letra pestanas apariencia' },
     { tab: null, action: 'settings', kind: 'Ajustes', name: 'Clave de Gemini', keywords: 'clave api gemini google ia inteligencia artificial' },
     { tab: null, action: 'settings', kind: 'Ajustes', name: 'Copia de seguridad', keywords: 'copia seguridad backup exportar importar json datos' },

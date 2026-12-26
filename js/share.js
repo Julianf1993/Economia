@@ -141,7 +141,7 @@ function isCurrentUserHouseholdOwner() {
   if (!cloudState.user || !getMembershipHouseholdCode()) return false;
   // v178: sin meta cargada no asumir titular (un viewer veía controles
   // de titular antes de precargar la membresía).
-  if (!cloudState.householdMetaExists && !cloudState.householdOwnerFromPointer) return false;
+  if (!cloudState.householdMetaExists) return false;
   return cloudState.householdOwnerUid === cloudState.user.uid;
 }
 
@@ -149,21 +149,9 @@ function isCurrentSectionReadOnly(sectionKey) {
   // v175: en vista Propio householdCode efectivo es '' y todo es editable.
   if (!cloudState.user || !cloudState.householdCode) return false;
   // v178: calendario no está en sections; su nivel manda igual.
-  if (sectionKey !== 'calendar' && !isSectionShared(sectionKey)) return false;
+  if (sectionKey !== 'calendar' && sectionKey !== 'supermarkets' && !isSectionShared(sectionKey)) return false;
   if (sectionKey === 'calendar' && getEffectiveShareLevels().calendar === 'none') return false;
-  // v214: último recurso sin meta (cuota/enfriamiento): restaurar
-  // titularidad desde puntero/caché antes de decidir solo-ver.
-  if (!cloudState.householdMetaExists && !cloudState.householdOwnerFromPointer
-      && typeof restoreOwnerFromPointer === 'function') {
-    restoreOwnerFromPointer(cloudState.user,
-      (typeof getMembershipHouseholdCode === 'function' && getMembershipHouseholdCode())
-        || cloudState.householdCode);
-  }
-  // v211: el titular nunca es solo-ver, aunque la meta no haya
-  // cargado todavía o la cuota esté agotada (puntero verificado).
-  if (cloudState.householdOwnerUid === cloudState.user.uid
-      && (cloudState.householdMetaExists || cloudState.householdOwnerFromPointer
-        || cloudState.householdRole === 'owner')) return false;
+  if (sectionKey === 'supermarkets' && getEffectiveShareLevels().supermarkets === 'none') return false;
   // v179: hay membresía pero meta/rol no cargaron: solo ver.
   if (!cloudState.householdMetaExists) return true;
   if (cloudState.householdOwnerUid === cloudState.user.uid) return false;
@@ -681,7 +669,7 @@ async function applyHouseholdShareLevelsLive(nextLevelsInput) {
    resumen; el detalle ni siquiera llega a esta cuenta. */
 const SUMMARY_TAB_BY_UI_TAB = {
   NOMINAS: 'payslips', DEUDAS: 'debts', AHORROS: 'savings',
-  CALENDARIO: 'calendar'
+  CALENDARIO: 'calendar', SUPERMERCADOS: 'supermarkets'
 };
 function summaryTabForUiTab(uiTab) {
   if (!cloudState.householdCode || isOwnDataView()) return null;
@@ -718,6 +706,12 @@ function renderHouseholdSummaryPanel(tabKey) {
       ['Total ahorrado', fmt(data.totalSaved || 0)],
       ['Objetivo total', fmt(data.totalTarget || 0)],
       ['Progreso', `${pct} %`]
+    ]);
+  } else if (tabKey === 'supermarkets') {
+    body = summaryStatRows([
+      ['Tickets guardados', String(data.ticketCount || 0)],
+      ['Gasto del último mes', formatEuro(data.monthTotal || 0)],
+      ['Último ticket', data.lastDate || '—']
     ]);
   } else if (tabKey === 'calendar') {
     const tagRows = Array.isArray(data.tagCounts)
@@ -1319,14 +1313,11 @@ async function hydrateHouseholdAccessPanel(householdCode) {
   const panel = document.getElementById('hh-access-panel');
   if (!panel || !cloudState.user || !householdCode) return;
 
-  // v212: solo se oculta la gestión si consta que NO es titular
-  // (meta cargada con otro ownerUid). Sin meta (cuota agotada o
-  // puntero viejo sin titular guardado) se intenta listar igual:
-  // las reglas de Firestore deciden y un invitado no puede editar.
-  if (cloudState.householdMetaExists && !isCurrentUserHouseholdOwner()) {
-    const roleText = getRoleLabelEs(cloudState.householdRole);
-    panel.innerHTML =
-      `<div class="hh-role-note">Tu acceso en este espacio: <strong>${esc(roleText)}</strong> · Secciones: ${esc(formatSectionsSummaryEs(getMembershipSharedSections(), getMembershipShareLevels()))}</div>`;
+  if (!cloudState.householdMetaExists || !isCurrentUserHouseholdOwner()) {
+    const roleText = cloudState.householdMetaExists ? getRoleLabelEs(cloudState.householdRole) : 'Titular / legado';
+    panel.innerHTML = cloudState.householdMetaExists
+      ? `<div class="hh-role-note">Tu acceso en este espacio: <strong>${esc(roleText)}</strong> · Secciones: ${esc(formatSectionsSummaryEs(getMembershipSharedSections(), getMembershipShareLevels()))}</div>`
+      : '';
     return;
   }
 
@@ -1503,19 +1494,7 @@ async function hydrateHouseholdAccessPanel(householdCode) {
       };
     });
   } catch (err) {
-    if (typeof noteFirestoreQuotaError === 'function') noteFirestoreQuotaError(err);
-    const quota = String(err?.code || err?.message || '').includes('resource-exhausted');
-    panel.innerHTML = `<div class="hh-access-section">
-      <div class="hh-access-title">Personas con acceso</div>
-      <div style="font-size:0.78rem;color:var(--text-muted);line-height:1.45">
-        ${quota
-          ? 'Cuota diaria de la nube agotada: la lista de personas y sus permisos (solo ver / puede editar, por pestaña) se carga sola cuando la cuota se renueve. Nada se borró.'
-          : 'No se pudo cargar la lista de accesos en este momento. Nada se borró.'}
-      </div>
-      <button type="button" class="btn btn-tonal" data-retry-access-panel style="min-height:48px;margin-top:8px">Reintentar</button>
-    </div>`;
-    const retryBtn = panel.querySelector('[data-retry-access-panel]');
-    if (retryBtn) retryBtn.onclick = () => hydrateHouseholdAccessPanel(householdCode);
+    panel.innerHTML = `<div style="font-size:0.76rem;color:var(--text-muted)">No se pudo cargar la lista de accesos en este momento.</div>`;
   }
 }
 
