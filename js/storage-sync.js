@@ -127,9 +127,12 @@ function noteHouseholdFirstLoadError(part, user, membershipCode) {
 }
 // v179: un snapshot repinta sin mover el scroll de la pestaña.
 function withScrollPreserved(fn) {
+  const startedAt = Date.now();
   const y = window.scrollY || document.documentElement.scrollTop || 0;
   const out = fn();
   if (y > 0 && Math.abs((window.scrollY || 0) - y) > 1
+      && !(typeof lastUserScrollInteractionAt !== 'undefined'
+        && lastUserScrollInteractionAt > startedAt)
       && !document.body.classList.contains('app-lock-active')
       && !document.body.classList.contains('app-gated')) {
     window.scrollTo({ top: y, left: 0, behavior: 'auto' });
@@ -7094,7 +7097,16 @@ function setAuthHint(isSignedIn) {
   } catch (_) {}
 }
 
+let lastEnteredSessionKey = '';
+let attachedAuthUid = '';
 function showEntryGate(mode = 'choose') {
+  // v249: la puerta nace en «comprobando» si había sesión (index.html);
+  // acá se mantiene ese estado sin mostrar botones por un instante.
+  try {
+    if (mode === 'checking') document.documentElement.dataset.entryState = 'checking';
+    else delete document.documentElement.dataset.entryState;
+  } catch (_) {}
+  if (mode !== 'checking') lastEnteredSessionKey = '';
   const gate = document.getElementById('entry-gate');
   const checkingEl = document.getElementById('entry-gate-checking');
   const actionsEl = document.getElementById('entry-gate-actions');
@@ -7128,6 +7140,20 @@ function showEntryGate(mode = 'choose') {
 }
 
 function enterAppSession(via) {
+  /* v249: entrar es idempotente. Popup de Google, onAuthStateChanged
+     y el reintento de 1,2 s llamaban acá dos o tres veces y cada vez
+     se repintaba todo (a veces dos veces seguidas). */
+  const sessionKey = via === 'guest' ? 'guest' : 'google';
+  if (hasEnteredAppOnce && lastEnteredSessionKey === sessionKey
+      && !document.body.classList.contains('app-gated')) {
+    clearTimeout(initialAuthCheckTimer);
+    initialAuthCheckTimer = null;
+    try { delete document.documentElement.dataset.entryState; } catch (_) {}
+    try { window.AppLocalLock?.appReady?.(); } catch (_) {}
+    return;
+  }
+  lastEnteredSessionKey = sessionKey;
+  try { delete document.documentElement.dataset.entryState; } catch (_) {}
   clearTimeout(initialAuthCheckTimer);
   initialAuthCheckTimer = null;
   if (via === 'guest') {
@@ -7242,7 +7268,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v248 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v249 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
@@ -7402,6 +7428,17 @@ async function initFirebaseCloud() {
         clearTimeout(initialAuthCheckTimer);
         initialAuthCheckTimer = null;
         if (user) {
+          /* v249: un segundo aviso de la misma sesión (popup + listener,
+             refresh de token) no resetea el alcance ni reata listeners:
+             eso era el doble ingreso con ceros/solo-ver en el medio. */
+          if (attachedAuthUid === user.uid && cloudState.user?.uid === user.uid
+              && hasEnteredAppOnce && !document.body.classList.contains('app-gated')) {
+            cloudState.user = user;
+            setAuthHint(true);
+            try { renderAuthAndSyncUI(); } catch (_) {}
+            return;
+          }
+          attachedAuthUid = user.uid;
           recordGoogleAuthDiag('sesión iniciada');
           clearGoogleAuthFlow();
           clearTimeout(nullAuthGraceTimer);
@@ -7459,6 +7496,7 @@ async function initFirebaseCloud() {
           }
         } else {
           const applySignedOut = () => {
+            attachedAuthUid = '';
             setAuthHint(false);
             try { clearCloudListeners(); } catch (_) {}
             financeCloudErrorPermanent = false;

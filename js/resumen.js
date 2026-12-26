@@ -14,7 +14,7 @@ const HOME_ICONS = {
 
 let homeCountUpPlayed = false;
 let homeLastUserScrollAt = 0;
-['touchstart','wheel','keydown'].forEach(ev => window.addEventListener(ev, () => { homeLastUserScrollAt = Date.now(); }, { passive: true }));
+['touchstart','touchmove','pointerdown','wheel','keydown'].forEach(ev => window.addEventListener(ev, () => { homeLastUserScrollAt = Date.now(); }, { passive: true }));
 let homeEntrancePlayed = false;
 let homeDonutClickHandler = null;
 
@@ -62,16 +62,10 @@ function animateHomeCountUp(container) {
 }
 
 function playHomeEntrance(container) {
-  if (!container || homeEntrancePlayed) return;
+  /* v249: Inicio aparece directo con sus valores finales: sin
+     tarjetas escalonadas ni conteo desde cero al ingresar. */
   homeEntrancePlayed = true;
-  const wrap = container.querySelector('.home-wrap');
-  if (wrap && !(typeof prefersReducedMotion === 'function' && prefersReducedMotion())) {
-    wrap.classList.remove('home-entry-animate');
-    void wrap.offsetWidth;
-    wrap.classList.add('home-entry-animate');
-    setTimeout(() => wrap.classList.remove('home-entry-animate'), 1100);
-  }
-  animateHomeCountUp(container);
+  homeCountUpPlayed = true;
 }
 
 window.addEventListener('app:unlock-start', () => {

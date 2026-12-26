@@ -15432,3 +15432,27 @@ html.is-scrolling .ai-thinking-dots span {
   content-visibility: auto;
   contain-intrinsic-size: auto 120px;
 }
+
+/* v249 · Ingreso directo estable: sin flash de login, sin skeleton,
+   sin animaciones de entrada ni doble repintado visible. */
+html[data-entry-state="checking"] #entry-gate-checking { display: flex !important; }
+html[data-entry-state="checking"] #entry-gate-actions,
+html[data-entry-state="checking"] #entry-gate-alt-actions,
+html[data-entry-state="checking"] #entry-gate-note,
+html[data-entry-state="checking"] #entry-gate-diagnostic,
+html[data-entry-state="checking"] #entry-gate-sub { display: none !important; }
+/* Las animaciones de entrada/gráficos no se repiten en cada repintado
+   de la primera sincronización; el contenido aparece ya en su sitio. */
+body.entry-direct .app-entry-reveal,
+body.entry-direct .home-wrap.home-entry-animate .home-reveal,
+body.entry-direct .tab-enter,
+body.entry-direct .tab-enter-from-right,
+body.entry-direct .tab-enter-from-left,
+body.entry-direct .home-ring-progress,
+body.entry-direct .home-donut-seg,
+body.entry-direct .home-bar-rect {
+  animation: none !important;
+}
+body.entry-direct .home-bar-rect { transform: none !important; opacity: 1 !important; }
+body.entry-direct .nav-active-pill { transition: none !important; }
+body.entry-direct #app-lock-screen.app-lock-screen { transition: none !important; transform: none !important; }

@@ -82,3 +82,21 @@ test('v248 rendimiento: scroll sin parallax táctil ni repintado en pleno despla
   assert.match(css, /content-visibility: auto/);
   assert.match(css, /overflow-anchor: none/);
 });
+
+test('v249 ingreso directo: sin skeleton ni doble entrada, repintados coalescidos', () => {
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const storage = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
+  const resumen = fs.readFileSync(path.join(root, 'js/resumen.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
+  assert.match(index, /data-entry-state|entryState = 'checking'/);
+  assert.doesNotMatch(app, /shouldShowInitialSkeleton|buildTabSkeletonHtml/);
+  assert.match(app, /entryRenderDirty = true/);
+  assert.match(app, /entryFinal: true/);
+  assert.match(storage, /lastEnteredSessionKey === sessionKey/);
+  assert.match(storage, /attachedAuthUid === user\.uid/);
+  assert.match(resumen, /homeCountUpPlayed = true/);
+  assert.doesNotMatch(resumen, /wrap\.classList\.add\('home-entry-animate'\)/);
+  assert.match(css, /html\[data-entry-state="checking"\] #entry-gate-actions/);
+  assert.match(css, /body\.entry-direct \.tab-enter/);
+});

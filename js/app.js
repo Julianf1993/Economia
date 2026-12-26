@@ -20,19 +20,7 @@ function getInitialTabKey() {
 
 const MAX_PRIMARY_NAV_TABS = 5;
 
-window.addEventListener('app:unlock-start', () => {
-  const sectionIds = {
-    RESUMEN: 'tab-resumen', SUELDO: 'tab-sueldo', PRESUPUESTO: 'tab-presupuesto',
-    AHORROS: 'tab-ahorros', DEUDAS: 'tab-deudas', NOMINAS: 'tab-nominas',
-    SIMULADOR: 'tab-simulador', CALENDARIO: 'tab-calendario', SUPERMERCADOS: 'tab-supermercados'
-  };
-  const section = document.getElementById(sectionIds[uiPrefs.activeTab] || 'tab-resumen');
-  if (!section || (typeof prefersReducedMotion === 'function' && prefersReducedMotion())) return;
-  section.classList.remove('app-entry-reveal');
-  void section.offsetWidth;
-  section.classList.add('app-entry-reveal');
-  setTimeout(() => section.classList.remove('app-entry-reveal'), 420);
-});
+/* v249: al desbloquear se entra directo, sin animación de revelado. */
 
 function partitionVisibleNavTabs(visibleTabs = getVisibleTabs()) {
   const primary = visibleTabs.slice(0, MAX_PRIMARY_NAV_TABS);
@@ -209,9 +197,10 @@ function switchTab(tab) {
 
   if (typeof hideLongPressPreview === 'function') hideLongPressPreview();
   dismissNavBadgeForTab(targetTab);
-  renderActiveTab();
+  renderActiveTab({ userInitiated: prevTab !== targetTab });
   // Cada pestaña comienza desde su encabezado; no hereda el scroll de la anterior.
-  requestAnimationFrame(() => {
+  // v249: reentrar en la misma pestaña no debe subir la página otra vez.
+  if (prevTab !== targetTab || !lastRenderedTabForScroll) requestAnimationFrame(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
     const main = document.querySelector('main.container');
@@ -222,7 +211,7 @@ function switchTab(tab) {
   if (typeof closeQuickFabMenu === 'function') closeQuickFabMenu();
   if (typeof refreshQuickFabVisibility === 'function') refreshQuickFabVisibility();
 
-  if (activeSection
+  if (activeSection && prevTab !== targetTab && !entrySettling
     && !document.body.classList.contains('app-lock-active')
     && !document.body.classList.contains('app-gated')
     && !(typeof prefersReducedMotion === 'function' && prefersReducedMotion())) {
@@ -232,7 +221,7 @@ function switchTab(tab) {
   }
 
   if (activeTabBtn) {
-    requestAnimationFrame(() => updateNavActivePill(activeTabBtn));
+    requestAnimationFrame(() => updateNavActivePill(activeTabBtn, entrySettling));
   }
 }
 
@@ -246,9 +235,6 @@ function renderSummaryStrip() {
 
 
 const NAV_BADGES_KEY = 'finanzas_nav_badges_seen_v1';
-let skeletonTimedOut = false;
-let skeletonSafetyTimer = null;
-let lastRenderedWasSkeleton = false;
 
 function readNavBadgesState() {
   try {
@@ -351,60 +337,6 @@ function refreshNavBadges() {
   renderNavMorePopover(overflow, flags);
 }
 
-function shouldShowInitialSkeleton() {
-  if (skeletonTimedOut) return false;
-  if (typeof cloudState === 'undefined' || !cloudState.user) return false;
-  return cloudState.status === 'syncing' && !cloudState.profileLoaded;
-}
-
-function buildTabSkeletonHtml(tabKey) {
-  if (tabKey === 'RESUMEN') {
-    return `
-      <div class="skel-wrap" role="status" aria-label="Cargando datos...">
-        <div class="skel-head">
-          <div class="skel-line" style="width:42%;height:26px"></div>
-          <div class="skel-line" style="width:62%;height:14px"></div>
-        </div>
-        <div class="skel-card skel-hero">
-          <div class="skel-line" style="width:48%;height:13px"></div>
-          <div class="skel-line" style="width:55%;height:40px"></div>
-          <div class="skel-line" style="width:68%;height:13px"></div>
-        </div>
-        <div class="skel-grid-2">
-          <div class="skel-card">
-            <div class="skel-line" style="width:44%;height:14px"></div>
-            <div class="skel-line" style="width:58%;height:28px"></div>
-            <div class="skel-line" style="width:65%;height:12px"></div>
-          </div>
-          <div class="skel-card">
-            <div class="skel-line" style="width:44%;height:14px"></div>
-            <div class="skel-line" style="width:58%;height:28px"></div>
-            <div class="skel-line" style="width:65%;height:12px"></div>
-          </div>
-        </div>
-        <div class="skel-card">
-          <div class="skel-line" style="width:46%;height:16px"></div>
-          <div class="skel-line" style="width:100%;height:120px;border-radius:14px"></div>
-        </div>
-      </div>
-    `;
-  }
-  return `
-    <div class="skel-wrap" role="status" aria-label="Cargando datos...">
-      <div class="skel-card">
-        <div class="skel-line" style="width:45%;height:18px"></div>
-        <div class="skel-line" style="width:72%;height:13px"></div>
-        <div class="skel-line" style="width:100%;height:44px;border-radius:12px"></div>
-        <div class="skel-line" style="width:100%;height:44px;border-radius:12px"></div>
-      </div>
-      <div class="skel-card">
-        <div class="skel-line" style="width:38%;height:16px"></div>
-        <div class="skel-line" style="width:100%;height:84px;border-radius:12px"></div>
-      </div>
-    </div>
-  `;
-}
-
 let lastRenderedTabForScroll = '';
 /* Lote C: repintado diferido mientras se escribe. Un snapshot que llega
    con un input enfocado no debe pisar el foco ni el valor a medio
@@ -448,7 +380,85 @@ document.addEventListener('focusout', () => {
   if (!deferredRenderPending) return;
   setTimeout(flushDeferredRender, 60);
 });
+/* v249 · Ingreso directo estable.
+   Antes: puerta -> skeleton -> datos locales -> ceros/solo-ver al
+   resolver el alcance -> datos de nube, con un innerHTML (y sus
+   animaciones) por snapshot. Ahora se pinta una vez con lo local y
+   los repintados de la primera sincronización se coalescen en uno
+   solo al asentarse el alcance (tope 4 s). Sin skeleton. */
+let entrySettling = true;
+let entryFirstRenderDone = false;
+let entryRenderDirty = false;
+let entrySettleTimer = null;
+let entrySettleDeadline = 0;
+let entryLastDirtyAt = 0;
+let lastUserScrollInteractionAt = 0;
+['pointerdown', 'touchstart', 'touchmove', 'wheel', 'keydown'].forEach(ev => {
+  window.addEventListener(ev, () => { lastUserScrollInteractionAt = Date.now(); }, { passive: true });
+});
+function initialCloudStillSettling() {
+  if (typeof cloudState === 'undefined' || !cloudState.user) return false;
+  if (!cloudState.profileLoaded) return true;
+  try {
+    if (typeof householdFirstLoadPending !== 'undefined'
+        && householdFirstLoadPending && householdFirstLoadPending.size > 0) return true;
+  } catch (_) {}
+  return false;
+}
+function finishEntrySettling() {
+  if (!entrySettling) return;
+  /* El render final tampoco cae en pleno scroll/escritura. */
+  if (entryRenderDirty && Date.now() < entrySettleDeadline + 2000
+      && (document.documentElement.classList.contains('is-scrolling')
+        || (typeof isEditableFocused === 'function' && isEditableFocused()
+          && Date.now() - lastEditableInputAt < 1000))) {
+    scheduleEntrySettleCheck(180);
+    return;
+  }
+  entrySettling = false;
+  clearTimeout(entrySettleTimer);
+  entrySettleTimer = null;
+  document.body.classList.remove('entry-settling');
+  if (entryRenderDirty) {
+    entryRenderDirty = false;
+    renderActiveTab({ force: true, entryFinal: true });
+  }
+}
+function scheduleEntrySettleCheck(delay = 180) {
+  clearTimeout(entrySettleTimer);
+  entrySettleTimer = setTimeout(() => {
+    if (!entrySettling) return;
+    const now = Date.now();
+    const quietFor = now - entryLastDirtyAt;
+    if ((!initialCloudStillSettling() && quietFor >= 320) || now >= entrySettleDeadline) {
+      finishEntrySettling();
+    } else {
+      scheduleEntrySettleCheck(180);
+    }
+  }, delay);
+}
+function noteEntryFirstRender() {
+  if (!entrySettling || entryFirstRenderDone) return;
+  entryFirstRenderDone = true;
+  entryLastDirtyAt = Date.now();
+  entrySettleDeadline = Date.now() + 4000;
+  document.body.classList.add('entry-settling', 'entry-direct');
+  scheduleEntrySettleCheck(220);
+  window.AppLocalLock?.appReady?.();
+}
+
 function renderActiveTab(opts = {}) {
+  /* v249: durante el asentamiento inicial, los snapshots no repintan
+     uno por uno (ceros/solo-ver/datos); se marca sucio y sale un solo
+     render final. Cambiar de pestaña a mano sí pinta ya. */
+  if (entrySettling && entryFirstRenderDone && !opts.entryFinal && !opts.userInitiated
+      && typeof cloudState !== 'undefined' && cloudState.user) {
+    entryRenderDirty = true;
+    entryLastDirtyAt = Date.now();
+    scheduleEntrySettleCheck(180);
+    return;
+  }
+  const renderStartedAt = Date.now();
   const scopeKeyNow = typeof getUiScopeKey === 'function' ? getUiScopeKey() : '';
   if (!opts.force && deferredRenderScopeKey === scopeKeyNow
       && lastRenderedTabForScroll === uiPrefs.activeTab
@@ -481,29 +491,6 @@ function renderActiveTab(opts = {}) {
   };
   const activeEl = document.getElementById(sectionIds[uiPrefs.activeTab] || 'tab-resumen');
 
-  if (shouldShowInitialSkeleton() && activeEl) {
-    lastRenderedWasSkeleton = true;
-    renderSummaryStrip();
-    activeEl.innerHTML = buildTabSkeletonHtml(uiPrefs.activeTab);
-    // The first usable shell is on screen; cloud sync may continue independently.
-    window.AppLocalLock?.appReady?.();
-    if (!skeletonSafetyTimer) {
-      skeletonSafetyTimer = setTimeout(() => {
-        skeletonSafetyTimer = null;
-        if (!skeletonTimedOut) {
-          skeletonTimedOut = true;
-          renderActiveTab();
-        }
-      }, 3500);
-    }
-    return;
-  }
-
-  if (skeletonSafetyTimer && (!cloudState || cloudState.profileLoaded || cloudState.status !== 'syncing')) {
-    clearTimeout(skeletonSafetyTimer);
-    skeletonSafetyTimer = null;
-  }
-
   renderSummaryStrip();
   // v177: pestaña en «solo total» muestra el panel resumen; el detalle
   // nunca llegó a esta cuenta y lo propio se ve en la vista Propio.
@@ -532,17 +519,6 @@ function renderActiveTab(opts = {}) {
   }
   if (typeof syncAriaPressed === 'function') syncAriaPressed(activeEl || document);
 
-  if (lastRenderedWasSkeleton && activeEl
-    && !document.body.classList.contains('app-lock-active')
-    && !document.body.classList.contains('app-gated')
-    && !(typeof prefersReducedMotion === 'function' && prefersReducedMotion())) {
-    lastRenderedWasSkeleton = false;
-    activeEl.classList.remove('tab-enter', 'tab-enter-from-right', 'tab-enter-from-left');
-    void activeEl.offsetWidth;
-    activeEl.classList.add('tab-enter');
-  } else {
-    lastRenderedWasSkeleton = false;
-  }
   // v178: pestañas compartidas solo-ver no aceptan edición en pantalla
   // (antes el cambio vivía en local y revertía al sincronizar).
   if (activeEl && !activeEl.dataset.readOnlyTabGuard) {
@@ -584,12 +560,14 @@ function renderActiveTab(opts = {}) {
   // v178: un snapshot en vivo no debe subir la página al repintar la
   // misma pestaña (pasaba en todas menos Presupuesto).
   if (sameTabRerender && prevScrollY > 0 && Math.abs((window.scrollY || 0) - prevScrollY) > 1
+      && lastUserScrollInteractionAt <= renderStartedAt
       && !document.body.classList.contains('app-lock-active')) {
     window.scrollTo({ top: prevScrollY, left: 0, behavior: 'auto' });
   }
   refreshNavBadges();
   if (typeof refreshQuickFabVisibility === 'function') refreshQuickFabVisibility();
   // Rendering the initial tab is sufficient for unlock; never wait for cloud sync.
+  noteEntryFirstRender();
   window.AppLocalLock?.appReady?.();
   if (typeof updateBackgroundParallax === 'function') updateBackgroundParallax();
 }
@@ -842,7 +820,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const errEl = document.getElementById('entry-gate-error');
         if (errEl) { errEl.textContent = detail; errEl.classList.remove('hidden'); }
         const diagEl = document.getElementById('entry-gate-diagnostic');
-        if (diagEl) diagEl.textContent = `Diagnóstico v248 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags) · error al ingresar · ${code}`;
+        if (diagEl) diagEl.textContent = `Diagnóstico v249 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable) · error al ingresar · ${code}`;
         safeBoot('toast-google', () => showToast(detail));
       } finally {
         gateGoogleBtn.disabled = false;
@@ -877,7 +855,7 @@ document.addEventListener('DOMContentLoaded', () => {
   } catch (_) {}
   try { renderEntryGateDiagnostic(); } catch (err) {
     const diagEl = document.getElementById('entry-gate-diagnostic');
-    if (diagEl) diagEl.textContent = `Diagnóstico v248 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags) · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
+    if (diagEl) diagEl.textContent = `Diagnóstico v249 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable) · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
   }
   const gateGuestBtn = document.getElementById('gate-btn-guest');
   if (gateGuestBtn) {
