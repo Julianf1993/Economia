@@ -1,40 +1,40 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-26-jubilacion-v238';
+const SW_ASSET_VERSION = '2026-12-26-jubilacion-fecha-v239';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
   './',
   './index.html',
-  './css/styles.css?v=238',
-  './css/visual-enhancements.css?v=238',
-  './js/core.js?v=238',
-  './js/storage-sync.js?v=238',
-  './js/ui-helpers.js?v=238',
-  './js/resumen.js?v=238',
-  './js/sueldo.js?v=238',
-  './js/presupuesto.js?v=238',
-  './js/nominas.js?v=238',
-  './js/customization-backup.js?v=238',
-  './js/simulador.js?v=238',
-  './js/deudas.js?v=238',
-  './js/ahorro.js?v=238',
-  './js/calendario.js?v=238',
-  './js/supermercados.js?v=238',
-  './js/qr-code.js?v=238',
-  './js/share.js?v=238',
-  './js/app-lock.js?v=238',
-  './js/app.js?v=238',
-  './js/mejoras-v116.js?v=238',
-  './js/asistente-v117.js?v=238',
-  './js/mejoras-v123.js?v=238',
-  './js/mejoras-v124.js?v=238',
-  './js/mejoras-v125.js?v=238',
-  './js/mejoras-v126.js?v=238',
-  './js/mejoras-v127.js?v=238',
-  './js/visual-enhancements.js?v=238',
-  './js/visual-v155.js?v=238',
-  './js/gestos-busqueda-v156.js?v=238',
-  './js/calendario-clima-v159.js?v=238',
+  './css/styles.css?v=239',
+  './css/visual-enhancements.css?v=239',
+  './js/core.js?v=239',
+  './js/storage-sync.js?v=239',
+  './js/ui-helpers.js?v=239',
+  './js/resumen.js?v=239',
+  './js/sueldo.js?v=239',
+  './js/presupuesto.js?v=239',
+  './js/nominas.js?v=239',
+  './js/customization-backup.js?v=239',
+  './js/simulador.js?v=239',
+  './js/deudas.js?v=239',
+  './js/ahorro.js?v=239',
+  './js/calendario.js?v=239',
+  './js/supermercados.js?v=239',
+  './js/qr-code.js?v=239',
+  './js/share.js?v=239',
+  './js/app-lock.js?v=239',
+  './js/app.js?v=239',
+  './js/mejoras-v116.js?v=239',
+  './js/asistente-v117.js?v=239',
+  './js/mejoras-v123.js?v=239',
+  './js/mejoras-v124.js?v=239',
+  './js/mejoras-v125.js?v=239',
+  './js/mejoras-v126.js?v=239',
+  './js/mejoras-v127.js?v=239',
+  './js/visual-enhancements.js?v=239',
+  './js/visual-v155.js?v=239',
+  './js/gestos-busqueda-v156.js?v=239',
+  './js/calendario-clima-v159.js?v=239',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
@@ -269,7 +269,7 @@ self.addEventListener('fetch', event => {
           }
           return resp;
         })
-        .catch(async () => (await caches.match(req, { ignoreSearch: true })) || (await caches.match('./js/asistente-v117.js?v=238', { ignoreSearch: true })))
+        .catch(async () => (await caches.match(req, { ignoreSearch: true })) || (await caches.match('./js/asistente-v117.js?v=239', { ignoreSearch: true })))
     );
     return;
   }

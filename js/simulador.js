@@ -2241,10 +2241,15 @@ function renderJubilacionTab(container) {
     const box = document.getElementById('jubilacion-results');
     if (box) box.innerHTML = buildJubilacionResultsHtml(s.jubilacion);
   };
-  ['jub-birth','jub-years','jub-months','jub-base','jub-increase'].forEach(id => {
+  ['jub-years','jub-months','jub-base','jub-increase'].forEach(id => {
     const el = document.getElementById(id);
     if (el) { el.oninput = refresh; el.onchange = refresh; }
   });
+  // v239: la fecha solo se guarda al confirmarla (change). Mientras se
+  // escribe por partes, el input vale '' y guardar eso borraba la
+  // fecha ya cargada si algo repintaba la pestaña.
+  const birthEl = document.getElementById('jub-birth');
+  if (birthEl) birthEl.onchange = refresh;
   const loadBtn = document.getElementById('btn-jubilacion-load-salary');
   if (loadBtn) loadBtn.onclick = () => {
     const gross = computeSalaryMetrics(financeState).totalBruto;
@@ -2406,9 +2411,17 @@ function renderAntiguedadTab(container) {
     const box = document.getElementById('antiguedad-results');
     if (box) box.innerHTML = buildAntiguedadResultsHtml(s.antiguedad);
   };
-  ['ant-company','ant-agreement','ant-start','ant-recognized','ant-every','ant-mode','ant-amount','ant-max','ant-base','ant-effective'].forEach(id => {
+  ['ant-company','ant-agreement','ant-every','ant-mode','ant-amount','ant-max','ant-base','ant-effective'].forEach(id => {
     const el = document.getElementById(id);
     if (el) { el.oninput = refresh; el.onchange = refresh; }
+  });
+  // v239: igual que la fecha de nacimiento de Jubilación, las fechas
+  // de Antigüedad solo se guardan al confirmarlas (change). Mientras
+  // se escriben por partes el input vale '' y guardar eso en cada
+  // tecla borraba la fecha ya cargada si algo repintaba la pestaña.
+  ['ant-start','ant-recognized'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.onchange = refresh;
   });
   container.querySelectorAll('[data-ant-every]').forEach(btn => {
     btn.onclick = () => {

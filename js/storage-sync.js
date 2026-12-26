@@ -496,7 +496,11 @@ function attachAccountDataListener(user) {
       // v237: igual con targetBudget: aplicar el eco propio repintaba
       // Presupuesto, robaba el foco (teclado que salta) y el valor que
       // Julian estaba borrando volvía como 0.
-      if ((sec === 'uiSession' || sec === 'targetBudget') && localDirty) { needUpload = true; return; }
+      // v239: igual con tools: una foto vieja de la nube (sin
+      // jubilación/antigüedad, o con la fecha de nacimiento vacía)
+      // pisaba lo recién cargado en Simulador y repintaba la pestaña,
+      // así que la fecha de nacimiento no quedaba cargada.
+      if ((sec === 'uiSession' || sec === 'targetBudget' || sec === 'tools') && localDirty) { needUpload = true; return; }
       // v236: una nube vacía no borra un Presupuesto objetivo local.
       if (sec === 'targetBudget' && !cloudJson && adGet(`economia-presupuesto-objetivo-v236:${uid}`)) {
         needUpload = true; return;
@@ -7211,7 +7215,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v238 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + jubilación y antigüedad en Simulador) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v239 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + jubilación y antigüedad en Simulador + fecha de nacimiento jubilación) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
