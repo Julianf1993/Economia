@@ -15396,5 +15396,3 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 @media (max-width:560px){.target-budget-row{grid-template-columns:minmax(0,1fr) 104px 38px}.target-budget-row.is-subitem{margin-left:.55rem}}
 body.privacy-mode .target-budget-value:not(:focus),body.privacy-mode .target-budget-item-total,body.privacy-mode .target-budget-card [data-target-budget-total]{filter:blur(7px)}
 
-/* v238 · Jubilación y antigüedad en Simulador */
-.jubilacion-results .paro-result-grid small,.antiguedad-results .paro-result-grid small{color:var(--text-muted)}

@@ -2223,12 +2223,12 @@ function getToolsStorageKey() {
   return `economia-tools-v187:${uid}`;
 }
 function loadToolsState() {
-  const fallback = { simTab:'salary', subsExpanded:false, selected:{}, custom:[], paro:{ base:0, months:36, children:0, partTime:100 }, rent:{ netIncome:0, otherIncome:0, percent:30, housingCosts:0, proposedRent:0 }, despido:{ annualGross:0, years:5, months:0, type:'improcedente' }, irpf:{ annualGross:0, annualSs:0, community:'cataluna', children:0, under3:0 }, hours:{ annualGross:0, currentHours:40, newHours:44 }, jubilacion:{ birthDate:'', years:0, months:0, baseMonthly:0, annualIncreasePct:0 }, antiguedad:{ company:'', agreement:'', startDate:'', recognizedDate:'', everyYears:3, mode:'percent', amount:3, maxSteps:0, baseMonthly:0, effective:'anniversary' }, fiscalExpanded:false, fiscalYear:0 };
+  const fallback = { simTab:'salary', subsExpanded:false, selected:{}, custom:[], paro:{ base:0, months:36, children:0, partTime:100 }, rent:{ netIncome:0, otherIncome:0, percent:30, housingCosts:0, proposedRent:0 }, despido:{ annualGross:0, years:5, months:0, type:'improcedente' }, irpf:{ annualGross:0, annualSs:0, community:'cataluna', children:0, under3:0 }, hours:{ annualGross:0, currentHours:40, newHours:44 }, fiscalExpanded:false, fiscalYear:0 };
   try {
     const raw = JSON.parse(localStorage.getItem(getToolsStorageKey()) || 'null');
     if (!raw || typeof raw !== 'object') return fallback;
     return {
-      simTab: ['paro','rent','despido','irpf','hours','jubilacion','antiguedad'].includes(raw.simTab) ? raw.simTab : 'salary',
+      simTab: ['paro','rent','despido','irpf','hours'].includes(raw.simTab) ? raw.simTab : 'salary',
       subsExpanded: Boolean(raw.subsExpanded),
       selected: (raw.selected && typeof raw.selected === 'object') ? raw.selected : {},
       custom: Array.isArray(raw.custom) ? raw.custom.filter(x => x && x.id && x.name).slice(0, 30) : [],
@@ -2237,8 +2237,6 @@ function loadToolsState() {
       despido: { ...fallback.despido, ...(raw.despido && typeof raw.despido === 'object' ? raw.despido : {}) },
       irpf: { ...fallback.irpf, ...(raw.irpf && typeof raw.irpf === 'object' ? raw.irpf : {}) },
       hours: { ...fallback.hours, ...(raw.hours && typeof raw.hours === 'object' ? raw.hours : {}) },
-      jubilacion: { ...fallback.jubilacion, ...(raw.jubilacion && typeof raw.jubilacion === 'object' ? raw.jubilacion : {}) },
-      antiguedad: { ...fallback.antiguedad, ...(raw.antiguedad && typeof raw.antiguedad === 'object' ? raw.antiguedad : {}) },
       fiscalExpanded: Boolean(raw.fiscalExpanded),
       fiscalYear: Math.max(0, Math.round(Number(raw.fiscalYear) || 0))
     };
