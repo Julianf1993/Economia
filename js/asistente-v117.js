@@ -1,4 +1,4 @@
-/* Asistente interno v196 (sin carruseles; base v160 modo papel; base v159 calendario con clima; base v158 burbuja IA arrastrable que se pega al borde; base v157 historial visual de cambios; base v156 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave o si Gemini falla; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
+/* Asistente interno v196 (sin carruseles; base v160 modo papel; base v159 calendario con clima; base v158 burbuja IA arrastrable que se pega al borde; base v157 historial visual de cambios; base v156 (con clave de Google en Ajustes, toda orden va primero a Gemini; el parser local solo actúa sin clave; si Gemini falla se muestra el error; base v145/v144/v139/v137/v124): órdenes en español sobre los datos reales de la app.
    v146: chat a pantalla completa, degradado según avatar, hora y separador de día, avatar animado al pensar, burbujas con acento, confirmación en tarjeta, indicador con avatar y avatar estilo imagen 3D.
    v145: dictado por voz, historial local persistente y «deshacé lo último».
    Capa aditiva: reutiliza guardado, sincronización y deshacer existentes.
@@ -530,7 +530,7 @@
 
     if (/^(cuanto|cuanta|cuando|cual|que|como)\b/.test(text) && !/\b(quede|dejalo|dejala|cambia|agrega|crea|elimina|borra|subi|baja|suma|paga|marca)\b/.test(text)) return null; /* consultas conocidas: parser anterior */
     /* Calendario en cualquier orden */
-    const WHEN_SRC = '(?:hoy|manana|pasado manana|en \\d{1,3} (?:dias?|semanas?)|(?:el )?(?:proximo |proxima |siguiente |este |esta )?(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo)|(?:el )?\\d{1,2}(?:\\/\\d{1,2}(?:\\/\\d{4})?| de [a-z]+(?: de \\d{4})?)?)';
+    const WHEN_SRC = '(?:hoy|manana|pasado manana|en \\d{1,3} (?:dias?|semanas?)|(?:el )?(?:proximo |proxima |siguiente |este |esta )?(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo)|(?:el )?(?<!\\d)\\d{1,2}(?!\\d)(?:\\/\\d{1,2}(?!\\d)(?:\\/\\d{4})?| de [a-z]+(?: de \\d{4})?)?)';
     const RANGE_SRC = `(?:(?:del|desde|de) ${WHEN_SRC} (?:al|hasta(?: el)?|a) (?:el )?${WHEN_SRC}|${WHEN_SRC} (?:al|hasta(?: el)?) (?:el )?${WHEN_SRC})`;
     const tagWords = ['vacaciones','festivo','feriado','cobro','vencimiento','trabajado','nocturnidad','libre','descanso'];
     const knownTags = ctxItems(ctx, 'tags').map(t => t.name);
@@ -539,7 +539,7 @@
     const rangeMatch = text.match(new RegExp(RANGE_SRC));
     const whenMatch = rangeMatch || text.match(new RegExp(WHEN_SRC));
     const calendarIntent = /\b(marca|marcar|marcalo|marcala|anota|anotar|calendario|etiqueta)\b/.test(text)
-      || (tagInText && whenMatch) || /\b(quiero|pone|poner|pon|mete|meter|agrega|agregar)\b[^.]*\b(vacaciones|festivo|feriado)\b/.test(text);
+      || (tagInText && whenMatch) || (/\b(quiero|pone|poner|pon|mete|meter|agrega|agregar)\b[^.]*\b(vacaciones|festivo|feriado)\b/.test(text) && !/\b\d{3,}(?:[.,]\d+)?\b/.test(text));
     if (calendarIntent && !/\b(cuando|cuanto falta)\b/.test(text)) {
       let tag = tagInText ? cleanName(tagInText) : null;
       const como = text.match(/\bcomo\s+(.+)$/);
@@ -759,7 +759,7 @@
     // Vacaciones», «marcá desde mañana hasta el viernes como Vacaciones»,
     // «marcá el próximo lunes como Festivo», «marcá en 3 días como Cobro»,
     // «marcá mañana vacaciones», «marcá vacaciones del 30 al 2»
-    const WHEN_RE = '(?:hoy|manana|pasado manana|en \\d{1,3} (?:dias?|semanas?)|(?:el )?(?:proximo |proxima |siguiente |este |esta )?(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo)|(?:el )?\\d{1,2}(?:\\/\\d{1,2}(?:\\/\\d{4})?| de [a-z]+(?: de \\d{4})?)?)';
+    const WHEN_RE = '(?:hoy|manana|pasado manana|en \\d{1,3} (?:dias?|semanas?)|(?:el )?(?:proximo |proxima |siguiente |este |esta )?(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo)|(?:el )?(?<!\\d)\\d{1,2}(?!\\d)(?:\\/\\d{1,2}(?!\\d)(?:\\/\\d{4})?| de [a-z]+(?: de \\d{4})?)?)';
     const RANGE_RE = `(?:(?:del|desde|de) ${WHEN_RE} (?:al|hasta(?: el)?|a) (?:el )?${WHEN_RE}|${WHEN_RE} (?:al|hasta(?: el)?) (?:el )?${WHEN_RE})`;
     const markCmd = (whenText, tagText) => {
       const tag = cleanName(tagText);
@@ -775,7 +775,7 @@
     m = text.match(/^(?:marca|marcar|pone|poner|pon|anota|anotar|mete|meter|agrega|agregar)\s+(.+?)\s+como\s+(.+)$/);
     if (m) return markCmd(m[1], m[2]) || { type: 'unknown' };
     m = text.match(/^(?:marca|marcar|pone|poner|pon|anota|anotar|mete|meter|agrega|agregar)\s+(.+)$/);
-    if (m && /(vacaciones|festivo|feriado|cobro|vencimiento|trabajado|nocturnidad|libre|descanso|calendario)/.test(m[1])) {
+    if (m && /(vacaciones|festivo|feriado|cobro|vencimiento|trabajado|nocturnidad|libre|descanso|calendario)/.test(m[1]) && !/\b\d{3,}(?:[.,]\d+)?\b/.test(m[1])) {
       const rest = m[1].trim();
       // «del 30 al 2 vacaciones» / «mañana vacaciones» / «en 3 días festivo»
       let mm = rest.match(new RegExp(`^(${RANGE_RE}|${WHEN_RE})\\s+(?:como\\s+|de\\s+)?(.+)$`));
@@ -1157,24 +1157,35 @@
      solo como respaldo: sin clave, o si Gemini falla/no devuelve una
      acción segura ni una aclaración. */
   const shouldUseGeminiFirst = hasGeminiKey => !!hasGeminiKey;
-  function buildGeminiPrompt(text, names, today, last) {
+  function buildGeminiPrompt(text, names, today, last, history) {
     const safeNames = {
       categorias: (names?.categorias || []).slice(0, 100),
       metas: (names?.metas || []).slice(0, 100),
       deudas: (names?.deudas || []).slice(0, 100),
       etiquetas: (names?.etiquetas || []).slice(0, 100)
     };
-    const lastText = last?.name ? ` Último elemento mencionado en esta conversación: «${last.name}»${last.section ? ` (${last.section})` : ''}, sin importe.` : '';
+    const lastText = last?.name ? ` Último elemento mencionado en esta conversación: «${last.name}»${last.section ? ` (${last.section})` : ''}.` : '';
+    const turns = (Array.isArray(history) ? history : [])
+      .filter(m => m && (m.role === 'user' || m.role === 'assistant') && String(m.text || '').trim())
+      .slice(-8)
+      .map(m => `${m.role === 'user' ? 'Usuario' : 'Asistente'}: ${String(m.text).trim().slice(0, 300)}`);
+    const historyText = turns.length ? `\nConversación reciente (contexto obligatorio para resolver respuestas cortas):\n${turns.join('\n')}` : '';
     return `Convertí la orden en español rioplatense o neutro a JSON {"actions":[...],"message":""} usando solo estos tipos: ${ALLOWED_AI_TYPES.join(', ')}.
 Campos según el tipo: name, amount, cuota, delta, category, tag, iso (YYYY-MM-DD), isos (lista YYYY-MM-DD, máximo 62, para rangos de calendar_mark), query (${AI_QUERIES.join('|')}), tab (${Object.keys(AI_TABS).join('|')}), currency (USD|ARS, solo para convert; omití amount si se refiere al importe anterior), section (presupuesto|ahorro|deudas|calendario|consultas, solo para help), message.
-Hoy es ${today}.${lastText}
+Hoy es ${today}.${lastText}${historyText}
 Nombres existentes (solo nombres, sin importes): ${JSON.stringify(safeNames)}.
-Reglas: no inventes importes, fechas, nombres ni secciones; usá un nombre existente solo si la orden lo menciona o es inequívoco; si falta un dato o es ambiguo, devolvé {"actions":[],"message":"pregunta breve de aclaración en español"}; message solo sirve para explicar o preguntar, nunca afirmes que ya ejecutaste un cambio ni des cifras financieras que no estén en la orden; máximo 5 acciones; solo JSON válido, sin markdown.
+Reglas: resolvé la orden usando la conversación reciente: si el asistente preguntó un dato (por ejemplo a qué destinar un importe) y la orden actual es la respuesta corta (por ejemplo un nombre como «Vacaciones»), completá la acción con el importe y el contexto de esa conversación, sin volver a preguntar lo ya respondido; si se preguntó el destino de un importe y la respuesta es un nombre, creá una meta de ahorro goal_create con ese nombre e importe, salvo que el contexto diga explícitamente Presupuesto o Deudas. Un nombre con importe y sin fecha nunca es calendar_mark: calendario solo si hay día, fecha o rango explícitos o se pide marcar/etiquetar. «Agregá <nombre> <importe>» sin sección: si el nombre ya existe, usá su sección; si es un propósito de ahorro (vacaciones, viaje, auto, casa, fondo), goal_create; si es un gasto recurrente claro, budget_add; si no, preguntá la sección. No inventes importes, fechas, nombres ni secciones; usá un nombre existente solo si la orden o el contexto lo menciona o es inequívoco; si falta un dato o es ambiguo, devolvé {"actions":[],"message":"pregunta breve de aclaración en español"}; message solo sirve para explicar o preguntar, nunca afirmes que ya ejecutaste un cambio ni des cifras financieras que no estén en la orden; máximo 5 acciones; solo JSON válido, sin markdown.
 Orden: ${JSON.stringify(String(text || ''))}`;
   }
   function parseGeminiResponse(data) {
     const content = data?.candidates?.[0]?.content?.parts?.map(part => part?.text || '').join('') || '';
-    const json = JSON.parse(content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/g, '').trim());
+    if (!content.trim()) {
+      const reason = data?.promptFeedback?.blockReason || data?.candidates?.[0]?.finishReason || 'sin contenido';
+      throw new Error(`Gemini no devolvió contenido (${reason})`);
+    }
+    let json;
+    try { json = JSON.parse(content.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/g, '').trim()); }
+    catch (_) { throw new Error(`Gemini devolvió una respuesta no válida: ${content.trim().slice(0, 160)}`); }
     return { actions: validateAiActions(json.actions),
       message: String(json.message || '').trim().slice(0, 600) };
   }
@@ -1670,7 +1681,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     try { return typeof GEMINI_MODEL !== 'undefined' && GEMINI_MODEL ? GEMINI_MODEL : 'gemini-3.5-flash-lite'; }
     catch (_) { return 'gemini-3.5-flash-lite'; }
   };
-  async function askGemini(text, last) {
+  async function askGemini(text, last, history) {
     const apiKey = geminiApiKey();
     if (!apiKey) return null;
     const names = {
@@ -1679,7 +1690,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       deudas: (debts || []).map(d => d.name).filter(Boolean),
       etiquetas: (calendarState?.tags || []).map(t => t.name).filter(Boolean)
     };
-    const prompt = buildGeminiPrompt(text, names, isoOf(new Date()), last);
+    const prompt = buildGeminiPrompt(text, names, isoOf(new Date()), last, history);
     const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel()}:generateContent?key=${encodeURIComponent(apiKey)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1690,7 +1701,9 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     });
     if (!resp.ok) {
       const errData = await resp.json().catch(() => ({}));
-      throw new Error(errData?.error?.message || `Gemini ${resp.status}`);
+      const err = new Error(errData?.error?.message || `HTTP ${resp.status}`);
+      err.status = resp.status;
+      throw err;
     }
     return parseGeminiResponse(await resp.json());
   }
@@ -2043,7 +2056,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <span class="ai-chat-status-dot" aria-hidden="true"></span>
           </span>
           <div class="ai-chat-title">
-            <strong>Asistente IA <small>v243</small></strong>
+            <strong>Asistente IA <small>v244</small></strong>
             <p id="v142-chat-status" aria-live="polite"></p>
           </div>
           <button type="button" class="ai-chat-avatar-btn" id="v142-avatar-toggle"
@@ -2476,13 +2489,15 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       const text = input.value.trim();
       if (!text) return;
       if (listening) stopListening(true);
+      const priorTurns = (chatState.messages || []).slice(-8);
       addMsg(text, true);
       input.value = '';
       /* v145: «deshacé lo último» se resuelve en local, nunca va a Gemini. */
       if (isUndoLastCommand(text)) { performUndoLast(); input.focus(); return; }
       /* v140: con clave de Google en Ajustes, la orden va directo a
          Gemini, sin pasar por el parser local. El parser local solo
-         actúa si no hay clave o si Gemini falla. Las acciones que
+         actúa si no hay clave; si Gemini falla se muestra el error
+         real y no se ejecuta nada (v244). Las acciones que
          devuelve Gemini ya vienen validadas contra la lista blanca y
          pasan por la misma confirmación Sí/No y deshacer de siempre. */
       if (shouldUseGeminiFirst(geminiApiKey())) {
@@ -2491,7 +2506,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
         setChatStatus(true);
         const thinking = addThinking();
         try {
-          const result = await askGemini(text, sessionLast);
+          const result = await askGemini(text, sessionLast, priorTurns);
           thinking.remove();
           if (result?.actions?.length) {
             /* «¿Y en dólares?» sin importe escrito: se completa con el
@@ -2504,12 +2519,17 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             runCommands(actions); return;
           }
           if (result?.message) { addMsg(result.message); return; }
-          addMsg('Gemini no pudo convertirlo en una acción segura; lo pruebo en local.');
-          runLocal(text);
-        } catch (_) {
+          addMsg('Gemini respondió sin una acción segura ni una pregunta. No ejecuté nada ni lo pasé al modo local. Reformulalo indicando sección e importe, por ejemplo: «Creá meta Vacaciones 3000».');
+        } catch (err) {
           thinking.remove();
-          addMsg('No pude usar Gemini (clave de Ajustes o conexión); lo pruebo en local.');
-          runLocal(text);
+          const status = err?.status ? ` (${err.status})` : '';
+          const detail = String(err?.message || err || 'error desconocido').slice(0, 300);
+          const hint = err?.status === 429
+            ? ' Es la cuota gratuita de Gemini: esperá unos minutos y probá de nuevo.'
+            : (err?.status === 400 || err?.status === 403)
+              ? ' Revisá la clave de Gemini en Ajustes.'
+              : '';
+          addMsg(`Gemini falló${status}: ${detail}.${hint} No ejecuté nada ni lo pasé al modo local.`);
         } finally {
           sending = false;
           setChatStatus(false);
