@@ -1159,16 +1159,16 @@
   const shouldUseGeminiFirst = hasGeminiKey => !!hasGeminiKey;
   function buildGeminiPrompt(text, names, today, last, history) {
     const safeNames = {
-      categorias: (names?.categorias || []).slice(0, 100),
-      metas: (names?.metas || []).slice(0, 100),
-      deudas: (names?.deudas || []).slice(0, 100),
-      etiquetas: (names?.etiquetas || []).slice(0, 100)
+      categorias: (names?.categorias || []).slice(0, 30),
+      metas: (names?.metas || []).slice(0, 30),
+      deudas: (names?.deudas || []).slice(0, 30),
+      etiquetas: (names?.etiquetas || []).slice(0, 30)
     };
     const lastText = last?.name ? ` Último elemento mencionado en esta conversación: «${last.name}»${last.section ? ` (${last.section})` : ''}.` : '';
     const turns = (Array.isArray(history) ? history : [])
       .filter(m => m && (m.role === 'user' || m.role === 'assistant') && String(m.text || '').trim())
-      .slice(-8)
-      .map(m => `${m.role === 'user' ? 'Usuario' : 'Asistente'}: ${String(m.text).trim().slice(0, 300)}`);
+      .slice(-4)
+      .map(m => `${m.role === 'user' ? 'Usuario' : 'Asistente'}: ${String(m.text).trim().slice(0, 180)}`);
     const historyText = turns.length ? `\nConversación reciente (contexto obligatorio para resolver respuestas cortas):\n${turns.join('\n')}` : '';
     return `Convertí la orden en español rioplatense o neutro a JSON {"actions":[...],"message":""} usando solo estos tipos: ${ALLOWED_AI_TYPES.join(', ')}.
 Campos según el tipo: name, amount, cuota, delta, category, tag, iso (YYYY-MM-DD), isos (lista YYYY-MM-DD, máximo 62, para rangos de calendar_mark), query (${AI_QUERIES.join('|')}), tab (${Object.keys(AI_TABS).join('|')}), currency (USD|ARS, solo para convert; omití amount si se refiere al importe anterior), section (presupuesto|ahorro|deudas|calendario|consultas, solo para help), message.
@@ -1728,14 +1728,10 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       if (i) await new Promise(r => setTimeout(r, 650));
       try {
         const repair = i ? '\nReintento: devolvé solo el JSON pedido. Si la orden es crear una meta de ahorro con nombre e importe, la única salida válida es una acción goal_create con name y amount numérico; no devuelvas actions vacío.' : '';
-        const resp = await fetch((typeof geminiEndpoint === 'function') ? geminiEndpoint(models[i], apiKey) : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(models[i])}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        const resp = await geminiFetch({ model: models[i], apiKey, kind: 'asistente', body: {
             contents: [{ parts: [{ text: prompt + repair }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0 }
-          })
-        });
+            generationConfig: geminiGenerationConfig(700)
+          } });
         if (!resp.ok) {
           const errData = await resp.json().catch(() => ({}));
           const err = new Error(errData?.error?.message || `HTTP ${resp.status}`);
@@ -1750,6 +1746,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       } catch (err) {
         lastErr = err;
         const detail = String(err?.message || '');
+        if (err?.status === 429) break; // v255: sin cascada ante cuota
         if (/api key|api_key|invalid.*key|key.*invalid/i.test(detail)) break;
         if (!err?.emptyResponse && ![400, 404, 408, 429, 500, 502, 503, 504].includes(err?.status) && err?.status) break;
       }
@@ -2538,7 +2535,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       const text = input.value.trim();
       if (!text) return;
       if (listening) stopListening(true);
-      const priorTurns = (chatState.messages || []).slice(-8);
+      const priorTurns = (chatState.messages || []).slice(-4);
       addMsg(text, true);
       input.value = '';
       /* v145: «deshacé lo último» se resuelve en local, nunca va a Gemini. */
@@ -2583,7 +2580,9 @@ Orden: ${JSON.stringify(String(text || ''))}`;
                   : err?.emptyResponse
                     ? 'respondió sin una acción segura ni una pregunta, incluso tras reintentar con otros modelos'
                     : 'hubo un problema de conexión o del servicio';
-          const hint = err?.status === 429 || err?.status === 503
+          const hint = err?.status === 429
+            ? ' No probé otros modelos para no gastar más cuota; esperá unos minutos y probá de nuevo.'
+            : err?.status === 503
             ? ' Ya probé modelos alternativos; esperá unos minutos y probá de nuevo.'
             : (err?.status === 400 || err?.status === 403)
               ? ' Revisá la clave de Gemini en Ajustes.'

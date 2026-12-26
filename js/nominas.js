@@ -1898,13 +1898,8 @@ async function extractPayslipFileWithGemini(file, apiKey) {
   if (file.size > 15 * 1024 * 1024) {
     throw new Error(`El archivo «${file.name}» supera el límite de 15 MB.`);
   }
-  const base64 = await new Promise((res, rej) => {
-    const r = new FileReader();
-    r.onload = () => res(String(r.result).split(',')[1]);
-    r.onerror = () => rej(new Error(`No se pudo leer «${file.name}».`));
-    r.readAsDataURL(file);
-  });
-  const mimeType = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+  const fileHash = await geminiFileHash(file);
+  const cachedParsed = readGeminiFileCache('nomina', fileHash);
   const prompt = `Analiza detalladamente este documento o imagen de nómina española.
 Usa los tramos generales vigentes del IRPF en España (${taxRules.taxYear}, pagadores: ${uiPrefs.payersMode === 'MULTIPLE_PAYERS' ? '2 o más pagadores' : '1 pagador'}).
 Devuelve EXCLUSIVAMENTE un objeto JSON válido con estos campos exactos:
@@ -1936,28 +1931,24 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con estos campos exactos:
 - actionRecommendation (string consejo concreto a solicitar a la empresa)
 - notes (string resumen breve de los conceptos detectados)`;
 
-  const resp = await fetch(((typeof geminiEndpoint === 'function') ? geminiEndpoint(GEMINI_MODEL, apiKey) : `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{
-        parts: [
-          { inlineData: { mimeType, data: base64 } },
-          { text: prompt }
-        ]
-      }],
-      generationConfig: { responseMimeType: 'application/json' }
-    })
-  });
-
-  if (!resp.ok) {
-    const errData = await resp.json().catch(() => ({}));
-    throw new Error(errData?.error?.message || `Error HTTP ${resp.status} al analizar con Gemini.`);
+  let parsed = cachedParsed;
+  if (!parsed) {
+    const filePart = await prepareGeminiFilePart(file);
+    const resp = await geminiFetch({ model: GEMINI_MODEL, apiKey, kind: 'nóminas', body: {
+      contents: [{ parts: [filePart, { text: prompt }] }],
+      generationConfig: geminiGenerationConfig(4096)
+    } });
+    if (!resp.ok) {
+      const errData = await resp.json().catch(() => ({}));
+      const err = new Error(errData?.error?.message || `Error HTTP ${resp.status} al analizar con Gemini.`);
+      err.status = resp.status;
+      throw err;
+    }
+    const data = await resp.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    parsed = JSON.parse(rawText);
+    writeGeminiFileCache('nomina', fileHash, parsed);
   }
-
-  const data = await resp.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  const parsed = JSON.parse(rawText);
   if (parsed.isPayslip === false) {
     throw new Error(`El archivo «${file.name}» no parece ser una nómina válida.`);
   }
@@ -2175,14 +2166,10 @@ Devuelve EXCLUSIVAMENTE JSON válido con:
 - bracketExplanation (string breve detallando tramo marginal, mínimo personal y comparación estatal/autonómica)
 - actionRecommendation (string concreto para pedir ajuste a RRHH / empresa)`;
 
-    const resp = await fetch(((typeof geminiEndpoint === 'function') ? geminiEndpoint(GEMINI_MODEL, apiKey) : `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const resp = await geminiFetch({ model: GEMINI_MODEL, apiKey, kind: 'auditoría', body: {
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json' }
-      })
-    });
+        generationConfig: geminiGenerationConfig(1200)
+      } });
 
     if (!resp.ok) {
       const errData = await resp.json().catch(() => ({}));
@@ -2248,15 +2235,11 @@ Devuelve EXCLUSIVAMENTE un JSON válido (sin texto adicional ni markdown) con la
 - art20Slope (number, ej. 1.4917)
 - brackets (array ordenado de { "upToEuro": number|null, "ratePercent": number })`;
 
-    const resp = await fetch(((typeof geminiEndpoint === 'function') ? geminiEndpoint(GEMINI_MODEL, apiKey) : `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const resp = await geminiFetch({ model: GEMINI_MODEL, apiKey, kind: 'IRPF', body: {
         contents: [{ parts: [{ text: prompt }] }],
         tools: [{ google_search: {} }],
-        generationConfig: { maxOutputTokens: 2048 }
-      })
-    });
+        generationConfig: geminiGenerationConfig(1536, false)
+      } });
 
     if (!resp.ok) {
       const errData = await resp.json().catch(() => ({}));

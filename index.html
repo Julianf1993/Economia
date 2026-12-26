@@ -43,7 +43,7 @@
             at: new Date().toISOString(), type: clean(type, 40),
             message: clean(message, 500), source: clean(source, 300),
             line: Number(line) || 0, column: Number(column) || 0,
-            stack: clean(stack, 1600), version: 'v254'
+            stack: clean(stack, 1600), version: 'v255'
           };
           const list = read();
           const last = list[list.length - 1];
@@ -72,8 +72,8 @@
         clear() { try { localStorage.removeItem(KEY); } catch (_) {} },
         format() {
           const list = read();
-          if (!list.length) return 'Finanzas Personales v254 · sin errores registrados en este dispositivo.';
-          return ['Finanzas Personales v254 · log local de errores', ...list.map((x, i) =>
+          if (!list.length) return 'Finanzas Personales v255 · sin errores registrados en este dispositivo.';
+          return ['Finanzas Personales v255 · log local de errores', ...list.map((x, i) =>
             `${i + 1}. ${x.at} [${x.type}] ${x.message}${x.source ? `\n   ${x.source}${x.line ? `:${x.line}:${x.column || 0}` : ''}` : ''}${x.stack ? `\n   ${String(x.stack).split('\n').slice(0, 4).join('\n   ')}` : ''}`
           )].join('\n');
         },
@@ -158,8 +158,8 @@
       }
     } catch (_) {}
   </script>
-  <link rel="stylesheet" href="./css/styles.css?v=254" />
-  <link rel="stylesheet" href="./css/visual-enhancements.css?v=254" />
+  <link rel="stylesheet" href="./css/styles.css?v=255" />
+  <link rel="stylesheet" href="./css/visual-enhancements.css?v=255" />
 </head>
 <body class="app-gated">
   <div class="bg-layer" id="bg-layer"></div>
@@ -195,7 +195,7 @@
         <button class="btn btn-ghost" id="gate-btn-google-browser" type="button">Ingresar desde el navegador</button>
         <button class="btn btn-ghost" id="gate-btn-force-update" type="button">Actualizar app</button>
       </div>
-      <div class="entry-diagnostic" id="entry-gate-diagnostic" aria-live="polite">v254 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + login Google + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage) · comprobando acceso…</div>
+      <div class="entry-diagnostic" id="entry-gate-diagnostic" aria-live="polite">v255 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + login Google + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini) · comprobando acceso…</div>
       <div class="entry-diagnostic-actions">
         <button class="btn btn-ghost" id="btn-copy-error-log" type="button">Copiar log</button>
         <button class="btn btn-ghost" id="btn-clear-error-log" type="button">Borrar log</button>
@@ -260,7 +260,7 @@
             </button>
             <div class="dropdown-divider"></div>
             <button class="dropdown-item" id="menu-whats-new" type="button" title="Novedades de esta versión">
-              <span>✨ Novedades v254</span>
+              <span>✨ Novedades v255</span>
             </button>
             <button class="dropdown-item" data-menu="settings" type="button">
               <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -421,33 +421,33 @@
   </div>
 
 
-  <script defer src="./js/core.js?v=254"></script>
-  <script defer src="./js/storage-sync.js?v=254"></script>
-  <script defer src="./js/ui-helpers.js?v=254"></script>
-  <script defer src="./js/resumen.js?v=254"></script>
-  <script defer src="./js/sueldo.js?v=254"></script>
-  <script defer src="./js/presupuesto.js?v=254"></script>
-  <script defer src="./js/nominas.js?v=254"></script>
-  <script defer src="./js/customization-backup.js?v=254"></script>
-  <script defer src="./js/simulador.js?v=254"></script>
-  <script defer src="./js/deudas.js?v=254"></script>
-  <script defer src="./js/ahorro.js?v=254"></script>
-  <script defer src="./js/calendario.js?v=254"></script>
-  <script defer src="./js/supermercados.js?v=254"></script>
-  <script defer src="./js/qr-code.js?v=254"></script>
-  <script defer src="./js/share.js?v=254"></script>
-  <script defer src="./js/app-lock.js?v=254"></script>
-  <script defer src="./js/app.js?v=254"></script>
-  <script defer src="./js/mejoras-v116.js?v=254"></script>
-  <script defer src="./js/asistente-v117.js?v=254"></script>
-  <script defer src="./js/mejoras-v123.js?v=254"></script>
-  <script defer src="./js/mejoras-v124.js?v=254"></script>
-  <script defer src="./js/mejoras-v125.js?v=254"></script>
-  <script defer src="./js/mejoras-v126.js?v=254"></script>
-  <script defer src="./js/mejoras-v127.js?v=254"></script>
-  <script defer src="./js/visual-enhancements.js?v=254"></script>
-  <script defer src="./js/visual-v155.js?v=254"></script>
-  <script defer src="./js/gestos-busqueda-v156.js?v=254"></script>
-  <script defer src="./js/calendario-clima-v159.js?v=254"></script>
+  <script defer src="./js/core.js?v=255"></script>
+  <script defer src="./js/storage-sync.js?v=255"></script>
+  <script defer src="./js/ui-helpers.js?v=255"></script>
+  <script defer src="./js/resumen.js?v=255"></script>
+  <script defer src="./js/sueldo.js?v=255"></script>
+  <script defer src="./js/presupuesto.js?v=255"></script>
+  <script defer src="./js/nominas.js?v=255"></script>
+  <script defer src="./js/customization-backup.js?v=255"></script>
+  <script defer src="./js/simulador.js?v=255"></script>
+  <script defer src="./js/deudas.js?v=255"></script>
+  <script defer src="./js/ahorro.js?v=255"></script>
+  <script defer src="./js/calendario.js?v=255"></script>
+  <script defer src="./js/supermercados.js?v=255"></script>
+  <script defer src="./js/qr-code.js?v=255"></script>
+  <script defer src="./js/share.js?v=255"></script>
+  <script defer src="./js/app-lock.js?v=255"></script>
+  <script defer src="./js/app.js?v=255"></script>
+  <script defer src="./js/mejoras-v116.js?v=255"></script>
+  <script defer src="./js/asistente-v117.js?v=255"></script>
+  <script defer src="./js/mejoras-v123.js?v=255"></script>
+  <script defer src="./js/mejoras-v124.js?v=255"></script>
+  <script defer src="./js/mejoras-v125.js?v=255"></script>
+  <script defer src="./js/mejoras-v126.js?v=255"></script>
+  <script defer src="./js/mejoras-v127.js?v=255"></script>
+  <script defer src="./js/visual-enhancements.js?v=255"></script>
+  <script defer src="./js/visual-v155.js?v=255"></script>
+  <script defer src="./js/gestos-busqueda-v156.js?v=255"></script>
+  <script defer src="./js/calendario-clima-v159.js?v=255"></script>
 </body>
 </html>

@@ -63,6 +63,225 @@ function geminiEndpoint(model, apiKey) {
   return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model || GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(apiKey || '')}`;
 }
 
+/* v255: ahorro de cuota Gemini sin cambiar el orden del asistente.
+   Contador local diario, anti doble toque (misma petición en curso),
+   timeout, compresión de fotos, texto de PDF digital en local y
+   caché por hash de archivos ya procesados. Todo queda en el
+   dispositivo; la clave nunca se guarda en estas cachés. */
+const GEMINI_USAGE_KEY = 'economia-gemini-usage-v255';
+const GEMINI_FILE_CACHE_KEY = 'economia-gemini-file-cache-v255';
+const geminiInFlight = new Map();
+function geminiTodayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function geminiUsageToday() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(GEMINI_USAGE_KEY) || 'null');
+    if (raw && raw.date === geminiTodayKey()) {
+      return { date: raw.date, total: Math.max(0, Number(raw.total) || 0),
+        byKind: raw.byKind && typeof raw.byKind === 'object' ? raw.byKind : {} };
+    }
+  } catch (_) {}
+  return { date: geminiTodayKey(), total: 0, byKind: {} };
+}
+function recordGeminiCall(kind) {
+  const usage = geminiUsageToday();
+  const cleanKind = String(kind || 'otros').slice(0, 40);
+  usage.total += 1;
+  usage.byKind[cleanKind] = (Number(usage.byKind[cleanKind]) || 0) + 1;
+  try { localStorage.setItem(GEMINI_USAGE_KEY, JSON.stringify(usage)); } catch (_) {}
+  return usage;
+}
+function geminiUsageLabel() {
+  const usage = geminiUsageToday();
+  const detail = Object.entries(usage.byKind)
+    .sort((a, b) => b[1] - a[1])
+    .map(([kind, n]) => `${kind}: ${n}`).join(' · ');
+  return `Peticiones a Gemini hoy: ${usage.total}${detail ? ` (${detail})` : ''}. Contador local de este dispositivo.`;
+}
+async function geminiFetch({ model, apiKey, body, kind }) {
+  const payload = JSON.stringify(body || {});
+  let hash = 0;
+  for (let i = 0; i < payload.length; i++) hash = ((hash << 5) - hash + payload.charCodeAt(i)) | 0;
+  const flightKey = `${kind || 'gemini'}|${model || GEMINI_MODEL}|${payload.length}|${hash}`;
+  if (geminiInFlight.has(flightKey)) {
+    const shared = await geminiInFlight.get(flightKey);
+    return shared.clone();
+  }
+  const run = (async () => {
+    recordGeminiCall(kind);
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS) : null;
+    try {
+      return await fetch(geminiEndpoint(model, apiKey), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        ...(controller ? { signal: controller.signal } : {})
+      });
+    } finally { if (timer) clearTimeout(timer); }
+  })();
+  geminiInFlight.set(flightKey, run);
+  try {
+    const resp = await run;
+    return resp.clone();
+  } finally {
+    if (geminiInFlight.get(flightKey) === run) geminiInFlight.delete(flightKey);
+  }
+}
+function geminiGenerationConfig(maxOutputTokens, json = true) {
+  return {
+    ...(json ? { responseMimeType: 'application/json' } : {}),
+    temperature: 0,
+    maxOutputTokens: Math.max(64, Math.min(8192, Number(maxOutputTokens) || 1024))
+  };
+}
+async function geminiFileHash(file) {
+  try {
+    if (!crypto?.subtle?.digest) return '';
+    const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+    return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+  } catch (_) { return ''; }
+}
+function readGeminiFileCache(kind, hash) {
+  if (!hash) return null;
+  try {
+    const raw = JSON.parse(localStorage.getItem(GEMINI_FILE_CACHE_KEY) || '{}');
+    const entry = raw?.[`${kind}:${hash}`];
+    return entry && entry.result && typeof entry.result === 'object' ? entry.result : null;
+  } catch (_) { return null; }
+}
+function writeGeminiFileCache(kind, hash, result) {
+  if (!hash || !result || typeof result !== 'object') return;
+  try {
+    const raw = JSON.parse(localStorage.getItem(GEMINI_FILE_CACHE_KEY) || '{}');
+    const entries = Object.entries(raw && typeof raw === 'object' ? raw : {})
+      .filter(([key]) => key !== `${kind}:${hash}`)
+      .sort((a, b) => (Number(b[1]?.at) || 0) - (Number(a[1]?.at) || 0))
+      .slice(0, 11);
+    const next = Object.fromEntries(entries);
+    const clean = JSON.parse(JSON.stringify(result));
+    if (JSON.stringify(clean).length <= 200000) {
+      next[`${kind}:${hash}`] = { at: Date.now(), result: clean };
+      localStorage.setItem(GEMINI_FILE_CACHE_KEY, JSON.stringify(next));
+    }
+  } catch (_) {}
+}
+function geminiBlobBase64(blob) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(',')[1] || '');
+    r.onerror = () => rej(new Error('No se pudo leer el archivo.'));
+    r.readAsDataURL(blob);
+  });
+}
+function decodePdfLiteral(value) {
+  const bytes = [];
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i];
+    if (ch !== '\\') { bytes.push(ch.charCodeAt(0) & 255); continue; }
+    const next = value[++i] || '';
+    if (/[0-7]/.test(next)) {
+      let octal = next;
+      while (octal.length < 3 && /[0-7]/.test(value[i + 1] || '')) octal += value[++i];
+      bytes.push(parseInt(octal, 8) & 255);
+    } else if (next === 'n') bytes.push(10);
+    else if (next === 'r') bytes.push(13);
+    else if (next === 't') bytes.push(9);
+    else if (next) bytes.push(next.charCodeAt(0) & 255);
+  }
+  if (bytes[0] === 254 && bytes[1] === 255) {
+    let out = '';
+    for (let i = 2; i + 1 < bytes.length; i += 2) out += String.fromCharCode((bytes[i] << 8) | bytes[i + 1]);
+    return out;
+  }
+  return new TextDecoder('windows-1252').decode(new Uint8Array(bytes));
+}
+function pdfTextFromContent(content) {
+  const pieces = [];
+  const literal = /\((?:\\.|[^\\)])*\)\s*(?:Tj|'|")/g;
+  let match;
+  while ((match = literal.exec(content))) {
+    pieces.push(decodePdfLiteral(match[0].slice(1, match[0].lastIndexOf(')'))));
+  }
+  const arrays = /\[((?:\\.|[^\]])*)\]\s*TJ/g;
+  while ((match = arrays.exec(content))) {
+    const inner = /\((?:\\.|[^\\)])*\)/g;
+    let part;
+    const words = [];
+    while ((part = inner.exec(match[1]))) words.push(decodePdfLiteral(part[0].slice(1, -1)));
+    if (words.length) pieces.push(words.join(''));
+  }
+  return pieces.join('\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+}
+async function extractPdfTextLocal(file) {
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const raw = new TextDecoder('latin1').decode(bytes);
+    const texts = [pdfTextFromContent(raw)];
+    const streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+    let match;
+    while ((match = streamRe.exec(raw))) {
+      const start = match.index + match[0].indexOf(match[1]);
+      const chunk = bytes.slice(start, start + match[1].length);
+      for (const format of ['deflate', 'deflate-raw']) {
+        try {
+          if (typeof DecompressionStream === 'undefined') break;
+          const stream = new Blob([chunk]).stream().pipeThrough(new DecompressionStream(format));
+          const decoded = await new Response(stream).text();
+          const text = pdfTextFromContent(decoded);
+          if (text) { texts.push(text); break; }
+        } catch (_) {}
+      }
+    }
+    const text = texts.filter(Boolean).join('\n').trim();
+    const printable = text.replace(/[^\p{L}\p{N}\s.,;:€%()\/-]/gu, '').length;
+    return text.length >= 400 && printable / Math.max(1, text.length) > 0.75
+      ? text.slice(0, 24000) : '';
+  } catch (_) { return ''; }
+}
+async function compressGeminiImage(file) {
+  try {
+    let bitmap = null, objectUrl = '';
+    if (typeof createImageBitmap === 'function') bitmap = await createImageBitmap(file);
+    else {
+      objectUrl = URL.createObjectURL(file);
+      bitmap = await new Promise((res, rej) => {
+        const img = new Image();
+        img.onload = () => res(img);
+        img.onerror = rej;
+        img.src = objectUrl;
+      });
+    }
+    const width = bitmap.naturalWidth || bitmap.width;
+    const height = bitmap.naturalHeight || bitmap.height;
+    const scale = Math.min(1, 1600 / Math.max(width, height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    if (bitmap.close) bitmap.close();
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.75));
+    return blob && blob.size < file.size ? blob : file;
+  } catch (_) { return file; }
+}
+async function prepareGeminiFilePart(file) {
+  const name = String(file?.name || '').toLowerCase();
+  const isPdf = file?.type === 'application/pdf' || name.endsWith('.pdf');
+  if (isPdf) {
+    const text = await extractPdfTextLocal(file);
+    if (text) return { text: `Texto extraído localmente del PDF digital (sin enviar el archivo):\n${text}` };
+    return { inlineData: { mimeType: 'application/pdf', data: await geminiBlobBase64(file) } };
+  }
+  const image = await compressGeminiImage(file);
+  return { inlineData: {
+    mimeType: image === file ? (file.type || 'image/jpeg') : 'image/jpeg',
+    data: await geminiBlobBase64(image)
+  } };
+}
+
 const MONTH_SUGGESTIONS = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'

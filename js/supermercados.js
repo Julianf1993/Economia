@@ -328,17 +328,14 @@ function supermarketGeminiKeyOrToast() {
 
 function supermarketSleep(ms) { return new Promise(res => setTimeout(res, ms)); }
 
-async function supermarketGeminiJson(apiKey, prompt, useSearch) {
+async function supermarketGeminiJson(apiKey, prompt, useSearch, maxOutputTokens) {
   const body = {
     contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: useSearch ? { maxOutputTokens: 4096 } : { responseMimeType: 'application/json' }
+    generationConfig: geminiGenerationConfig(maxOutputTokens || (useSearch ? 3072 : 2048), !useSearch)
   };
   if (useSearch) body.tools = [{ google_search: {} }];
-  const resp = await fetch(((typeof geminiEndpoint === 'function') ? geminiEndpoint(GEMINI_MODEL, apiKey) : `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
+  const resp = await geminiFetch({ model: GEMINI_MODEL, apiKey,
+    kind: useSearch ? 'precios' : 'traducciones', body });
   if (!resp.ok) {
     const errData = await resp.json().catch(() => ({}));
     const err = new Error(resp.status === 429
@@ -361,8 +358,10 @@ async function supermarketGeminiJson(apiKey, prompt, useSearch) {
 
 async function translateSupermarketProducts() {
   if (supermarketsUiState.translating || supermarketsReadOnly()) return;
-  const products = supermarketProductHistory(supermarketsState.tickets || []).slice(0, 150);
-  if (!products.length) return;
+  const allProducts = supermarketProductHistory(supermarketsState.tickets || []).slice(0, 150);
+  const products = allProducts.filter(p => !(supermarketsState.translations || {})[p.key]);
+  if (!allProducts.length) return;
+  if (!products.length) { showToast('Todos los productos ya están traducidos (caché local)'); return; }
   const apiKey = supermarketGeminiKeyOrToast();
   if (!apiKey) return;
   supermarketsUiState.translating = true;
@@ -374,7 +373,7 @@ Conservá la marca, el formato y el tamaño si figuran. Desarrollá las abreviat
 Si un nombre ya está en español, devolvelo igual o más claro.
 Devolvé exclusivamente un objeto JSON válido: {"items":[{"index":0,"nameEs":"nombre en español"}]}
 Productos:
-${list}`, false);
+${list}`, false, 4096);
     const translations = { ...(supermarketsState.translations || {}) };
     (Array.isArray(parsed.items) ? parsed.items : []).forEach(item => {
       const product = products[Number(item.index)];
@@ -396,6 +395,13 @@ async function compareSupermarketsExternal() {
   if (supermarketsUiState.comparing || supermarketsReadOnly()) return;
   const candidates = supermarketExternalCandidates(supermarketsState.tickets || []);
   if (!candidates.length) return;
+  const cachedExternal = supermarketsState.external;
+  if (cachedExternal && Date.now() - cachedExternal.checkedAtMillis < 48 * 3600000
+      && candidates.every(c => cachedExternal.items.some(i => i.key === c.key
+        && i.currentStore === c.currentStore && i.currentPrice === c.currentPrice))) {
+    showToast('Precios comparados en caché (menos de 48 h); no se gastó cuota de Gemini');
+    return;
+  }
   const apiKey = supermarketGeminiKeyOrToast();
   if (!apiKey) return;
   supermarketsUiState.comparing = true;
@@ -435,19 +441,8 @@ Devolvé exclusivamente un objeto JSON válido con esta forma:
 {"items":[{"index":0,"nameEs":"nombre en español","alternatives":[{"store":"Lidl","productNameEs":"nombre en español","price":1.25,"url":"https://...","match":"exacto"}]}]}
 Productos:
 ${list}`;
-      let parsed = null;
-      for (let attempt = 0; attempt < 2 && !parsed; attempt++) {
-        try {
-          parsed = await supermarketGeminiJson(apiKey, prompt, true);
-        } catch (err) {
-          if (err.status !== 429 || attempt === 1) throw err;
-          const waitMs = Math.min(Math.max(err.retryDelayMs || 20000, 1000), 45000);
-          supermarketsUiState.compareProgress =
-            `Cuota de IA ocupada, reintento en ${Math.round(waitMs / 1000)} s…`;
-          if (uiPrefs.activeTab === 'SUPERMERCADOS') renderSupermarketsTab();
-          await supermarketSleep(waitMs);
-        }
-      }
+      // v255: ante 429 no se reintenta ni se encadenan llamadas.
+      const parsed = await supermarketGeminiJson(apiKey, prompt, true);
       batch.forEach((candidate, i) => {
         const found = (Array.isArray(parsed.items) ? parsed.items : [])
           .find(item => Number(item.index) === i);
@@ -498,13 +493,8 @@ async function extractTicketFileWithGemini(file, apiKey) {
   if (file.size > 15 * 1024 * 1024) {
     throw new Error(`El archivo «${file.name}» supera el límite de 15 MB.`);
   }
-  const base64 = await new Promise((res, rej) => {
-    const r = new FileReader();
-    r.onload = () => res(String(r.result).split(',')[1]);
-    r.onerror = () => rej(new Error(`No se pudo leer «${file.name}».`));
-    r.readAsDataURL(file);
-  });
-  const mimeType = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+  const fileHash = await geminiFileHash(file);
+  const cachedParsed = readGeminiFileCache('ticket', fileHash);
   const prompt = `Analiza este ticket de compra de supermercado.
 Devuelve EXCLUSIVAMENTE un objeto JSON válido con estos campos exactos:
 - isTicket (boolean)
@@ -514,20 +504,21 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con estos campos exactos:
 - items (array con TODOS los productos del ticket, sin omitir ninguno). Cada elemento:
   { "name": string (nombre del producto traducido al español claro, con marca, formato y tamaño si figuran; desarrollá las abreviaturas), "qty": number (cantidad, 1 si no figura; para peso usa los kg), "unitPrice": number (precio por unidad en €), "total": number (importe de la línea en €) }
 No incluyas líneas de IVA, subtotales, descuentos generales ni el total como producto.`;
-  const resp = await fetch(((typeof geminiEndpoint === 'function') ? geminiEndpoint(GEMINI_MODEL, apiKey) : `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ inlineData: { mimeType, data: base64 } }, { text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json' }
-    })
-  });
-  if (!resp.ok) {
-    throw new Error(`No se pudo analizar el ticket (código ${resp.status}). Probá de nuevo en un rato.`);
+  let parsed = cachedParsed;
+  if (!parsed) {
+    const filePart = await prepareGeminiFilePart(file);
+    const resp = await geminiFetch({ model: GEMINI_MODEL, apiKey, kind: 'tickets', body: {
+      contents: [{ parts: [filePart, { text: prompt }] }],
+      generationConfig: geminiGenerationConfig(4096)
+    } });
+    if (!resp.ok) {
+      throw new Error(`No se pudo analizar el ticket (código ${resp.status}). Probá de nuevo en un rato.`);
+    }
+    const data = await resp.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    parsed = JSON.parse(rawText);
+    writeGeminiFileCache('ticket', fileHash, parsed);
   }
-  const data = await resp.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  const parsed = JSON.parse(rawText);
   if (parsed.isTicket === false) {
     throw new Error(`El archivo «${file.name}» no parece ser un ticket de compra válido.`);
   }

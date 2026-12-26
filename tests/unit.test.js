@@ -159,7 +159,7 @@ test('v252: Gemini central, demo, novedades, táctil 44px y conflicto hogar', ()
   assert.match(core, /function geminiEndpoint/);
   assert.match(core, /function geminiModels/);
   for (const f of ['js/asistente-v117.js', 'js/nominas.js', 'js/supermercados.js', 'js/gestos-busqueda-v156.js']) {
-    assert.ok(fs.readFileSync(path.join(root, f), 'utf8').includes('geminiEndpoint'), f);
+    assert.ok(fs.readFileSync(path.join(root, f), 'utf8').includes('geminiFetch'), f);
   }
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.ok(index.includes('gate-btn-demo'), 'botón demo');
@@ -234,4 +234,37 @@ test('v254: medidor localStorage en diagnóstico KB/MB y límite', () => {
   const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
   assert.match(css, /v254: medidor de uso de localStorage/);
   assert.match(css, /\.storage-meter-danger/);
+});
+
+
+test('v255: ahorro cuota Gemini sin cambiar orden asistente', () => {
+  const core = fs.readFileSync(path.join(root, 'js/core.js'), 'utf8');
+  assert.match(core, /economia-gemini-usage-v255/);
+  assert.match(core, /function recordGeminiCall/);
+  assert.match(core, /geminiInFlight/);
+  assert.match(core, /maxOutputTokens/);
+  assert.match(core, /1600 \/ Math\.max\(width, height\)/);
+  assert.match(core, /image\/jpeg', 0\.75/);
+  assert.match(core, /extractPdfTextLocal/);
+  assert.match(core, /SHA-256/);
+  assert.match(core, /readGeminiFileCache/);
+  const assistant = fs.readFileSync(path.join(root, 'js/asistente-v117.js'), 'utf8');
+  assert.match(assistant, /shouldUseGeminiFirst = hasGeminiKey => !!hasGeminiKey/);
+  assert.match(assistant, /slice\(0, 30\)/);
+  assert.match(assistant, /slice\(-4\)/);
+  assert.match(assistant, /geminiGenerationConfig\(700\)/);
+  assert.match(assistant, /err\?\.status === 429\) break/);
+  const superJs = fs.readFileSync(path.join(root, 'js/supermercados.js'), 'utf8');
+  assert.match(superJs, /filter\(p => !\(supermarketsState\.translations/);
+  assert.match(superJs, /48 \* 3600000/);
+  assert.doesNotMatch(superJs, /Cuota de IA ocupada, reintento/);
+  assert.match(superJs, /prepareGeminiFilePart\(file\)/);
+  const nominas = fs.readFileSync(path.join(root, 'js/nominas.js'), 'utf8');
+  assert.match(nominas, /readGeminiFileCache\('nomina'/);
+  assert.match(nominas, /geminiGenerationConfig\(4096\)/);
+  assert.match(nominas, /geminiGenerationConfig\(1200\)/);
+  const backup = fs.readFileSync(path.join(root, 'js/customization-backup.js'), 'utf8');
+  assert.match(backup, /geminiUsageLabel/);
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  assert.match(app, /showWhatsNewV255/);
 });
