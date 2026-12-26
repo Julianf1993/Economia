@@ -22,5 +22,32 @@ jobs:
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
+
+    - name: Create CI-only signing keystores
+      run: |
+        keytool -genkeypair -v \
+          -keystore debug.keystore \
+          -storepass android \
+          -alias androiddebugkey \
+          -keypass android \
+          -keyalg RSA \
+          -keysize 2048 \
+          -validity 10000 \
+          -dname "CN=Android Debug,O=Android,C=US"
+
+        keytool -genkeypair -v \
+          -keystore "$RUNNER_TEMP/ci-upload-key.jks" \
+          -storepass ci-store-password \
+          -alias upload \
+          -keypass ci-key-password \
+          -keyalg RSA \
+          -keysize 2048 \
+          -validity 10000 \
+          -dname "CN=CI Upload,O=Economia,C=US"
+
+        echo "KEYSTORE_PATH=$RUNNER_TEMP/ci-upload-key.jks" >> "$GITHUB_ENV"
+        echo "STORE_PASSWORD=ci-store-password" >> "$GITHUB_ENV"
+        echo "KEY_PASSWORD=ci-key-password" >> "$GITHUB_ENV"
+
     - name: Build with Gradle
       run: ./gradlew build
