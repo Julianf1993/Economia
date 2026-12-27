@@ -7316,6 +7316,15 @@ function isStandalonePwaForAuth() {
   } catch (_) { return false; }
 }
 
+/* Android WebView uses the native Credential Manager bridge. Never fall
+   back to Firebase popup OAuth inside an embedded Android WebView. */
+function isAndroidWebViewRuntime() {
+  try {
+    return /Android/i.test(navigator.userAgent || '')
+      && /;\\s*wv\\)/i.test(navigator.userAgent || '');
+  } catch (_) { return false; }
+}
+
 /* v182: Google en PWA instalada.
    La app vive en julianf1993.github.io y el authDomain es
    gen-lang-client-0615511421.firebaseapp.com (cross-origin). Con
@@ -7730,16 +7739,31 @@ async function handleGoogleSignIn() {
     renderEntryGateDiagnostic();
     return;
   }
+  // Android WebView debe usar exclusivamente Credential Manager nativo.
+  // Si el puente falta, mostrar el diagnóstico en vez de iniciar OAuth popup
+  // embebido (Google bloquea este flujo en WebViews).
+  const nativeBridgeAvailable = !!(window.economiaNativeAuth
+    && typeof window.economiaNativeAuth.postMessage === 'function');
+  if (isAndroidWebViewRuntime() && !nativeBridgeAvailable) {
+    recordGoogleAuthDiag('puente nativo no disponible', 'WebMessageListener ausente o no inyectado');
+    showEntryGateError('La autenticación nativa de Android no está disponible. Actualizá la app e intentá de nuevo. Tus datos locales no se tocaron.');
+    return;
+  }
+
   // En la APK, Google Credential Manager obtiene el ID token de forma nativa.
   // La WebView limita el puente al origen propio; Firebase Web crea la sesión
   // que usa el resto de la PWA (la sesión Firebase nativa no se comparte).
-  if (window.economiaNativeAuth && typeof window.economiaNativeAuth.postMessage === 'function') {
+  if (nativeBridgeAvailable) {
     markGoogleAuthFlow();
     recordGoogleAuthDiag('Google Credential Manager nativo');
+    let nativeStage = 'Credential Manager: solicitando token';
     try {
       cloudState.status = 'syncing';
       renderAuthAndSyncUI();
+      recordGoogleAuthDiag(nativeStage);
       const idToken = await requestNativeGoogleIdToken();
+      nativeStage = 'Firebase: intercambiando credencial';
+      recordGoogleAuthDiag(nativeStage);
       const credential = fb.fns.GoogleAuthProvider.credential(idToken);
       const result = await fb.fns.signInWithCredential(fb.auth, credential);
       try { localStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY); } catch (_) {}
@@ -7754,7 +7778,7 @@ async function handleGoogleSignIn() {
     } catch (err) {
       cloudState.status = cloudState.user ? 'synced' : 'local';
       renderAuthAndSyncUI();
-      recordGoogleAuthDiag('Google nativo no completó', err?.code || err?.message || '');
+      recordGoogleAuthDiag(nativeStage + ' falló', err?.code || err?.message || 'error desconocido');
       const message = err?.message || describeGoogleAuthError(err);
       showEntryGateError(message + ' Tus datos locales no se tocaron.');
       showToast(message);
