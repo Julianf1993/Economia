@@ -473,7 +473,7 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(app, /window\.addEventListener\('pagehide'/);
   assert.match(sync, /v263: pagehide\/ocultar vacía también los debounce/);
-  assert.match(sync, /accountDataTimerDueAt = Date\.now\(\) \+ 2500/);
+  assert.match(sync, /accountDataTimerDueAt = Date\\.now\\(\\) \\+ 1800/);
   assert.match(sync, /householdSalaryTimerDueAt = Date\.now\(\) \+ 2500/);
   assert.match(sync, /parallelFlushes\.push\(Promise\.resolve\(flushAccountDataSync\(\)\)/);
   assert.match(sync, /parallelFlushes\.push\(Promise\.resolve\(flushHouseholdSalarySync\(\)\)/);
@@ -569,7 +569,7 @@ test('bump-version actualiza index, diagnóstico, precache y tests de forma coor
     const sw = fs.readFileSync(path.join(temp, 'sw.js'), 'utf8');
     const tests = fs.readFileSync(path.join(temp, 'tests/unit.test.js'), 'utf8');
     assert.match(index, /\\?v=276/);
-    assert.match(index, />v275 \(/);
+    assert.match(index, />v276 \\(/);
     assert.match(sw, /SW_ASSET_VERSION = '[^']*-v276'/);
     assert.match(sw, /\\?v=276/);
     assert.match(tests, /\\?v=276/);
