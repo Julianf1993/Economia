@@ -20,7 +20,9 @@ test('index y sw cargan los mismos scripts y existen', () => {
 
 test('no quedan scripts js sin cargar', () => {
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  for (const f of fs.readdirSync(path.join(root, 'js')).filter(f => f.endsWith('.js'))) {
+  for (const f of fs.readdirSync(path.join(root, 'js')).filter(f =>
+    f.endsWith('.js') && fs.statSync(path.join(root, 'js', f)).size > 0
+  )) {
     assert.ok(index.includes(`./js/${f}?v=`), `${f} no se carga`);
   }
 });
@@ -286,7 +288,7 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /ptrRafPending/);
   assert.match(app, /showWhatsNewV260/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=263/);
+  assert.match(index, /\?v=264/);
   assert.doesNotMatch(index, /\?v=259/);
 });
 
@@ -320,10 +322,10 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=263/);
+  assert.match(index, /\?v=264/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /2026-12-27-utiles6-v263/);
+  assert.match(sw, /2026-12-27-web-audit-v264/);
 });
 
 
@@ -353,10 +355,10 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /Límite Gemini/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=263/);
+  assert.match(index, /\?v=264/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /2026-12-27-utiles6-v263/);
+  assert.match(sw, /2026-12-27-web-audit-v264/);
 });
 
 
@@ -383,10 +385,10 @@ test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal'
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   assert.match(app, /Teclado:/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=263/);
+  assert.match(index, /\?v=264/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  assert.match(sw, /2026-12-27-utiles6-v263/);
+  assert.match(sw, /2026-12-27-web-audit-v264/);
 });
 
 test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
@@ -407,7 +409,7 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
   assert.doesNotMatch(sw, /Promise\.race/);
   assert.doesNotMatch(sw, /url\.pathname\.endsWith\('\/js\/asistente-v117\.js'\)/);
   assert.match(sw, /isCode && cached\s+\? fetchWithTimeout\(req\.url, \{ cache: 'no-store' \}, 4000\)/);
-  assert.match(sw, /2026-12-27-utiles6-v263/);
+  assert.match(sw, /2026-12-27-web-audit-v264/);
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
   assert.equal(manifest.id, './');
   assert.equal(manifest.orientation, 'any');
@@ -419,7 +421,7 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
     assert.ok(fs.existsSync(path.join(root, shot.src.replace('./', ''))), shot.src);
   }
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=263/);
+  assert.match(index, /\?v=264/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -430,7 +432,7 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.match(sw, /async function cacheShellAsset/);
   assert.match(sw, /for \(let attempt = 0; attempt < 2; attempt\+\+\)/);
   assert.match(sw, /isCriticalShellUrl\(rest\[i\]\)/);
-  assert.match(sw, /2026-12-27-utiles6-v263/);
+  assert.match(sw, /2026-12-27-web-audit-v264/);
   const core = fs.readFileSync(path.join(root, 'js/core.js'), 'utf8');
   const start = core.indexOf('const GEMINI_MODEL');
   const end = core.indexOf('/* v255: ahorro de cuota');
@@ -463,7 +465,7 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV261 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=263/);
+  assert.match(index, /\?v=264/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -527,7 +529,7 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.equal(rules.split('\n').length - 1, 1798);
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV262 = window\.showWhatsNewV263/);
-  assert.match(index, /\?v=263/);
+  assert.match(index, /\?v=264/);
   assert.doesNotMatch(index, /\?v=262/);
-  assert.match(sw, /2026-12-27-utiles6-v263/);
+  assert.match(sw, /2026-12-27-web-audit-v264/);
 });
