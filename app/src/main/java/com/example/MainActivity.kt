@@ -33,7 +33,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.webkit.WebSettingsCompat
-import androidx.webkit.WebViewFeature
 
 /**
  * The Android application intentionally hosts the production Economia web app.
