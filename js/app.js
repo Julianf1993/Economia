@@ -754,19 +754,19 @@ function initPwaSupport() {
         reg.update().catch(() => {});
       })
       .catch(() => {});
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
-        if (swRegistration) swRegistration.update().catch(() => {});
-        if (cloudState.user && fb.ready) {
-          flushAllPendingCloudOps();
-        }
-      } else if (document.visibilityState === 'hidden') {
-        if (cloudState.user && fb.ready) {
-          flushAllPendingCloudOps();
-        }
-      }
-    });
   }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      if (swRegistration) swRegistration.update().catch(() => {});
+      if (cloudState.user && fb.ready) {
+        flushAllPendingCloudOps();
+      }
+    } else if (document.visibilityState === 'hidden') {
+      if (cloudState.user && fb.ready) {
+        flushAllPendingCloudOps();
+      }
+    }
+  });
   window.addEventListener('pagehide', () => {
     if (cloudState.user && fb.ready) {
       flushAllPendingCloudOps();
