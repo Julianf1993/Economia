@@ -194,6 +194,13 @@ class MainActivity : ComponentActivity() {
                                 override fun onPageFinished(view: WebView, url: String) {
                                     super.onPageFinished(view, url)
                                     canGoBack.value = view.canGoBack()
+                                    // Identificar el WebView desde el DOM para activar únicamente
+                                    // los ajustes visuales/teclado de Android, sin afectar a la PWA.
+                                    view.evaluateJavascript(
+                                        "document.documentElement.classList.add('android-webview-runtime');" +
+                                            "if(document.body){document.body.classList.add('android-webview-runtime','is-android-app');}",
+                                        null
+                                    )
                                 }
                             }
 
