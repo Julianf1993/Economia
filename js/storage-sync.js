@@ -480,6 +480,7 @@ async function flushAccountDataSync() {
   }
   writeAccountDataMeta(uid, meta);
   accountDataInFlight = true;
+  let accountDataFlushSucceeded = false;
   try {
     const fns = fb.fns;
     await fns.setDoc(fns.doc(fb.db, 'users', uid, 'profile', 'accountData'), {
@@ -494,6 +495,7 @@ async function flushAccountDataSync() {
       accountDataDirty.delete(sec);
     });
     writeAccountDataMeta(uid, meta2);
+    accountDataFlushSucceeded = true;
     accountDataSyncError = '';
     if (cloudState.error && String(cloudState.error).startsWith('accountData:')) {
       cloudState.error = '';
@@ -522,9 +524,9 @@ async function flushAccountDataSync() {
   } finally {
     accountDataInFlight = false;
     try { renderAuthAndSyncUI(); } catch (_) {}
-    const queued = accountDataQueued || accountDataDirty.size > 0;
+    const queued = accountDataQueued;
     accountDataQueued = false;
-    if (queued && cloudState.user?.uid === uid && fb.ready && fb.db) {
+    if (queued && accountDataFlushSucceeded && cloudState.user?.uid === uid && fb.ready && fb.db) {
       clearTimeout(accountDataTimer);
       accountDataTimerDueAt = Date.now() + 250;
       accountDataTimer = setTimeout(flushAccountDataSync, 250);
