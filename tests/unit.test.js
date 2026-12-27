@@ -527,10 +527,9 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
 test('Android WebView: runtime identificado por marcador nativo estable', () => {
   const sync = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
   const native = fs.readFileSync(path.join(root, 'app/src/main/java/com/example/MainActivity.kt'), 'utf8');
-  assert.match(native, /EconomiaAndroidWebView\\/1/);
-  assert.match(sync, /EconomiaAndroidWebView\\\\\/1/);
+  assert.ok(native.includes('EconomiaAndroidWebView/1'));
+  assert.ok(sync.includes('EconomiaAndroidWebView\\\\/1'));
 });
-
 test('Android WebView: Credential Manager usa puente nativo y Firebase Web', () => {
   const sync = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
   const native = fs.readFileSync(path.join(root, 'app/src/main/java/com/example/MainActivity.kt'), 'utf8');
