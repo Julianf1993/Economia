@@ -13,7 +13,7 @@ PWA de presupuesto planeado: sueldo, presupuesto mensual, nóminas, deudas, ahor
 ```bash
 node --test tests/unit.test.js
 ```
-Tests locales: `node --test tests/unit.test.js` (sintaxis de scripts cargados, coherencia index/sw y unitarios). El workflow `.github/workflows/tests.yml` ejecuta estos tests y comprueba sintaxis JS en Node 22 cuando cambian archivos web. El workflow `.github/workflows/android.yml` se limita a cambios Android/Gradle para no recompilar la app nativa en cambios solo web. Los tests de reglas Firestore (`firestore.test.js`) requieren emulador y dependencias de Firebase; no corren en el CI ligero.
+Tests locales: `node --test tests/unit.test.js` (sintaxis de scripts cargados, coherencia index/sw y unitarios). El workflow `.github/workflows/tests.yml` ejecuta estos tests y comprueba sintaxis JS en Node 22 cuando cambian archivos web. Los tests de reglas Firestore (`firestore.test.js`) requieren emulador y dependencias de Firebase; no corren en el CI ligero.
 
 ## Despliegue
 GitHub Pages desde `main`. Reglas Firestore se despliegan aparte (AI Studio/Firebase) cuando cambian.
@@ -24,6 +24,6 @@ GitHub Pages desde `main`. Reglas Firestore se despliegan aparte (AI Studio/Fire
 - No fusionar ni borrar capas `mejoras-*`/`visual-*` ni archivos grandes (`storage-sync.js`, `asistente-v117.js`) sin tanda chica y verificación en teléfono: son capas activas, no obsoletas.
 - Cambios de reglas Firestore: desplegar aparte y confirmar líneas; el cliente conserva pendientes locales hasta entonces.
 
-## Seguridad y auditoría Firestore (v263)
+## Seguridad y auditoría Firestore
 - `index.html` lleva CSP por meta: `script-src` solo propio, `www.gstatic.com` (Firebase) y el hash SHA-256 del único script inline inicial —sin `unsafe-inline` ni `unsafe-eval`—; `connect-src` limitado a Firebase/Auth/Firestore, Gemini, Open-Meteo, divisas, IVA, INE/Eurostat y Guía Fiscal; `object-src 'none'`. `style-src` conserva `unsafe-inline` porque el DOM generado usa estilos inline. Si cambia el script inline inicial, recalcular el hash (el test v263 falla si no coincide).
 - Auditoría de índices/reglas: la única consulta que necesita índice especial es `collectionGroup('members') where userId == uid`, cubierta por el `fieldOverrides` de `firestore.indexes.json`; `where ownerUid == uid` y `orderBy createdAt` usan índices automáticos de un campo, sin compuestos. Las reglas legadas (miembro/secciones sin `shareLevels`, `summaries/current`/`simulator`, reclamo de hogar sin meta) se conservan a propósito para hogares viejos; no hay `allow ... if true`.
