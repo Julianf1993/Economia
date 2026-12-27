@@ -7,7 +7,7 @@
        script cambia, recalcular sha256 y actualizar aquí; el test
        v263 lo verifica. style-src lleva unsafe-inline porque la app
        usa estilos inline en todo el DOM generado. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' https://apis.google.com https://www.gstatic.com 'sha256-qgTqiVNoySMIxA7FDvtMAfhtJlBlLVLGyp6EwB/12QA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' https://www.gstatic.com https://firestore.googleapis.com wss://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebaseinstallations.googleapis.com https://gen-lang-client-0615511421.firebaseapp.com https://generativelanguage.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com https://open.er-api.com https://api.vatcomply.com https://servicios.ine.es https://ec.europa.eu https://guiafiscal.es; frame-src https://gen-lang-client-0615511421.firebaseapp.com https://accounts.google.com; worker-src 'self'; manifest-src 'self'; form-action 'self'; upgrade-insecure-requests" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' https://apis.google.com https://www.gstatic.com 'sha256-cGqewAydfQ89x+R64BATp8p/YoiXdIEWoE6Gu5oOJJM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' https://www.gstatic.com https://firestore.googleapis.com wss://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebaseinstallations.googleapis.com https://gen-lang-client-0615511421.firebaseapp.com https://generativelanguage.googleapis.com https://api.open-meteo.com https://geocoding-api.open-meteo.com https://open.er-api.com https://api.vatcomply.com https://servicios.ine.es https://ec.europa.eu https://guiafiscal.es; frame-src https://gen-lang-client-0615511421.firebaseapp.com https://accounts.google.com; worker-src 'self'; manifest-src 'self'; form-action 'self'; upgrade-insecure-requests" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" id="meta-theme-color" content="#0F172A" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -62,7 +62,7 @@
             at: new Date().toISOString(), type: clean(type, 40),
             message: clean(message, 500), source: clean(source, 300),
             line: Number(line) || 0, column: Number(column) || 0,
-            stack: clean(stack, 1600), version: 'v263'
+            stack: clean(stack, 1600), version: 'v277'
           };
           const list = read();
           const last = list[list.length - 1];
@@ -91,8 +91,8 @@
         clear() { try { localStorage.removeItem(KEY); } catch (_) {} },
         format() {
           const list = read();
-          if (!list.length) return 'Finanzas Personales v263 · sin errores registrados en este dispositivo.';
-          return ['Finanzas Personales v263 · log local de errores', ...list.map((x, i) =>
+          if (!list.length) return 'Finanzas Personales v277 · sin errores registrados en este dispositivo.';
+          return ['Finanzas Personales v277 · log local de errores', ...list.map((x, i) =>
             `${i + 1}. ${x.at} [${x.type}] ${x.message}${x.source ? `\n   ${x.source}${x.line ? `:${x.line}:${x.column || 0}` : ''}` : ''}${x.stack ? `\n   ${String(x.stack).split('\n').slice(0, 4).join('\n   ')}` : ''}`
           )].join('\n');
         },

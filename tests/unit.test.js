@@ -516,7 +516,8 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.doesNotMatch(rules, /allow [^:]+: if true;/);
   assert.match(rules, /isLegacyOwnerMember/);
   assert.match(rules, /summaries\/current/);
-  assert.equal(rules.split('\n').length - 1, 1798);
+  assert.match(rules, /isValidAccountDataUpdate/);
+  assert.equal(rules.split('\n').length - 1, 1856);
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV262 = window\.showWhatsNewV263/);
   assert.match(index, /\?v=277/);

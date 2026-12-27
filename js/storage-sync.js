@@ -139,6 +139,37 @@ function withScrollPreserved(fn) {
   }
   return out;
 }
+function isUserEditingTextField() {
+  const el = document.activeElement;
+  if (!el) return false;
+  const tag = el.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(el.isContentEditable);
+}
+let deferredCloudRenderFn = null;
+let deferredCloudRenderBound = false;
+function onCloudRenderFocusOut() {
+  setTimeout(() => {
+    if (isUserEditingTextField()) return;
+    document.removeEventListener('focusout', onCloudRenderFocusOut);
+    deferredCloudRenderBound = false;
+    const fn = deferredCloudRenderFn;
+    deferredCloudRenderFn = null;
+    if (typeof fn === 'function') withScrollPreserved(fn);
+  }, 180);
+}
+function renderFromCloudSafely(renderFn) {
+  if (typeof renderFn !== 'function') return;
+  if (!isUserEditingTextField()) {
+    deferredCloudRenderFn = null;
+    withScrollPreserved(renderFn);
+    return;
+  }
+  deferredCloudRenderFn = renderFn;
+  if (!deferredCloudRenderBound) {
+    deferredCloudRenderBound = true;
+    document.addEventListener('focusout', onCloudRenderFocusOut);
+  }
+}
 function scheduleHouseholdListenerRetry(user, membershipCode) {
   if (!user || householdListenerRetryCount >= 6) return;
   householdListenerRetryCount += 1;
@@ -448,7 +479,20 @@ function applyAccountSection(section, json, uid) {
 }
 function scheduleAccountDataSync(section) {
   if (applyingAccountData || !cloudState.user) return;
-  if (section) accountDataDirty.add(section);
+  if (section) {
+    accountDataDirty.add(section);
+    const uid = cloudState.user.uid;
+    if (uid && ACCOUNT_DATA_SECTIONS.includes(section)) {
+      const meta = readAccountDataMeta(uid);
+      const rec = meta[section] || {};
+      meta[section] = {
+        ...rec,
+        at: Math.max(Date.now(), Number(rec.at) || 0),
+        pending: true
+      };
+      writeAccountDataMeta(uid, meta);
+    }
+  }
   if (accountDataInFlight) { accountDataQueued = true; return; }
   clearTimeout(accountDataTimer);
   accountDataTimerDueAt = Date.now() + 2500;
@@ -473,14 +517,20 @@ async function flushAccountDataSync() {
   const meta = readAccountDataMeta(uid);
   const payloadSections = {}, payloadTimes = {};
   const now = Date.now();
+  let metaCleared = false;
   ACCOUNT_DATA_SECTIONS.forEach(sec => {
     if (!(sec in sections)) return;
     const hash = accountHash(sections[sec]);
     const rec = meta[sec] || {};
-    if (accountDataDirty.has(sec) || rec.syncedHash !== hash) {
-      payloadSections[sec] = sections[sec];
-      payloadTimes[sec] = Math.max(now, Number(rec.at) || 0);
-      meta[sec] = { hash, at: payloadTimes[sec], syncedHash: rec.syncedHash || '' };
+    if (accountDataDirty.has(sec) || rec.pending || rec.syncedHash !== hash) {
+      if (rec.syncedHash === hash && !accountDataDirty.has(sec)) {
+        delete meta[sec].pending;
+        metaCleared = true;
+      } else {
+        payloadSections[sec] = sections[sec];
+        payloadTimes[sec] = Math.max(now, Number(rec.at) || 0);
+        meta[sec] = { hash, at: payloadTimes[sec], syncedHash: rec.syncedHash || '', pending: true };
+      }
     }
   });
   const sizeCheck = filterAccountDataSectionsBySize(payloadSections);
@@ -499,6 +549,13 @@ async function flushAccountDataSync() {
       cloudState.error = `accountData: ${accountDataSizeWarning}`;
     } else {
       accountDataDirty.clear();
+      Object.keys(meta).forEach(sec => {
+        if (meta[sec] && meta[sec].pending) {
+          delete meta[sec].pending;
+          metaCleared = true;
+        }
+      });
+      if (metaCleared) writeAccountDataMeta(uid, meta);
       accountDataSyncError = '';
       if (cloudState.error && String(cloudState.error).startsWith('accountData:')) {
         cloudState.error = '';
@@ -521,6 +578,7 @@ async function flushAccountDataSync() {
     Object.keys(payloadSections).forEach(sec => {
       if (meta2[sec] && meta2[sec].hash === accountHash(payloadSections[sec])) {
         meta2[sec].syncedHash = meta2[sec].hash;
+        delete meta2[sec].pending;
       }
       accountDataDirty.delete(sec);
     });
@@ -581,17 +639,22 @@ function attachAccountDataListener(user) {
   const fns = fb.fns, uid = user.uid;
   accountDataUnsub = fns.onSnapshot(fns.doc(fb.db, 'users', uid, 'profile', 'accountData'), snap => {
     if (!cloudState.user || cloudState.user.uid !== uid) return;
+    if (snap.metadata && snap.metadata.hasPendingWrites) return;
     if (!snap.exists()) { scheduleAccountDataSync(); return; } // migración: subir todo
     const data = snap.data() || {};
     const cloudSections = data.sections || {}, cloudTimes = data.sectionUpdatedAt || {};
     const meta = readAccountDataMeta(uid);
     let applied = false, needUpload = false;
     ACCOUNT_DATA_SECTIONS.forEach(sec => {
-      if (!(sec in cloudSections)) { needUpload = true; return; }
+      if (!(sec in cloudSections)) {
+        if (sec !== 'salaryProfiles' || ownSalaryScopeActive()) needUpload = true;
+        return;
+      }
       const cloudJson = String(cloudSections[sec] ?? '');
       const cloudAt = Number(cloudTimes[sec]) || 0;
       const rec = meta[sec] || {};
       const localDirty = accountDataDirty.has(sec)
+        || Boolean(rec.pending)
         || (rec.hash && rec.syncedHash && rec.hash !== rec.syncedHash);
       // v228: el mes de presupuesto recién tocado no lo pisa una foto
       // vieja de uiSession; si no, Inicio volvía al mes principal.
@@ -618,7 +681,7 @@ function attachAccountDataListener(user) {
     });
     writeAccountDataMeta(uid, meta);
     if (applied && typeof renderActiveTab === 'function') {
-      withScrollPreserved(() => renderActiveTab());
+      renderFromCloudSafely(() => renderActiveTab());
     }
     if (needUpload) scheduleAccountDataSync();
     try { renderAuthAndSyncUI(); } catch (_) {}
@@ -701,7 +764,7 @@ function attachHouseholdSalaryListener(user, membershipCode) {
         profiles: salaryProfiles || [], deleted: merged.deleted }))}`;
       if (accountHash(JSON.stringify(salaryProfiles || [])) !== before
           && typeof renderActiveTab === 'function') {
-        withScrollPreserved(() => renderActiveTab());
+        renderFromCloudSafely(() => renderActiveTab());
       }
     }, err => {
       console.warn('salaryProfiles hogar listener:', err?.code || err);
@@ -2422,7 +2485,6 @@ function hasPendingCalendarSync(userId) {
 async function runFirestoreWithTimeout(opName, docPath, fn, timeoutMs = 10000) {
   const opId = `op_${++syncDiagSeq}_${Date.now()}`;
   const startTs = Date.now();
-  console.log(`[SyncDiag] START ${opName} @ ${docPath} [opId: ${opId}]`);
   activePendingCloudOps.set(opId, { op: opName, path: docPath, startedAt: startTs, status: 'running' });
 
   let timer = null;
@@ -2436,7 +2498,6 @@ async function runFirestoreWithTimeout(opName, docPath, fn, timeoutMs = 10000) {
     const res = await Promise.race([fn(), timeoutPromise]);
     const elapsed = Date.now() - startTs;
     activePendingCloudOps.delete(opId);
-    console.log(`[SyncDiag] SUCCESS ${opName} @ ${docPath} in ${elapsed}ms`);
     return res;
   } catch (err) {
     const elapsed = Date.now() - startTs;
@@ -5116,7 +5177,6 @@ async function saveConfigToCloud(configId, state, scopeOverride = null, targetRe
       try {
         writeOp = 'update';
         writePayload = buildFirestoreFinanceDoc(userId, state, false);
-        console.log('[DIAGNÓSTICO SYNC FIRESTORE - INTENTO]', { path: docPath, op: writeOp, keys: Object.keys(writePayload || {}) });
         await fns.updateDoc(docRef, writePayload);
       } catch (updateErr) {
         const code = String(updateErr?.code || '');
@@ -5124,7 +5184,6 @@ async function saveConfigToCloud(configId, state, scopeOverride = null, targetRe
         if (code === 'not-found' || msg.includes('no document to update')) {
           writeOp = 'create';
           writePayload = buildFirestoreFinanceDoc(userId, state, true);
-          console.log('[DIAGNÓSTICO SYNC FIRESTORE - REINTENTO CREATE]', { path: docPath, op: writeOp, keys: Object.keys(writePayload || {}) });
           await fns.setDoc(docRef, writePayload);
         } else {
           throw updateErr;
@@ -5135,7 +5194,6 @@ async function saveConfigToCloud(configId, state, scopeOverride = null, targetRe
       const isCreate = !existingSnap.exists();
       writeOp = isCreate ? 'create' : 'update';
       writePayload = buildFirestoreFinanceDoc(userId, state, isCreate);
-      console.log('[DIAGNÓSTICO SYNC FIRESTORE - INTENTO]', { path: docPath, op: writeOp, keys: Object.keys(writePayload || {}) });
       suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 2500);
       if (isCreate) {
         await fns.setDoc(docRef, writePayload);
@@ -5213,12 +5271,23 @@ async function saveConfigToCloud(configId, state, scopeOverride = null, targetRe
 async function flushCurrentFinanceToCloud() {
   clearTimeout(cloudSyncTimer);
   cloudSyncTimer = null;
+  const clearStuckSyncingStatus = () => {
+    if (cloudState.status === 'syncing' && !currentCloudWriteQueued && latestFinanceSaveRev <= syncedFinanceSaveRev) {
+      cloudState.status = 'synced';
+      cloudState.error = '';
+      renderAuthAndSyncUI();
+    }
+  };
   // Lote B: nunca flush finance vacío por cache miss; espera snapshot.
   if (financeCacheMissScope && cloudState.user
       && financeCacheMissScope === getFinanceScopeKey(cloudState.user.uid,
-        cloudState.householdCode, 'finance', cloudState.sharedSections)) return false;
+        cloudState.householdCode, 'finance', cloudState.sharedSections)) {
+    clearStuckSyncingStatus();
+    return false;
+  }
   if (cloudState.user && isFinanceReadOnlyScope()) {
     clearReadOnlyFinancePending(cloudState.user.uid, cloudState.householdCode, cloudState.sharedSections);
+    clearStuckSyncingStatus();
     return true;
   }
   if (!fb.ready || !cloudState.user || !fb.db) return false;
@@ -5240,7 +5309,10 @@ async function flushCurrentFinanceToCloud() {
       const pending = readPendingFinanceSync(userId, cloudState.householdCode, cloudState.sharedSections, 'current');
       // v179: sin pendiente de ESTE alcance no subir el estado local
       // (podía ser de otro alcance y sembrarse en el hogar).
-      if (!pending) break;
+      if (!pending) {
+        clearStuckSyncingStatus();
+        break;
+      }
       const revToClear = Math.max(revAtStart, pending?.rev || 0, 1);
       latestFinanceSaveRev = Math.max(latestFinanceSaveRev, revToClear);
       const snapshot = clone(financeState);
@@ -5946,7 +6018,14 @@ async function flushAllPendingCloudOps(forceRetry = false) {
      forceRetry, para no martillar Firestore al cerrar. */
   const parallelFlushes = [];
   const debounceDue = dueAt => forceRetry || !dueAt || dueAt <= Date.now() + 3000;
-  if (accountDataTimer && !accountDataInFlight && debounceDue(accountDataTimerDueAt)) {
+  const hasPersistedAccountPending = Boolean(
+    userId && Object.values(readAccountDataMeta(userId)).some(rec =>
+      rec && (rec.pending || (rec.hash && rec.syncedHash && rec.hash !== rec.syncedHash)))
+  );
+  const hasPendingAccountData = Boolean(
+    accountDataTimer || accountDataDirty.size > 0 || hasPersistedAccountPending
+  );
+  if (hasPendingAccountData && !accountDataInFlight && (forceRetry || !accountDataTimer || debounceDue(accountDataTimerDueAt))) {
     clearTimeout(accountDataTimer);
     accountDataTimer = null;
     accountDataTimerDueAt = 0;
@@ -5970,7 +6049,6 @@ async function flushAllPendingCloudOps(forceRetry = false) {
     householdSummaryPublishTimer = null;
     parallelFlushes.push(Promise.resolve(publishHouseholdSummaryAndViews()).catch(() => {}));
   }
-  const settleParallelFlushes = () => Promise.allSettled(parallelFlushes);
   if (forceRetry) {
     financeCloudErrorPermanent = false;
     lastFinanceCloudErrorAt = 0;
@@ -5981,22 +6059,22 @@ async function flushAllPendingCloudOps(forceRetry = false) {
   const canRetryFinance = !financeCloudErrorPermanent && (forceRetry || Date.now() - lastFinanceCloudErrorAt > 15000);
   const hasPendingFinance = hasPendingFinanceSyncForScope(userId, activeHousehold, cloudState.sharedSections, 'current');
   if (canRetryFinance && (hasPendingFinance || (forceRetry && cloudState.status === 'error'))) {
-    await flushCurrentFinanceToCloud();
+    parallelFlushes.push(Promise.resolve(flushCurrentFinanceToCloud()).catch(() => {}));
   }
   if (hasPendingFinanceSyncForScope(userId, activeHousehold, cloudState.sharedSections, 'base')) {
-    await flushBaseFinanceToCloud();
+    parallelFlushes.push(Promise.resolve(flushBaseFinanceToCloud()).catch(() => {}));
   }
   if ((appearanceCloudTimer || hasPendingAppearanceSync(userId)) && !appearanceCloudInFlight && (forceRetry || !appearanceRetryTimer)) {
     clearTimeout(appearanceCloudTimer);
     appearanceCloudTimer = null;
-    await flushAppearanceToCloud();
+    parallelFlushes.push(Promise.resolve(flushAppearanceToCloud()).catch(() => {}));
   }
-  if ((calendarCloudTimer || hasPendingCalendarSync(userId)) && (forceRetry || Date.now() - calendarCloudErrorAt > 15000)) {
+  if ((calendarCloudTimer || hasPendingCalendarSync(userId)) && !calendarCloudInFlight && (forceRetry || Date.now() - calendarCloudErrorAt > 15000)) {
     clearTimeout(calendarCloudTimer);
     calendarCloudTimer = null;
-    await flushCalendarToCloud();
+    parallelFlushes.push(Promise.resolve(flushCalendarToCloud()).catch(() => {}));
   }
-  // Flush any debounced debt saves right away
+  // Flush any debounced debt/savings/payslip saves right away
   Object.keys(debtCloudTimers).forEach(id => {
     clearTimeout(debtCloudTimers[id]);
     delete debtCloudTimers[id];
@@ -6012,25 +6090,22 @@ async function flushAllPendingCloudOps(forceRetry = false) {
     delete payslipCloudTimers[id];
     queueCollectionOp('payslips', id, 'upsert', userId, activeHousehold, cloudState.sharedSections);
   });
-  if (collectionsFlushInFlight) {
-    await flushHiddenScopePendings();
-    await settleParallelFlushes();
-    return;
+  if (!collectionsFlushInFlight && (forceRetry || Date.now() - lastCollectionCloudErrorAt > 15000)) {
+    collectionsFlushInFlight = true;
+    parallelFlushes.push((async () => {
+      try {
+        await Promise.allSettled([
+          flushPendingCollectionOps('payslips', activeHousehold, cloudState.sharedSections),
+          flushPendingCollectionOps('debts', activeHousehold, cloudState.sharedSections),
+          flushPendingCollectionOps('savings', activeHousehold, cloudState.sharedSections)
+        ]);
+      } finally {
+        collectionsFlushInFlight = false;
+      }
+    })());
   }
-  if (!forceRetry && Date.now() - lastCollectionCloudErrorAt <= 15000) {
-    await flushHiddenScopePendings();
-    await settleParallelFlushes();
-    return;
-  }
-  collectionsFlushInFlight = true;
-  try {
-    await flushPendingCollectionOps('payslips', activeHousehold, cloudState.sharedSections);
-    await flushPendingCollectionOps('debts', activeHousehold, cloudState.sharedSections);
-    await flushPendingCollectionOps('savings', activeHousehold, cloudState.sharedSections);
-  } finally {
-    collectionsFlushInFlight = false;
-  }
-  await flushHiddenScopePendings();
+  const settleParallelFlushes = () => Promise.allSettled(parallelFlushes);
+  parallelFlushes.push(Promise.resolve(flushHiddenScopePendings()).catch(() => {}));
   await settleParallelFlushes();
 }
 
@@ -6665,7 +6740,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       });
       if (breakdownsChanged) savePayslipBreakdowns({ fromCloud: true });
       savePayslips({ fromCloud: true });
-      if (uiPrefs.activeTab === 'NOMINAS') withScrollPreserved(() => renderPayslipsTab());
+      if (uiPrefs.activeTab === 'NOMINAS') renderFromCloudSafely(() => renderPayslipsTab());
       if (hasPendingPayslips && !collectionsFlushInFlight) {
         flushPendingCollectionOps('payslips', householdCode, activeShared);
       }
@@ -6866,7 +6941,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
           scheduleCalendarCloudSave(false);
         }
         if (uiPrefs.activeTab === 'CALENDARIO') {
-          withScrollPreserved(() => renderCalendarTab());
+          renderFromCloudSafely(() => renderCalendarTab());
         }
       }, err => {
         if (gen !== scopeAttachGen) return;
@@ -6906,7 +6981,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
           scheduleSupermarketsCloudSave(false);
         }
         if (uiPrefs.activeTab === 'SUPERMERCADOS') {
-          withScrollPreserved(() => renderSupermarketsTab());
+          renderFromCloudSafely(() => renderSupermarketsTab());
         }
       }, err => {
         if (gen !== scopeAttachGen) return;
@@ -7143,14 +7218,14 @@ function attachCloudListeners(user) {
         saveUiPrefs(true);
         if (data.uiPrefs && (Math.max(0, Number(uiPrefs.hiddenTabsUpdatedAt) || 0) >
             Math.max(0, Number(data.uiPrefs.hiddenTabsUpdatedAt) || 0) ||
-            JSON.stringify(sanitizeHiddenTabsMap(uiPrefs.hiddenTabs)) !==
-            JSON.stringify(sanitizeHiddenTabsMap(data.uiPrefs.hiddenTabs)))) {
+            stableCollectionJson(sanitizeHiddenTabsMap(uiPrefs.hiddenTabs)) !==
+            stableCollectionJson(sanitizeHiddenTabsMap(data.uiPrefs.hiddenTabs)))) {
           scheduleAppearanceCloudSave(false);
         }
         applyCustomizationStyles();
         applyPrivacyModeUi();
         applyTabVisibility();
-        withScrollPreserved(() => renderActiveTab());
+        renderFromCloudSafely(() => renderActiveTab());
         if (window._redrawCustomSheet && document.getElementById('sheet-backdrop')) {
           window._redrawCustomSheet();
         }
