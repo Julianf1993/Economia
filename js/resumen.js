@@ -863,7 +863,7 @@ function buildCurrencyConverterHtml() {
   const meta = fxMetaLabel(fx);
   return `
       <details class="home-card flat-section home-reveal fx-card" data-home-widget="fx" style="--stagger:2" aria-label="Conversor de euros a pesos y dólares">
-        <summary class="fx-summary"><span class="home-card-title">💱 Euros a pesos y dólares</span><span class="fx-chevron" aria-hidden="true">⌄</span></summary>
+        <summary class="fx-summary"><span class="home-card-title">💱 Euros a pesos y dólares</span><span class="fx-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></summary>
         <div class="fx-head"><span></span>
         <button type="button" class="btn btn-ghost fx-refresh" id="btn-fx-refresh" style="min-height:34px;padding:0.25rem 0.6rem;font-size:0.76rem">Actualizar tipo</button></div>
         <label class="fx-amount-label">Importe en euros
@@ -1029,7 +1029,7 @@ function renderResumenTab() {
         </div>
       </div>
       <section class="home-month-rhythm" aria-label="Ritmo del mes: día ${rhythmDay} de ${rhythmDaysTotal}, ${rhythmPct}% transcurrido">
-        <div class="home-month-rhythm-meta"><span><strong>Ritmo de ${esc(rhythmMonthLabel)}</strong><small>Día ${rhythmDay} de ${rhythmDaysTotal}</small></span><strong class="home-month-rhythm-pct tabular">${rhythmPct}%</strong></div>
+        <div class="home-month-rhythm-meta"><span><strong>Ritmo de ${esc(rhythmMonthLabel.toLocaleLowerCase('es-ES'))}</strong><small>Día ${rhythmDay} de ${rhythmDaysTotal}</small></span><strong class="home-month-rhythm-pct tabular">${rhythmPct}%</strong></div>
         <div class="home-month-rhythm-track" role="img" aria-label="${rhythmPct}% del mes transcurrido"><span style="width:${rhythmPct}%"></span></div>
         <div class="home-month-rhythm-foot"><span>Mes iniciado</span><span>${rhythmDaysTotal - rhythmDay} días restantes</span></div>
       </section>
@@ -2266,7 +2266,7 @@ function buildHomeQuickEditHtml() {
         aria-haspopup="listbox" aria-expanded="${homeQuickEditListOpen ? 'true' : 'false'}" aria-controls="home-quick-edit-list"
         aria-labelledby="home-quick-edit-label home-quick-edit-toggle">
         <span class="quick-edit-picker-copy"><strong>${esc(pickerLabel)}</strong><small>${optionCount} ${optionCount === 1 ? 'ítem disponible' : 'ítems disponibles'}</small></span>
-        <span class="quick-edit-chevron" aria-hidden="true">⌄</span>
+        <span class="quick-edit-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span>
       </button>
       <div class="quick-edit-list ${homeQuickEditListOpen ? '' : 'hidden'}" id="home-quick-edit-list" role="listbox" aria-label="Ítems y subítems de todos los sueldos cargados y de Presupuesto">
         ${optionsHtml}
