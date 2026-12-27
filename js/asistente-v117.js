@@ -3086,7 +3086,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       <button type="button" class="home-assistant-avatar" aria-label="Abrir asistente IA" title="Abrir asistente IA">${assistantAvatarSvg('home')}</button>
       <label class="sr-only" for="home-assistant-input">Orden para el asistente</label>
       <input id="home-assistant-input" type="text" autocomplete="off" enterkeyhint="send"
-        placeholder="Pide algo… ej.: añade Comida 300" />
+        placeholder="Ej.: añade Comida 30 €" />
       <button type="submit" class="home-assistant-send" aria-label="Enviar orden al asistente" title="Enviar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>`;

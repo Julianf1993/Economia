@@ -11015,9 +11015,10 @@ tr[data-cat-row].is-drop-after td {
 }
 
 .nav-more-popover {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: max(1rem, calc((100% - 1200px) / 2 + 1rem));
+  position: fixed;
+  top: auto;
+  left: 0;
+  right: auto;
   min-width: 220px;
   max-width: calc(100vw - 1.5rem);
   background: color-mix(in srgb, var(--bg-card) 94%, transparent);
@@ -11040,8 +11041,9 @@ tr[data-cat-row].is-drop-after td {
 @media (max-width: 720px) {
   .nav-more-popover {
     top: auto;
-    bottom: calc(100% + 10px);
-    right: 0.65rem;
+    bottom: auto;
+    left: 0;
+    right: auto;
   }
 }
 

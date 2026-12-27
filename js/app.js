@@ -835,7 +835,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const errEl = document.getElementById('entry-gate-error');
         if (errEl) { errEl.textContent = detail; errEl.classList.remove('hidden'); }
         const diagEl = document.getElementById('entry-gate-diagnostic');
-        if (diagEl) diagEl.textContent = `Diagnóstico v275 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · error al ingresar · ${code}`;
+        if (diagEl) diagEl.textContent = `Diagnóstico v276 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · error al ingresar · ${code}`;
         safeBoot('toast-google', () => showToast(detail));
       } finally {
         gateGoogleBtn.disabled = false;
@@ -888,7 +888,7 @@ document.addEventListener('DOMContentLoaded', () => {
   } catch (_) {}
   try { renderEntryGateDiagnostic(); } catch (err) {
     const diagEl = document.getElementById('entry-gate-diagnostic');
-    if (diagEl) diagEl.textContent = `Diagnóstico v275 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
+    if (diagEl) diagEl.textContent = `Diagnóstico v276 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
   }
   const gateGuestBtn = document.getElementById('gate-btn-guest');
   if (gateGuestBtn) {
@@ -984,15 +984,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* v256: mini Novedades, una vez por versión y reabrible desde el menú. */
   window.showWhatsNewV275 = () => {
-    try { localStorage.setItem('economia-novedades-v275', '1'); } catch (_) {}
-    document.getElementById('whats-new-v275')?.remove();
+    try { localStorage.setItem('economia-novedades-v276', '1'); } catch (_) {}
+    document.getElementById('whats-new-v276')?.remove();
     const wrap = document.createElement('div');
-    wrap.id = 'whats-new-v275';
+    wrap.id = 'whats-new-v276';
     wrap.className = 'whats-new-backdrop';
     wrap.innerHTML = `
-      <div class="whats-new-card" role="dialog" aria-modal="true" aria-label="Novedades v275">
+      <div class="whats-new-card" role="dialog" aria-modal="true" aria-label="Novedades v276">
         <button class="whats-new-close" type="button" aria-label="Cerrar novedades">×</button>
-        <h3>✨ Novedades v275</h3>
+        <h3>✨ Novedades v276</h3>
         <ul>
           <li><strong>Sincronización de cuenta:</strong> las secciones que superan 200 KB (400 KB para sueldos y asistente) se omiten sin bloquear las demás; si Firestore responde permiso denegado, el aviso indica revisar y publicar firestore.rules.</li>
           <li><strong>Cierre y seguridad:</strong> al ocultar o cerrar la app se vacían también los cambios pendientes de cuenta, sueldos del hogar, supermercados y resumen del hogar; la barra de estado sigue el fondo del tema/foto/hora y una CSP limita scripts y conexiones a los servicios que usa la app.</li>
@@ -1010,17 +1010,17 @@ document.addEventListener('DOMContentLoaded', () => {
           <li><strong>Divisas y movimiento:</strong> tipo EUR/ARS/USD en caché 12 h para usar sin conexión y respeto global a «reducir movimiento».</li>
           <li><strong>Antes:</strong> conflictos de Hogar, demo invitado y zonas táctiles de 44 px.</li>
         </ul>
-        <button class="btn" type="button" id="whats-new-v275-close">Entendido</button>
+        <button class="btn" type="button" id="whats-new-v276-close">Entendido</button>
       </div>`;
     document.body.appendChild(wrap);
     const close = () => wrap.remove();
-    wrap.querySelector('#whats-new-v275-close')?.addEventListener('click', close);
+    wrap.querySelector('#whats-new-v276-close')?.addEventListener('click', close);
     wrap.querySelector('.whats-new-close')?.addEventListener('click', close);
     wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
   };
   window.maybeShowWhatsNewV275 = () => {
     try {
-      if (localStorage.getItem('economia-novedades-v275') === '1') return;
+      if (localStorage.getItem('economia-novedades-v276') === '1') return;
     } catch (_) { return; }
     setTimeout(() => {
       if (!document.body.classList.contains('app-gated')) window.showWhatsNewV275();
@@ -1263,6 +1263,22 @@ document.addEventListener('DOMContentLoaded', () => {
   const tabsMoreBtn = document.getElementById('btn-tabs-more');
   const tabsMorePop = document.getElementById('nav-more-popover');
   if (tabsMoreBtn && tabsMorePop) {
+    const positionTabsMorePopover = () => {
+      if (tabsMorePop.classList.contains('hidden')) return;
+      const rect = tabsMoreBtn.getBoundingClientRect();
+      const width = Math.min(tabsMorePop.offsetWidth || 220, window.innerWidth - 24);
+      const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
+      tabsMorePop.style.position = 'fixed';
+      tabsMorePop.style.left = `${left}px`;
+      tabsMorePop.style.right = 'auto';
+      if (window.innerWidth <= 720) {
+        tabsMorePop.style.top = 'auto';
+        tabsMorePop.style.bottom = `${Math.max(12, window.innerHeight - rect.top + 10)}px`;
+      } else {
+        tabsMorePop.style.top = `${rect.bottom + 8}px`;
+        tabsMorePop.style.bottom = 'auto';
+      }
+    };
     tabsMoreBtn.onclick = e => {
       e.stopPropagation();
       if (typeof closeAllOverflowMenus === 'function') closeAllOverflowMenus();
@@ -1271,8 +1287,10 @@ document.addEventListener('DOMContentLoaded', () => {
       tabsMorePop.classList.toggle('hidden', !willOpen);
       document.body.classList.toggle('nav-more-open', willOpen);
       tabsMoreBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      if (willOpen) requestAnimationFrame(positionTabsMorePopover);
     };
     tabsMorePop.onclick = e => e.stopPropagation();
+    window.addEventListener('resize', positionTabsMorePopover, { passive: true });
   }
 
   const moreBtn = document.getElementById('btn-more-menu');

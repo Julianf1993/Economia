@@ -208,7 +208,10 @@ function getBudgetFocusMonthIndex() {
 
 function getHomeBudgetProgressMonthLabel(profileName, fallbackMonthLabel) {
   const match = String(profileName || '').match(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/i);
-  if (!match) return fallbackMonthLabel;
+  if (!match) {
+    const currentMonth = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(new Date());
+    return currentMonth.charAt(0).toLocaleUpperCase('es-ES') + currentMonth.slice(1).toLocaleLowerCase('es-ES');
+  }
   return match[1].charAt(0).toLocaleUpperCase('es-ES') + match[1].slice(1).toLocaleLowerCase('es-ES');
 }
 
