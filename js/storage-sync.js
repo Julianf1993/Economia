@@ -472,10 +472,17 @@ async function flushAccountDataSync() {
     }, { merge: true });
     const meta2 = readAccountDataMeta(uid);
     Object.keys(payloadSections).forEach(sec => {
-      if (meta2[sec] && meta2[sec].hash === accountHash(payloadSections[sec])) {
-        meta2[sec].syncedHash = meta2[sec].hash;
+      const payloadHash = accountHash(payloadSections[sec]);
+      const currentSections = collectAccountSections(uid);
+      const currentHash = sec in currentSections ? accountHash(currentSections[sec]) : '';
+      if (meta2[sec] && meta2[sec].hash === payloadHash && currentHash === payloadHash) {
+        meta2[sec].syncedHash = payloadHash;
+        accountDataDirty.delete(sec);
+      } else {
+        // Una edición llegó mientras el write estaba en vuelo: no marcarla
+        // como sincronizada ni borrar su marca de pendiente.
+        accountDataDirty.add(sec);
       }
-      accountDataDirty.delete(sec);
     });
     writeAccountDataMeta(uid, meta2);
   } catch (err) {
@@ -485,7 +492,25 @@ async function flushAccountDataSync() {
     clearTimeout(accountDataTimer);
     accountDataTimerDueAt = Date.now() + 600000;
     accountDataTimer = setTimeout(flushAccountDataSync, 600000);
-  } finally { accountDataInFlight = false; }
+  } finally {
+    accountDataInFlight = false;
+    // Si el temporizador venció durante el write, su callback pudo salir
+    // por accountDataInFlight. Reprogramar aquí garantiza que la última
+    // edición local tenga otro intento, sin solapar escrituras.
+    if (cloudState.user && cloudState.user.uid === uid) {
+      const latest = collectAccountSections(uid);
+      const latestMeta = readAccountDataMeta(uid);
+      const stillPending = ACCOUNT_DATA_SECTIONS.some(sec => sec in latest && (
+        accountDataDirty.has(sec)
+        || (latestMeta[sec]?.syncedHash || '') !== accountHash(latest[sec])
+      ));
+      if (stillPending && !firestoreQuotaCoolingDown(uid)) {
+        clearTimeout(accountDataTimer);
+        accountDataTimerDueAt = Date.now() + 2500;
+        accountDataTimer = setTimeout(flushAccountDataSync, 2500);
+      }
+    }
+  }
 }
 function attachAccountDataListener(user) {
   if (accountDataUnsub) { try { accountDataUnsub(); } catch (_) {} accountDataUnsub = null; }
