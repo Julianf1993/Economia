@@ -63,12 +63,16 @@ if (!tests.includes(`?v=${currentVersion}`)) {
 }
 
 // Preparar todos los cambios en memoria y validar antes de escribir.
-const nextIndex = index.replace(/\?v=\d+/g, `?v=${nextVersion}`)
-  .replace(`>v${currentVersion} (`, `>v${nextVersion} (`);
+const nextIndex = index
+  .replace(/\?v=\d+/g, `?v=${nextVersion}`)
+  .replace(`>v${currentVersion} (`, `>v${nextVersion} (`)
+  .replace(/✨ Novedades v\d+/g, `✨ Novedades v${nextVersion}`);
 const nextSw = sw.replace(swVersionPattern,
   `const SW_ASSET_VERSION = '${swVersionMatch[1].replace(/-v\d+$/, `-v${nextVersion}`)}';`)
   .replace(/\?v=\d+/g, `?v=${nextVersion}`);
-const nextTests = tests.replaceAll(`?v=${currentVersion}`, `?v=${nextVersion}`);
+const nextTests = tests
+  .replaceAll(`?v=${currentVersion}`, `?v=${nextVersion}`)
+  .replace(/Diagnóstico v\d+/g, `Diagnóstico v${nextVersion}`);
 
 const indexVersions = [...new Set([...nextIndex.matchAll(/\?v=(\d+)/g)].map(m => Number(m[1])))];
 const swVersions = [...new Set([...nextSw.matchAll(/\?v=(\d+)/g)].map(m => Number(m[1])))];
@@ -83,6 +87,18 @@ if (!nextTests.includes(`?v=${nextVersion}`)) fail('los tests no quedaron actual
 
 // Escrituras atómicas por archivo: primero temporales y luego reemplazo.
 const changes = [[indexPath, nextIndex], [swPath, nextSw], [testsPath, nextTests]];
+const optionalTargets = [
+  ['js/customization-backup.js', c => c.replace(/(Versión de la app <strong[^>]*>)v\d+(<\/strong>)/g, `$1v${nextVersion}$2`)],
+  ['js/app.js', c => c.replace(/Diagnóstico v\d+/g, `Diagnóstico v${nextVersion}`)],
+  ['js/storage-sync.js', c => c.replace(/Diagnóstico v\d+/g, `Diagnóstico v${nextVersion}`)]
+];
+for (const [relPath, transform] of optionalTargets) {
+  const fullPath = path.join(root, relPath);
+  if (!fs.existsSync(fullPath)) continue;
+  const before = fs.readFileSync(fullPath, 'utf8');
+  const after = transform(before);
+  if (after !== before) changes.push([fullPath, after]);
+}
 const staged = [];
 try {
   for (const [file, content] of changes) {

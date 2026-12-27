@@ -747,85 +747,119 @@ service cloud.firestore {
       return ['salaryProfiles', 'simulator', 'tools', 'templates', 'assistant', 'fx', 'visual', 'mosaic', 'taxRules', 'aiAudit', 'payslipBreakdowns', 'backupReminder', 'navBadges', 'celebrations', 'hiddenTabs', 'dataView', 'householdOptOuts', 'quickEdit', 'uiSession', 'targetBudget'];
     }
 
-    function validAccountSection(sections, touched, key, maxLen) {
-      return !(key in touched) ||
-             !(key in sections) ||
-             (sections[key] is string && sections[key].size() <= maxLen);
+    function isValidAccountDataSectionsFull(s) {
+      return (!('salaryProfiles' in s) || (s.salaryProfiles is string && s.salaryProfiles.size() <= 900000)) &&
+             (!('simulator' in s) || (s.simulator is string && s.simulator.size() <= 400000)) &&
+             (!('tools' in s) || (s.tools is string && s.tools.size() <= 400000)) &&
+             (!('templates' in s) || (s.templates is string && s.templates.size() <= 400000)) &&
+             (!('assistant' in s) || (s.assistant is string && s.assistant.size() <= 900000)) &&
+             (!('fx' in s) || (s.fx is string && s.fx.size() <= 400000)) &&
+             (!('visual' in s) || (s.visual is string && s.visual.size() <= 400000)) &&
+             (!('mosaic' in s) || (s.mosaic is string && s.mosaic.size() <= 400000)) &&
+             (!('taxRules' in s) || (s.taxRules is string && s.taxRules.size() <= 400000)) &&
+             (!('aiAudit' in s) || (s.aiAudit is string && s.aiAudit.size() <= 400000)) &&
+             (!('payslipBreakdowns' in s) || (s.payslipBreakdowns is string && s.payslipBreakdowns.size() <= 400000)) &&
+             (!('backupReminder' in s) || (s.backupReminder is string && s.backupReminder.size() <= 400000)) &&
+             (!('navBadges' in s) || (s.navBadges is string && s.navBadges.size() <= 400000)) &&
+             (!('celebrations' in s) || (s.celebrations is string && s.celebrations.size() <= 400000)) &&
+             (!('hiddenTabs' in s) || (s.hiddenTabs is string && s.hiddenTabs.size() <= 400000)) &&
+             (!('dataView' in s) || (s.dataView is string && s.dataView.size() <= 400000)) &&
+             (!('householdOptOuts' in s) || (s.householdOptOuts is string && s.householdOptOuts.size() <= 400000)) &&
+             (!('quickEdit' in s) || (s.quickEdit is string && s.quickEdit.size() <= 400000)) &&
+             (!('uiSession' in s) || (s.uiSession is string && s.uiSession.size() <= 400000)) &&
+             (!('targetBudget' in s) || (s.targetBudget is string && s.targetBudget.size() <= 400000));
     }
 
-    function isValidAccountDataSections(sections, touched) {
-      return validAccountSection(sections, touched, 'salaryProfiles', 900000) &&
-             validAccountSection(sections, touched, 'simulator', 400000) &&
-             validAccountSection(sections, touched, 'tools', 400000) &&
-             validAccountSection(sections, touched, 'templates', 400000) &&
-             validAccountSection(sections, touched, 'assistant', 900000) &&
-             validAccountSection(sections, touched, 'fx', 400000) &&
-             validAccountSection(sections, touched, 'visual', 400000) &&
-             validAccountSection(sections, touched, 'mosaic', 400000) &&
-             validAccountSection(sections, touched, 'taxRules', 400000) &&
-             validAccountSection(sections, touched, 'aiAudit', 400000) &&
-             validAccountSection(sections, touched, 'payslipBreakdowns', 400000) &&
-             validAccountSection(sections, touched, 'backupReminder', 400000) &&
-             validAccountSection(sections, touched, 'navBadges', 400000) &&
-             validAccountSection(sections, touched, 'celebrations', 400000) &&
-             validAccountSection(sections, touched, 'hiddenTabs', 400000) &&
-             validAccountSection(sections, touched, 'dataView', 400000) &&
-             validAccountSection(sections, touched, 'householdOptOuts', 400000) &&
-             validAccountSection(sections, touched, 'quickEdit', 400000) &&
-             validAccountSection(sections, touched, 'uiSession', 400000) &&
-             validAccountSection(sections, touched, 'targetBudget', 400000);
+    function isValidAccountDataSectionsTouched(s, t) {
+      return (!('salaryProfiles' in t) || !('salaryProfiles' in s) || (s.salaryProfiles is string && s.salaryProfiles.size() <= 900000)) &&
+             (!('simulator' in t) || !('simulator' in s) || (s.simulator is string && s.simulator.size() <= 400000)) &&
+             (!('tools' in t) || !('tools' in s) || (s.tools is string && s.tools.size() <= 400000)) &&
+             (!('templates' in t) || !('templates' in s) || (s.templates is string && s.templates.size() <= 400000)) &&
+             (!('assistant' in t) || !('assistant' in s) || (s.assistant is string && s.assistant.size() <= 900000)) &&
+             (!('fx' in t) || !('fx' in s) || (s.fx is string && s.fx.size() <= 400000)) &&
+             (!('visual' in t) || !('visual' in s) || (s.visual is string && s.visual.size() <= 400000)) &&
+             (!('mosaic' in t) || !('mosaic' in s) || (s.mosaic is string && s.mosaic.size() <= 400000)) &&
+             (!('taxRules' in t) || !('taxRules' in s) || (s.taxRules is string && s.taxRules.size() <= 400000)) &&
+             (!('aiAudit' in t) || !('aiAudit' in s) || (s.aiAudit is string && s.aiAudit.size() <= 400000)) &&
+             (!('payslipBreakdowns' in t) || !('payslipBreakdowns' in s) || (s.payslipBreakdowns is string && s.payslipBreakdowns.size() <= 400000)) &&
+             (!('backupReminder' in t) || !('backupReminder' in s) || (s.backupReminder is string && s.backupReminder.size() <= 400000)) &&
+             (!('navBadges' in t) || !('navBadges' in s) || (s.navBadges is string && s.navBadges.size() <= 400000)) &&
+             (!('celebrations' in t) || !('celebrations' in s) || (s.celebrations is string && s.celebrations.size() <= 400000)) &&
+             (!('hiddenTabs' in t) || !('hiddenTabs' in s) || (s.hiddenTabs is string && s.hiddenTabs.size() <= 400000)) &&
+             (!('dataView' in t) || !('dataView' in s) || (s.dataView is string && s.dataView.size() <= 400000)) &&
+             (!('householdOptOuts' in t) || !('householdOptOuts' in s) || (s.householdOptOuts is string && s.householdOptOuts.size() <= 400000)) &&
+             (!('quickEdit' in t) || !('quickEdit' in s) || (s.quickEdit is string && s.quickEdit.size() <= 400000)) &&
+             (!('uiSession' in t) || !('uiSession' in s) || (s.uiSession is string && s.uiSession.size() <= 400000)) &&
+             (!('targetBudget' in t) || !('targetBudget' in s) || (s.targetBudget is string && s.targetBudget.size() <= 400000));
     }
 
-    function validAccountSectionTime(times, touched, key) {
-      return !(key in touched) ||
-             !(key in times) ||
-             (times[key] is number && times[key] >= 0);
+    function isValidAccountDataTimesFull(m) {
+      return (!('salaryProfiles' in m) || (m.salaryProfiles is number && m.salaryProfiles >= 0)) &&
+             (!('simulator' in m) || (m.simulator is number && m.simulator >= 0)) &&
+             (!('tools' in m) || (m.tools is number && m.tools >= 0)) &&
+             (!('templates' in m) || (m.templates is number && m.templates >= 0)) &&
+             (!('assistant' in m) || (m.assistant is number && m.assistant >= 0)) &&
+             (!('fx' in m) || (m.fx is number && m.fx >= 0)) &&
+             (!('visual' in m) || (m.visual is number && m.visual >= 0)) &&
+             (!('mosaic' in m) || (m.mosaic is number && m.mosaic >= 0)) &&
+             (!('taxRules' in m) || (m.taxRules is number && m.taxRules >= 0)) &&
+             (!('aiAudit' in m) || (m.aiAudit is number && m.aiAudit >= 0)) &&
+             (!('payslipBreakdowns' in m) || (m.payslipBreakdowns is number && m.payslipBreakdowns >= 0)) &&
+             (!('backupReminder' in m) || (m.backupReminder is number && m.backupReminder >= 0)) &&
+             (!('navBadges' in m) || (m.navBadges is number && m.navBadges >= 0)) &&
+             (!('celebrations' in m) || (m.celebrations is number && m.celebrations >= 0)) &&
+             (!('hiddenTabs' in m) || (m.hiddenTabs is number && m.hiddenTabs >= 0)) &&
+             (!('dataView' in m) || (m.dataView is number && m.dataView >= 0)) &&
+             (!('householdOptOuts' in m) || (m.householdOptOuts is number && m.householdOptOuts >= 0)) &&
+             (!('quickEdit' in m) || (m.quickEdit is number && m.quickEdit >= 0)) &&
+             (!('uiSession' in m) || (m.uiSession is number && m.uiSession >= 0)) &&
+             (!('targetBudget' in m) || (m.targetBudget is number && m.targetBudget >= 0));
     }
 
-    function isValidAccountDataTimes(times, touched) {
-      return validAccountSectionTime(times, touched, 'salaryProfiles') &&
-             validAccountSectionTime(times, touched, 'simulator') &&
-             validAccountSectionTime(times, touched, 'tools') &&
-             validAccountSectionTime(times, touched, 'templates') &&
-             validAccountSectionTime(times, touched, 'assistant') &&
-             validAccountSectionTime(times, touched, 'fx') &&
-             validAccountSectionTime(times, touched, 'visual') &&
-             validAccountSectionTime(times, touched, 'mosaic') &&
-             validAccountSectionTime(times, touched, 'taxRules') &&
-             validAccountSectionTime(times, touched, 'aiAudit') &&
-             validAccountSectionTime(times, touched, 'payslipBreakdowns') &&
-             validAccountSectionTime(times, touched, 'backupReminder') &&
-             validAccountSectionTime(times, touched, 'navBadges') &&
-             validAccountSectionTime(times, touched, 'celebrations') &&
-             validAccountSectionTime(times, touched, 'hiddenTabs') &&
-             validAccountSectionTime(times, touched, 'dataView') &&
-             validAccountSectionTime(times, touched, 'householdOptOuts') &&
-             validAccountSectionTime(times, touched, 'quickEdit') &&
-             validAccountSectionTime(times, touched, 'uiSession') &&
-             validAccountSectionTime(times, touched, 'targetBudget');
+    function isValidAccountDataTimesTouched(m, t) {
+      return (!('salaryProfiles' in t) || !('salaryProfiles' in m) || (m.salaryProfiles is number && m.salaryProfiles >= 0)) &&
+             (!('simulator' in t) || !('simulator' in m) || (m.simulator is number && m.simulator >= 0)) &&
+             (!('tools' in t) || !('tools' in m) || (m.tools is number && m.tools >= 0)) &&
+             (!('templates' in t) || !('templates' in m) || (m.templates is number && m.templates >= 0)) &&
+             (!('assistant' in t) || !('assistant' in m) || (m.assistant is number && m.assistant >= 0)) &&
+             (!('fx' in t) || !('fx' in m) || (m.fx is number && m.fx >= 0)) &&
+             (!('visual' in t) || !('visual' in m) || (m.visual is number && m.visual >= 0)) &&
+             (!('mosaic' in t) || !('mosaic' in m) || (m.mosaic is number && m.mosaic >= 0)) &&
+             (!('taxRules' in t) || !('taxRules' in m) || (m.taxRules is number && m.taxRules >= 0)) &&
+             (!('aiAudit' in t) || !('aiAudit' in m) || (m.aiAudit is number && m.aiAudit >= 0)) &&
+             (!('payslipBreakdowns' in t) || !('payslipBreakdowns' in m) || (m.payslipBreakdowns is number && m.payslipBreakdowns >= 0)) &&
+             (!('backupReminder' in t) || !('backupReminder' in m) || (m.backupReminder is number && m.backupReminder >= 0)) &&
+             (!('navBadges' in t) || !('navBadges' in m) || (m.navBadges is number && m.navBadges >= 0)) &&
+             (!('celebrations' in t) || !('celebrations' in m) || (m.celebrations is number && m.celebrations >= 0)) &&
+             (!('hiddenTabs' in t) || !('hiddenTabs' in m) || (m.hiddenTabs is number && m.hiddenTabs >= 0)) &&
+             (!('dataView' in t) || !('dataView' in m) || (m.dataView is number && m.dataView >= 0)) &&
+             (!('householdOptOuts' in t) || !('householdOptOuts' in m) || (m.householdOptOuts is number && m.householdOptOuts >= 0)) &&
+             (!('quickEdit' in t) || !('quickEdit' in m) || (m.quickEdit is number && m.quickEdit >= 0)) &&
+             (!('uiSession' in t) || !('uiSession' in m) || (m.uiSession is number && m.uiSession >= 0)) &&
+             (!('targetBudget' in t) || !('targetBudget' in m) || (m.targetBudget is number && m.targetBudget >= 0));
     }
 
     function isValidAccountDataSectionsDiff(sections, d) {
       return d.addedKeys().hasOnly(accountDataKeys()) &&
              d.changedKeys().hasOnly(accountDataKeys()) &&
-             isValidAccountDataSections(sections, d.affectedKeys());
+             isValidAccountDataSectionsTouched(sections, d.affectedKeys());
     }
 
     function isValidAccountDataTimesDiff(times, d) {
       return d.addedKeys().hasOnly(accountDataKeys()) &&
              d.changedKeys().hasOnly(accountDataKeys()) &&
-             isValidAccountDataTimes(times, d.affectedKeys());
+             isValidAccountDataTimesTouched(times, d.affectedKeys());
     }
 
     function isValidAccountData(data, userId) {
       return data.keys().hasOnly(['userId', 'sections', 'sectionUpdatedAt', 'createdAt', 'updatedAt']) &&
              (!('userId' in data) || data.userId == userId) &&
-             data.sections is map && data.sections.keys().size() <= 20 &&
+             data.sections is map && data.sections.size() <= 20 &&
              data.sections.keys().hasOnly(accountDataKeys()) &&
-             isValidAccountDataSections(data.sections, data.sections.keys()) &&
-             data.sectionUpdatedAt is map && data.sectionUpdatedAt.keys().size() <= 20 &&
+             isValidAccountDataSectionsFull(data.sections) &&
+             data.sectionUpdatedAt is map && data.sectionUpdatedAt.size() <= 20 &&
              data.sectionUpdatedAt.keys().hasOnly(accountDataKeys()) &&
-             isValidAccountDataTimes(data.sectionUpdatedAt, data.sectionUpdatedAt.keys());
+             isValidAccountDataTimesFull(data.sectionUpdatedAt);
     }
 
     function isValidAccountDataUpdate(after, before, userId, topAffected) {
@@ -836,16 +870,16 @@ service cloud.firestore {
               ('sections' in after && after.sections is map &&
                (('sections' in before && before.sections is map)
                  ? isValidAccountDataSectionsDiff(after.sections, after.sections.diff(before.sections))
-                 : (after.sections.keys().size() <= 20 &&
+                 : (after.sections.size() <= 20 &&
                     after.sections.keys().hasOnly(accountDataKeys()) &&
-                    isValidAccountDataSections(after.sections, after.sections.keys()))))) &&
+                    isValidAccountDataSectionsFull(after.sections))))) &&
              (!('sectionUpdatedAt' in topAffected) ||
               ('sectionUpdatedAt' in after && after.sectionUpdatedAt is map &&
                (('sectionUpdatedAt' in before && before.sectionUpdatedAt is map)
                  ? isValidAccountDataTimesDiff(after.sectionUpdatedAt, after.sectionUpdatedAt.diff(before.sectionUpdatedAt))
-                 : (after.sectionUpdatedAt.keys().size() <= 20 &&
+                 : (after.sectionUpdatedAt.size() <= 20 &&
                     after.sectionUpdatedAt.keys().hasOnly(accountDataKeys()) &&
-                    isValidAccountDataTimes(after.sectionUpdatedAt, after.sectionUpdatedAt.keys())))));
+                    isValidAccountDataTimesFull(after.sectionUpdatedAt)))));
     }
 
     match /users/{userId}/profile/{docId} {
