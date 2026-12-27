@@ -967,7 +967,7 @@ function renderResumenTab() {
   const rhythmDaysTotal = new Date(rhythmNow.getFullYear(), rhythmNow.getMonth() + 1, 0).getDate();
   const rhythmDay = rhythmNow.getDate();
   const rhythmPct = Math.round((rhythmDay / rhythmDaysTotal) * 100);
-  const rhythmMonthLabel = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(rhythmNow);
+  const rhythmMonthLabel = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(rhythmNow).toLocaleLowerCase('es-ES');
 
   const isFreePositive = data.free >= 0;
   const freeTightThreshold = Math.max(50, Math.max(0, data.netIncome) * 0.05);
@@ -1029,7 +1029,7 @@ function renderResumenTab() {
         </div>
       </div>
       <section class="home-month-rhythm" aria-label="Ritmo del mes: día ${rhythmDay} de ${rhythmDaysTotal}, ${rhythmPct}% transcurrido">
-        <div class="home-month-rhythm-meta"><span><strong>Ritmo de ${esc(rhythmMonthLabel.toLocaleLowerCase('es-ES'))}</strong><small>Día ${rhythmDay} de ${rhythmDaysTotal}</small></span><strong class="home-month-rhythm-pct tabular">${rhythmPct}%</strong></div>
+        <div class="home-month-rhythm-meta"><span><strong>Ritmo de ${esc(rhythmMonthLabel)}</strong><small>Día ${rhythmDay} de ${rhythmDaysTotal}</small></span><strong class="home-month-rhythm-pct tabular">${rhythmPct}%</strong></div>
         <div class="home-month-rhythm-track" role="img" aria-label="${rhythmPct}% del mes transcurrido"><span style="width:${rhythmPct}%"></span></div>
         <div class="home-month-rhythm-foot"><span>Mes iniciado</span><span>${rhythmDaysTotal - rhythmDay} días restantes</span></div>
       </section>
