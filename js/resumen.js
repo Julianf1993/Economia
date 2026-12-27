@@ -962,6 +962,13 @@ function renderResumenTab() {
   const homeRenderStartedAt = Date.now();
 
   const data = computeHomeSummaryData();
+  // v265: ritmo del mes, indicador visual independiente del presupuesto.
+  const rhythmNow = new Date();
+  const rhythmDaysTotal = new Date(rhythmNow.getFullYear(), rhythmNow.getMonth() + 1, 0).getDate();
+  const rhythmDay = rhythmNow.getDate();
+  const rhythmPct = Math.round((rhythmDay / rhythmDaysTotal) * 100);
+  const rhythmMonthLabel = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(rhythmNow);
+
   const isFreePositive = data.free >= 0;
   const freeTightThreshold = Math.max(50, Math.max(0, data.netIncome) * 0.05);
   const freeToneClass = data.free < -0.005 ? 'is-danger' : (data.free <= freeTightThreshold ? 'is-tight' : 'is-positive');
@@ -1021,6 +1028,11 @@ function renderResumenTab() {
           </button>
         </div>
       </div>
+      <section class="home-month-rhythm" aria-label="Ritmo del mes: día ${rhythmDay} de ${rhythmDaysTotal}, ${rhythmPct}% transcurrido">
+        <div class="home-month-rhythm-meta"><span><strong>Ritmo de ${esc(rhythmMonthLabel)}</strong><small>Día ${rhythmDay} de ${rhythmDaysTotal}</small></span><strong class="home-month-rhythm-pct tabular">${rhythmPct}%</strong></div>
+        <div class="home-month-rhythm-track" role="img" aria-label="${rhythmPct}% del mes transcurrido"><span style="width:${rhythmPct}%"></span></div>
+        <div class="home-month-rhythm-foot"><span>Mes iniciado</span><span>${rhythmDaysTotal - rhythmDay} días restantes</span></div>
+      </section>
       ${buildHomeCalendarPreviewHtml()}
       ${buildCurrencyConverterHtml()}
 
