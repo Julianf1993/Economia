@@ -206,6 +206,12 @@ function getBudgetFocusMonthIndex() {
   return Math.max(0, Math.min(len - 1, raw));
 }
 
+function getHomeBudgetProgressMonthLabel(profileName, fallbackMonthLabel) {
+  const match = String(profileName || '').match(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/i);
+  if (!match) return fallbackMonthLabel;
+  return match[1].charAt(0).toLocaleUpperCase('es-ES') + match[1].slice(1).toLocaleLowerCase('es-ES');
+}
+
 function computeHomeSummaryData() {
   const sm = computeSalaryMetrics(financeState);
   const associations = getBudgetMonthAssociations(financeState);
@@ -214,6 +220,7 @@ function computeHomeSummaryData() {
   const focusAssociation = associations[focusIdx] || null;
   const months = Array.isArray(financeState?.months) ? financeState.months : [];
   const monthLabel = (months[focusIdx] || '').trim() || 'Mes actual';
+  const budgetProgressMonthLabel = getHomeBudgetProgressMonthLabel(focusAssociation?.profileName, monthLabel);
 
   const netIncome = round2(focusAssociation?.income ?? sm.activeSyncedIncome ?? 0);
   const budgeted = round2(bm.monthTotals[focusIdx] ?? 0);
@@ -357,6 +364,7 @@ function computeHomeSummaryData() {
   return {
     focusIdx,
     monthLabel,
+    budgetProgressMonthLabel,
     netIncome,
     budgeted,
     free,
@@ -1030,7 +1038,7 @@ function renderResumenTab() {
         </div>
       </div>
       <section class="home-month-rhythm" aria-label="Ritmo del mes: día ${rhythmDay} de ${rhythmDaysTotal}, ${rhythmPct}% transcurrido">
-        <div class="home-month-rhythm-meta"><span><strong>Ritmo de ${esc(rhythmMonthLabel)}</strong><small>Día ${rhythmDay} de ${rhythmDaysTotal}</small></span><strong class="home-month-rhythm-pct tabular">${rhythmPct}%</strong></div>
+        <div class="home-month-rhythm-meta"><span><strong style="text-transform:none">Ritmo de ${esc(rhythmMonthLabel)}</strong><small>Día ${rhythmDay} de ${rhythmDaysTotal}</small></span><strong class="home-month-rhythm-pct tabular">${rhythmPct}%</strong></div>
         <div class="home-month-rhythm-track" role="img" aria-label="${rhythmPct}% del mes transcurrido"><span style="width:${rhythmPct}%"></span></div>
         <div class="home-month-rhythm-foot"><span>Mes iniciado</span><span>${rhythmDaysTotal - rhythmDay} días restantes</span></div>
       </section>
