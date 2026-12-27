@@ -13,7 +13,7 @@ PWA de presupuesto planeado: sueldo, presupuesto mensual, nóminas, deudas, ahor
 ```bash
 node --test tests/unit.test.js
 ```
-Tests locales: `node --test tests/unit.test.js` (sintaxis de scripts cargados, coherencia index/sw y unitarios). Existe `.github/workflows/tests.yml` preparado en local, pero **no está subido**: el permiso de GitHub de la integración no permite escribir workflows. El único workflow en el repo es `android.yml`, que corre en cada push a `main` y **falla (X roja)**: usa JDK 11 y el proyecto usa AGP 9.1.1 (`gradle/libs.versions.toml`), que requiere JDK 17+. Arreglo pendiente de quien tenga permiso de workflows: subir a JDK 17, añadir filtro `paths:` (app/**, gradle/**) para no recompilar Android en cambios solo JS/CSS, y subir `tests.yml`. Los tests de reglas Firestore (`firestore.test.js`) requieren emulador y dependencias de Firebase; no corren en el CI ligero.
+Tests locales: `node --test tests/unit.test.js` (sintaxis de scripts cargados, coherencia index/sw y unitarios). El workflow `.github/workflows/tests.yml` ejecuta estos tests y comprueba sintaxis JS en Node 22 cuando cambian archivos web. El workflow `.github/workflows/android.yml` se limita a cambios Android/Gradle para no recompilar la app nativa en cambios solo web. Los tests de reglas Firestore (`firestore.test.js`) requieren emulador y dependencias de Firebase; no corren en el CI ligero.
 
 ## Despliegue
 GitHub Pages desde `main`. Reglas Firestore se despliegan aparte (AI Studio/Firebase) cuando cambian.
