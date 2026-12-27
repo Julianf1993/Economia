@@ -553,8 +553,8 @@ test('bump-version actualiza index, diagnóstico, precache y tests de forma coor
     const sw = fs.readFileSync(path.join(temp, 'sw.js'), 'utf8');
     const tests = fs.readFileSync(path.join(temp, 'tests/unit.test.js'), 'utf8');
     assert.match(index, /\\?v=269/);
-    assert.match(index, />v269 \(/);
-    assert.match(sw, /SW_ASSET_VERSION = '[^']*-v269'/);
+    assert.match(index, />v270 \(/);
+    assert.match(sw, /SW_ASSET_VERSION = '[^']*-v270'/);
     assert.match(sw, /\\?v=269/);
     assert.match(tests, /\\?v=269/);
     const rejected = spawnSync(process.execPath, [path.join(temp, 'scripts/bump-version.js'), '268'], { encoding: 'utf8' });
