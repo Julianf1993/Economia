@@ -57,6 +57,29 @@ jobs:
         echo "STORE_PASSWORD=ci-store-password" >> "$GITHUB_ENV"
         echo "KEY_PASSWORD=ci-store-password" >> "$GITHUB_ENV"
 
+    - name: Audit permanent signing certificate SHA-1 (PR only)
+      if: github.event_name == 'pull_request'
+      env:
+        ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      run: |
+        if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
+          echo "::warning::No hay secretos de firma disponibles; se omite la comparación SHA-1."
+          exit 0
+        fi
+        KEYSTORE_FILE="$RUNNER_TEMP/economia-upload-key-audit.jks"
+        trap 'rm -f "$KEYSTORE_FILE"' EXIT
+        echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+        ACTUAL_SHA1=$(keytool -list -v -keystore "$KEYSTORE_FILE" -alias upload -storepass "$ANDROID_KEYSTORE_PASSWORD" | sed -n 's/.*SHA1: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')
+        EXPECTED_SHA1=$(python3 -c 'import json; d=json.load(open("app/google-services.json")); print(next(c["certificate_hash"].lower() for x in d["client"] for c in x.get("oauth_client",[]) if x["client_info"]["android_client_info"]["package_name"]=="com.aistudio.finanzaspersonales.mrxkqp" and c.get("client_type")==1))')
+        echo "SHA-1 del certificado permanente: $ACTUAL_SHA1"
+        echo "SHA-1 registrado en google-services.json: $EXPECTED_SHA1"
+        if [ "$ACTUAL_SHA1" = "$EXPECTED_SHA1" ]; then
+          echo "Resultado: coinciden."
+        else
+          echo "::warning::La huella SHA-1 permanente no coincide con google-services.json."
+        fi
+
     - name: Build with Gradle
       run: ./gradlew build
 
