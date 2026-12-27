@@ -15,7 +15,7 @@ function fail(message) {
   process.exit(1);
 }
 
-if (!requested || !/^\\d+$/.test(requested)) {
+if (!requested || !/^\d+$/.test(requested)) {
   fail('indica una versión numérica. Ejemplo: node scripts/bump-version.js 267');
 }
 
@@ -36,7 +36,7 @@ let index = fs.readFileSync(indexPath, 'utf8');
 let sw = fs.readFileSync(swPath, 'utf8');
 let tests = fs.readFileSync(testsPath, 'utf8');
 
-const versions = [...index.matchAll(/\\?v=(\\d+)/g)].map(match => Number(match[1]));
+const versions = [...index.matchAll(/\?v=(\d+)/g)].map(match => Number(match[1]));
 if (!versions.length) fail('index.html no contiene referencias ?v= numéricas.');
 
 const currentVersions = [...new Set(versions)];
@@ -63,15 +63,15 @@ if (!tests.includes(`?v=${currentVersion}`)) {
 }
 
 // Preparar todos los cambios en memoria y validar antes de escribir.
-const nextIndex = index.replace(/\\?v=\\d+/g, `?v=${nextVersion}`)
+const nextIndex = index.replace(/\?v=\d+/g, `?v=${nextVersion}`)
   .replace(`>v${currentVersion} (`, `>v${nextVersion} (`);
 const nextSw = sw.replace(swVersionPattern,
-  `const SW_ASSET_VERSION = '${swVersionMatch[1].replace(/-v\\d+$/, `-v${nextVersion}`)}';`)
-  .replace(/\\?v=\\d+/g, `?v=${nextVersion}`);
+  `const SW_ASSET_VERSION = '${swVersionMatch[1].replace(/-v\d+$/, `-v${nextVersion}`)}';`)
+  .replace(/\?v=\d+/g, `?v=${nextVersion}`);
 const nextTests = tests.replaceAll(`?v=${currentVersion}`, `?v=${nextVersion}`);
 
-const indexVersions = [...new Set([...nextIndex.matchAll(/\\?v=(\\d+)/g)].map(m => Number(m[1])))];
-const swVersions = [...new Set([...nextSw.matchAll(/\\?v=(\\d+)/g)].map(m => Number(m[1])))];
+const indexVersions = [...new Set([...nextIndex.matchAll(/\?v=(\d+)/g)].map(m => Number(m[1])))];
+const swVersions = [...new Set([...nextSw.matchAll(/\?v=(\d+)/g)].map(m => Number(m[1])))];
 if (indexVersions.length !== 1 || indexVersions[0] !== nextVersion) {
   fail('la validación posterior de index.html no coincide con la versión solicitada.');
 }
