@@ -968,6 +968,7 @@ function renderResumenTab() {
   const rhythmDay = rhythmNow.getDate();
   const rhythmPct = Math.round((rhythmDay / rhythmDaysTotal) * 100);
   const rhythmMonthLabel = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(rhythmNow).toLocaleLowerCase('es-ES');
+  const salaryMonthLabel = rhythmMonthLabel.charAt(0).toLocaleUpperCase('es-ES') + rhythmMonthLabel.slice(1);
 
   const isFreePositive = data.free >= 0;
   const freeTightThreshold = Math.max(50, Math.max(0, data.netIncome) * 0.05);
@@ -1050,8 +1051,8 @@ function renderResumenTab() {
             <div class="home-hero-value tabular ${freeToneClass}" data-countup="${data.free}" data-countup-signed="1">${formatSignedEuro(data.free)}</div>
             
             ${hasIncome ? `
-                        <div class="home-budget-progress" aria-label="Presupuesto usado en ${esc(rhythmMonthLabel)}: ${formatPercent(data.usedPct)}% del ingreso neto">
-                          <div class="home-budget-progress-meta"><span>Presupuesto usado · ${esc(rhythmMonthLabel)}</span><strong class="tabular">${formatPercent(data.usedPct)}%</strong></div>
+                        <div class="home-budget-progress" aria-label="Presupuesto usado en ${esc(salaryMonthLabel)}: ${formatPercent(data.usedPct)}% del ingreso neto">
+                          <div class="home-budget-progress-meta"><span>Presupuesto usado · ${esc(salaryMonthLabel)}</span><strong class="tabular">${formatPercent(data.usedPct)}%</strong></div>
                           <div class="home-budget-progress-track"><span class="${data.usedPct > 100 ? 'is-over' : ''}" style="width:${clamp(data.usedPct, 0, 100)}%"></span></div>
                         </div>
                       ` : ''}
