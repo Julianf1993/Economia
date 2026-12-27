@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-27-web-audit-v264-month-rhythm-v265-settings-v267';
+const SW_ASSET_VERSION = '2026-12-27-web-audit-v264-month-rhythm-v265-settings-v268-native-auth-diag';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
