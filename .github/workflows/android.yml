@@ -13,6 +13,8 @@ on:
       - "gradlew.bat"
       - "google-services.json"
       - ".github/workflows/android.yml"
+  push:
+    tags: [ "v*" ]
   pull_request:
     branches: [ "main" ]
     paths:
@@ -71,3 +73,10 @@ jobs:
 
     - name: Build with Gradle
       run: ./gradlew build
+
+    - name: Publish APK to GitHub Release
+      if: startsWith(github.ref, 'refs/tags/v')
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        gh release create "$GITHUB_REF_NAME" app/build/outputs/apk/debug/app-debug.apk --generate-notes
