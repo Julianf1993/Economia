@@ -4212,7 +4212,7 @@ function renderAuthAndSyncUI() {
       label.textContent = String(cloudState.error || '').includes('Cuota agotada') ? 'Cuota agotada'
         : String(cloudState.error || '').includes('permission-denied') ? 'Revisar reglas'
         : String(cloudState.error || '').startsWith('accountData:') ? (accountDataSizeWarning
-          ? accountDataSizeWarning.split(';')[0].replace(' excede ', ' >').replace(/ \\(.*$/, '')
+          ? accountDataSizeWarning.split(';')[0].replace(' excede ', ' >').split(' (')[0]
           : 'Revisar sincronización') : 'Error nube';
       pill.title = String(cloudState.error || 'Error de sincronización').replace(/^accountData:\s*/, '');
     } else if (cloudState.status === 'local' && (!fb.ready || !fb.db)) {
