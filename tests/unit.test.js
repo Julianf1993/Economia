@@ -288,7 +288,7 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /showWhatsNewV260/);
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=271/);
+  assert.match(index, /\?v=272/);
   assert.doesNotMatch(index, /\?v=259/);
 });
 
@@ -321,7 +321,7 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=271/);
+  assert.match(index, /\?v=272/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -353,7 +353,7 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /Límite Gemini/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=271/);
+  assert.match(index, /\?v=272/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -382,7 +382,7 @@ test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal'
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   assert.match(app, /Teclado:/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=271/);
+  assert.match(index, /\?v=272/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -416,7 +416,7 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
     assert.ok(fs.existsSync(path.join(root, shot.src.replace('./', ''))), shot.src);
   }
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=271/);
+  assert.match(index, /\?v=272/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -459,7 +459,7 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV261 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=271/);
+  assert.match(index, /\?v=272/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -519,9 +519,16 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.equal(rules.split('\n').length - 1, 1798);
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV262 = window\.showWhatsNewV263/);
-  assert.match(index, /\?v=271/);
+  assert.match(index, /\?v=272/);
   assert.doesNotMatch(index, /\?v=262/);
   assert.match(sw, /2026-12-27-web-audit-v264/);
+});
+
+test('Android WebView: runtime identificado por marcador nativo estable', () => {
+  const sync = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
+  const native = fs.readFileSync(path.join(root, 'app/src/main/java/com/example/MainActivity.kt'), 'utf8');
+  assert.match(native, /EconomiaAndroidWebView\\/1/);
+  assert.match(sync, /EconomiaAndroidWebView\\\\\/1/);
 });
 
 test('Android WebView: Credential Manager usa puente nativo y Firebase Web', () => {
@@ -557,17 +564,17 @@ test('bump-version actualiza index, diagnóstico, precache y tests de forma coor
     for (const file of ['index.html', 'sw.js', 'tests/unit.test.js']) {
       fs.copyFileSync(path.join(root, file), path.join(temp, file));
     }
-    const run = spawnSync(process.execPath, [path.join(temp, 'scripts/bump-version.js'), '272'], { encoding: 'utf8' });
+    const run = spawnSync(process.execPath, [path.join(temp, 'scripts/bump-version.js'), '273'], { encoding: 'utf8' });
     assert.equal(run.status, 0, run.stderr);
     const index = fs.readFileSync(path.join(temp, 'index.html'), 'utf8');
     const sw = fs.readFileSync(path.join(temp, 'sw.js'), 'utf8');
     const tests = fs.readFileSync(path.join(temp, 'tests/unit.test.js'), 'utf8');
     assert.match(index, /\\?v=272/);
-    assert.match(index, />v272 \(/);
-    assert.match(sw, /SW_ASSET_VERSION = '[^']*-v272'/);
+    assert.match(index, />v273 \(/);
+    assert.match(sw, /SW_ASSET_VERSION = '[^']*-v273'/);
     assert.match(sw, /\\?v=272/);
     assert.match(tests, /\\?v=272/);
-    const rejected = spawnSync(process.execPath, [path.join(temp, 'scripts/bump-version.js'), '271'], { encoding: 'utf8' });
+    const rejected = spawnSync(process.execPath, [path.join(temp, 'scripts/bump-version.js'), '272'], { encoding: 'utf8' });
     assert.notEqual(rejected.status, 0);
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
