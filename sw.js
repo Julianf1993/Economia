@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'finanzas-pwa-';
-const SW_ASSET_VERSION = '2026-12-27-web-audit-v264-month-rhythm-v265-settings-v266';
+const SW_ASSET_VERSION = '2026-12-27-webview-google-credential-v267';
 const META_CACHE = 'finanzas-pwa-meta';
 const META_KEY = './__sw_version__';
 const APP_SHELL = [
@@ -8,7 +8,7 @@ const APP_SHELL = [
   './css/styles.css?v=266',
   './css/visual-enhancements.css?v=266',
   './js/core.js?v=266',
-  './js/storage-sync.js?v=266',
+  './js/storage-sync.js?v=267',
   './js/ui-helpers.js?v=266',
   './js/resumen.js?v=266',
   './js/sueldo.js?v=266',
