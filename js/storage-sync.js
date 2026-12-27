@@ -7320,8 +7320,7 @@ function isStandalonePwaForAuth() {
    back to Firebase popup OAuth inside an embedded Android WebView. */
 function isAndroidWebViewRuntime() {
   try {
-    return /Android/i.test(navigator.userAgent || '')
-      && /;\s*wv\)/i.test(navigator.userAgent || '');
+    return /EconomiaAndroidWebView\/1/i.test(navigator.userAgent || '');
   } catch (_) { return false; }
 }
 
