@@ -10,6 +10,7 @@ on:
       - "css/**"
       - "js/**"
       - "tests/**"
+      - "scripts/**"
       - "manifest.webmanifest"
       - ".github/workflows/tests.yml"
   pull_request:
