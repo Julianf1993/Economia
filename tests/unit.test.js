@@ -528,7 +528,7 @@ test('Android WebView: runtime identificado por marcador nativo estable', () => 
   const sync = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
   const native = fs.readFileSync(path.join(root, 'app/src/main/java/com/example/MainActivity.kt'), 'utf8');
   assert.ok(native.includes('EconomiaAndroidWebView/1'));
-  assert.ok(sync.includes(String.raw`EconomiaAndroidWebView\\/1`));
+  assert.ok(sync.includes(String.raw`EconomiaAndroidWebView\/1`));
 });
 test('Android WebView: Credential Manager usa puente nativo y Firebase Web', () => {
   const sync = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
