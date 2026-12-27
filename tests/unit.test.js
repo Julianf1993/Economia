@@ -569,7 +569,7 @@ test('Inicio: el progreso sigue el mes del sueldo asociado y Ritmo conserva min�
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /window\.showWhatsNewV274/);
   assert.match(app, /window\.showWhatsNewV274 = window\.showWhatsNewV276/);
-  assert.match(app, /Diagnóstico v276/);
+  assert.match(app, /Diagnóstico v277/);
 });
 
 test('bump-version actualiza index, diagnóstico, precache y tests de forma coordinada', () => {
@@ -590,7 +590,7 @@ test('bump-version actualiza index, diagnóstico, precache y tests de forma coor
     const tests = fs.readFileSync(path.join(temp, 'tests/unit.test.js'), 'utf8');
     assert.match(index, /\?v=277/);
     assert.match(index, />v277 \(/);
-    assert.match(sw, /SW_ASSET_VERSION = '[^']*-v277'/);
+    assert.match(sw, /SW_ASSET_VERSION = '[^']*-v278'/);
     assert.match(sw, /\?v=277/);
     assert.match(tests, /\?v=277/);
     const rejected = spawnSync(process.execPath, [path.join(temp, 'scripts/bump-version.js'), '274'], { encoding: 'utf8' });
