@@ -49,24 +49,24 @@ jobs:
 
     - name: Create CI-only signing keystores
       run: |
-        keytool -genkeypair -v \
-          -keystore debug.keystore \
-          -storepass android \
-          -alias androiddebugkey \
-          -keypass android \
-          -keyalg RSA \
-          -keysize 2048 \
-          -validity 10000 \
+        keytool -genkeypair -v \\
+          -keystore debug.keystore \\
+          -storepass android \\
+          -alias androiddebugkey \\
+          -keypass android \\
+          -keyalg RSA \\
+          -keysize 2048 \\
+          -validity 10000 \\
           -dname "CN=Android Debug,O=Android,C=US"
 
-        keytool -genkeypair -v \
-          -keystore "$RUNNER_TEMP/ci-upload-key.jks" \
-          -storepass ci-store-password \
-          -alias upload \
-          -keypass ci-store-password \
-          -keyalg RSA \
-          -keysize 2048 \
-          -validity 10000 \
+        keytool -genkeypair -v \\
+          -keystore "$RUNNER_TEMP/ci-upload-key.jks" \\
+          -storepass ci-store-password \\
+          -alias upload \\
+          -keypass ci-store-password \\
+          -keyalg RSA \\
+          -keysize 2048 \\
+          -validity 10000 \\
           -dname "CN=CI Upload,O=Economia,C=US"
 
         echo "KEYSTORE_PATH=$RUNNER_TEMP/ci-upload-key.jks" >> "$GITHUB_ENV"
@@ -75,6 +75,19 @@ jobs:
 
     - name: Build with Gradle
       run: ./gradlew build
+
+    - name: Build debug APK for pull request testing
+      if: github.event_name == 'pull_request'
+      run: ./gradlew assembleDebug
+
+    - name: Upload debug APK artifact
+      if: github.event_name == 'pull_request'
+      uses: actions/upload-artifact@v4
+      with:
+        name: economia-debug-apk
+        path: app/build/outputs/apk/debug/app-debug.apk
+        if-no-files-found: error
+        retention-days: 7
 
     - name: Prepare permanent release signing key
       if: startsWith(github.ref, 'refs/tags/v')
