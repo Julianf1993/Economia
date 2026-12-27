@@ -525,6 +525,16 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
 });
 
 
+
+test('v270: mes del progreso Libre sigue el mes de sueldo actual y Ritmo conserva minúscula', () => {
+  const resumen = fs.readFileSync(path.join(root, 'js/resumen.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
+  assert.match(resumen, /Presupuesto usado en \$\{esc\(rhythmMonthLabel\)\}/);
+  assert.match(resumen, /Presupuesto usado · \$\{esc\(rhythmMonthLabel\)\}/);
+  assert.match(resumen, /format\(rhythmNow\)\.toLocaleLowerCase/);
+  assert.match(css, /\.home-month-rhythm-meta > span strong \{[^}]*text-transform: none;/s);
+});
+
 test('accountData: una sección que supera su límite no bloquea las demás', () => {
   const storage = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
   const match = storage.match(/function filterAccountDataSectionsBySize\(payloadSections\) \{[\s\S]*?\n\}/);
