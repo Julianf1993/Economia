@@ -15746,3 +15746,32 @@ body.android-webview-runtime {
   max-width: 100%;
   scroll-margin-bottom: 35vh;
 }
+
+
+/* Android app only: avoid GPU blur during IME viewport resize and
+   keep wide fiscal figures scrollable inside their own region. */
+body.is-android-app .modal-backdrop,
+body.is-android-app .sheet-backdrop,
+html.is-android-app .modal-backdrop,
+html.is-android-app .sheet-backdrop,
+body.is-android-app .fab-backdrop {
+  background: rgba(0, 0, 0, 0.6) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+body.is-android-app #tab-nominas .irpf-panel,
+body.is-android-app #tab-nominas .pay-avg-list,
+body.is-android-app #tab-nominas .payslip-card-body,
+body.is-android-app #tab-sueldo .salary-grid,
+body.is-android-app #tab-sueldo .salary-profiles-card {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+body.is-android-app #tab-nominas .irpf-panel > *,
+body.is-android-app #tab-nominas .pay-avg-list > * {
+  min-width: 0;
+  max-width: 100%;
+}
