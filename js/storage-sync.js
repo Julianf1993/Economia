@@ -7325,6 +7325,22 @@ function isAndroidWebViewRuntime() {
   } catch (_) { return false; }
 }
 
+// Android WebView: marca el documento y mide el borde real de la barra superior.
+(function initAndroidWebViewLayout() {
+  if (!isAndroidWebViewRuntime()) return;
+  const root = document.documentElement;
+  root.classList.add('android-webview-runtime');
+  const updateMenuTop = () => {
+    const bar = document.querySelector('.topbar');
+    if (!bar) return;
+    const bottom = Math.max(0, Math.round(bar.getBoundingClientRect().bottom));
+    root.style.setProperty('--android-toolbar-menu-top', (bottom + 6) + 'px');
+  };
+  updateMenuTop();
+  window.addEventListener('resize', updateMenuTop, { passive: true });
+  window.addEventListener('scroll', updateMenuTop, { passive: true });
+})();
+
 /* v182: Google en PWA instalada.
    La app vive en julianf1993.github.io y el authDomain es
    gen-lang-client-0615511421.firebaseapp.com (cross-origin). Con
