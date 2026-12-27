@@ -535,17 +535,17 @@ test('bump-version actualiza index, diagnóstico, precache y tests de forma coor
     for (const file of ['index.html', 'sw.js', 'tests/unit.test.js']) {
       fs.copyFileSync(path.join(root, file), path.join(temp, file));
     }
-    const run = spawnSync(process.execPath, [path.join(temp, 'scripts/bump-version.js'), '267'], { encoding: 'utf8' });
+    const run = spawnSync(process.execPath, [path.join(temp, 'scripts/bump-version.js'), '268'], { encoding: 'utf8' });
     assert.equal(run.status, 0, run.stderr);
     const index = fs.readFileSync(path.join(temp, 'index.html'), 'utf8');
     const sw = fs.readFileSync(path.join(temp, 'sw.js'), 'utf8');
     const tests = fs.readFileSync(path.join(temp, 'tests/unit.test.js'), 'utf8');
-    assert.match(index, /\\?v=267/);
-    assert.match(index, />v267 \(/);
-    assert.match(sw, /SW_ASSET_VERSION = '[^']*-v267'/);
-    assert.match(sw, /\\?v=267/);
-    assert.match(tests, /\\?v=267/);
-    const rejected = spawnSync(process.execPath, [path.join(temp, 'scripts/bump-version.js'), '266'], { encoding: 'utf8' });
+    assert.match(index, /\\?v=268/);
+    assert.match(index, />v268 \(/);
+    assert.match(sw, /SW_ASSET_VERSION = '[^']*-v268'/);
+    assert.match(sw, /\\?v=268/);
+    assert.match(tests, /\\?v=268/);
+    const rejected = spawnSync(process.execPath, [path.join(temp, 'scripts/bump-version.js'), '267'], { encoding: 'utf8' });
     assert.notEqual(rejected.status, 0);
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
