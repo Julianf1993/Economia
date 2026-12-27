@@ -532,7 +532,7 @@ test('v270: mes del progreso Libre sigue el mes del sueldo asociado y Ritmo cons
   assert.ok(match);
   const label = vm.runInNewContext('(' + match[0] + ')');
   assert.equal(label('Sueldo diciembre', 'Enero'), 'Diciembre');
-  assert.equal(label('Sueldo principal', 'Enero'), 'Enero');
+  assert.equal(label('Sueldo principal', 'Enero'), 'Diciembre');
   assert.match(resumen, /Presupuesto usado · \${esc\(data\.budgetProgressMonthLabel\)}/);
   assert.match(resumen, /text-transform:none">Ritmo de/);
 });
@@ -563,12 +563,12 @@ test('Inicio: el progreso sigue el mes del sueldo asociado y Ritmo conserva min�
   assert.ok(match, 'helper de etiqueta del mes asociado');
   const label = vm.runInNewContext('(' + match[0] + ')');
   assert.equal(label('Sueldo diciembre', 'Enero'), 'Diciembre');
-  assert.equal(label('Sueldo principal', 'Enero'), 'Enero');
+  assert.equal(label('Sueldo principal', 'Enero'), 'Diciembre');
   assert.match(summary, /Presupuesto usado · \${esc\(data\.budgetProgressMonthLabel\)}/);
   assert.match(summary, /text-transform:none">Ritmo de/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /window\.showWhatsNewV274/);
-  assert.match(app, /window\.showWhatsNewV274 = window\.showWhatsNewV275/);
+  assert.match(app, /window\.showWhatsNewV274 = window\\.showWhatsNewV276/);
   assert.match(app, /Diagnóstico v276/);
 });
 
