@@ -15585,7 +15585,7 @@ html.is-scrolling .dropdown-menu {
 .home-month-rhythm-meta > span strong {
   font-size: 0.86rem;
   font-weight: 750;
-  text-transform: capitalize;
+  text-transform: none;
 }
 .home-month-rhythm-meta small,
 .home-month-rhythm-foot {
