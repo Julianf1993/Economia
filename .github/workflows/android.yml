@@ -47,7 +47,7 @@ jobs:
 
         echo "KEYSTORE_PATH=$RUNNER_TEMP/ci-upload-key.jks" >> "$GITHUB_ENV"
         echo "STORE_PASSWORD=ci-store-password" >> "$GITHUB_ENV"
-        echo "KEY_PASSWORD=ci-key-password" >> "$GITHUB_ENV"
+        echo "KEY_PASSWORD=ci-store-password" >> "$GITHUB_ENV"
 
     - name: Build with Gradle
       run: ./gradlew build
