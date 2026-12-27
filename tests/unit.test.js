@@ -288,7 +288,7 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /showWhatsNewV260/);
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=272/);
+  assert.match(index, /\?v=273/);
   assert.doesNotMatch(index, /\?v=259/);
 });
 
@@ -321,7 +321,7 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=272/);
+  assert.match(index, /\?v=273/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -353,7 +353,7 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /Límite Gemini/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=272/);
+  assert.match(index, /\?v=273/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -382,7 +382,7 @@ test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal'
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   assert.match(app, /Teclado:/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=272/);
+  assert.match(index, /\?v=273/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -416,7 +416,7 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
     assert.ok(fs.existsSync(path.join(root, shot.src.replace('./', ''))), shot.src);
   }
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=272/);
+  assert.match(index, /\?v=273/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -459,7 +459,7 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV261 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=272/);
+  assert.match(index, /\?v=273/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -519,7 +519,7 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.equal(rules.split('\n').length - 1, 1798);
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV262 = window\.showWhatsNewV263/);
-  assert.match(index, /\?v=272/);
+  assert.match(index, /\?v=273/);
   assert.doesNotMatch(index, /\?v=262/);
   assert.match(sw, /2026-12-27-web-audit-v264/);
 });
@@ -562,7 +562,7 @@ test('Inicio: el progreso sigue el mes del sueldo asociado y Ritmo conserva min�
   assert.match(summary, /Presupuesto usado · \${esc\(data\.budgetProgressMonthLabel\)}/);
   assert.match(summary, /text-transform:none">Ritmo de/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
-  assert.match(app, /window\.showWhatsNewV271/);
+  assert.match(app, /window\.showWhatsNewV272/);
   assert.match(app, /Diagnóstico v272/);
 });
 
@@ -577,17 +577,17 @@ test('bump-version actualiza index, diagnóstico, precache y tests de forma coor
     for (const file of ['index.html', 'sw.js', 'tests/unit.test.js']) {
       fs.copyFileSync(path.join(root, file), path.join(temp, file));
     }
-    const run = spawnSync(process.execPath, [path.join(temp, 'scripts/bump-version.js'), '273'], { encoding: 'utf8' });
+    const run = spawnSync(process.execPath, [path.join(temp, 'scripts/bump-version.js'), '274'], { encoding: 'utf8' });
     assert.equal(run.status, 0, run.stderr);
     const index = fs.readFileSync(path.join(temp, 'index.html'), 'utf8');
     const sw = fs.readFileSync(path.join(temp, 'sw.js'), 'utf8');
     const tests = fs.readFileSync(path.join(temp, 'tests/unit.test.js'), 'utf8');
-    assert.match(index, /\\?v=272/);
-    assert.match(index, />v273 \(/);
-    assert.match(sw, /SW_ASSET_VERSION = '[^']*-v273'/);
-    assert.match(sw, /\\?v=272/);
-    assert.match(tests, /\\?v=272/);
-    const rejected = spawnSync(process.execPath, [path.join(temp, 'scripts/bump-version.js'), '271'], { encoding: 'utf8' });
+    assert.match(index, /\\?v=273/);
+    assert.match(index, />v274 \(/);
+    assert.match(sw, /SW_ASSET_VERSION = '[^']*-v274'/);
+    assert.match(sw, /\\?v=273/);
+    assert.match(tests, /\\?v=273/);
+    const rejected = spawnSync(process.execPath, [path.join(temp, 'scripts/bump-version.js'), '272'], { encoding: 'utf8' });
     assert.notEqual(rejected.status, 0);
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
