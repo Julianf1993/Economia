@@ -2157,7 +2157,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </button>
           <input id="v117-input" type="text" autocomplete="off" enterkeyhint="send"
-            placeholder="Pedime algo…" aria-label="Orden para el asistente" />
+            placeholder="Escribe una orden…" aria-label="Orden para el asistente" />
           <button type="button" class="ai-chat-send" id="v117-send" aria-label="Enviar orden" title="Enviar">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
@@ -3086,7 +3086,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       <button type="button" class="home-assistant-avatar" aria-label="Abrir asistente IA" title="Abrir asistente IA">${assistantAvatarSvg('home')}</button>
       <label class="sr-only" for="home-assistant-input">Orden para el asistente</label>
       <input id="home-assistant-input" type="text" autocomplete="off" enterkeyhint="send"
-        placeholder="Pedime algo… ej.: agregá Comida 300" />
+        placeholder="Pide algo… ej.: añade Comida 300" />
       <button type="submit" class="home-assistant-send" aria-label="Enviar orden al asistente" title="Enviar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>`;
@@ -3112,8 +3112,12 @@ Orden: ${JSON.stringify(String(text || ''))}`;
     scheduled = true;
     requestAnimationFrame(() => {
       scheduled = false;
-      try { ensureFloatingButton(); } catch (_) {}
       try { ensureHomeOrderRow(); } catch (_) {}
+      // La fila de Inicio ya ofrece acceso al asistente; evitar duplicar la burbuja flotante allí.
+      const homeHasAssistant = !!document.querySelector('#tab-resumen #home-assistant-order');
+      const floating = document.getElementById('btn-assistant-floating');
+      if (homeHasAssistant && floating) floating.remove();
+      else if (!homeHasAssistant) { try { ensureFloatingButton(); } catch (_) {} }
     });
   }
   const start = () => {
