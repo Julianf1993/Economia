@@ -24,7 +24,7 @@ import org.json.JSONObject
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        WindowCompat.setDecorFitsSystemWindows(window, true)
 
         setContent {
             val canGoBack = remember { mutableStateOf(false) }
@@ -131,7 +131,53 @@ class MainActivity : ComponentActivity() {
                                 Log.w(TAG, "WebMessageListener no disponible; Google nativo no se habilita")
                             }
 
-                            webChromeClient = WebChromeClient()
+                            webChromeClient = object : WebChromeClient() {
+                                override fun onCreateWindow(
+                                    view: WebView,
+                                    isDialog: Boolean,
+                                    isUserGesture: Boolean,
+                                    resultMsg: android.os.Message
+                                ): Boolean {
+                                    // Handle target=_blank/window.open explicitly. The temporary
+                                    // child view only forwards HTTP(S) destinations to the system
+                                    // browser; it never receives the app's native auth bridge.
+                                    val popup = WebView(view.context)
+                                    popup.settings.javaScriptEnabled = false
+                                    popup.settings.domStorageEnabled = false
+                                    popup.webViewClient = object : WebViewClient() {
+                                        override fun shouldOverrideUrlLoading(
+                                            popupView: WebView,
+                                            request: WebResourceRequest
+                                        ): Boolean {
+                                            val uri = request.url
+                                            if (uri.scheme == "https" || uri.scheme == "http" ||
+                                                uri.scheme == "mailto" || uri.scheme == "tel"
+                                            ) {
+                                                try {
+                                                    startActivity(Intent(Intent.ACTION_VIEW, uri))
+                                                } catch (e: Exception) {
+                                                    Log.w(TAG, "No se pudo abrir la ventana externa", e)
+                                                }
+                                            }
+                                            popupView.stopLoading()
+                                            popupView.destroy()
+                                            return true
+                                        }
+                                    }
+                                    val transport = resultMsg.obj as? WebView.WebViewTransport ?: run {
+                                        popup.destroy()
+                                        return false
+                                    }
+                                    transport.webView = popup
+                                    resultMsg.sendToTarget()
+                                    return true
+                                }
+
+                                override fun onCloseWindow(window: WebView) {
+                                    window.stopLoading()
+                                    window.destroy()
+                                }
+                            }
                             webViewClient = object : WebViewClient() {
                                 override fun shouldOverrideUrlLoading(
                                     view: WebView,
