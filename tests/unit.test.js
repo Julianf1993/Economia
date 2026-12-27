@@ -537,7 +537,7 @@ test('accountData: una sección que supera su límite no bloquea las demás', ()
     tools: 't'.repeat(120)
   });
   assert.deepEqual(Object.keys(result.accepted).sort(), ['assistant', 'tools']);
-  assert.deepEqual(result.oversized.map(item => item.section).sort(), ['salaryProfiles', 'simulator']);
+  assert.deepEqual(Array.from(result.oversized, item => item.section).sort(), ['salaryProfiles', 'simulator']);
   assert.equal(result.oversized.find(item => item.section === 'simulator').limit, 200000);
   assert.equal(result.oversized.find(item => item.section === 'salaryProfiles').limit, 400000);
 });
