@@ -188,6 +188,19 @@ function markSeeded(userId, scopeKey, section) {
    (inflación/clima), pendientes/operativo y deshacer de sesión.
    ========================================================= */
 const ACCOUNT_DATA_SECTIONS = ['salaryProfiles','simulator','tools','templates','assistant','fx','visual','mosaic','taxRules','aiAudit','payslipBreakdowns','backupReminder','navBadges','celebrations','hiddenTabs','dataView','householdOptOuts','quickEdit','uiSession','targetBudget'];
+
+/* Límite preventivo por sección para que una sección grande no bloquee
+   el resto del documento accountData. El tamaño se mide en caracteres JSON. */
+function filterAccountDataSectionsBySize(payloadSections) {
+  const accepted = {}, oversized = [];
+  Object.keys(payloadSections || {}).forEach(section => {
+    const size = String(payloadSections[section] ?? '').length;
+    const limit = section === 'salaryProfiles' || section === 'assistant' ? 400000 : 200000;
+    if (size > limit) oversized.push({ section, size, limit });
+    else accepted[section] = payloadSections[section];
+  });
+  return { accepted, oversized };
+}
 let accountDataUnsub = null;
 let householdSalaryUnsub = null;
 let accountDataDirty = new Set();
@@ -196,6 +209,7 @@ let accountDataTimerDueAt = 0;
 let accountDataInFlight = false;
 let accountDataQueued = false;
 let accountDataSyncError = '';
+let accountDataSizeWarning = '';
 let applyingAccountData = false;
 let householdSalaryTimer = null;
 let householdSalaryTimerDueAt = 0;
@@ -469,11 +483,27 @@ async function flushAccountDataSync() {
       meta[sec] = { hash, at: payloadTimes[sec], syncedHash: rec.syncedHash || '' };
     }
   });
+  const sizeCheck = filterAccountDataSectionsBySize(payloadSections);
+  accountDataSizeWarning = sizeCheck.oversized.map(item =>
+    `${item.section} excede ${Math.round(item.limit / 1000)} KB (${(item.size / 1000).toFixed(1)} KB)`
+  ).join('; ');
+  sizeCheck.oversized.forEach(item => {
+    delete payloadSections[item.section];
+    delete payloadTimes[item.section];
+    console.warn('accountData sección omitida por tamaño:', item.section, item.size, 'caracteres; límite', item.limit);
+  });
   if (!Object.keys(payloadSections).length) {
-    accountDataDirty.clear();
-    if (cloudState.error && String(cloudState.error).startsWith('accountData:')) {
-      cloudState.error = '';
-      if (cloudState.status === 'error') cloudState.status = 'synced';
+    if (accountDataSizeWarning) {
+      accountDataSyncError = accountDataSizeWarning;
+      cloudState.status = 'error';
+      cloudState.error = `accountData: ${accountDataSizeWarning}`;
+    } else {
+      accountDataDirty.clear();
+      accountDataSyncError = '';
+      if (cloudState.error && String(cloudState.error).startsWith('accountData:')) {
+        cloudState.error = '';
+        if (cloudState.status === 'error') cloudState.status = 'synced';
+      }
     }
     try { renderAuthAndSyncUI(); } catch (_) {}
     return;
@@ -496,8 +526,11 @@ async function flushAccountDataSync() {
     });
     writeAccountDataMeta(uid, meta2);
     accountDataFlushSucceeded = true;
-    accountDataSyncError = '';
-    if (cloudState.error && String(cloudState.error).startsWith('accountData:')) {
+    accountDataSyncError = accountDataSizeWarning || '';
+    if (accountDataSizeWarning) {
+      cloudState.status = 'error';
+      cloudState.error = `accountData: ${accountDataSizeWarning}`;
+    } else if (cloudState.error && String(cloudState.error).startsWith('accountData:')) {
       cloudState.error = '';
       if (cloudState.status === 'error') cloudState.status = 'synced';
     }
@@ -512,6 +545,15 @@ async function flushAccountDataSync() {
       clearTimeout(accountDataTimer);
       accountDataTimerDueAt = Date.now() + remainingMs;
       accountDataTimer = setTimeout(flushAccountDataSync, remainingMs);
+    } else if (code === 'permission-denied') {
+      const attempted = Object.entries(payloadSections).map(([section, value]) =>
+        `${section}=${(String(value ?? '').length / 1000).toFixed(1)} KB`
+      );
+      accountDataSyncError = 'Permiso denegado: revisa y publica firestore.rules en Firebase Console.';
+      console.error('accountData permission-denied; revisar/publicar firestore.rules. Secciones intentadas:', attempted);
+      clearTimeout(accountDataTimer);
+      accountDataTimerDueAt = Date.now() + 600000;
+      accountDataTimer = setTimeout(flushAccountDataSync, 600000);
     } else {
       accountDataSyncError = 'Error al subir';
       clearTimeout(accountDataTimer);
@@ -4168,7 +4210,8 @@ function renderAuthAndSyncUI() {
     } else if (cloudState.status === 'error') {
       pill.classList.add('error');
       label.textContent = String(cloudState.error || '').includes('Cuota agotada') ? 'Cuota agotada'
-        : String(cloudState.error || '').startsWith('accountData:') ? 'Error al subir' : 'Error nube';
+        : String(cloudState.error || '').includes('permission-denied') ? 'Revisar reglas'
+        : String(cloudState.error || '').startsWith('accountData:') ? 'Revisar sincronización' : 'Error nube';
       pill.title = String(cloudState.error || 'Error de sincronización').replace(/^accountData:\s*/, '');
     } else if (cloudState.status === 'local' && (!fb.ready || !fb.db)) {
       label.textContent = 'Sin conexión';
