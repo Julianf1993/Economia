@@ -983,7 +983,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* v256: mini Novedades, una vez por versión y reabrible desde el menú. */
-  window.showWhatsNewV275 = () => {
+  window.showWhatsNewV276 = () => {
     try { localStorage.setItem('economia-novedades-v276', '1'); } catch (_) {}
     document.getElementById('whats-new-v276')?.remove();
     const wrap = document.createElement('div');
@@ -1018,26 +1018,26 @@ document.addEventListener('DOMContentLoaded', () => {
     wrap.querySelector('.whats-new-close')?.addEventListener('click', close);
     wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
   };
-  window.maybeShowWhatsNewV275 = () => {
+  window.maybeShowWhatsNewV276 = () => {
     try {
       if (localStorage.getItem('economia-novedades-v276') === '1') return;
     } catch (_) { return; }
     setTimeout(() => {
-      if (!document.body.classList.contains('app-gated')) window.showWhatsNewV275();
+      if (!document.body.classList.contains('app-gated')) window.showWhatsNewV276();
     }, 900);
   };
-  window.showWhatsNewV274 = window.showWhatsNewV275;
-  window.maybeShowWhatsNewV274 = window.maybeShowWhatsNewV275;
-  window.showWhatsNewV273 = window.showWhatsNewV275;
-  window.maybeShowWhatsNewV273 = window.maybeShowWhatsNewV275;
-  window.showWhatsNewV272 = window.showWhatsNewV275;
-  window.maybeShowWhatsNewV272 = window.maybeShowWhatsNewV275;
-  window.showWhatsNewV271 = window.showWhatsNewV275;
-  window.maybeShowWhatsNewV271 = window.maybeShowWhatsNewV275;
-  window.showWhatsNewV268 = window.showWhatsNewV275;
-  window.maybeShowWhatsNewV268 = window.maybeShowWhatsNewV275;
-  window.showWhatsNewV263 = window.showWhatsNewV275;
-  window.maybeShowWhatsNewV263 = window.maybeShowWhatsNewV275;
+  window.showWhatsNewV274 = window.showWhatsNewV276;
+  window.maybeShowWhatsNewV274 = window.maybeShowWhatsNewV276;
+  window.showWhatsNewV273 = window.showWhatsNewV276;
+  window.maybeShowWhatsNewV273 = window.maybeShowWhatsNewV276;
+  window.showWhatsNewV272 = window.showWhatsNewV276;
+  window.maybeShowWhatsNewV272 = window.maybeShowWhatsNewV276;
+  window.showWhatsNewV271 = window.showWhatsNewV276;
+  window.maybeShowWhatsNewV271 = window.maybeShowWhatsNewV276;
+  window.showWhatsNewV268 = window.showWhatsNewV276;
+  window.maybeShowWhatsNewV268 = window.maybeShowWhatsNewV276;
+  window.showWhatsNewV263 = window.showWhatsNewV276;
+  window.maybeShowWhatsNewV263 = window.maybeShowWhatsNewV276;
   window.showWhatsNewV262 = window.showWhatsNewV263;
   window.maybeShowWhatsNewV262 = window.maybeShowWhatsNewV263;
   window.showWhatsNewV261 = window.showWhatsNewV263;
@@ -1062,7 +1062,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (whatsNewMenuBtn) {
     whatsNewMenuBtn.onclick = () => {
       document.getElementById('toolbar-dropdown')?.classList.add('hidden');
-      window.showWhatsNewV275();
+      window.showWhatsNewV276();
     };
   }
 
