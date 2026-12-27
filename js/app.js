@@ -983,15 +983,16 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* v256: mini Novedades, una vez por versión y reabrible desde el menú. */
-  window.showWhatsNewV263 = () => {
-    try { localStorage.setItem('economia-novedades-v263', '1'); } catch (_) {}
-    document.getElementById('whats-new-v263')?.remove();
+  window.showWhatsNewV268 = () => {
+    try { localStorage.setItem('economia-novedades-v268', '1'); } catch (_) {}
+    document.getElementById('whats-new-v268')?.remove();
     const wrap = document.createElement('div');
-    wrap.id = 'whats-new-v263';
+    wrap.id = 'whats-new-v268';
     wrap.className = 'whats-new-backdrop';
     wrap.innerHTML = `
-      <div class="whats-new-card" role="dialog" aria-modal="true" aria-label="Novedades v263">
-        <h3>✨ Novedades v263</h3>
+      <div class="whats-new-card" role="dialog" aria-modal="true" aria-label="Novedades v268">
+        <button class="whats-new-close" type="button" aria-label="Cerrar novedades">×</button>
+        <h3>✨ Novedades v268</h3>
         <ul>
           <li><strong>Cierre y seguridad:</strong> al ocultar o cerrar la app se vacían también los cambios pendientes de cuenta, sueldos del hogar, supermercados y resumen del hogar; la barra de estado sigue el fondo del tema/foto/hora y una CSP limita scripts y conexiones a los servicios que usa la app.</li>
           <li><strong>Actualización y clave:</strong> al actualizar, cada archivo de la app se reintenta por separado y un fallo menor ya no tira todo el caché nuevo; en Ajustes → IA y datos hay botón <strong>Probar clave</strong> para verificar la clave de Gemini con consumo casi cero, incluso antes de guardarla.</li>
@@ -1008,46 +1009,47 @@ document.addEventListener('DOMContentLoaded', () => {
           <li><strong>Divisas y movimiento:</strong> tipo EUR/ARS/USD en caché 12 h para usar sin conexión y respeto global a «reducir movimiento».</li>
           <li><strong>Antes:</strong> conflictos de Hogar, demo invitado y zonas táctiles de 44 px.</li>
         </ul>
-        <button class="btn" type="button" id="whats-new-v263-close">Entendido</button>
+        <button class="btn" type="button" id="whats-new-v268-close">Entendido</button>
       </div>`;
     document.body.appendChild(wrap);
     const close = () => wrap.remove();
-    wrap.querySelector('#whats-new-v263-close')?.addEventListener('click', close);
+    wrap.querySelector('#whats-new-v268-close')?.addEventListener('click', close);
+    wrap.querySelector('.whats-new-close')?.addEventListener('click', close);
     wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
   };
-  window.maybeShowWhatsNewV263 = () => {
+  window.maybeShowWhatsNewV268 = () => {
     try {
-      if (localStorage.getItem('economia-novedades-v263') === '1') return;
+      if (localStorage.getItem('economia-novedades-v268') === '1') return;
     } catch (_) { return; }
     setTimeout(() => {
-      if (!document.body.classList.contains('app-gated')) window.showWhatsNewV263();
+      if (!document.body.classList.contains('app-gated')) window.showWhatsNewV268();
     }, 900);
   };
-  window.showWhatsNewV262 = window.showWhatsNewV263;
-  window.maybeShowWhatsNewV262 = window.maybeShowWhatsNewV263;
-  window.showWhatsNewV261 = window.showWhatsNewV263;
-  window.maybeShowWhatsNewV261 = window.maybeShowWhatsNewV263;
-  window.showWhatsNewV260 = window.showWhatsNewV263;
-  window.maybeShowWhatsNewV260 = window.maybeShowWhatsNewV263;
-  window.showWhatsNewV259 = window.showWhatsNewV263;
-  window.maybeShowWhatsNewV259 = window.maybeShowWhatsNewV263;
-  window.showWhatsNewV258 = window.showWhatsNewV263;
-  window.maybeShowWhatsNewV258 = window.maybeShowWhatsNewV263;
-  window.showWhatsNewV257 = window.showWhatsNewV263;
-  window.maybeShowWhatsNewV257 = window.maybeShowWhatsNewV263;
-  window.showWhatsNewV255 = window.showWhatsNewV263;
-  window.maybeShowWhatsNewV255 = window.maybeShowWhatsNewV263;
-  window.showWhatsNewV256 = window.showWhatsNewV263;
-  window.showWhatsNewV254 = window.showWhatsNewV263;
-  window.maybeShowWhatsNewV254 = window.maybeShowWhatsNewV263;
-  window.maybeShowWhatsNewV256 = window.maybeShowWhatsNewV263;
-  window.showWhatsNewV253 = window.showWhatsNewV263;
-  window.maybeShowWhatsNewV253 = window.maybeShowWhatsNewV263;
+  window.showWhatsNewV262 = window.showWhatsNewV268;
+  window.maybeShowWhatsNewV262 = window.maybeShowWhatsNewV268;
+  window.showWhatsNewV261 = window.showWhatsNewV268;
+  window.maybeShowWhatsNewV261 = window.maybeShowWhatsNewV268;
+  window.showWhatsNewV260 = window.showWhatsNewV268;
+  window.maybeShowWhatsNewV260 = window.maybeShowWhatsNewV268;
+  window.showWhatsNewV259 = window.showWhatsNewV268;
+  window.maybeShowWhatsNewV259 = window.maybeShowWhatsNewV268;
+  window.showWhatsNewV258 = window.showWhatsNewV268;
+  window.maybeShowWhatsNewV258 = window.maybeShowWhatsNewV268;
+  window.showWhatsNewV257 = window.showWhatsNewV268;
+  window.maybeShowWhatsNewV257 = window.maybeShowWhatsNewV268;
+  window.showWhatsNewV255 = window.showWhatsNewV268;
+  window.maybeShowWhatsNewV255 = window.maybeShowWhatsNewV268;
+  window.showWhatsNewV256 = window.showWhatsNewV268;
+  window.showWhatsNewV254 = window.showWhatsNewV268;
+  window.maybeShowWhatsNewV254 = window.maybeShowWhatsNewV268;
+  window.maybeShowWhatsNewV256 = window.maybeShowWhatsNewV268;
+  window.showWhatsNewV253 = window.showWhatsNewV268;
+  window.maybeShowWhatsNewV253 = window.maybeShowWhatsNewV268;
   const whatsNewMenuBtn = document.getElementById('menu-whats-new');
   if (whatsNewMenuBtn) {
     whatsNewMenuBtn.onclick = () => {
       document.getElementById('toolbar-dropdown')?.classList.add('hidden');
-      window.showWhatsNewV263();
+      window.showWhatsNewV268();
     };
   }
 
