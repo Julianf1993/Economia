@@ -15615,8 +15615,15 @@ html.is-scrolling .dropdown-menu {
 }
 
 
-/* Android WebView only: the native WebView clips the absolutely-positioned
-   toolbar popover in its flex/stacking context. Detach it from that context. */
+/* Android WebView compatibility: keep toolbar popovers and every modal
+   outside transformed/filter stacking contexts. The PWA retains its CSS. */
+.android-webview-runtime .topbar {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  transform: none !important;
+  filter: none !important;
+  contain: none !important;
+}
 .android-webview-runtime #toolbar-dropdown:not(.hidden) {
   position: fixed !important;
   top: var(--android-toolbar-menu-top, 70px) !important;
@@ -15628,52 +15635,71 @@ html.is-scrolling .dropdown-menu {
   max-height: min(78vh, 560px) !important;
   overflow-x: hidden !important;
   overflow-y: auto !important;
-  z-index: 10000 !important;
+  z-index: 10010 !important;
   display: flex !important;
   flex-direction: column !important;
   align-items: stretch !important;
+  transform: none !important;
 }
 .android-webview-runtime #toolbar-dropdown > * {
   flex: 0 0 auto;
   min-width: 0;
 }
 
-
-/* Android WebView only: keep dynamically-mounted budget editor outside the
-   positioned document flow. The PWA keeps the existing modal-root behavior. */
+/* All dialogs are mounted in #modal-root (budget, salary, savings, debts,
+   calendar, sharing and confirmations). Give that shared host the WebView
+   viewport as its containing block instead of patching individual dialogs. */
 .android-webview-runtime #modal-root {
   position: fixed !important;
   inset: 0 !important;
   width: 100vw !important;
+  height: 100vh !important;
   height: 100dvh !important;
-  z-index: 10001 !important;
-  pointer-events: none;
+  z-index: 10020 !important;
+  display: block !important;
+  overflow: visible !important;
+  pointer-events: none !important;
   isolation: isolate;
 }
-.android-webview-runtime #modal-root #bcat-modal-backdrop {
+.android-webview-runtime #modal-root > .modal-backdrop,
+.android-webview-runtime #modal-root > .sheet-backdrop,
+.android-webview-runtime #modal-root .modal-backdrop,
+.android-webview-runtime #modal-root .sheet-backdrop {
   position: absolute !important;
   inset: 0 !important;
   width: 100% !important;
+  min-width: 0 !important;
   height: 100% !important;
   min-height: 100% !important;
-  z-index: 10002 !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px)) !important;
+  box-sizing: border-box !important;
+  z-index: 1 !important;
+  overflow-x: hidden !important;
   overflow-y: auto !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   pointer-events: auto !important;
 }
-.android-webview-runtime #modal-root #bcat-modal-backdrop .bcat-modal-card {
+.android-webview-runtime #modal-root .modal-card,
+.android-webview-runtime #modal-root .sheet-card {
   position: relative !important;
   flex: 0 1 auto !important;
-  width: min(580px, calc(100vw - 24px)) !important;
-  max-width: calc(100vw - 24px) !important;
-  max-height: calc(100dvh - 24px) !important;
-  margin: auto !important;
+  max-height: calc(100vh - 24px) !important;
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
   transform: none !important;
-  visibility: visible !important;
-  opacity: 1 !important;
+  visibility: visible;
+  opacity: 1;
+}
+.android-webview-runtime #modal-root .modal-card {
+  margin: auto !important;
+}
+.android-webview-runtime #modal-root .sheet-backdrop {
+  align-items: flex-end !important;
+}
+.android-webview-runtime #modal-root .sheet-card {
+  width: 100% !important;
+  max-width: 620px !important;
+  margin: auto auto 0 !important;
 }
