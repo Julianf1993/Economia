@@ -161,7 +161,7 @@ class MainActivity : ComponentActivity() {
     private fun handleNavigation(view: WebView, uri: Uri): Boolean {
         val scheme = uri.scheme.orEmpty()
         val host = uri.host.orEmpty()
-        if (scheme == "https" && (host == APP_HOST || host.endsWith("github.io"))) {
+        if (scheme == "https" && host == APP_HOST) {
             return false
         }
         if (scheme == "http" || scheme == "https" || scheme == "mailto" || scheme == "tel") {
