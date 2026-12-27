@@ -566,8 +566,8 @@ test('Inicio: el progreso sigue el mes del sueldo asociado y Ritmo conserva min�
   assert.match(summary, /text-transform:none">Ritmo de/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /window\.showWhatsNewV274/);
-  assert.match(app, /window\.showWhatsNewV273 = window\.showWhatsNewV274/);
-  assert.match(app, /Diagnóstico v274/);
+  assert.match(app, /window\.showWhatsNewV274 = window\.showWhatsNewV275/);
+  assert.match(app, /Diagnóstico v275/);
 });
 
 test('bump-version actualiza index, diagnóstico, precache y tests de forma coordinada', () => {
