@@ -4148,7 +4148,9 @@ function renderAuthAndSyncUI() {
       syncIndicator.classList.toggle('hidden', !show);
       syncIndicator.classList.toggle('is-error', cloudState.status === 'error');
       syncIndicator.classList.toggle('is-pending', cloudState.status !== 'error' && pendingSync);
-      syncIndicator.textContent = cloudState.status === 'error' ? '● Error nube'
+      syncIndicator.textContent = cloudState.status === 'error'
+        ? (String(cloudState.error || '').includes('Cuota agotada') ? '● Cuota agotada'
+          : String(cloudState.error || '').startsWith('accountData:') ? '● Error al subir' : '● Error nube')
         : cloudState.status === 'syncing' ? '● Sincronizando' : '● Pendiente';
       syncIndicator.title = cloudState.status === 'error'
         ? (cloudState.error || 'Error de sincronización; los cambios quedan en este dispositivo')
@@ -4163,8 +4165,9 @@ function renderAuthAndSyncUI() {
         : `Sincronizando tus datos propios (${accountLabel})...`;
     } else if (cloudState.status === 'error') {
       pill.classList.add('error');
-      label.textContent = 'Error nube';
-      pill.title = cloudState.error || 'Error de sincronización';
+      label.textContent = String(cloudState.error || '').includes('Cuota agotada') ? 'Cuota agotada'
+        : String(cloudState.error || '').startsWith('accountData:') ? 'Error al subir' : 'Error nube';
+      pill.title = String(cloudState.error || 'Error de sincronización').replace(/^accountData:\s*/, '');
     } else if (cloudState.status === 'local' && (!fb.ready || !fb.db)) {
       label.textContent = 'Sin conexión';
       pill.title = `Sesión iniciada (${cloudState.user.email || cloudState.user.uid}), sin conexión con la nube. Guardado localmente.`;
