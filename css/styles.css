@@ -15703,3 +15703,46 @@ html.is-scrolling .dropdown-menu {
   max-width: 620px !important;
   margin: auto auto 0 !important;
 }
+
+
+/* Android WebView: teclado, modales y vistas estrechas.
+   Mantener el scroll vertical en el diálogo, no en el viewport completo. */
+html.android-webview-runtime,
+body.android-webview-runtime {
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: hidden !important;
+}
+.android-webview-runtime main.container,
+.android-webview-runtime main.container > section,
+.android-webview-runtime #tab-nominas,
+.android-webview-runtime #tab-sueldo,
+.android-webview-runtime .payslips-container,
+.android-webview-runtime .salary-grid,
+.android-webview-runtime .salary-profiles-card,
+.android-webview-runtime .payslip-card,
+.android-webview-runtime .payslip-card-body {
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+.android-webview-runtime #tab-nominas,
+.android-webview-runtime #tab-sueldo,
+.android-webview-runtime .payslips-container {
+  overflow-x: hidden !important;
+}
+.android-webview-runtime #tab-nominas table,
+.android-webview-runtime #tab-sueldo table {
+  max-width: 100% !important;
+}
+.android-webview-runtime #modal-root .modal-backdrop,
+.android-webview-runtime #modal-root .sheet-backdrop {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.android-webview-runtime #modal-root input,
+.android-webview-runtime #modal-root textarea,
+.android-webview-runtime #modal-root select {
+  max-width: 100%;
+  scroll-margin-bottom: 35vh;
+}
