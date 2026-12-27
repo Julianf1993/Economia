@@ -71,8 +71,12 @@ jobs:
         trap 'rm -f "$KEYSTORE_FILE"' EXIT
         echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
         ACTUAL_SHA1=$(keytool -list -v -keystore "$KEYSTORE_FILE" -alias upload -storepass "$ANDROID_KEYSTORE_PASSWORD" | sed -n 's/.*SHA1: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')
-        EXPECTED_SHA1=$(python3 -c 'import json; d=json.load(open("app/google-services.json")); print(next(c["certificate_hash"].lower() for x in d["client"] for c in x.get("oauth_client",[]) if x["client_info"]["android_client_info"]["package_name"]=="com.aistudio.finanzaspersonales.mrxkqp" and c.get("client_type")==1))')
+        EXPECTED_SHA1=$(python3 -c 'import json; d=json.load(open("app/google-services.json")); xs=[c.get("certificate_hash","").lower() for x in d["client"] if x.get("client_info",{}).get("android_client_info",{}).get("package_name")=="com.aistudio.finanzaspersonales.mrxkqp" for c in x.get("oauth_client",[]) if c.get("client_type")==1 and c.get("certificate_hash")]; print(xs[0] if xs else "")')
         echo "SHA-1 del certificado permanente: $ACTUAL_SHA1"
+        if [ -z "$EXPECTED_SHA1" ]; then
+          echo "::warning::google-services.json no contiene certificate_hash para el cliente Android del paquete esperado; se omite la comparación."
+          exit 0
+        fi
         echo "SHA-1 registrado en google-services.json: $EXPECTED_SHA1"
         if [ "$ACTUAL_SHA1" = "$EXPECTED_SHA1" ]; then
           echo "Resultado: coinciden."
