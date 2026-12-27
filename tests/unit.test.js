@@ -522,3 +522,31 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.doesNotMatch(index, /\?v=262/);
   assert.match(sw, /2026-12-27-web-audit-v264/);
 });
+
+test('bump-version actualiza index, diagnóstico, precache y tests de forma coordinada', () => {
+  const os = require('node:os');
+  const { spawnSync } = require('node:child_process');
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'economia-bump-'));
+  try {
+    fs.mkdirSync(path.join(temp, 'scripts'), { recursive: true });
+    fs.mkdirSync(path.join(temp, 'tests'), { recursive: true });
+    fs.copyFileSync(path.join(root, 'scripts/bump-version.js'), path.join(temp, 'scripts/bump-version.js'));
+    for (const file of ['index.html', 'sw.js', 'tests/unit.test.js']) {
+      fs.copyFileSync(path.join(root, file), path.join(temp, file));
+    }
+    const run = spawnSync(process.execPath, [path.join(temp, 'scripts/bump-version.js'), '267'], { encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    const index = fs.readFileSync(path.join(temp, 'index.html'), 'utf8');
+    const sw = fs.readFileSync(path.join(temp, 'sw.js'), 'utf8');
+    const tests = fs.readFileSync(path.join(temp, 'tests/unit.test.js'), 'utf8');
+    assert.match(index, /\\?v=267/);
+    assert.match(index, />v267 \(/);
+    assert.match(sw, /SW_ASSET_VERSION = '[^']*-v267'/);
+    assert.match(sw, /\\?v=267/);
+    assert.match(tests, /\\?v=267/);
+    const rejected = spawnSync(process.execPath, [path.join(temp, 'scripts/bump-version.js'), '266'], { encoding: 'utf8' });
+    assert.notEqual(rejected.status, 0);
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+});
