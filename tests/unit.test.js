@@ -21,7 +21,7 @@ test('index y sw cargan los mismos scripts y existen', () => {
 test('no quedan scripts js sin cargar', () => {
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   for (const f of fs.readdirSync(path.join(root, 'js')).filter(f =>
-    f.endsWith('.js') && f !== 'carrusel-completo-v163.js'
+    f.endsWith('.js') && fs.statSync(path.join(root, 'js', f)).size > 0
   )) {
     assert.ok(index.includes(`./js/${f}?v=`), `${f} no se carga`);
   }
