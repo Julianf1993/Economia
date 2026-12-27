@@ -13,7 +13,6 @@ on:
       - "gradlew.bat"
       - "google-services.json"
       - ".github/workflows/android.yml"
-  push:
     tags: [ "v*" ]
   pull_request:
     branches: [ "main" ]
