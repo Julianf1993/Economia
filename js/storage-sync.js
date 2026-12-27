@@ -194,6 +194,8 @@ let accountDataDirty = new Set();
 let accountDataTimer = null;
 let accountDataTimerDueAt = 0;
 let accountDataInFlight = false;
+let accountDataQueued = false;
+let accountDataSyncError = '';
 let applyingAccountData = false;
 let householdSalaryTimer = null;
 let householdSalaryTimerDueAt = 0;
@@ -433,17 +435,23 @@ function applyAccountSection(section, json, uid) {
 function scheduleAccountDataSync(section) {
   if (applyingAccountData || !cloudState.user) return;
   if (section) accountDataDirty.add(section);
+  if (accountDataInFlight) { accountDataQueued = true; return; }
   clearTimeout(accountDataTimer);
   accountDataTimerDueAt = Date.now() + 2500;
   accountDataTimer = setTimeout(flushAccountDataSync, 2500);
 }
 async function flushAccountDataSync() {
   const user = cloudState.user;
-  if (!user || !fb.ready || !fb.db || accountDataInFlight) return;
+  if (!user || !fb.ready || !fb.db) return;
+  if (accountDataInFlight) { accountDataQueued = true; return; }
   if (firestoreQuotaCoolingDown(user.uid)) {
+    const remainingMs = Math.max(1000, accountDataQuotaCooldownUntil - Date.now());
+    cloudState.status = 'error';
+    cloudState.error = `Cuota agotada (reintenta en ${Math.max(1, Math.ceil(remainingMs / 60000))} min)`;
     clearTimeout(accountDataTimer);
-    accountDataTimerDueAt = Date.now() + 60000;
-    accountDataTimer = setTimeout(flushAccountDataSync, 60000);
+    accountDataTimerDueAt = Date.now() + remainingMs;
+    accountDataTimer = setTimeout(flushAccountDataSync, remainingMs);
+    try { renderAuthAndSyncUI(); } catch (_) {}
     return;
   }
   const uid = user.uid;
@@ -461,7 +469,15 @@ async function flushAccountDataSync() {
       meta[sec] = { hash, at: payloadTimes[sec], syncedHash: rec.syncedHash || '' };
     }
   });
-  if (!Object.keys(payloadSections).length) { accountDataDirty.clear(); return; }
+  if (!Object.keys(payloadSections).length) {
+    accountDataDirty.clear();
+    if (cloudState.error && String(cloudState.error).startsWith('accountData:')) {
+      cloudState.error = '';
+      if (cloudState.status === 'error') cloudState.status = 'synced';
+    }
+    try { renderAuthAndSyncUI(); } catch (_) {}
+    return;
+  }
   writeAccountDataMeta(uid, meta);
   accountDataInFlight = true;
   try {
@@ -478,14 +494,42 @@ async function flushAccountDataSync() {
       accountDataDirty.delete(sec);
     });
     writeAccountDataMeta(uid, meta2);
+    accountDataSyncError = '';
+    if (cloudState.error && String(cloudState.error).startsWith('accountData:')) {
+      cloudState.error = '';
+      if (cloudState.status === 'error') cloudState.status = 'synced';
+    }
   } catch (err) {
-    // Cuota o reglas v218 sin desplegar: queda pendiente local, sin tormenta.
     noteFirestoreQuotaError(err, uid);
-    console.warn('accountData sync pendiente:', err?.code || err);
-    clearTimeout(accountDataTimer);
-    accountDataTimerDueAt = Date.now() + 600000;
-    accountDataTimer = setTimeout(flushAccountDataSync, 600000);
-  } finally { accountDataInFlight = false; }
+    const code = String(err?.code || '');
+    const message = String(err?.message || '');
+    const isQuota = code.includes('resource-exhausted') || /resource-exhausted|quota/i.test(message);
+    if (isQuota) {
+      const remainingMs = Math.max(1, accountDataQuotaCooldownUntil - Date.now());
+      accountDataSyncError = `Cuota agotada (reintenta en ${Math.max(1, Math.ceil(remainingMs / 60000))} min)`;
+      clearTimeout(accountDataTimer);
+      accountDataTimerDueAt = Date.now() + remainingMs;
+      accountDataTimer = setTimeout(flushAccountDataSync, remainingMs);
+    } else {
+      accountDataSyncError = 'Error al subir';
+      clearTimeout(accountDataTimer);
+      accountDataTimerDueAt = Date.now() + 600000;
+      accountDataTimer = setTimeout(flushAccountDataSync, 600000);
+    }
+    cloudState.status = 'error';
+    cloudState.error = `accountData: ${accountDataSyncError}${code ? ` · ${code}` : message ? ` · ${message}` : ''}`;
+    console.warn('accountData sync pendiente:', code || err);
+  } finally {
+    accountDataInFlight = false;
+    try { renderAuthAndSyncUI(); } catch (_) {}
+    const queued = accountDataQueued || accountDataDirty.size > 0;
+    accountDataQueued = false;
+    if (queued && cloudState.user?.uid === uid && fb.ready && fb.db) {
+      clearTimeout(accountDataTimer);
+      accountDataTimerDueAt = Date.now() + 250;
+      accountDataTimer = setTimeout(flushAccountDataSync, 250);
+    }
+  }
 }
 function attachAccountDataListener(user) {
   if (accountDataUnsub) { try { accountDataUnsub(); } catch (_) {} accountDataUnsub = null; }
@@ -523,6 +567,7 @@ function attachAccountDataListener(user) {
       if (rec.syncedHash === accountHash(cloudJson)) return; // eco propio
       if (sec === 'salaryProfiles' || cloudAt >= (Number(rec.at) || 0) || !rec.at) {
         applyAccountSection(sec, cloudJson, uid);
+        accountDataDirty.delete(sec);
         meta[sec] = { hash: accountHash(cloudJson), at: cloudAt, syncedHash: accountHash(cloudJson) };
         applied = true;
       } else needUpload = true;
@@ -532,6 +577,7 @@ function attachAccountDataListener(user) {
       withScrollPreserved(() => renderActiveTab());
     }
     if (needUpload) scheduleAccountDataSync();
+    try { renderAuthAndSyncUI(); } catch (_) {}
   }, err => {
     console.warn('accountData listener:', err?.code || err);
     noteFirestoreQuotaError(err, uid);
