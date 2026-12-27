@@ -4211,7 +4211,9 @@ function renderAuthAndSyncUI() {
       pill.classList.add('error');
       label.textContent = String(cloudState.error || '').includes('Cuota agotada') ? 'Cuota agotada'
         : String(cloudState.error || '').includes('permission-denied') ? 'Revisar reglas'
-        : String(cloudState.error || '').startsWith('accountData:') ? 'Revisar sincronización' : 'Error nube';
+        : String(cloudState.error || '').startsWith('accountData:') ? (accountDataSizeWarning
+          ? accountDataSizeWarning.split(';')[0].replace(/ excede (\\d+) KB.*/, ' >$1 KB')
+          : 'Revisar sincronización') : 'Error nube';
       pill.title = String(cloudState.error || 'Error de sincronización').replace(/^accountData:\s*/, '');
     } else if (cloudState.status === 'local' && (!fb.ready || !fb.db)) {
       label.textContent = 'Sin conexión';
