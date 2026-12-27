@@ -73,9 +73,34 @@ jobs:
     - name: Build with Gradle
       run: ./gradlew build
 
+    - name: Prepare permanent release signing key
+      if: startsWith(github.ref, 'refs/tags/v')
+      env:
+        ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      run: |
+        if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+          echo "::error::Faltan los secretos de firma Android. Configura ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD y ANDROID_KEY_PASSWORD."
+          exit 1
+        fi
+        KEYSTORE_FILE="$RUNNER_TEMP/economia-upload-key.jks"
+        echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+        if [ ! -s "$KEYSTORE_FILE" ]; then
+          echo "::error::La clave Android no se pudo decodificar o está vacía."
+          exit 1
+        fi
+        echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+        echo "STORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+        echo "KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+
+    - name: Build signed release APK
+      if: startsWith(github.ref, 'refs/tags/v')
+      run: ./gradlew assembleRelease
+
     - name: Publish APK to GitHub Release
       if: startsWith(github.ref, 'refs/tags/v')
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
-        gh release create "$GITHUB_REF_NAME" app/build/outputs/apk/debug/app-debug.apk --generate-notes
+        gh release create "$GITHUB_REF_NAME" app/build/outputs/apk/release/app-release.apk --generate-notes
