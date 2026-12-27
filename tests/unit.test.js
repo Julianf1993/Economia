@@ -568,7 +568,7 @@ test('Inicio: el progreso sigue el mes del sueldo asociado y Ritmo conserva min√
   assert.match(summary, /text-transform:none">Ritmo de/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /window\.showWhatsNewV274/);
-  assert.match(app, /window\.showWhatsNewV274 = window\\.showWhatsNewV276/);
+  assert.match(app, /window\.showWhatsNewV274 = window\.showWhatsNewV276/);
   assert.match(app, /Diagn√≥stico v276/);
 });
 
