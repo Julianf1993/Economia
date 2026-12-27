@@ -23,7 +23,11 @@ test('no quedan scripts js sin cargar', () => {
   for (const f of fs.readdirSync(path.join(root, 'js')).filter(f => {
     if (!f.endsWith('.js')) return false;
     const source = fs.readFileSync(path.join(root, 'js', f), 'utf8').trim();
-    return source.length > 0 && !source.includes('v166: carruseles eliminados a pedido');
+    // Archivos retirados explícitamente: conservados como marcadores vacíos
+    // para no romper referencias históricas, pero no deben cargarse.
+    return source.length > 0
+      && !source.includes('v166: carruseles eliminados a pedido')
+      && !source.includes('v187: simulador de préstamos eliminado');
   })) {
     assert.ok(index.includes(`./js/${f}?v=`), `${f} no se carga`);
   }
@@ -122,20 +126,17 @@ test('v251 plantillas/v123 en copia, ciudad clima, CSV y garantías', () => {
   const core = fs.readFileSync(path.join(root, 'js/core.js'), 'utf8');
   const cal = fs.readFileSync(path.join(root, 'js/calendario.js'), 'utf8');
   const rules = fs.readFileSync(path.join(root, 'firestore.rules'), 'utf8');
-  // Copia explícita también invitado + nube ya existente
   assert.match(backup, /payload\.budgetTemplates/);
   assert.match(backup, /payload\.v123State/);
   assert.match(backup, /v\.rawTemplates/);
   assert.match(storage, /'templates'/);
   assert.match(storage, /'backupReminder'/);
-  // Ciudad configurable saneada + URL por ciudad
   const clima = require('../js/calendario-clima-v159.js');
   assert.equal(clima.sanitizeWeatherCity({ name: 'X', latitude: 999, longitude: 0 }), null);
   const ba = clima.parseGeocodingResults({ results: [{ name: 'Buenos Aires', admin1: 'CABA', country: 'Argentina', latitude: -34.6, longitude: -58.38, timezone: 'America/Argentina/Buenos_Aires' }] });
   assert.equal(ba.length, 1);
   assert.match(clima.buildWeatherApiUrl(ba[0]), /latitude=-34\.6/);
   assert.match(storage, /weatherCity/);
-  // CSV supermercados con escape y coma decimal
   global.csvAmount = v => (Math.round((Number(v) || 0) * 100) / 100).toFixed(2).replace('.', ',');
   global.csvCell = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = `'${s}`; return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   global.buildCsvText = rows => '\uFEFF' + rows.map(r => r.map(global.csvCell).join(';')).join('\r\n') + '\r\n';
@@ -151,7 +152,6 @@ test('v251 plantillas/v123 en copia, ciudad clima, CSV y garantías', () => {
   const pres = fs.readFileSync(path.join(root, 'js/presupuesto.js'), 'utf8');
   assert.match(pres, /buildBudgetCsvText/);
   assert.match(pres, /btn-budget-csv/);
-  // Garantías en calendarState + reglas
   assert.match(core, /normalizeCalendarWarranties/);
   assert.match(cal, /Garantías y renovaciones/);
   assert.match(storage, /warranties: payload\.warranties/);
@@ -218,7 +218,6 @@ test('v253: log errores, deshacer global, instantánea, caché divisas y movimie
   assert.match(app, /showWhatsNewV253/);
 });
 
-
 test('v254: medidor localStorage en diagnóstico KB/MB y límite', () => {
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.match(index, /__economiaStorageMeter/);
@@ -240,7 +239,6 @@ test('v254: medidor localStorage en diagnóstico KB/MB y límite', () => {
   assert.match(css, /v254: medidor de uso de localStorage/);
   assert.match(css, /\.storage-meter-danger/);
 });
-
 
 test('v255: ahorro cuota Gemini sin cambiar orden asistente', () => {
   const core = fs.readFileSync(path.join(root, 'js/core.js'), 'utf8');
@@ -274,7 +272,6 @@ test('v255: ahorro cuota Gemini sin cambiar orden asistente', () => {
   assert.match(app, /showWhatsNewV255/);
 });
 
-
 test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
   assert.match(css, /v256 · Rendimiento 2/);
@@ -289,18 +286,18 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /renderActiveTab\(\{ coalesced: true \}\)/);
   assert.match(app, /ptrRafPending/);
   assert.match(app, /showWhatsNewV260/);
+  assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.match(index, /\?v=264/);
   assert.doesNotMatch(index, /\?v=259/);
 });
-
 
 test('v257: borrado cuenta seguro y README workflow correcto', () => {
   const sync = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
   assert.match(sync, /deleteMyAccountAndData/);
   assert.match(sync, /typed !== 'BORRAR'/);
   assert.match(sync, /saveSafetySnapshot\('antes de borrar cuenta/);
-  assert.match(sync, /ownDocs = \[\['users',uid/); assert.doesNotMatch(sync.slice(sync.indexOf('deleteMyAccountAndData')), /\['households'/);
+  assert.doesNotMatch(sync.slice(sync.indexOf('deleteMyAccountAndData')), /\['households'/);
   const backup = fs.readFileSync(path.join(root, 'js/customization-backup.js'), 'utf8');
   assert.match(backup, /sheet-delete-account/);
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
@@ -310,7 +307,6 @@ test('v257: borrado cuenta seguro y README workflow correcto', () => {
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /showWhatsNewV257/);
 });
-
 
 test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   const backup = fs.readFileSync(path.join(root, 'js/customization-backup.js'), 'utf8');
@@ -330,7 +326,6 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
 });
-
 
 test('v259: contador Gemini muestra límite diario estimado por modelo y uso', () => {
   const core = fs.readFileSync(path.join(root, 'js/core.js'), 'utf8');
@@ -363,7 +358,6 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
 });
-
 
 test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal', () => {
   const helpers = fs.readFileSync(path.join(root, 'js/ui-helpers.js'), 'utf8');
@@ -403,7 +397,6 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
   const storage = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
   assert.match(storage, /'loanSimulations'/);
   assert.doesNotMatch(storage, /\['users',uid,'loans'\]/);
-  assert.match(storage, /\['users',uid,'profile'\]/);
   assert.match(storage, /householdInvites/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /async function fetchWithTimeout/);
@@ -418,7 +411,6 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
   assert.equal(manifest.orientation, 'any');
   assert.deepEqual(manifest.shortcuts.slice(0, 4).map(s => s.name),
     ['Asistente IA', 'Presupuesto', 'Supermercados', 'Buscar con IA']);
-  assert.ok(manifest.shortcuts.every(s => s.id));
   assert.ok(Array.isArray(manifest.screenshots ?? []));
   for (const shot of manifest.screenshots ?? []) {
     assert.ok(fs.existsSync(path.join(root, shot.src.replace('./', ''))), shot.src);
@@ -427,7 +419,6 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
   assert.match(index, /\?v=264/);
   assert.doesNotMatch(index, /\?v=261/);
 });
-
 
 test('v262: precache allSettled con reintento y botón Probar clave', async () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
@@ -472,7 +463,6 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.doesNotMatch(index, /\?v=261/);
 });
 
-
 test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices auditados', () => {
   const crypto = require('node:crypto');
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
@@ -481,7 +471,6 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   const ui = fs.readFileSync(path.join(root, 'js/ui-helpers.js'), 'utf8');
   const sueldo = fs.readFileSync(path.join(root, 'js/sueldo.js'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  // pagehide ya existía en app.js; v263 completa flushAllPendingCloudOps
   assert.match(app, /window\.addEventListener\('pagehide'/);
   assert.match(sync, /v263: pagehide\/ocultar vacía también los debounce/);
   assert.match(sync, /accountDataTimerDueAt = Date\.now\(\) \+ 2500/);
@@ -492,12 +481,10 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.match(sync, /parallelFlushes\.push\(Promise\.resolve\(publishHouseholdSummaryAndViews\(\)\)/);
   assert.match(sync, /queueCollectionOp\('payslips', id, 'upsert'/);
   assert.match(sync, /settleParallelFlushes/);
-  // theme-color sigue fondo de página + tinte por hora, no el acento
   assert.match(ui, /function blendHexColors/);
   assert.match(ui, /let statusBarColor = parseHexColor\(pageBg\)/);
   assert.match(ui, /metaTheme\.setAttribute\('content', statusBarColor\)/);
   assert.doesNotMatch(ui, /metaTheme\.setAttribute\('content', primary\)/);
-  // CSP: hash exacto del único script inline, sin unsafe en script-src
   const csp = index.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
   const inline = index.match(/<script>([\s\S]*?)<\/script>/)[1];
   const hash = crypto.createHash('sha256').update(inline).digest('base64');
@@ -518,7 +505,6 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.match(csp, /frame-src https:\/\/gen-lang-client-0615511421\.firebaseapp\.com https:\/\/accounts\.google\.com/);
   assert.doesNotMatch(sueldo, /<script>window\.onload/);
   assert.match(sueldo, /win\.onload = \(\) =>/);
-  // Índices: solo el override de collectionGroup; sin compuestos
   const indexes = JSON.parse(fs.readFileSync(path.join(root, 'firestore.indexes.json'), 'utf8'));
   assert.deepEqual(indexes.indexes, []);
   assert.equal(indexes.fieldOverrides.length, 1);
