@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "614288997725-gghhdj982o49h5ok21p95iqsqp6bfmts.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.finanzaspersonales.mrxkqp",
+            "certificate_hash": "fc0fdd352b560cb0177df492e7f02af5aa25e873"
+          }
+        },
+        {
           "client_id": "614288997725-p48ntttvlddndo2b8brhh37d5ov1lphr.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
@@ -102,7 +110,7 @@
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyDr72qsSUQO0tOjiNOMCsB3gVca__cSY5U"
+          "current_key": "AIzaSyDr72qsUQO0tOjiNOMCsB3gVca__cSY5U"
         }
       ],
       "services": {
