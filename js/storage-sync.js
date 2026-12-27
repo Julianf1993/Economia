@@ -7672,6 +7672,32 @@ async function initFirebaseCloud() {
   return firebaseInitPromise;
 }
 
+function requestNativeGoogleIdToken() {
+  const bridge = window.economiaNativeAuth;
+  if (!bridge || typeof bridge.postMessage !== 'function') {
+    return Promise.reject(new Error('Autenticación nativa no disponible'));
+  }
+  return new Promise((resolve, reject) => {
+    const requestId = `google-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const timeout = setTimeout(() => {
+      bridge.removeEventListener('message', onMessage);
+      reject(new Error('Google no respondió a tiempo'));
+    }, 60000);
+    const onMessage = event => {
+      let payload;
+      try { payload = JSON.parse(event.data || '{}'); } catch (_) { return; }
+      if (payload.type !== 'googleSignInResult' || payload.requestId !== requestId) return;
+      clearTimeout(timeout);
+      bridge.removeEventListener('message', onMessage);
+      if (payload.error) reject(new Error(payload.error));
+      else if (typeof payload.idToken === 'string' && payload.idToken) resolve(payload.idToken);
+      else reject(new Error('Google devolvió una credencial vacía'));
+    };
+    bridge.addEventListener('message', onMessage);
+    bridge.postMessage(JSON.stringify({ type: 'googleSignIn', requestId }));
+  });
+}
+
 async function handleGoogleSignIn() {
   showEntryGateError('');
   if (window.location.protocol === 'file:') {
@@ -7704,6 +7730,41 @@ async function handleGoogleSignIn() {
     renderEntryGateDiagnostic();
     return;
   }
+  // En la APK, Google Credential Manager obtiene el ID token de forma nativa.
+  // La WebView limita el puente al origen propio; Firebase Web crea la sesión
+  // que usa el resto de la PWA (la sesión Firebase nativa no se comparte).
+  if (window.economiaNativeAuth && typeof window.economiaNativeAuth.postMessage === 'function') {
+    markGoogleAuthFlow();
+    recordGoogleAuthDiag('Google Credential Manager nativo');
+    try {
+      cloudState.status = 'syncing';
+      renderAuthAndSyncUI();
+      const idToken = await requestNativeGoogleIdToken();
+      const credential = fb.fns.GoogleAuthProvider.credential(idToken);
+      const result = await fb.fns.signInWithCredential(fb.auth, credential);
+      try { localStorage.removeItem(GOOGLE_REDIRECT_PENDING_KEY); } catch (_) {}
+      showEntryGateError('');
+      recordGoogleAuthDiag('Google nativo aceptó la cuenta');
+      try { window.AppLocalLock?.onGoogleAuthenticated?.(); } catch (_) {}
+      if (result?.user) {
+        if (!cloudState.user) cloudState.user = result.user;
+        enterAppSession('google');
+      }
+      showToast('Sesión iniciada. Sincronizando con la nube...');
+    } catch (err) {
+      cloudState.status = cloudState.user ? 'synced' : 'local';
+      renderAuthAndSyncUI();
+      recordGoogleAuthDiag('Google nativo no completó', err?.code || err?.message || '');
+      const message = err?.message || describeGoogleAuthError(err);
+      showEntryGateError(message + ' Tus datos locales no se tocaron.');
+      showToast(message);
+    } finally {
+      clearGoogleAuthFlow();
+      renderEntryGateDiagnostic();
+    }
+    return;
+  }
+
   const provider = new fb.fns.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   markGoogleAuthFlow();
