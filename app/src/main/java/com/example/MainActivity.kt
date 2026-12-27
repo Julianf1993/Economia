@@ -10,6 +10,17 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.lifecycle.lifecycleScope
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -76,6 +87,45 @@ class MainActivity : ComponentActivity() {
 
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+
+                            // Puente de autenticación de un solo propósito, limitado al origen HTTPS
+                            // exacto de Economia y únicamente al documento principal.
+                            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+                                WebViewCompat.addWebMessageListener(
+                                    this,
+                                    NATIVE_AUTH_BRIDGE,
+                                    setOf(APP_ORIGIN)
+                                ) { _, message, sourceOrigin, isMainFrame, replyProxy ->
+                                    if (!isMainFrame || sourceOrigin.toString() != APP_ORIGIN) return@addWebMessageListener
+                                    val request = try { JSONObject(message.data ?: "") } catch (_: Exception) { null }
+                                    if (request?.optString("type") != "googleSignIn") return@addWebMessageListener
+                                    val requestId = request.optString("requestId").take(80)
+                                    if (requestId.isBlank()) return@addWebMessageListener
+                                    lifecycleScope.launch {
+                                        try {
+                                            val clientId = getString(com.example.R.string.default_web_client_id)
+                                            val option = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
+                                            val credentialRequest = GetCredentialRequest.Builder()
+                                                .addCredentialOption(option)
+                                                .build()
+                                            val credential = CredentialManager.create(this@MainActivity)
+                                                .getCredential(this@MainActivity, credentialRequest).credential
+                                            if (credential !is CustomCredential || credential.type != TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                                                throw IllegalStateException("Tipo de credencial inesperado")
+                                            }
+                                            val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
+                                            replyProxy.postMessage(JSONObject().put("type", "googleSignInResult")
+                                                .put("requestId", requestId).put("idToken", idToken).toString())
+                                        } catch (e: Exception) {
+                                            Log.w(TAG, "Google Credential Manager no completó", e)
+                                            replyProxy.postMessage(JSONObject().put("type", "googleSignInResult")
+                                                .put("requestId", requestId).put("error", "No se pudo completar Google Sign-In").toString())
+                                        }
+                                    }
+                                }
+                            } else {
+                                Log.w(TAG, "WebMessageListener no disponible; Google nativo no se habilita")
+                            }
 
                             webChromeClient = WebChromeClient()
                             webViewClient = object : WebViewClient() {
@@ -156,5 +206,7 @@ class MainActivity : ComponentActivity() {
         private const val TAG = "EconomiaWebView"
         private const val APP_URL = "https://julianf1993.github.io/Economia/"
         private const val APP_HOST = "julianf1993.github.io"
+        private const val APP_ORIGIN = "https://julianf1993.github.io"
+        private const val NATIVE_AUTH_BRIDGE = "economiaNativeAuth"
     }
 }
