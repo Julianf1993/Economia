@@ -1025,6 +1025,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!document.body.classList.contains('app-gated')) window.showWhatsNewV268();
     }, 900);
   };
+  window.showWhatsNewV263 = window.showWhatsNewV268;
+  window.maybeShowWhatsNewV263 = window.maybeShowWhatsNewV268;
   window.showWhatsNewV262 = window.showWhatsNewV268;
   window.maybeShowWhatsNewV262 = window.maybeShowWhatsNewV268;
   window.showWhatsNewV261 = window.showWhatsNewV268;
