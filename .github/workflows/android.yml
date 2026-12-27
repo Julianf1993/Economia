@@ -39,7 +39,7 @@ jobs:
           -keystore "$RUNNER_TEMP/ci-upload-key.jks" \
           -storepass ci-store-password \
           -alias upload \
-          -keypass ci-key-password \
+          -keypass ci-store-password \
           -keyalg RSA \
           -keysize 2048 \
           -validity 10000 \
