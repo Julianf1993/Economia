@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -14,14 +15,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 
 /**
  * The Android application intentionally hosts the production Economia web app.
@@ -60,8 +61,19 @@ class MainActivity : ComponentActivity() {
                             settings.allowFileAccess = false
                             settings.allowContentAccess = true
                             settings.mediaPlaybackRequiresUserGesture = true
-                            settings.userAgentString = settings.userAgentString
-                                .replace("; wv", "")
+
+                            // WebAuthn is opt-in in Android WebView. Keep the app functional
+                            // on providers/WebView versions that do not expose this feature.
+                            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) {
+                                WebSettingsCompat.setWebAuthenticationSupport(
+                                    settings,
+                                    WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_APP
+                                )
+                                Log.i(TAG, "WebAuthn support enabled for the app")
+                            } else {
+                                Log.w(TAG, "This Android System WebView does not support WebAuthn")
+                            }
+
                             CookieManager.getInstance().setAcceptCookie(true)
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
@@ -141,6 +153,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val TAG = "EconomiaWebView"
         private const val APP_URL = "https://julianf1993.github.io/Economia/"
         private const val APP_HOST = "julianf1993.github.io"
     }
