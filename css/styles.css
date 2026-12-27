@@ -15558,3 +15558,58 @@ html.is-scrolling .dropdown-menu {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+
+
+/* v265 · Ritmo del mes: indicador temporal, separado del progreso financiero. */
+.home-month-rhythm {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
+  display: grid;
+  gap: 0.55rem;
+}
+.home-month-rhythm-meta,
+.home-month-rhythm-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.home-month-rhythm-meta > span {
+  display: grid;
+  gap: 0.08rem;
+  min-width: 0;
+}
+.home-month-rhythm-meta > span strong {
+  font-size: 0.86rem;
+  font-weight: 750;
+  text-transform: capitalize;
+}
+.home-month-rhythm-meta small,
+.home-month-rhythm-foot {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+.home-month-rhythm-pct {
+  color: var(--primary);
+  font-size: 1.05rem;
+  flex-shrink: 0;
+}
+.home-month-rhythm-track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+}
+.home-month-rhythm-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--primary), var(--secondary));
+  transition: width 0.35s ease;
+}
+@media (max-width: 480px) {
+  .home-month-rhythm { padding: 0.75rem 0.85rem; }
+}
