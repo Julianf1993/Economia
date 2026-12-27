@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
                     factory = { context ->
                         WebView(context).apply {
                             webView = this
+                            settings.userAgentString = "${settings.userAgentString} EconomiaAndroidWebView/1"
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
                             settings.databaseEnabled = true
