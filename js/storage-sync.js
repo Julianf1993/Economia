@@ -7321,7 +7321,7 @@ function isStandalonePwaForAuth() {
 function isAndroidWebViewRuntime() {
   try {
     return /Android/i.test(navigator.userAgent || '')
-      && /;\\s*wv\\)/i.test(navigator.userAgent || '');
+      && /;\s*wv\)/i.test(navigator.userAgent || '');
   } catch (_) { return false; }
 }
 
