@@ -15613,3 +15613,17 @@ html.is-scrolling .dropdown-menu {
 @media (max-width: 480px) {
   .home-month-rhythm { padding: 0.75rem 0.85rem; }
 }
+
+
+/* v268 · ajustes de UX y accesibilidad */
+.entry-diagnostic-details { width:100%; text-align:left; }
+.entry-diagnostic-details > summary { min-height:40px; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-muted); font-size:.8rem; font-weight:700; }
+.entry-diagnostic-details[open] > summary { margin-bottom:.45rem; }
+.dropdown-menu { min-width:min(264px, calc(100vw - 24px)); max-width:calc(100vw - 24px); right:0; }
+.toolbar-actions { position:relative; }
+.home-month-rhythm { width:100%; box-sizing:border-box; }
+@media (min-width:700px) { .home-month-rhythm { grid-column:1 / -1; } }
+.fx-chevron svg,.quick-edit-chevron svg { display:block; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.whats-new-card { position:relative; max-height:min(78vh, 680px); padding-top:2.8rem; }
+.whats-new-close { position:absolute; top:.45rem; right:.55rem; width:40px; height:40px; border:0; border-radius:999px; background:var(--bg-subtle); color:var(--text-main); font-size:1.6rem; line-height:1; cursor:pointer; }
+.whats-new-card .btn { position:sticky; bottom:0; }
