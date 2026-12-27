@@ -544,15 +544,17 @@ test('accountData: una sección que supera su límite no bloquea las demás', ()
   assert.ok(match, 'helper de límites de accountData');
   const filter = vm.runInNewContext('(' + match[0] + ')');
   const result = filter({
-    salaryProfiles: 's'.repeat(400001),
-    assistant: 'a'.repeat(400000),
+    salaryProfiles: 's'.repeat(400000),
+    assistant: 'a'.repeat(400001),
     simulator: 'x'.repeat(200001),
     tools: 't'.repeat(120)
   });
-  assert.deepEqual(Object.keys(result.accepted).sort(), ['assistant', 'tools']);
-  assert.deepEqual(Array.from(result.oversized, item => item.section).sort(), ['salaryProfiles', 'simulator']);
+  assert.deepEqual(Object.keys(result.accepted).sort(), ['salaryProfiles', 'tools']);
+  assert.deepEqual(Array.from(result.oversized, item => item.section).sort(), ['assistant', 'simulator']);
   assert.equal(result.oversized.find(item => item.section === 'simulator').limit, 200000);
-  assert.equal(result.oversized.find(item => item.section === 'salaryProfiles').limit, 400000);
+  assert.equal(result.oversized.find(item => item.section === 'assistant').limit, 400000);
+  assert.match(storage, /code === 'permission-denied'/);
+  assert.match(storage, /revisa y publica firestore\.rules en Firebase Console/);
 });
 
 test('Inicio: el progreso sigue el mes del sueldo asociado y Ritmo conserva minúsculas', () => {
