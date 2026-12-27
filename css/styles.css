@@ -15637,3 +15637,43 @@ html.is-scrolling .dropdown-menu {
   flex: 0 0 auto;
   min-width: 0;
 }
+
+
+/* Android WebView only: keep dynamically-mounted budget editor outside the
+   positioned document flow. The PWA keeps the existing modal-root behavior. */
+.android-webview-runtime #modal-root {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  z-index: 10001 !important;
+  pointer-events: none;
+  isolation: isolate;
+}
+.android-webview-runtime #modal-root #bcat-modal-backdrop {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  z-index: 10002 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px)) !important;
+  overflow-y: auto !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  pointer-events: auto !important;
+}
+.android-webview-runtime #modal-root #bcat-modal-backdrop .bcat-modal-card {
+  position: relative !important;
+  flex: 0 1 auto !important;
+  width: min(580px, calc(100vw - 24px)) !important;
+  max-width: calc(100vw - 24px) !important;
+  max-height: calc(100dvh - 24px) !important;
+  margin: auto !important;
+  transform: none !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
