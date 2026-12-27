@@ -599,3 +599,20 @@ test('bump-version actualiza index, diagnóstico, precache y tests de forma coor
     fs.rmSync(temp, { recursive: true, force: true });
   }
 });
+
+
+test('asistente: avatar personalizado sincroniza configuración compacta, no imagen base64', () => {
+  const assistant = fs.readFileSync(path.join(root, 'js/asistente-v117.js'), 'utf8');
+  const storage = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
+  const avatarStart = assistant.indexOf('  /* ---------- Avatar editable (v143)');
+  const avatarEnd = assistant.indexOf('  function getAssistantAvatar()', avatarStart);
+  assert.ok(avatarStart >= 0 && avatarEnd > avatarStart, 'bloque del avatar editable');
+  const avatarCode = assistant.slice(avatarStart, avatarEnd);
+  assert.match(avatarCode, /function sanitizeAvatarConfig\(raw\)/);
+  assert.match(avatarCode, /Object\.entries\(AVATAR_CHOICES\)/);
+  assert.match(avatarCode, /Object\.keys\(AVATAR_COLORS\)/);
+  assert.match(avatarCode, /localStorage\.setItem\(AVATAR_CUSTOM_STORAGE_KEY, JSON\.stringify\(cfg\)\)/);
+  assert.doesNotMatch(avatarCode, /data:image|base64|toDataURL|toBlob|FileReader|createImageBitmap/i);
+  assert.match(storage, /avatarCustom: adGet\('economia-assistant-avatar-custom-v143'\)/);
+  assert.match(storage, /adSet\('economia-assistant-avatar-custom-v143', a\.avatarCustom\)/);
+});
