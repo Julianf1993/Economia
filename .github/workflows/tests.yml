@@ -1,0 +1,46 @@
+name: Web Tests
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "index.html"
+      - "sw.js"
+      - "css/**"
+      - "js/**"
+      - "tests/**"
+      - "manifest.webmanifest"
+      - ".github/workflows/tests.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "index.html"
+      - "sw.js"
+      - "css/**"
+      - "js/**"
+      - "tests/**"
+      - "manifest.webmanifest"
+      - ".github/workflows/tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run unit tests
+        run: node --test tests/unit.test.js
+      - name: Check JavaScript syntax
+        shell: bash
+        run: |
+          while IFS= read -r file; do
+            node --check "$file"
+          done < <(grep -oE 'src="./js/[^"?]+' index.html | cut -d '"' -f 2 | sort -u)
+          node --check sw.js
