@@ -95,7 +95,9 @@ class MainActivity : ComponentActivity() {
                                     NATIVE_AUTH_BRIDGE,
                                     setOf(APP_ORIGIN)
                                 ) { _, message, sourceOrigin, isMainFrame, replyProxy ->
-                                    if (!isMainFrame || sourceOrigin.toString() != APP_ORIGIN) return@addWebMessageListener
+                                    if (!isMainFrame || sourceOrigin.toString() != APP_ORIGIN ||
+                                        !isTrustedAppDocument(webView?.url)
+                                    ) return@addWebMessageListener
                                     val request = try { JSONObject(message.data ?: "") } catch (_: Exception) { null }
                                     if (request?.optString("type") != "googleSignIn") return@addWebMessageListener
                                     val requestId = request.optString("requestId").take(80)
@@ -113,6 +115,9 @@ class MainActivity : ComponentActivity() {
                                                 throw IllegalStateException("Tipo de credencial inesperado")
                                             }
                                             val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
+                                            // La URL principal puede haber cambiado mientras se mostraba
+                                            // el selector de cuentas. Nunca devolver el token a otro documento.
+                                            if (!isTrustedAppDocument(webView?.url)) return@launch
                                             replyProxy.postMessage(JSONObject().put("type", "googleSignInResult")
                                                 .put("requestId", requestId).put("idToken", idToken).toString())
                                         } catch (e: Exception) {
@@ -158,10 +163,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun isTrustedAppDocument(rawUrl: String?): Boolean {
+        val uri = try { Uri.parse(rawUrl ?: return false) } catch (_: Exception) { return false }
+        val path = uri.path.orEmpty()
+        return uri.scheme == "https" &&
+            uri.host == APP_HOST &&
+            (uri.port == -1 || uri.port == 443) &&
+            uri.userInfo == null &&
+            (path == APP_PATH || path.startsWith("$APP_PATH/"))
+    }
+
     private fun handleNavigation(view: WebView, uri: Uri): Boolean {
         val scheme = uri.scheme.orEmpty()
         val host = uri.host.orEmpty()
-        if (scheme == "https" && host == APP_HOST) {
+        if (isTrustedAppDocument(uri.toString())) {
             return false
         }
         if (scheme == "http" || scheme == "https" || scheme == "mailto" || scheme == "tel") {
@@ -204,6 +219,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val TAG = "EconomiaWebView"
         private const val APP_URL = "https://julianf1993.github.io/Economia/"
+        private const val APP_PATH = "/Economia"
         private const val APP_HOST = "julianf1993.github.io"
         private const val APP_ORIGIN = "https://julianf1993.github.io"
         private const val NATIVE_AUTH_BRIDGE = "economiaNativeAuth"
