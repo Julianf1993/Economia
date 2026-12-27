@@ -433,9 +433,10 @@ function applyAccountSection(section, json, uid) {
 function scheduleAccountDataSync(section) {
   if (applyingAccountData || !cloudState.user) return;
   if (section) accountDataDirty.add(section);
+  // Debounce real: esperar a que termine la ráfaga de edición antes del push.
   clearTimeout(accountDataTimer);
-  accountDataTimerDueAt = Date.now() + 2500;
-  accountDataTimer = setTimeout(flushAccountDataSync, 2500);
+  accountDataTimerDueAt = Date.now() + 1800;
+  accountDataTimer = setTimeout(flushAccountDataSync, 1800);
 }
 async function flushAccountDataSync() {
   const user = cloudState.user;
@@ -506,8 +507,8 @@ async function flushAccountDataSync() {
       ));
       if (stillPending && !firestoreQuotaCoolingDown(uid)) {
         clearTimeout(accountDataTimer);
-        accountDataTimerDueAt = Date.now() + 2500;
-        accountDataTimer = setTimeout(flushAccountDataSync, 2500);
+        accountDataTimerDueAt = Date.now() + 1800;
+        accountDataTimer = setTimeout(flushAccountDataSync, 1800);
       }
     }
   }
