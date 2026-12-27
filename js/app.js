@@ -1328,6 +1328,7 @@ document.addEventListener('DOMContentLoaded', () => {
       dropdown.classList.add('hidden');
       if (cloudState.user && fb.ready && (
         cloudState.status === 'error' ||
+        cloudState.status === 'syncing' ||
         hasPendingAppearanceSync(cloudState.user.uid) ||
         hasPendingCalendarSync(cloudState.user.uid) ||
         hasAnyPendingFinanceSync(cloudState.user.uid) ||

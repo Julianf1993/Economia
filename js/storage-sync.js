@@ -4262,6 +4262,11 @@ function renderAuthAndSyncUI() {
         : 'Hay cambios guardados en este dispositivo pendientes de subir a la nube';
     }
     if (cloudState.status === 'syncing') {
+      scheduleSyncingWatchdog();
+    } else {
+      clearSyncingWatchdog();
+    }
+    if (cloudState.status === 'syncing') {
       pill.classList.add('syncing');
       label.textContent = 'Sincronizando...';
       const accountLabel = cloudState.user.email || cloudState.user.uid;
@@ -5177,28 +5182,28 @@ async function saveConfigToCloud(configId, state, scopeOverride = null, targetRe
       try {
         writeOp = 'update';
         writePayload = buildFirestoreFinanceDoc(userId, state, false);
-        await fns.updateDoc(docRef, writePayload);
+        await runFirestoreWithTimeout('update', docPath, () => fns.updateDoc(docRef, writePayload), 12000);
       } catch (updateErr) {
         const code = String(updateErr?.code || '');
         const msg = String(updateErr?.message || '').toLowerCase();
         if (code === 'not-found' || msg.includes('no document to update')) {
           writeOp = 'create';
           writePayload = buildFirestoreFinanceDoc(userId, state, true);
-          await fns.setDoc(docRef, writePayload);
+          await runFirestoreWithTimeout('create', docPath, () => fns.setDoc(docRef, writePayload), 12000);
         } else {
           throw updateErr;
         }
       }
     } else {
-      const existingSnap = await fns.getDoc(docRef);
+      const existingSnap = await runFirestoreWithTimeout('getDoc', docPath, () => fns.getDoc(docRef), 10000);
       const isCreate = !existingSnap.exists();
       writeOp = isCreate ? 'create' : 'update';
       writePayload = buildFirestoreFinanceDoc(userId, state, isCreate);
       suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 2500);
       if (isCreate) {
-        await fns.setDoc(docRef, writePayload);
+        await runFirestoreWithTimeout('create', docPath, () => fns.setDoc(docRef, writePayload), 12000);
       } else {
-        await fns.updateDoc(docRef, writePayload);
+        await runFirestoreWithTimeout('update', docPath, () => fns.updateDoc(docRef, writePayload), 12000);
       }
     }
 
@@ -5268,11 +5273,54 @@ async function saveConfigToCloud(configId, state, scopeOverride = null, targetRe
   }
 }
 
+let syncingWatchdogTimer = null;
+function clearSyncingWatchdog() {
+  if (syncingWatchdogTimer) {
+    clearTimeout(syncingWatchdogTimer);
+    syncingWatchdogTimer = null;
+  }
+}
+function scheduleSyncingWatchdog() {
+  if (syncingWatchdogTimer) return;
+  syncingWatchdogTimer = setTimeout(() => {
+    syncingWatchdogTimer = null;
+    if (!cloudState.user || cloudState.status !== 'syncing') return;
+    if (currentCloudWriteInFlight || cloudSyncTimer) {
+      if (currentCloudWriteInFlight) scheduleSyncingWatchdog();
+      return;
+    }
+    const uid = cloudState.user.uid;
+    const hasPendingCurrent = hasPendingFinanceSyncForScope(uid, cloudState.householdCode, cloudState.sharedSections, 'current');
+    if (!hasPendingCurrent) {
+      syncedFinanceSaveRev = Math.max(syncedFinanceSaveRev, latestFinanceSaveRev);
+      cloudState.status = 'synced';
+      cloudState.error = '';
+      renderAuthAndSyncUI();
+      return;
+    }
+    if (navigator.onLine === false) {
+      cloudState.status = 'synced';
+      cloudState.error = '';
+      renderAuthAndSyncUI();
+      return;
+    }
+    if (!financeCloudErrorPermanent && Date.now() - lastFinanceCloudErrorAt > 15000) {
+      flushCurrentFinanceToCloud().catch(() => {});
+    } else {
+      cloudState.status = financeCloudErrorPermanent ? 'error' : 'synced';
+      renderAuthAndSyncUI();
+    }
+  }, 12000);
+}
+
 async function flushCurrentFinanceToCloud() {
   clearTimeout(cloudSyncTimer);
   cloudSyncTimer = null;
-  const clearStuckSyncingStatus = () => {
-    if (cloudState.status === 'syncing' && !currentCloudWriteQueued && latestFinanceSaveRev <= syncedFinanceSaveRev) {
+  const clearStuckSyncingStatus = (alignRev = false) => {
+    if (alignRev && !currentCloudWriteQueued) {
+      syncedFinanceSaveRev = Math.max(syncedFinanceSaveRev, latestFinanceSaveRev);
+    }
+    if (cloudState.status === 'syncing' && !currentCloudWriteQueued && (alignRev || latestFinanceSaveRev <= syncedFinanceSaveRev)) {
       cloudState.status = 'synced';
       cloudState.error = '';
       renderAuthAndSyncUI();
@@ -5282,15 +5330,18 @@ async function flushCurrentFinanceToCloud() {
   if (financeCacheMissScope && cloudState.user
       && financeCacheMissScope === getFinanceScopeKey(cloudState.user.uid,
         cloudState.householdCode, 'finance', cloudState.sharedSections)) {
-    clearStuckSyncingStatus();
+    clearStuckSyncingStatus(false);
     return false;
   }
   if (cloudState.user && isFinanceReadOnlyScope()) {
     clearReadOnlyFinancePending(cloudState.user.uid, cloudState.householdCode, cloudState.sharedSections);
-    clearStuckSyncingStatus();
+    clearStuckSyncingStatus(true);
     return true;
   }
-  if (!fb.ready || !cloudState.user || !fb.db) return false;
+  if (!fb.ready || !cloudState.user || !fb.db) {
+    clearStuckSyncingStatus(false);
+    return false;
+  }
   if (currentCloudWriteInFlight) {
     currentCloudWriteQueued = true;
     return false;
@@ -5310,7 +5361,7 @@ async function flushCurrentFinanceToCloud() {
       // v179: sin pendiente de ESTE alcance no subir el estado local
       // (podía ser de otro alcance y sembrarse en el hogar).
       if (!pending) {
-        clearStuckSyncingStatus();
+        clearStuckSyncingStatus(true);
         break;
       }
       const revToClear = Math.max(revAtStart, pending?.rev || 0, 1);
@@ -5322,6 +5373,13 @@ async function flushCurrentFinanceToCloud() {
     } while (currentCloudWriteQueued || latestFinanceSaveRev > syncedFinanceSaveRev);
   } finally {
     currentCloudWriteInFlight = false;
+    if (cloudState.status === 'syncing' && !currentCloudWriteQueued && !cloudSyncTimer
+        && cloudState.user && !hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode, cloudState.sharedSections, 'current')) {
+      syncedFinanceSaveRev = Math.max(syncedFinanceSaveRev, latestFinanceSaveRev);
+      cloudState.status = 'synced';
+      cloudState.error = '';
+      renderAuthAndSyncUI();
+    }
   }
   return ok;
 }
@@ -6058,7 +6116,7 @@ async function flushAllPendingCloudOps(forceRetry = false) {
   }
   const canRetryFinance = !financeCloudErrorPermanent && (forceRetry || Date.now() - lastFinanceCloudErrorAt > 15000);
   const hasPendingFinance = hasPendingFinanceSyncForScope(userId, activeHousehold, cloudState.sharedSections, 'current');
-  if (canRetryFinance && (hasPendingFinance || (forceRetry && cloudState.status === 'error'))) {
+  if (canRetryFinance && (hasPendingFinance || (forceRetry && (cloudState.status === 'error' || cloudState.status === 'syncing')))) {
     parallelFlushes.push(Promise.resolve(flushCurrentFinanceToCloud()).catch(() => {}));
   }
   if (hasPendingFinanceSyncForScope(userId, activeHousehold, cloudState.sharedSections, 'base')) {
@@ -6181,9 +6239,11 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       // v179: meta solo la leen titular/miembro activo; a un revocado
       // le deniega y eso no debe impedir salir limpio.
       const deniedSnap = { exists: () => false, data: () => ({}) };
+      const metaPath = `households/${membershipCode}/meta/config`;
+      const memberPath = `households/${membershipCode}/members/${userId}`;
       const [metaSnap, memberSnap] = await Promise.all([
-        fns.getDoc(fns.doc(fb.db, 'households', membershipCode, 'meta', 'config')).catch(() => deniedSnap),
-        fns.getDoc(fns.doc(fb.db, 'households', membershipCode, 'members', userId))
+        runFirestoreWithTimeout('getDoc', metaPath, () => fns.getDoc(fns.doc(fb.db, 'households', membershipCode, 'meta', 'config')), 10000).catch(() => deniedSnap),
+        runFirestoreWithTimeout('getDoc', memberPath, () => fns.getDoc(fns.doc(fb.db, 'households', membershipCode, 'members', userId)), 10000)
       ]);
       if (gen !== scopeAttachGen) return;
       if (metaSnap.exists()) {
@@ -6206,7 +6266,11 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
           // (antes escribía en la cuenta propia viendo Compartido).
           applyEffectiveDataScope();
           householdCode = cloudState.householdCode;
-          cloudState.activeScope = `households:${membershipCode}|${getShareLevelsSignature(detailShareLevels())}|shared`;
+          // Mantener la firma de settings en activeScope para evitar que
+          // profileUnsub detecte un falso cambio de alcance en bucle.
+          if (typeof cloudState.activeScope === 'string' && cloudState.activeScope.startsWith(`households:${membershipCode}|`) && cloudState.activeScope.endsWith('|own')) {
+            cloudState.activeScope = cloudState.activeScope.slice(0, -4) + '|shared';
+          }
           // El titular siempre ve su detalle; lo que comparte es otra cosa.
           cloudState.membershipShareLevels = detailShareLevels();
           cloudState.membershipSharedSections = shareLevelsToSections(cloudState.membershipShareLevels);
@@ -6347,7 +6411,9 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
             cloudState.membershipShareLevels = detailShareLevels();
             cloudState.membershipSharedSections = shareLevelsToSections(detailShareLevels());
             applyEffectiveDataScope();
-            cloudState.activeScope = `households:${membershipCode}|${getShareLevelsSignature(getMembershipShareLevels())}|shared`;
+            if (typeof cloudState.activeScope === 'string' && cloudState.activeScope.startsWith(`households:${membershipCode}|`) && cloudState.activeScope.endsWith('|own')) {
+              cloudState.activeScope = cloudState.activeScope.slice(0, -4) + '|shared';
+            }
             attachDataListeners(user, cloudState.householdCode,
               'update_shared_sections', cloudState.sharedSections);
             if (typeof renderActiveTab === 'function') {
@@ -6489,8 +6555,9 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
   } else if (transitionMode === 'switch_to_household') {
     if (isInHousehold('finance')) {
       try {
+        const probePath = [...financeSegs, 'financeConfigs', 'current'].join('/');
         const probeRef = fns.doc(fb.db, ...financeSegs, 'financeConfigs', 'current');
-        const probeSnap = await fns.getDoc(probeRef);
+        const probeSnap = await runFirestoreWithTimeout('getDoc', probePath, () => fns.getDoc(probeRef), 10000);
         if (gen !== scopeAttachGen) return;
         shouldSeedHousehold = !probeSnap.exists();
       } catch (_) {
@@ -6600,10 +6667,17 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       // solo sin marcador (probe: el snapshot ya dijo que no existe).
       if (!readOnlyFinance && !useFilteredFinance && shouldSeedSection('finance')) {
         saveConfigToCloud('current', seedFinanceState, householdCode, null, activeShared);
-      } else if (financeMissHere) {
-        // Sin documento y sin siembra válida: no subir el vacío.
-        clearPendingFinanceSync(userId, householdCode, Number.MAX_SAFE_INTEGER, activeShared, 'current');
-        financeCacheMissScope = '';
+      } else {
+        if (financeMissHere) {
+          // Sin documento y sin siembra válida: no subir el vacío.
+          clearPendingFinanceSync(userId, householdCode, Number.MAX_SAFE_INTEGER, activeShared, 'current');
+          financeCacheMissScope = '';
+        }
+        if (!currentCloudWriteInFlight && cloudState.status === 'syncing') {
+          cloudState.status = 'synced';
+          cloudState.error = '';
+          renderAuthAndSyncUI();
+        }
       }
       markSeeded(userId, seedScopeKey('finance'), 'finance');
       return;
