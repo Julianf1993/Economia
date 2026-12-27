@@ -536,6 +536,16 @@ test('Android WebView: Credential Manager usa puente nativo y Firebase Web', () 
   assert.match(native, /googleSignIn/);
 });
 
+test('Android WebView: los modales comparten un host de viewport y el menú evita filtros de la toolbar', () => {
+  const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
+  assert.match(css, /\.android-webview-runtime #modal-root\s*\{[^}]*position:\s*fixed/i);
+  assert.match(css, /\.android-webview-runtime #modal-root \.modal-backdrop/i);
+  assert.match(css, /\.android-webview-runtime #modal-root \.sheet-backdrop/i);
+  assert.match(css, /\.android-webview-runtime \.topbar\s*\{[^}]*-webkit-backdrop-filter:\s*none/i);
+  assert.match(css, /\.android-webview-runtime #toolbar-dropdown:not\(\.hidden\)/i);
+  assert.doesNotMatch(css, /android-webview-runtime #modal-root #bcat-modal-backdrop/);
+});
+
 test('bump-version actualiza index, diagnóstico, precache y tests de forma coordinada', () => {
   const os = require('node:os');
   const { spawnSync } = require('node:child_process');
@@ -552,11 +562,11 @@ test('bump-version actualiza index, diagnóstico, precache y tests de forma coor
     const index = fs.readFileSync(path.join(temp, 'index.html'), 'utf8');
     const sw = fs.readFileSync(path.join(temp, 'sw.js'), 'utf8');
     const tests = fs.readFileSync(path.join(temp, 'tests/unit.test.js'), 'utf8');
-    assert.match(index, /\\?v=269/);
+    assert.match(index, /\\?v=270/);
     assert.match(index, />v270 \(/);
-    assert.match(sw, /SW_ASSET_VERSION = '[^']*-v270'/);
-    assert.match(sw, /\\?v=269/);
-    assert.match(tests, /\\?v=269/);
+    assert.match(sw, /SW_ASSET_VERSION = '[^']*-v271'/);
+    assert.match(sw, /\\?v=270/);
+    assert.match(tests, /\\?v=270/);
     const rejected = spawnSync(process.execPath, [path.join(temp, 'scripts/bump-version.js'), '268'], { encoding: 'utf8' });
     assert.notEqual(rejected.status, 0);
   } finally {
