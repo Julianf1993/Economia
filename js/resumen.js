@@ -1051,15 +1051,16 @@ function renderResumenTab() {
       <!-- SINGLE PRIMARY HERO CARD -->
       <div class="home-hero-card primary-surface ${isFreePositive ? '' : 'is-alert'} home-reveal" data-home-widget="hero" style="--stagger:0">
         <div class="home-hero-top">
-          <span class="home-hero-kicker">Libre después del presupuesto</span>
+          <span class="home-hero-kicker">Te queda libre</span>
           <div class="home-hero-top-actions">
-            <button type="button" class="home-hero-link-btn home-salary-shortcut" data-home-jump="SUELDO">${esc(data.salaryProfileName || 'Sueldo')} · ${formatEuro(data.netIncome)} ${HOME_ICONS.chevron}</button>
-            <button type="button" class="home-hero-link-btn" data-home-jump="PRESUPUESTO">Presupuesto · ${formatEuro(data.budgeted)} ${HOME_ICONS.chevron}</button>
+            <button type="button" class="home-hero-link-btn home-salary-shortcut" data-home-jump="SUELDO">${esc(data.salaryProfileName || 'Sueldo')} ${HOME_ICONS.chevron}</button>
+            <button type="button" class="home-hero-link-btn" data-home-jump="PRESUPUESTO">Presupuesto ${HOME_ICONS.chevron}</button>
           </div>
         </div>
         <div class="home-hero-main-row">
           <div class="home-hero-left">
             <div class="home-hero-value tabular ${freeToneClass}" data-countup="${data.free}" data-countup-signed="1">${formatSignedEuro(data.free)}</div>
+            ${(hasIncome || hasBudget) ? `<div class="home-hero-formula tabular">${formatEuro(data.netIncome)} de ingreso − ${formatEuro(data.budgeted)} de presupuesto</div>` : ''}
             
             ${hasIncome ? `
                         <div class="home-budget-progress" aria-label="Presupuesto usado en ${esc(data.budgetProgressMonthLabel)}: ${formatPercent(data.usedPct)}% del ingreso neto">

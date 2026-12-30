@@ -244,7 +244,7 @@ function openCustomizationSheet() {
                   <strong class="tabular">${Math.round(clamp(customization.wallpaperOverlayAlpha, 0, 0.9) * 100)}%</strong>
                 </div>
                 <input type="range" id="wallpaper-alpha-slider" aria-label="Velo del fondo para oscurecer la foto" min="0" max="90" value="${Math.round(clamp(customization.wallpaperOverlayAlpha, 0, 0.9) * 100)}" style="width:100%;min-height:44px" />
-                <div style="font-size:0.72rem;color:var(--text-muted);margin-top:-2px">Se guarda en tu perfil y se aplica al instante.</div>
+                <div style="font-size:0.72rem;color:var(--text-muted);margin-top:-2px">Se aplica al instante.</div>
               </div>
             ` : ''}
           ` : ''}
@@ -279,17 +279,17 @@ function openCustomizationSheet() {
               ${hasCustomIcon ? `<button class="btn" id="btn-clear-icon" style="color:var(--rose)">Quitar</button>` : ''}
             </div>
           ` : ''}
-          <div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px;line-height:1.4">El icono de la pestaña, la barra del navegador y la pantalla de carga siguen tu color de acento automáticamente. En móvil, el icono ya instalado puede mantenerse fijo si el sistema no permite cambiarlo.</div>
+          <div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px;line-height:1.4">En móvil, el icono ya instalado puede no cambiar.</div>
         </div>
 
         <!-- AUTO PRIVACY -->
         <div class="field-group">
           <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Privacidad automática</div>
-          <div style="font-size:0.76rem;color:var(--text-muted)">Difumina visualmente los importes sin alterar tus datos. Toca el ojo superior para volver a verlos.</div>
+          <div style="font-size:0.76rem;color:var(--text-muted)">Difumina los importes. El ojo superior los vuelve a mostrar.</div>
           <div class="tab-pref-row" style="margin-top:4px">
             <div style="min-width:0">
               <div style="font-size:0.84rem;font-weight:700">Al salir o ir a segundo plano</div>
-              <div style="font-size:0.73rem;color:var(--text-muted)">Oculta los importes al cambiar de app o pestaña</div>
+              <div style="font-size:0.73rem;color:var(--text-muted)">Al cambiar de app o pestaña</div>
             </div>
             <button type="button"
               class="switch-toggle ${customization.autoPrivacyOnBackground ? 'on' : ''}"
@@ -328,12 +328,12 @@ function openCustomizationSheet() {
           <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Hogar compartido</div>
           <div style="font-size:0.82rem;color:var(--text-muted);line-height:1.45">
             ${!cloudState.user
-              ? 'Estás como invitado: el hogar compartido necesita iniciar sesión con Google.'
+              ? 'Como invitado no hay hogar: iniciá sesión con Google.'
               : hhMembership
                 ? `<strong style="color:var(--text-main)">${hhOwnView ? 'Hogar oculto · viendo lo propio' : 'Hogar activo'} · ${esc(hhMembership)}</strong><br>${esc(hhSharedLabels.join(', ') || 'Sin pestañas compartidas (todo individual)')}. ${hhOwnView ? 'Estás viendo tus datos propios, editables; lo compartido no se mezcla.' : 'Las secciones no compartidas se ven con tus propios datos.'}`
                 : hhPointer
-                  ? `<strong style="color:var(--text-main)">Sos miembro del hogar ${esc(hhPointer.code)}</strong>, pero esta sesión quedó en modo individual. Tocá el botón para reparar el acceso.`
-                  : 'Modo individual: todavía no estás en ningún hogar compartido.'}
+                  ? `<strong style="color:var(--text-main)">Sos miembro del hogar ${esc(hhPointer.code)}</strong>, pero esta sesión quedó individual.`
+                  : 'Modo individual.'}
           </div>
           ${hhMembership && cloudState.householdMetaExists && cloudState.householdOwnerUid !== cloudState.user?.uid ? `<div class="data-view-toggle" role="group" aria-label="Ver datos compartidos o propios" style="align-self:flex-start">
             <button type="button" data-tabs-data-view="shared" aria-pressed="${hhOwnView ? 'false' : 'true'}">Compartido</button>
@@ -344,7 +344,7 @@ function openCustomizationSheet() {
 
         <div class="field-group">
           <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Pestaña al abrir la app</div>
-          <div style="font-size:0.78rem;color:var(--text-muted)">Elige en qué pantalla quieres entrar directamente tras iniciar sesión o entrar como invitado.</div>
+          <div style="font-size:0.78rem;color:var(--text-muted)">Pantalla que se abre al entrar.</div>
           <div class="pill-row" style="margin-top:2px">
             ${visibleTabs.map(tab => `
               <button type="button" class="choice-pill ${getInitialTabKey() === tab.key ? 'selected' : ''}" data-startup-tab="${tab.key}" style="min-width:calc(50% - 0.25rem)">${esc(tab.label)}</button>
@@ -354,7 +354,7 @@ function openCustomizationSheet() {
 
         <div class="field-group">
           <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Pestañas visibles</div>
-          <div style="font-size:0.78rem;color:var(--text-muted)">Oculta las secciones que no utilices para mantener la barra inferior limpia.</div>
+          <div style="font-size:0.78rem;color:var(--text-muted)">Ocultá las que no uses.</div>
           <div class="tab-pref-list" style="margin-top:2px">
             ${ALL_TABS.map(tab => {
               const isVisible = !hiddenMap[tab.key];
@@ -382,21 +382,21 @@ function openCustomizationSheet() {
         <!-- JSON BACKUP -->
         <div class="field-group">
           <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Copia de seguridad (JSON)</div>
-          <div style="font-size:0.78rem;color:var(--text-muted)">Guardá o restaurá en un archivo JSON todos tus datos: sueldo, presupuesto, deudas, objetivos de ahorro y configuración. Funciona igual como invitado y con Google.</div>
+          <div style="font-size:0.78rem;color:var(--text-muted)">Todos tus datos en un archivo JSON.</div>
           <div class="backup-actions-col">
             <button class="btn btn-tonal" id="sheet-export-json" type="button">Exportar copia de seguridad</button>
             <button class="btn" id="sheet-import-json" type="button">Importar copia de seguridad</button>
           </div>
           <div style="font-size:0.78rem;color:var(--text-muted);margin-top:0.65rem">
             <strong style="color:var(--text-main)">Instantánea de seguridad local</strong><br>
-            ${(() => { const snap = typeof readSafetySnapshot === 'function' ? readSafetySnapshot() : null; return snap ? `Guardada el ${esc(new Date(snap.at).toLocaleString('es-ES'))} · ${esc(snap.label || 'antes de una acción masiva')}. Solo en este dispositivo.` : 'Todavía no hay ninguna. Se guarda sola antes de importar una copia o borrar en masa.'; })()}
+            ${(() => { const snap = typeof readSafetySnapshot === 'function' ? readSafetySnapshot() : null; return snap ? `Guardada el ${esc(new Date(snap.at).toLocaleString('es-ES'))} · ${esc(snap.label || 'antes de una acción masiva')}. Solo acá.` : 'Todavía no hay ninguna.'; })()}
           </div>
           <div class="backup-actions-col">
             <button class="btn" id="sheet-restore-safety" type="button" ${typeof readSafetySnapshot === 'function' && readSafetySnapshot() ? '' : 'disabled'}>Restaurar instantánea de seguridad</button>
           </div>
           <div style="font-size:0.78rem;color:var(--text-muted);margin-top:0.65rem">
             <strong style="color:var(--text-main)">Diagnóstico local</strong><br>
-            Últimos ${window.__economiaErrorLog?.read?.().length || 0} error(es) registrados en este dispositivo (máximo 30). No se envían a ningún servidor.
+            ${window.__economiaErrorLog?.read?.().length || 0} error(es) en este dispositivo. No se envían a ningún servidor.
           </div>
           ${window.__economiaStorageMeter?.html?.() || ''}
           <div class="backup-actions-col">
@@ -414,7 +414,7 @@ function openCustomizationSheet() {
               ${((geminiKeyDraft ?? customization.geminiApiKey) || '').trim() ? 'API Key activa' : 'Pendiente de clave'}
             </span>
           </div>
-          <div style="font-size:0.78rem;color:var(--text-muted)">Guarda tu API Key gratuita de Google AI Studio localmente en tu navegador para analizar nóminas, auditar el IRPF y actualizar tramos con búsqueda de Google.</div>
+          <div style="font-size:0.78rem;color:var(--text-muted)">Clave gratuita de Google AI Studio, guardada solo en este dispositivo.</div>
           <div style="font-size:0.78rem;color:var(--text-muted);white-space:pre-line">${esc(typeof geminiUsageLabel === 'function' ? geminiUsageLabel() : 'Peticiones a Gemini hoy: 0.')}</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <input class="input" id="gemini-key-input" type="${showGeminiKeyPlain ? 'text' : 'password'}" placeholder="Pega aquí tu API Key (AIza...)" value="${esc(geminiKeyDraft ?? customization.geminiApiKey ?? '')}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="done" aria-label="Clave API de Gemini" style="flex:1;min-width:180px" />
@@ -423,7 +423,7 @@ function openCustomizationSheet() {
             <button class="btn" id="btn-test-gemini-key" type="button" title="Probar la clave con una llamada mínima a Gemini" ${geminiKeyTestState?.testing ? 'disabled' : ''}>${geminiKeyTestState?.testing ? 'Probando…' : 'Probar clave'}</button>
             <button class="btn btn-primary" id="btn-save-gemini-key" type="button">Guardar</button>
           </div>
-          <div id="gemini-key-test-status" aria-live="polite" style="font-size:0.78rem;min-height:1rem;color:${geminiKeyTestState ? (geminiKeyTestState.ok ? 'var(--success,#2e9e5b)' : 'var(--danger,#e5484d)') : 'var(--text-muted)'}">${esc(geminiKeyTestState?.message || 'Probar clave hace una llamada mínima (casi cero consumo) y también sirve antes de guardarla.')}</div>
+          <div id="gemini-key-test-status" aria-live="polite" style="font-size:0.78rem;min-height:1rem;color:${geminiKeyTestState ? (geminiKeyTestState.ok ? 'var(--success,#2e9e5b)' : 'var(--danger,#e5484d)') : 'var(--text-muted)'}">${esc(geminiKeyTestState?.message || 'Probar clave casi no consume cuota.')}</div>
           <div style="font-size:0.74rem;color:var(--text-muted);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
             <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--primary);font-weight:700;text-decoration:none">Obtener clave gratis ↗</a>
           </div>
@@ -450,7 +450,7 @@ function openCustomizationSheet() {
                 <div class="modal-title">Ajustes y personalización</div>
                 ${appearanceSyncBadgeHtml}
               </div>
-              <div style="font-size:0.78rem;color:var(--text-muted)">Colores, pestañas, IA y copia de seguridad</div>
+              <div style="font-size:0.78rem;color:var(--text-muted)">Apariencia, pestañas e IA</div>
             </div>
             <button class="icon-btn" id="sheet-close" type="button" title="Cerrar ajustes" aria-label="Cerrar ajustes">
               <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -463,7 +463,7 @@ function openCustomizationSheet() {
             <button type="button" class="sheet-tab-btn ${customSheetTab === 'AI_DATA' ? 'active' : ''}" data-sheet-tab="AI_DATA">IA y datos</button>
           </div>
 
-          <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border);text-align:center;color:var(--text-muted);font-size:0.74rem" aria-label="Versión de la aplicación">Versión de la app <strong style="color:var(--text-secondary)">v280</strong></div>
+          <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border);text-align:center;color:var(--text-muted);font-size:0.74rem" aria-label="Versión de la aplicación">Versión de la app <strong style="color:var(--text-secondary)">v281</strong></div>
 
           ${bodyHtml}
         </div>

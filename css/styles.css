@@ -365,6 +365,7 @@ body.privacy-mode .earn-modal-total,
 body.privacy-mode .earn-sub-meta.tabular,
 body.privacy-mode .earn-calc-preview-val,
 body.privacy-mode .home-hero-value,
+body.privacy-mode .home-hero-formula,
 body.privacy-mode .home-kpi-val,
 body.privacy-mode .home-donut-total,
 body.privacy-mode .home-legend-amt,
@@ -15629,3 +15630,7 @@ html.is-scrolling .dropdown-menu {
 .whats-new-card { position:relative; max-height:min(78vh, 680px); padding-top:2.8rem; }
 .whats-new-close { position:absolute; top:.45rem; right:.55rem; width:40px; height:40px; border:0; border-radius:999px; background:var(--bg-subtle); color:var(--text-main); font-size:1.6rem; line-height:1; cursor:pointer; }
 .whats-new-card .btn { position:sticky; bottom:0; }
+
+/* v281 · Inicio: cifra principal clara */
+#tab-resumen .home-hero-value { font-size: clamp(2.6rem, 11vw, 3.6rem); line-height: 1.02; }
+.home-hero-formula { margin-top: .15rem; font-size: .92rem; font-weight: 650; color: var(--text-muted); }

@@ -232,6 +232,47 @@ function filterAccountDataSectionsBySize(payloadSections) {
   });
   return { accepted, oversized };
 }
+
+/* v281: el aviso «Pendiente» dice qué falta subir, no solo que hay algo. */
+const ACCOUNT_DATA_SECTION_LABELS = {
+  salaryProfiles: 'Sueldos', simulator: 'Simulador', tools: 'Herramientas',
+  templates: 'Plantillas', assistant: 'Asistente', fx: 'Conversor',
+  visual: 'Apariencia', mosaic: 'Inicio', taxRules: 'IRPF',
+  aiAudit: 'Auditoría IA', payslipBreakdowns: 'Nóminas',
+  backupReminder: 'Recordatorio de copia', navBadges: 'Avisos',
+  celebrations: 'Celebraciones', hiddenTabs: 'Pestañas', dataView: 'Vista hogar',
+  householdOptOuts: 'Hogar', quickEdit: 'Acceso rápido', uiSession: 'Preferencias',
+  targetBudget: 'Presupuesto objetivo'
+};
+function pendingSyncLabels(userId, householdCode) {
+  if (!userId) return [];
+  const labels = new Set();
+  const add = label => { if (label) labels.add(label); };
+  try {
+    const meta = readAccountDataMeta(userId);
+    ACCOUNT_DATA_SECTIONS.forEach(sec => {
+      if (accountDataDirty.has(sec) || meta[sec]?.pending) add(ACCOUNT_DATA_SECTION_LABELS[sec] || sec);
+    });
+  } catch (_) {}
+  if (hasPendingFinanceSyncForScope(userId, householdCode)) add('Sueldo y presupuesto');
+  if (householdSalaryTimer) add('Sueldos del hogar');
+  const collectionLabels = { payslips: 'Nóminas', debts: 'Deudas', savings: 'Ahorro' };
+  PENDING_COLLECTIONS.forEach(col => {
+    if (hasPendingCollectionOps(col, userId, householdCode)) add(collectionLabels[col] || col);
+  });
+  if (hasPendingCalendarSync(userId)) add('Calendario');
+  if (hasPendingSupermarketsSync(userId)) add('Supermercados');
+  if (hasPendingAppearanceSync(userId)) add('Apariencia');
+  return [...labels];
+}
+function pendingSyncText(labels) {
+  return labels.length ? `Pendiente: ${labels.join(', ')}` : 'Pendiente de sincronizar';
+}
+function pendingSyncShortText(labels) {
+  if (!labels.length) return 'Pendiente';
+  if (labels.length <= 2) return `Pendiente: ${labels.join(', ')}`;
+  return `Pendiente: ${labels[0]}, ${labels[1]} +${labels.length - 2}`;
+}
 let accountDataUnsub = null;
 let householdSalaryUnsub = null;
 let accountDataDirty = new Set();
@@ -4240,14 +4281,8 @@ function renderAuthAndSyncUI() {
     const sharedLabels = membershipCode && cloudState.householdMetaExists
       ? [formatShareLevelsSummaryEs(householdLevelsForCount())]
       : [];
-    const pendingSync = Boolean(
-      accountDataDirty.size ||
-      hasPendingAppearanceSync(cloudState.user.uid) ||
-      hasPendingCalendarSync(cloudState.user.uid) ||
-      hasPendingSupermarketsSync(cloudState.user.uid) ||
-      hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode) ||
-      hasAnyPendingCollectionOps(cloudState.user.uid, cloudState.householdCode)
-    );
+    const pendingLabels = pendingSyncLabels(cloudState.user.uid, cloudState.householdCode);
+    const pendingSync = pendingLabels.length > 0;
     if (syncIndicator) {
       const show = cloudState.status === 'error' || cloudState.status === 'syncing' || pendingSync;
       syncIndicator.classList.toggle('hidden', !show);
@@ -4256,10 +4291,10 @@ function renderAuthAndSyncUI() {
       syncIndicator.textContent = cloudState.status === 'error'
         ? (String(cloudState.error || '').includes('Cuota agotada') ? '● Cuota agotada'
           : String(cloudState.error || '').startsWith('accountData:') ? '● Error al subir' : '● Error nube')
-        : cloudState.status === 'syncing' ? '● Sincronizando' : '● Pendiente';
+        : cloudState.status === 'syncing' ? '● Sincronizando' : `● ${pendingSyncShortText(pendingLabels)}`;
       syncIndicator.title = cloudState.status === 'error'
         ? (cloudState.error || 'Error de sincronización; los cambios quedan en este dispositivo')
-        : 'Hay cambios guardados en este dispositivo pendientes de subir a la nube';
+        : `Falta subir a la nube: ${pendingLabels.join(', ') || 'cambios guardados en este dispositivo'}`;
     }
     if (cloudState.status === 'syncing') {
       scheduleSyncingWatchdog();
@@ -4286,8 +4321,8 @@ function renderAuthAndSyncUI() {
       pill.title = `Sesión iniciada (${cloudState.user.email || cloudState.user.uid}), sin conexión con la nube. Guardado localmente.`;
     } else if (pendingSync) {
       pill.classList.add('syncing');
-      label.textContent = 'Pendiente de sincronizar';
-      pill.title = 'Hay cambios guardados en este dispositivo pendientes de subir a la nube';
+      label.textContent = pendingSyncShortText(pendingLabels);
+      pill.title = `Falta subir a la nube: ${pendingLabels.join(', ')}`;
     } else {
       pill.classList.add('synced');
       if (ownView) {
@@ -4333,15 +4368,7 @@ function renderAuthAndSyncUI() {
       ? `<img src="${esc(cloudState.user.photoURL)}" alt="${esc(displayName)}" referrerpolicy="no-referrer" />`
       : esc(initial);
     const hasPendingSync = Boolean(
-      cloudState.status === 'syncing' ||
-      !fb.ready ||
-      !fb.db ||
-      hasPendingAppearanceSync(cloudState.user.uid) ||
-      hasPendingCalendarSync(cloudState.user.uid) ||
-      hasPendingSupermarketsSync(cloudState.user.uid) ||
-      accountDataDirty.size ||
-      hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode) ||
-      hasAnyPendingCollectionOps(cloudState.user.uid, cloudState.householdCode)
+      cloudState.status === 'syncing' || !fb.ready || !fb.db || pendingSync
     );
     const syncStateLine = cloudState.status === 'error'
       ? 'Error al sincronizar'
@@ -4350,7 +4377,7 @@ function renderAuthAndSyncUI() {
         : (!fb.ready || !fb.db)
           ? 'Sin conexión (local)'
           : hasPendingSync
-            ? 'Pendiente de sincronizar...'
+            ? pendingSyncText(pendingLabels)
             : (ownView ? 'Datos propios · hogar oculto' : isShared ? `Compartido (${sharedCount}/${SHAREABLE_TABS.length})` : 'Sincronizado con la nube');
     const syncToneClass = cloudState.status === 'error'
       ? 'is-error'
@@ -7618,7 +7645,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v280 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v281 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
