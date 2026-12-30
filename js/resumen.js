@@ -922,8 +922,12 @@ async function fetchFxRates(force) {
   fxFetchInFlight = true;
   const btn = document.getElementById('btn-fx-refresh');
   if (btn) { btn.disabled = true; btn.textContent = 'Actualizando…'; }
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeout = controller ? setTimeout(() => controller.abort(), 10000) : null;
   try {
-    const resp = await fetch('https://open.er-api.com/v6/latest/EUR');
+    const resp = await fetch('https://open.er-api.com/v6/latest/EUR', {
+      signal: controller ? controller.signal : undefined
+    });
     const data = await resp.json();
     const ars = Number(data?.rates?.ARS); const usd = Number(data?.rates?.USD);
     if (!(ars > 0) || !(usd > 0)) throw new Error('sin tasas');
@@ -938,6 +942,7 @@ async function fetchFxRates(force) {
     if (meta && !(cur.arsRate > 0)) meta.textContent = 'No se pudo traer el tipo. Escribilo a mano abajo.';
     else if (meta) meta.textContent = `${fxMetaLabel(cur)} · no se pudo actualizar`;
   } finally {
+    if (timeout) clearTimeout(timeout);
     fxFetchInFlight = false;
     const b = document.getElementById('btn-fx-refresh');
     if (b) { b.disabled = false; b.textContent = 'Actualizar tipo'; }
@@ -1812,9 +1817,18 @@ function inflationIsStale(year, month) {
   return months > 3;
 }
 async function fetchInflationFromIne() {
-  const resp = await fetch('https://servicios.ine.es/wstempus/js/ES/DATOS_SERIE/IPC290750?nult=13');
-  if (!resp.ok) throw new Error('INE ' + resp.status);
-  const data = await resp.json();
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeout = controller ? setTimeout(() => controller.abort(), 10000) : null;
+  let data;
+  try {
+    const resp = await fetch('https://servicios.ine.es/wstempus/js/ES/DATOS_SERIE/IPC290750?nult=13', {
+      signal: controller ? controller.signal : undefined
+    });
+    if (!resp.ok) throw new Error('INE ' + resp.status);
+    data = await resp.json();
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
   const rows = (Array.isArray(data?.Data) ? data.Data : [])
     .filter(x => Number.isFinite(Number(x.Valor)) && Number(x.Anyo) > 0 && Number(x.FK_Periodo) >= 1 && Number(x.FK_Periodo) <= 12)
     .sort((a, b) => (Number(a.Anyo) * 100 + Number(a.FK_Periodo)) - (Number(b.Anyo) * 100 + Number(b.FK_Periodo)));
@@ -1836,9 +1850,18 @@ async function fetchInflationFromEurostat() {
   const sinceKey = `${since.getFullYear()}-${String(since.getMonth() + 1).padStart(2, '0')}`;
   const url = 'https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_manr'
     + `?format=JSON&lang=ES&geo=ES&coicop=CP00&unit=RCH_A&sinceTimePeriod=${sinceKey}`;
-  const resp = await fetch(url);
-  if (!resp.ok) throw new Error('Eurostat ' + resp.status);
-  const data = await resp.json();
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeout = controller ? setTimeout(() => controller.abort(), 10000) : null;
+  let data;
+  try {
+    const resp = await fetch(url, {
+      signal: controller ? controller.signal : undefined
+    });
+    if (!resp.ok) throw new Error('Eurostat ' + resp.status);
+    data = await resp.json();
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
   const index = data?.dimension?.time?.category?.index || {};
   const values = data?.value || {};
   const rows = Object.keys(index).sort()

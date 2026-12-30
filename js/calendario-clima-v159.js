@@ -422,10 +422,15 @@
       const q = queryEl.value.trim();
       if (q.length < 2) { resultsEl.textContent = 'Escribí al menos 2 letras.'; return; }
       resultsEl.textContent = 'Buscando…';
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timeout = controller ? setTimeout(() => controller.abort(), 8000) : null;
       try {
         const url = 'https://geocoding-api.open-meteo.com/v1/search?name='
           + encodeURIComponent(q) + '&count=6&language=es&format=json';
-        const response = await fetch(url, { headers: { Accept: 'application/json' } });
+        const response = await fetch(url, {
+          headers: { Accept: 'application/json' },
+          signal: controller ? controller.signal : undefined
+        });
         if (!response.ok) throw new Error(String(response.status));
         const cities = parseGeocodingResults(await response.json());
         if (!cities.length) { resultsEl.textContent = 'No encontré esa ciudad. Probá con otro nombre.'; return; }
@@ -441,6 +446,8 @@
         });
       } catch (_) {
         resultsEl.textContent = 'No se pudo buscar ahora (conexión). Probá de nuevo en un rato.';
+      } finally {
+        if (timeout) clearTimeout(timeout);
       }
     };
     overlay.querySelector('#v251-city-search').onclick = search;
