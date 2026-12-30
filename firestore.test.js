@@ -1,9 +1,19 @@
+const { test, before, after, beforeEach } = require("node:test");
+
+// Sin emulador (p. ej. `node --test` a secas) estos tests se saltan en vez
+// de fallar por dependencia/emulador ausentes. La forma de correrlos es
+// `npm run test:firestore`, que levanta el emulador y define
+// FIRESTORE_EMULATOR_HOST.
+if (!process.env.FIRESTORE_EMULATOR_HOST) {
+  test("reglas Firestore (requiere emulador: npm run test:firestore)", { skip: true }, () => {});
+  return;
+}
+
 const {
   initializeTestEnvironment,
   assertFails,
   assertSucceeds,
 } = require("@firebase/rules-unit-testing");
-const { test, before, after, beforeEach } = require("node:test");
 const fs = require("node:fs");
 
 let testEnv;

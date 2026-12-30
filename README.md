@@ -13,7 +13,7 @@ PWA de presupuesto planeado: sueldo, presupuesto mensual, nóminas, deudas, ahor
 ```bash
 node --test tests/unit.test.js
 ```
-Tests locales: `node --test tests/unit.test.js` (sintaxis de scripts cargados, coherencia index/sw y unitarios). El workflow `.github/workflows/tests.yml` ejecuta estos tests y comprueba sintaxis JS en Node 22 cuando cambian archivos web. Los tests de reglas Firestore (`firestore.test.js`) requieren emulador y dependencias de Firebase; no corren en el CI ligero.
+Tests locales: `node --test tests/unit.test.js` (sintaxis de scripts cargados, coherencia index/sw y unitarios). El workflow `.github/workflows/tests.yml` ejecuta estos tests y comprueba sintaxis JS en Node 22 cuando cambian archivos web. Los tests de reglas Firestore (`firestore.test.js`) requieren emulador (Java) y las devDependencies de `package.json`; no corren en el CI ligero. Para correrlos: `npm install` y `npm run test:firestore` (levanta el emulador y define `FIRESTORE_EMULATOR_HOST`). Sin emulador, `node --test` los salta en vez de fallar.
 
 ## Despliegue
 GitHub Pages desde `main`. Reglas Firestore se despliegan aparte (AI Studio/Firebase) cuando cambian.
