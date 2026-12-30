@@ -15648,3 +15648,20 @@ html.is-scrolling .dropdown-menu {
   -webkit-user-select: text;
   user-select: text;
 }
+
+/* v288: la pastilla de sincronización cede espacio; el menú de tres
+   puntos nunca sale de pantalla por un texto largo de pendiente. */
+.topbar .toolbar-actions { flex: 1 1 auto; justify-content: flex-end; }
+.topbar .toolbar-actions > .icon-btn,
+.topbar .toolbar-actions > .household-chip { flex: 0 0 auto; }
+#btn-more-menu { flex: 0 0 auto; }
+.cloud-sync-indicator {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(42vw, 15rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 560px) {
+  .cloud-sync-indicator { max-width: 34vw; }
+}

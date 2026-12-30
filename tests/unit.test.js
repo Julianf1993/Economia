@@ -288,7 +288,7 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /showWhatsNewV260/);
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=287/);
+  assert.match(index, /\?v=288/);
   assert.doesNotMatch(index, /\?v=259/);
 });
 
@@ -321,7 +321,7 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=287/);
+  assert.match(index, /\?v=288/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -353,7 +353,7 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /Límite Gemini/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=287/);
+  assert.match(index, /\?v=288/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -382,7 +382,7 @@ test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal'
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   assert.match(app, /Teclado:/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=287/);
+  assert.match(index, /\?v=288/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -416,7 +416,7 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
     assert.ok(fs.existsSync(path.join(root, shot.src.replace('./', ''))), shot.src);
   }
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=287/);
+  assert.match(index, /\?v=288/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -459,7 +459,7 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV261 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=287/);
+  assert.match(index, /\?v=288/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -520,7 +520,7 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.equal(rules.split('\n').length - 1, 1853);
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV262 = window\.showWhatsNewV263/);
-  assert.match(index, /\?v=287/);
+  assert.match(index, /\?v=288/);
   assert.doesNotMatch(index, /\?v=262/);
   assert.match(sw, /2026-12-27-web-audit-v264/);
 });
@@ -570,7 +570,7 @@ test('Inicio: el progreso sigue el mes del sueldo asociado y Ritmo conserva min�
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /window\.showWhatsNewV274/);
   assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV281/);
-  assert.match(app, /Diagnóstico v287/);
+  assert.match(app, /Diagnóstico v288/);
   assert.match(app, /document\.body\.appendChild\(tabsMorePop\)/);
 });
 
@@ -708,4 +708,16 @@ test('v287: guardar finance limpia claves legacy y repara userId/createdAt', () 
   assert.match(rules, /req\.userId == cur\.userId \|\| req\.userId == userId/);
   assert.match(rules, /req\.userId == cur\.userId \|\| req\.userId == request\.auth\.uid/);
   assert.match(rules, /!\(cur\.createdAt is timestamp\)/);
+});
+
+test('v288: pastilla sync no tapa menú y sueldos hogar no queda pendiente falso', () => {
+  const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
+  assert.match(css, /\.cloud-sync-indicator \{[^}]*min-width: 0;[^}]*text-overflow: ellipsis;/s);
+  assert.match(css, /#btn-more-menu \{ flex: 0 0 auto; \}/);
+  const sync = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
+  assert.match(sync, /if \(householdSalaryPending\) add\('Sueldos del hogar'\)/);
+  assert.doesNotMatch(sync, /if \(householdSalaryTimer\) add\('Sueldos del hogar'\)/);
+  const flush = sync.slice(sync.indexOf('async function flushHouseholdSalarySync'));
+  assert.match(flush.slice(0, 500), /householdSalaryTimer = null;/);
+  assert.match(flush, /householdSalaryLastSig = sig;\s+householdSalaryPending = false;/);
 });

@@ -255,7 +255,7 @@ function pendingSyncLabels(userId, householdCode) {
     });
   } catch (_) {}
   if (hasPendingFinanceSyncForScope(userId, householdCode)) add('Sueldo y presupuesto');
-  if (householdSalaryTimer) add('Sueldos del hogar');
+  if (householdSalaryPending) add('Sueldos del hogar');
   const collectionLabels = { payslips: 'Nóminas', debts: 'Deudas', savings: 'Ahorro' };
   PENDING_COLLECTIONS.forEach(col => {
     if (hasPendingCollectionOps(col, userId, householdCode)) add(collectionLabels[col] || col);
@@ -286,6 +286,7 @@ let applyingAccountData = false;
 let householdSalaryTimer = null;
 let householdSalaryTimerDueAt = 0;
 let householdSalaryLastSig = '';
+let householdSalaryPending = false;
 function accountDataMetaKey(uid) { return `economia_account_data_meta_v211:${uid}`; }
 function readAccountDataMeta(uid) {
   try { const p = JSON.parse(localStorage.getItem(accountDataMetaKey(uid)) || '{}'); return p && typeof p === 'object' ? p : {}; }
@@ -741,15 +742,23 @@ function householdSalaryEditable() {
 }
 function scheduleHouseholdSalarySync() {
   if (applyingAccountData || !householdSalaryEditable()) return;
+  householdSalaryPending = true;
   clearTimeout(householdSalaryTimer);
   householdSalaryTimerDueAt = Date.now() + 2500;
   householdSalaryTimer = setTimeout(flushHouseholdSalarySync, 2500);
 }
 async function flushHouseholdSalarySync() {
+  clearTimeout(householdSalaryTimer);
+  householdSalaryTimer = null;
+  householdSalaryTimerDueAt = 0;
   const user = cloudState.user, code = getMembershipHouseholdCode();
-  if (!user || !code || !fb.ready || !fb.db || !householdSalaryEditable()) return;
+  if (!user || !code || !fb.ready || !fb.db || !householdSalaryEditable()) {
+    householdSalaryPending = false;
+    try { renderAuthAndSyncUI(); } catch (_) {}
+    return;
+  }
   if (firestoreQuotaCoolingDown(user.uid)) {
-    clearTimeout(householdSalaryTimer);
+    householdSalaryPending = true;
     householdSalaryTimerDueAt = Date.now() + 60000;
     householdSalaryTimer = setTimeout(flushHouseholdSalarySync, 60000);
     return;
@@ -757,7 +766,11 @@ async function flushHouseholdSalarySync() {
   const dataJson = JSON.stringify({ profiles: salaryProfiles || [],
     deleted: readSalaryDeletedTombstones(user.uid) });
   const sig = `${code}|${accountHash(dataJson)}`;
-  if (sig === householdSalaryLastSig) return;
+  if (sig === householdSalaryLastSig) {
+    householdSalaryPending = false;
+    try { renderAuthAndSyncUI(); } catch (_) {}
+    return;
+  }
   try {
     const fns = fb.fns;
     await fns.setDoc(fns.doc(fb.db, 'households', code, 'salaryProfiles', 'main'), {
@@ -765,10 +778,13 @@ async function flushHouseholdSalarySync() {
       updatedAtMs: Date.now(), updatedAt: fns.serverTimestamp()
     }, { merge: true });
     householdSalaryLastSig = sig;
+    householdSalaryPending = false;
   } catch (err) {
+    householdSalaryPending = true;
     noteFirestoreQuotaError(err, user.uid);
     console.warn('salaryProfiles hogar pendiente:', err?.code || err);
   }
+  try { renderAuthAndSyncUI(); } catch (_) {}
 }
 function attachHouseholdSalaryListener(user, membershipCode) {
   if (householdSalaryUnsub) { try { householdSalaryUnsub(); } catch (_) {} householdSalaryUnsub = null; }
@@ -7682,7 +7698,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v287 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v288 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
