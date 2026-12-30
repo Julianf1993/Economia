@@ -5286,7 +5286,7 @@ function scheduleSyncingWatchdog() {
     syncingWatchdogTimer = null;
     if (!cloudState.user || cloudState.status !== 'syncing') return;
     if (currentCloudWriteInFlight || cloudSyncTimer) {
-      if (currentCloudWriteInFlight) scheduleSyncingWatchdog();
+      scheduleSyncingWatchdog();
       return;
     }
     const uid = cloudState.user.uid;
@@ -5305,7 +5305,9 @@ function scheduleSyncingWatchdog() {
       return;
     }
     if (!financeCloudErrorPermanent && Date.now() - lastFinanceCloudErrorAt > 15000) {
-      flushCurrentFinanceToCloud().catch(() => {});
+      flushCurrentFinanceToCloud().catch(() => {}).finally(() => {
+        if (cloudState.status === 'syncing') scheduleSyncingWatchdog();
+      });
     } else {
       cloudState.status = financeCloudErrorPermanent ? 'error' : 'synced';
       renderAuthAndSyncUI();
@@ -5316,11 +5318,11 @@ function scheduleSyncingWatchdog() {
 async function flushCurrentFinanceToCloud() {
   clearTimeout(cloudSyncTimer);
   cloudSyncTimer = null;
-  const clearStuckSyncingStatus = (alignRev = false) => {
+  const clearStuckSyncingStatus = (alignRev = false, forceStatus = false) => {
     if (alignRev && !currentCloudWriteQueued) {
       syncedFinanceSaveRev = Math.max(syncedFinanceSaveRev, latestFinanceSaveRev);
     }
-    if (cloudState.status === 'syncing' && !currentCloudWriteQueued && (alignRev || latestFinanceSaveRev <= syncedFinanceSaveRev)) {
+    if (cloudState.status === 'syncing' && !currentCloudWriteQueued && (alignRev || forceStatus || latestFinanceSaveRev <= syncedFinanceSaveRev)) {
       cloudState.status = 'synced';
       cloudState.error = '';
       renderAuthAndSyncUI();
@@ -5330,7 +5332,7 @@ async function flushCurrentFinanceToCloud() {
   if (financeCacheMissScope && cloudState.user
       && financeCacheMissScope === getFinanceScopeKey(cloudState.user.uid,
         cloudState.householdCode, 'finance', cloudState.sharedSections)) {
-    clearStuckSyncingStatus(false);
+    clearStuckSyncingStatus(false, true);
     return false;
   }
   if (cloudState.user && isFinanceReadOnlyScope()) {
@@ -5339,7 +5341,7 @@ async function flushCurrentFinanceToCloud() {
     return true;
   }
   if (!fb.ready || !cloudState.user || !fb.db) {
-    clearStuckSyncingStatus(false);
+    clearStuckSyncingStatus(false, true);
     return false;
   }
   if (currentCloudWriteInFlight) {
@@ -7616,7 +7618,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v279 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v280 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
