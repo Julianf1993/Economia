@@ -1967,8 +1967,19 @@ function clearReadOnlyFinancePending(userId, householdCode, sharedOverride = nul
   currentCloudWriteQueued = false;
 }
 
+let lastFinanceCloudSerialized = '';
 function saveFinanceState(immediateCloud = false) {
   const savedLocal = saveLocalFinanceState();
+  // v282: guardado idéntico sin pendiente no re-sube ni re-enciende
+  // «Sincronizando» (evita bucles snapshot→render→guardado).
+  try {
+    const serializedNow = JSON.stringify(financeState);
+    if (serializedNow === lastFinanceCloudSerialized && cloudState.user
+        && !hasPendingFinanceSyncForScope(cloudState.user.uid, cloudState.householdCode, cloudState.sharedSections, 'current')) {
+      return savedLocal;
+    }
+    lastFinanceCloudSerialized = serializedNow;
+  } catch (_) {}
   if (cloudState.user && cloudState.user.uid && isFinanceReadOnlyScope()) {
     clearReadOnlyFinancePending(cloudState.user.uid, cloudState.householdCode, cloudState.sharedSections);
     return savedLocal;
@@ -4297,8 +4308,10 @@ function renderAuthAndSyncUI() {
         : `Falta subir a la nube: ${pendingLabels.join(', ') || 'cambios guardados en este dispositivo'}`;
     }
     if (cloudState.status === 'syncing') {
+      if (!syncingSinceAt) syncingSinceAt = Date.now();
       scheduleSyncingWatchdog();
     } else {
+      syncingSinceAt = 0;
       clearSyncingWatchdog();
     }
     if (cloudState.status === 'syncing') {
@@ -5301,6 +5314,7 @@ async function saveConfigToCloud(configId, state, scopeOverride = null, targetRe
 }
 
 let syncingWatchdogTimer = null;
+let syncingSinceAt = 0;
 function clearSyncingWatchdog() {
   if (syncingWatchdogTimer) {
     clearTimeout(syncingWatchdogTimer);
@@ -5313,6 +5327,25 @@ function scheduleSyncingWatchdog() {
     syncingWatchdogTimer = null;
     if (!cloudState.user || cloudState.status !== 'syncing') return;
     if (currentCloudWriteInFlight || cloudSyncTimer) {
+      // v282: tope duro. Antes, si una escritura/temporizador quedaba
+      // colgado, el watchdog se reprogramaba para siempre y el cartel
+      // «Sincronizando» nunca salía. Pasados 20 s se corta el estado
+      // trabado (el pendiente persistido no se pierde: queda «Pendiente»)
+      // y se reintenta una vez.
+      if (syncingSinceAt && Date.now() - syncingSinceAt > 20000) {
+        clearTimeout(cloudSyncTimer);
+        cloudSyncTimer = null;
+        currentCloudWriteInFlight = false;
+        currentCloudWriteQueued = false;
+        syncingSinceAt = 0;
+        cloudState.status = 'synced';
+        cloudState.error = '';
+        renderAuthAndSyncUI();
+        if (typeof flushAllPendingCloudOps === 'function') {
+          setTimeout(() => flushAllPendingCloudOps().catch(() => {}), 800);
+        }
+        return;
+      }
       scheduleSyncingWatchdog();
       return;
     }
@@ -7645,7 +7678,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v281 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v282 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
