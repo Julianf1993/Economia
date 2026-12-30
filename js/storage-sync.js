@@ -5215,38 +5215,40 @@ async function saveConfigToCloud(configId, state, scopeOverride = null, targetRe
     suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 2500);
     const docRef = fns.doc(fb.db, ...scopeSegs, 'financeConfigs', configId);
     const docPath = [...scopeSegs, 'financeConfigs', configId].join('/');
-    const canAssumeExists = scopeOverride === null && (
-      (configId === 'current' && cloudState.currentExists === true) ||
-      (configId === 'base' && cloudState.baseExists === true)
-    );
-
-    if (canAssumeExists) {
-      try {
-        writeOp = 'update';
-        writePayload = buildFirestoreFinanceDoc(userId, state, false);
-        await runFirestoreWithTimeout('update', docPath, () => fns.updateDoc(docRef, writePayload), 12000);
-      } catch (updateErr) {
-        const code = String(updateErr?.code || '');
-        const msg = String(updateErr?.message || '').toLowerCase();
-        if (code === 'not-found' || msg.includes('no document to update')) {
-          writeOp = 'create';
-          writePayload = buildFirestoreFinanceDoc(userId, state, true);
-          await runFirestoreWithTimeout('create', docPath, () => fns.setDoc(docRef, writePayload), 12000);
-        } else {
-          throw updateErr;
-        }
+    // v287: siempre leer el documento existente antes de guardar. Las
+    // reglas validan el documento RESULTANTE del update: una clave
+    // legacy de primer nivel (o un userId viejo distinto) que el
+    // payload nuevo no trae quedaba para siempre y cada update era
+    // permission-denied aunque el payload fuera válido. Con la
+    // lectura se borran solo esas claves rechazadas y se repara el
+    // userId/createdAt legacy; el resto del documento no se toca.
+    const existingSnap = await runFirestoreWithTimeout('getDoc', docPath, () => fns.getDoc(docRef), 10000);
+    const isCreate = !existingSnap.exists();
+    writeOp = isCreate ? 'create' : 'update';
+    writePayload = buildFirestoreFinanceDoc(userId, state, isCreate);
+    if (!isCreate) {
+      const existingData = existingSnap.data() || {};
+      const allowedKeys = ['incomeMode', 'salary', 'baremoGeneral', 'earnings', 'deductions', 'partnerSalaries', 'months', 'monthNotes', 'monthSalaryProfileIds', 'categories', 'userId', 'createdAt', 'updatedAt'];
+      if (typeof fns.deleteField === 'function') {
+        Object.keys(existingData).forEach(key => {
+          if (!allowedKeys.includes(key)) writePayload[key] = fns.deleteField();
+        });
       }
+      const existingUserIdValid = typeof existingData.userId === 'string'
+        && existingData.userId.length >= 1 && existingData.userId.length <= 128;
+      if (scopeSegs[0] === 'users' ? existingData.userId !== userId : !existingUserIdValid) {
+        writePayload.userId = userId;
+      }
+      if ('createdAt' in existingData
+          && !(existingData.createdAt && typeof existingData.createdAt.toMillis === 'function')) {
+        writePayload.createdAt = fns.serverTimestamp();
+      }
+    }
+    suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 2500);
+    if (isCreate) {
+      await runFirestoreWithTimeout('create', docPath, () => fns.setDoc(docRef, writePayload), 12000);
     } else {
-      const existingSnap = await runFirestoreWithTimeout('getDoc', docPath, () => fns.getDoc(docRef), 10000);
-      const isCreate = !existingSnap.exists();
-      writeOp = isCreate ? 'create' : 'update';
-      writePayload = buildFirestoreFinanceDoc(userId, state, isCreate);
-      suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 2500);
-      if (isCreate) {
-        await runFirestoreWithTimeout('create', docPath, () => fns.setDoc(docRef, writePayload), 12000);
-      } else {
-        await runFirestoreWithTimeout('update', docPath, () => fns.updateDoc(docRef, writePayload), 12000);
-      }
+      await runFirestoreWithTimeout('update', docPath, () => fns.updateDoc(docRef, writePayload), 12000);
     }
 
     suppressCloudPushUntil = Math.max(suppressCloudPushUntil, Date.now() + 1200);
@@ -7680,7 +7682,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v286 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v287 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la

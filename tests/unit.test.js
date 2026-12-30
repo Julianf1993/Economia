@@ -288,7 +288,7 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /showWhatsNewV260/);
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=286/);
+  assert.match(index, /\?v=287/);
   assert.doesNotMatch(index, /\?v=259/);
 });
 
@@ -321,7 +321,7 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=286/);
+  assert.match(index, /\?v=287/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -353,7 +353,7 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /Límite Gemini/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=286/);
+  assert.match(index, /\?v=287/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -382,7 +382,7 @@ test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal'
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   assert.match(app, /Teclado:/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=286/);
+  assert.match(index, /\?v=287/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -416,7 +416,7 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
     assert.ok(fs.existsSync(path.join(root, shot.src.replace('./', ''))), shot.src);
   }
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=286/);
+  assert.match(index, /\?v=287/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -459,7 +459,7 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV261 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=286/);
+  assert.match(index, /\?v=287/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -517,10 +517,10 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.match(rules, /isLegacyOwnerMember/);
   assert.match(rules, /summaries\/current/);
   assert.match(rules, /isValidAccountDataUpdate/);
-  assert.equal(rules.split('\n').length - 1, 1849);
+  assert.equal(rules.split('\n').length - 1, 1853);
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV262 = window\.showWhatsNewV263/);
-  assert.match(index, /\?v=286/);
+  assert.match(index, /\?v=287/);
   assert.doesNotMatch(index, /\?v=262/);
   assert.match(sw, /2026-12-27-web-audit-v264/);
 });
@@ -570,7 +570,7 @@ test('Inicio: el progreso sigue el mes del sueldo asociado y Ritmo conserva min�
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /window\.showWhatsNewV274/);
   assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV281/);
-  assert.match(app, /Diagnóstico v286/);
+  assert.match(app, /Diagnóstico v287/);
   assert.match(app, /document\.body\.appendChild\(tabsMorePop\)/);
 });
 
@@ -693,4 +693,19 @@ test('v286: tocar la casilla de la clave enfoca y difiere repintados desde el to
   assert.doesNotMatch(backup, /autocomplete="new-password"/);
   const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
   assert.match(css, /#gemini-key-input \{[^}]*pointer-events: auto !important;/s);
+});
+
+test('v287: guardar finance limpia claves legacy y repara userId/createdAt', () => {
+  const sync = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
+  const save = sync.slice(sync.indexOf('async function saveConfigToCloud'));
+  // Siempre lee el existente: sin lectura, una clave legacy bloqueaba todo update.
+  assert.match(save, /const existingSnap = await runFirestoreWithTimeout\('getDoc'/);
+  assert.doesNotMatch(save.slice(0, 4000), /canAssumeExists/);
+  assert.match(save, /if \(!allowedKeys\.includes\(key\)\) writePayload\[key\] = fns\.deleteField\(\);/);
+  assert.match(save, /scopeSegs\[0\] === 'users' \? existingData\.userId !== userId : !existingUserIdValid/);
+  assert.match(save, /typeof existingData\.createdAt\.toMillis === 'function'/);
+  const rules = fs.readFileSync(path.join(root, 'firestore.rules'), 'utf8');
+  assert.match(rules, /req\.userId == cur\.userId \|\| req\.userId == userId/);
+  assert.match(rules, /req\.userId == cur\.userId \|\| req\.userId == request\.auth\.uid/);
+  assert.match(rules, /!\(cur\.createdAt is timestamp\)/);
 });

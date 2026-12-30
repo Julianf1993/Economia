@@ -941,8 +941,10 @@ service cloud.firestore {
       let cur = existing();
       return isOwner(userId) &&
              configId in ['current', 'base'] &&
-             (!('userId' in req) || !('userId' in cur) || req.userId == cur.userId) &&
-             (!('createdAt' in req) || !('createdAt' in cur) || req.createdAt == cur.createdAt) &&
+             // v287: reparar userId/createdAt legacy que bloqueaban todo update.
+             (!('userId' in req) || !('userId' in cur) || req.userId == cur.userId || req.userId == userId) &&
+             (!('createdAt' in req) || !('createdAt' in cur) || req.createdAt == cur.createdAt ||
+               (req.createdAt is timestamp && req.createdAt <= request.time && !(cur.createdAt is timestamp))) &&
              req.updatedAt is timestamp && req.updatedAt <= request.time &&
              req.keys().hasOnly(['incomeMode', 'salary', 'baremoGeneral', 'earnings', 'deductions', 'partnerSalaries', 'months', 'monthNotes', 'monthSalaryProfileIds', 'categories', 'userId', 'createdAt', 'updatedAt']) &&
              isValidFinanceConfig(req, userId);
@@ -1411,8 +1413,10 @@ service cloud.firestore {
       let cur = existing();
       return canAccessHouseholdSection(householdId, 'finance', true) &&
              configId in ['current', 'base'] &&
-             (!('userId' in req) || !('userId' in cur) || req.userId == cur.userId) &&
-             (!('createdAt' in req) || !('createdAt' in cur) || req.createdAt == cur.createdAt) &&
+             // v287: reparar userId/createdAt legacy que bloqueaban todo update.
+             (!('userId' in req) || !('userId' in cur) || req.userId == cur.userId || req.userId == request.auth.uid) &&
+             (!('createdAt' in req) || !('createdAt' in cur) || req.createdAt == cur.createdAt ||
+               (req.createdAt is timestamp && req.createdAt <= request.time && !(cur.createdAt is timestamp))) &&
              req.updatedAt is timestamp && req.updatedAt <= request.time &&
              req.keys().hasOnly(['incomeMode', 'salary', 'baremoGeneral', 'earnings', 'deductions', 'partnerSalaries', 'months', 'monthNotes', 'monthSalaryProfileIds', 'categories', 'userId', 'createdAt', 'updatedAt']) &&
              isValidHouseholdFinanceConfig(req);
