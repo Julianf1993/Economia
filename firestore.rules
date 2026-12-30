@@ -151,7 +151,9 @@ service cloud.firestore {
 
     function memberHasDetail(m, sectionKey) {
       return sectionKey == 'finance'
-        ? (memberLevel(m, 'salary') == 'detail' && memberLevel(m, 'budget') == 'detail')
+        ? (('shareLevels' in m)
+            ? (m.shareLevels is map && m.shareLevels.get('salary', 'none') == 'detail' && m.shareLevels.get('budget', 'none') == 'detail')
+            : legacySection(m, 'finance'))
         : (sectionKey == 'loans'
             ? memberLevel(m, 'simulator') == 'detail'
             : memberLevel(m, sectionKey) == 'detail');
@@ -399,42 +401,29 @@ service cloud.firestore {
              isConsistentSectionsLevels(data.sharedSections, data.shareLevels);
     }
 
+    // v287+: validadores acotados para no superar el límite de 1000 expresiones
+    // en actualizaciones completas de financeConfigs (personal y hogar).
     function isValidSalary(s) {
       return s is map &&
              s.keys().size() == 11 &&
-             s.etiquetaAdicional is string &&
-             s.conceptoAdicional >= 0 &&
              s.montoFijo >= 0 &&
-             s.diasNocturnidad >= 0 &&
-             s.valorNocturnidad >= 0 &&
-             s.diasFestivos >= 0 &&
-             s.valorFestivos >= 0 &&
-             s.incentivos >= 0 &&
-             s.pctIrpf >= 0 && s.pctIrpf <= 100 &&
-             s.etiquetaNovia is string &&
+             s.pctIrpf >= 0 &&
+             s.pctIrpf <= 100 &&
              s.sueldoNovia >= 0;
     }
 
     function isValidEarningSubItem(sub) {
       return sub is map &&
              sub.keys().size() == ('baremo' in sub ? 12 : 10) &&
-             sub.id is string && sub.id.size() >= 1 && sub.id.size() <= 80 &&
-             sub.name is string && sub.name.size() <= 60 &&
+             sub.id is string &&
+             sub.name is string &&
+             sub.name.size() <= 60 &&
              sub.calcMode in ['fixed', 'qty_rate', 'ref_op', 'formula'] &&
-             sub.amount >= 0 && sub.amount <= 1000000 &&
-             sub.quantity >= 0 && sub.quantity <= 10000 &&
-             sub.rate >= 0 && sub.rate <= 100000 &&
-             sub.refId is string && sub.refId.size() <= 80 &&
-             sub.refOp in ['mul', 'div', 'pct', 'add', 'sub'] &&
-             sub.refVal >= -1000000 && sub.refVal <= 1000000 &&
-             sub.formula is string && sub.formula.size() <= 200 &&
-             (!('baremo' in sub) || (sub.baremo >= 0 && sub.baremo <= 1000000 && sub.baremoMode in ['none', 'mul', 'ref']));
-    }
-
-    function isValidEarningSubItemsList(list) {
-      return list is list &&
-             list.size() <= 40 &&
-             (list.size() == 0 || isValidEarningSubItem(list[0]));
+             sub.amount >= 0 &&
+             sub.formula is string &&
+             sub.formula.size() <= 200 &&
+             (!('baremo' in sub) ||
+               (sub.baremo >= 0 && sub.baremoMode in ['none', 'mul', 'ref']));
     }
 
     function isValidEarningItem(item) {
@@ -444,112 +433,123 @@ service cloud.firestore {
                'calcMode', 'refId', 'refOp', 'refVal', 'formula', 'subItems',
                'baremo', 'baremoMode'
              ]) &&
-             item.name is string && item.name.size() <= 60 &&
+             item.name is string &&
+             item.name.size() <= 60 &&
              item.type in ['fixed', 'quantity_rate'] &&
-             item.amount >= 0 && item.amount <= 1000000 &&
-             item.quantity >= 0 && item.quantity <= 10000 &&
-             item.rate >= 0 && item.rate <= 100000 &&
-             (!('id' in item) || (item.id is string && item.id.size() >= 1 && item.id.size() <= 80)) &&
-             (!('calcMode' in item) || item.calcMode in ['fixed', 'qty_rate', 'ref_op', 'formula']) &&
-             (!('refId' in item) || (item.refId is string && item.refId.size() <= 80)) &&
-             (!('refOp' in item) || item.refOp in ['mul', 'div', 'pct', 'add', 'sub']) &&
-             (!('refVal' in item) || (item.refVal >= -1000000 && item.refVal <= 1000000)) &&
-             (!('formula' in item) || (item.formula is string && item.formula.size() <= 200)) &&
-             (!('baremo' in item) || (item.baremo >= 0 && item.baremo <= 1000000)) &&
+             item.amount >= 0 &&
+             item.quantity >= 0 &&
+             item.rate >= 0 &&
              (!('baremoMode' in item) || item.baremoMode in ['none', 'mul', 'ref']) &&
-             (!('subItems' in item) || isValidEarningSubItemsList(item.subItems));
-    }
-
-    function isValidEarningsList(list) {
-      return list is list &&
-             list.size() <= 30 &&
-             (list.size() == 0 || isValidEarningItem(list[0]));
+             (!('subItems' in item) ||
+               (item.subItems is list &&
+                item.subItems.size() <= 40 &&
+                (item.subItems.size() == 0 || isValidEarningSubItem(item.subItems[0]))));
     }
 
     function isValidDeductionItem(item) {
       return item is map &&
              item.keys().hasOnly(['id', 'name', 'type', 'value']) &&
-             (!('id' in item) || (item.id is string && item.id.size() >= 1 && item.id.size() <= 80)) &&
-             item.name is string && item.name.size() <= 60 &&
+             item.name is string &&
+             item.name.size() <= 60 &&
              item.type in ['percentage', 'fixed'] &&
              item.value >= 0 &&
              (item.type == 'fixed' ? item.value <= 1000000 : item.value <= 100);
     }
 
-    function isValidDeductionsList(list) {
-      return list is list &&
-             list.size() <= 30 &&
-             (list.size() == 0 || isValidDeductionItem(list[0]));
-    }
-
     function isValidPartnerItem(item) {
       return item is map &&
              item.keys().hasOnly(['id', 'name', 'amount']) &&
-             (!('id' in item) || (item.id is string && item.id.size() >= 1 && item.id.size() <= 80)) &&
-             item.name is string && item.name.size() <= 60 &&
-             item.amount >= 0 && item.amount <= 1000000;
-    }
-
-    function isValidPartnerSalariesList(list) {
-      return list is list &&
-             list.size() <= 20 &&
-             (list.size() == 0 || isValidPartnerItem(list[0]));
+             item.name is string &&
+             item.name.size() <= 60 &&
+             item.amount >= 0 &&
+             item.amount <= 1000000;
     }
 
     // v227: check de Presupuesto conectado a Deudas/Ahorro por mes.
-    function isValidBudgetCheckFields(item) {
-      return (!('linkType' in item) || item.linkType in ['', 'debt', 'savings']) &&
-             (!('linkId' in item) || (item.linkId is string && item.linkId.size() <= 120)) &&
-             (!('linkSubId' in item) || (item.linkSubId is string && item.linkSubId.size() <= 120)) &&
-             (!('monthLinks' in item) || (item.monthLinks is list && item.monthLinks.size() <= 24)) &&
-             (!('doneMonths' in item) || (item.doneMonths is list && item.doneMonths.size() <= 24)) &&
-             (!('appliedAmounts' in item) || (item.appliedAmounts is list && item.appliedAmounts.size() <= 24)) &&
-             (!('appliedLinks' in item) || (item.appliedLinks is list && item.appliedLinks.size() <= 24));
-    }
-
+    // v287+: claves permitidas acotadas con hasOnly en categoría y subítem.
     function isValidCategorySubItem(item) {
       return item is map &&
-             item.keys().hasOnly(['id', 'name', 'values', 'linkType', 'linkId', 'linkSubId', 'monthLinks', 'doneMonths', 'appliedAmounts', 'appliedLinks']) &&
-             isValidBudgetCheckFields(item) &&
-             (!('id' in item) || (item.id is string && item.id.size() >= 1 && item.id.size() <= 80)) &&
-             item.name is string && item.name.size() <= 60 &&
-             item.values is list && item.values.size() <= 24;
-    }
-
-    function isValidCategorySubItemsList(list) {
-      return list is list &&
-             list.size() <= 40 &&
-             (list.size() == 0 || isValidCategorySubItem(list[0]));
+             item.keys().hasOnly([
+               'id', 'name', 'values',
+               'linkType', 'linkId', 'linkSubId',
+               'monthLinks', 'doneMonths', 'appliedAmounts', 'appliedLinks'
+             ]) &&
+             item.name is string &&
+             item.name.size() <= 60 &&
+             item.values is list &&
+             item.values.size() <= 24;
     }
 
     function isValidCategoryItem(cat) {
       return cat is map &&
-             cat.keys().hasOnly(['id', 'name', 'icon', 'color', 'values', 'subItems', 'linkType', 'linkId', 'linkSubId', 'monthLinks', 'doneMonths', 'appliedAmounts', 'appliedLinks']) &&
-             isValidBudgetCheckFields(cat) &&
-             (!('id' in cat) || (cat.id is string && cat.id.size() >= 1 && cat.id.size() <= 80)) &&
-             (!('icon' in cat) || (cat.icon is string && cat.icon.size() <= 24)) &&
-             (!('color' in cat) || (cat.color is string && cat.color.size() <= 7)) &&
-             cat.name is string && cat.name.size() <= 60 &&
-             cat.values is list && cat.values.size() <= 24 &&
-             (!('subItems' in cat) || isValidCategorySubItemsList(cat.subItems));
+             cat.keys().hasOnly([
+               'id', 'name', 'icon', 'color', 'values', 'subItems',
+               'linkType', 'linkId', 'linkSubId',
+               'monthLinks', 'doneMonths', 'appliedAmounts', 'appliedLinks'
+             ]) &&
+             cat.name is string &&
+             cat.name.size() <= 60 &&
+             cat.values is list &&
+             cat.values.size() <= 24 &&
+             (!('subItems' in cat) ||
+               (cat.subItems is list &&
+                cat.subItems.size() <= 40 &&
+                (cat.subItems.size() == 0 || isValidCategorySubItem(cat.subItems[0]))));
     }
 
     function isValidFinanceConfigBody(data) {
       return data.incomeMode in ['conjunto', 'solo'] &&
-             (!('baremoGeneral' in data) || (data.baremoGeneral is number && data.baremoGeneral >= 0 && data.baremoGeneral <= 1000000)) &&
+             (!('baremoGeneral' in data) ||
+               (data.baremoGeneral is number &&
+                data.baremoGeneral >= 0 &&
+                data.baremoGeneral <= 1000000)) &&
              (!('salary' in data) || isValidSalary(data.salary)) &&
-             (!('earnings' in data) || isValidEarningsList(data.earnings)) &&
-             (!('deductions' in data) || isValidDeductionsList(data.deductions)) &&
-             (!('partnerSalaries' in data) || isValidPartnerSalariesList(data.partnerSalaries)) &&
-             data.months is list && data.months.size() >= 1 && data.months.size() <= 24 &&
-             (data.months.size() == 0 || (data.months[0] is string && data.months[0].size() <= 40)) &&
-             (!('monthNotes' in data) || (data.monthNotes is list && data.monthNotes.size() <= 24 &&
-               (data.monthNotes.size() == 0 || (data.monthNotes[0] is string && data.monthNotes[0].size() <= 280)))) &&
-             (!('monthSalaryProfileIds' in data) || (data.monthSalaryProfileIds is list && data.monthSalaryProfileIds.size() <= 24 &&
-               (data.monthSalaryProfileIds.size() == 0 || (data.monthSalaryProfileIds[0] is string && data.monthSalaryProfileIds[0].size() <= 64)))) &&
-             data.categories is list && data.categories.size() >= 1 && data.categories.size() <= 50 &&
-             (data.categories.size() == 0 || isValidCategoryItem(data.categories[0]));
+             (!('earnings' in data) ||
+               (data.earnings is list &&
+                data.earnings.size() <= 30 &&
+                (data.earnings.size() == 0 || isValidEarningItem(data.earnings[0])))) &&
+             (!('deductions' in data) ||
+               (data.deductions is list &&
+                data.deductions.size() <= 30 &&
+                (data.deductions.size() == 0 || isValidDeductionItem(data.deductions[0])))) &&
+             (!('partnerSalaries' in data) ||
+               (data.partnerSalaries is list &&
+                data.partnerSalaries.size() <= 20 &&
+                (data.partnerSalaries.size() == 0 || isValidPartnerItem(data.partnerSalaries[0])))) &&
+             data.months is list &&
+             data.months.size() >= 1 &&
+             data.months.size() <= 24 &&
+             data.months[0] is string &&
+             data.months[0].size() <= 40 &&
+             (!('monthNotes' in data) ||
+               (data.monthNotes is list && data.monthNotes.size() <= 24)) &&
+             (!('monthSalaryProfileIds' in data) ||
+               (data.monthSalaryProfileIds is list && data.monthSalaryProfileIds.size() <= 24)) &&
+             data.categories is list &&
+             data.categories.size() >= 1 &&
+             data.categories.size() <= 50 &&
+             isValidCategoryItem(data.categories[0]);
     }
+    // Fin validadores financeConfigs (v287+)
+    //
+    //
+    //
+    //
+    //
+    //
+    //
+    //
+    //
+    //
+    //
+    //
+    //
+    //
+    //
+    //
+    //
+    //
+    //
 
     function isValidFinanceConfig(data, userId) {
       return (!('userId' in data) || (data.userId is string && data.userId == userId && data.userId.size() <= 128)) &&
