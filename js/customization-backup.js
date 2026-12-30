@@ -14,6 +14,12 @@ function openCustomizationSheet() {
   let geminiKeyFocusState = null;
   /* v262: resultado de «Probar clave», sobrevive a repintados. */
   let geminiKeyTestState = null; // {testing, ok, message}
+  /* v284: un repintado externo (snapshot de apariencia/nube) no debe
+     recrear la casilla mientras Julian escribe o pega la clave: en
+     Android eso cierra el teclado y el foco programático no siempre
+     lo reabre, así que la casilla parecía no aceptar texto. El
+     repintado se difiere hasta que salga del campo. */
+  let pendingExternalRedraw = false;
   const beginThemePreview = () => {
     if (!themePreviewSnapshot) themePreviewSnapshot = clone(customization);
   };
@@ -417,7 +423,7 @@ function openCustomizationSheet() {
           <div style="font-size:0.78rem;color:var(--text-muted)">Clave gratuita de Google AI Studio, guardada solo en este dispositivo.</div>
           <div style="font-size:0.78rem;color:var(--text-muted);white-space:pre-line">${esc(typeof geminiUsageLabel === 'function' ? geminiUsageLabel() : 'Peticiones a Gemini hoy: 0.')}</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <input class="input" id="gemini-key-input" type="${showGeminiKeyPlain ? 'text' : 'password'}" placeholder="Pega aquí tu API Key (AIza...)" value="${esc(geminiKeyDraft ?? customization.geminiApiKey ?? '')}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="done" aria-label="Clave API de Gemini" style="flex:1;min-width:180px" />
+            <input class="input" id="gemini-key-input" name="gemini-api-key" type="${showGeminiKeyPlain ? 'text' : 'password'}" placeholder="Pega aquí tu API Key (AIza...)" value="${esc(geminiKeyDraft ?? customization.geminiApiKey ?? '')}" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="done" aria-label="Clave API de Gemini" style="flex:1;min-width:180px" />
             <button class="btn" id="btn-sheet-toggle-key-vis" type="button" title="Mostrar u ocultar clave" style="padding:0.45rem 0.7rem">${showGeminiKeyPlain ? 'Ocultar' : 'Ver'}</button>
             <button class="btn btn-ghost" id="btn-clear-gemini-key" type="button" title="Borrar la clave API guardada">Borrar</button>
             <button class="btn" id="btn-test-gemini-key" type="button" title="Probar la clave con una llamada mínima a Gemini" ${geminiKeyTestState?.testing ? 'disabled' : ''}>${geminiKeyTestState?.testing ? 'Probando…' : 'Probar clave'}</button>
@@ -463,7 +469,7 @@ function openCustomizationSheet() {
             <button type="button" class="sheet-tab-btn ${customSheetTab === 'AI_DATA' ? 'active' : ''}" data-sheet-tab="AI_DATA">IA y datos</button>
           </div>
 
-          <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border);text-align:center;color:var(--text-muted);font-size:0.74rem" aria-label="Versión de la aplicación">Versión de la app <strong style="color:var(--text-secondary)">v282</strong></div>
+          <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border);text-align:center;color:var(--text-muted);font-size:0.74rem" aria-label="Versión de la aplicación">Versión de la app <strong style="color:var(--text-secondary)">v284</strong></div>
 
           ${bodyHtml}
         </div>
@@ -763,6 +769,22 @@ function openCustomizationSheet() {
             document.getElementById('btn-save-gemini-key')?.click();
           }
         };
+        /* v284: al abrirse el teclado, traer la casilla a la vista
+           (quedaba tapada abajo de la hoja) y, al salir del campo,
+           aplicar el repintado externo que se difirió mientras
+           escribía. */
+        geminiKeyInput.onfocus = () => {
+          setTimeout(() => {
+            if (geminiKeyInput.isConnected && document.activeElement === geminiKeyInput) {
+              try { geminiKeyInput.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {}
+            }
+          }, 280);
+        };
+        geminiKeyInput.onblur = () => {
+          if (!pendingExternalRedraw) return;
+          pendingExternalRedraw = false;
+          setTimeout(() => { if (sheetOpen) drawSheet(); }, 60);
+        };
         if (geminiKeyFocusState) {
           const focusState = geminiKeyFocusState;
           geminiKeyFocusState = null;
@@ -858,6 +880,11 @@ function openCustomizationSheet() {
   root.innerHTML = '';
   drawSheet();
   window._redrawCustomSheet = () => {
+    /* v284: no recrear la casilla de la clave mientras se escribe. */
+    if (document.activeElement?.id === 'gemini-key-input') {
+      pendingExternalRedraw = true;
+      return;
+    }
     if (!sheetOpen || !document.getElementById('sheet-backdrop')) {
       console.warn('[modal lifecycle] ignored Ajustes redraw without an active sheet');
       console.trace('[modal lifecycle] redraw request caller');

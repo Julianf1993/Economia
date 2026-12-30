@@ -288,7 +288,7 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /showWhatsNewV260/);
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=282/);
+  assert.match(index, /\?v=284/);
   assert.doesNotMatch(index, /\?v=259/);
 });
 
@@ -316,12 +316,12 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(backup, /id="btn-clear-gemini-key"/);
   assert.match(backup, /geminiKeyInput\.oninput/);
   assert.match(backup, /setSelectionRange/);
-  assert.match(backup, /autocomplete="off" autocapitalize="none" autocorrect="off"/);
+  assert.match(backup, /autocomplete="new-password" autocapitalize="none" autocorrect="off"/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=282/);
+  assert.match(index, /\?v=284/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -353,7 +353,7 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /Límite Gemini/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=282/);
+  assert.match(index, /\?v=284/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -382,7 +382,7 @@ test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal'
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   assert.match(app, /Teclado:/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=282/);
+  assert.match(index, /\?v=284/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -416,7 +416,7 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
     assert.ok(fs.existsSync(path.join(root, shot.src.replace('./', ''))), shot.src);
   }
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=282/);
+  assert.match(index, /\?v=284/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -459,7 +459,7 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV261 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=282/);
+  assert.match(index, /\?v=284/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -520,7 +520,7 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.equal(rules.split('\n').length - 1, 1849);
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV262 = window\.showWhatsNewV263/);
-  assert.match(index, /\?v=282/);
+  assert.match(index, /\?v=284/);
   assert.doesNotMatch(index, /\?v=262/);
   assert.match(sw, /2026-12-27-web-audit-v264/);
 });
@@ -570,7 +570,7 @@ test('Inicio: el progreso sigue el mes del sueldo asociado y Ritmo conserva min�
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /window\.showWhatsNewV274/);
   assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV281/);
-  assert.match(app, /Diagnóstico v282/);
+  assert.match(app, /Diagnóstico v284/);
   assert.match(app, /document\.body\.appendChild\(tabsMorePop\)/);
 });
 
@@ -647,4 +647,25 @@ test('v281: Pendiente dice qué falta, Inicio cifra clara y Ajustes breve', () =
   for (const id of ['sheet-export-json', 'sheet-import-json', 'sheet-copy-error-log', 'btn-test-gemini-key', 'btn-reset-customization']) {
     assert.ok(ajustes.includes(id), id);
   }
+});
+
+test('v283: writePayload declarado fuera del try para no enmascarar errores', () => {
+  const storage = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
+  const fn = storage.slice(storage.indexOf('async function saveConfigToCloud'));
+  const decl = fn.indexOf('let writePayload = null;');
+  const tryPos = fn.indexOf('try {');
+  assert.ok(decl >= 0 && decl < tryPos, 'writePayload antes del try');
+  assert.equal((fn.match(/let writePayload/g) || []).length, 1);
+});
+
+test('v284: repintado externo no recrea la casilla de la clave mientras se escribe', () => {
+  const backup = fs.readFileSync(path.join(root, 'js/customization-backup.js'), 'utf8');
+  assert.match(backup, /let pendingExternalRedraw = false/);
+  assert.match(backup, /document\.activeElement\?\.id === 'gemini-key-input'/);
+  assert.match(backup, /pendingExternalRedraw = true/);
+  assert.match(backup, /geminiKeyInput\.onblur/);
+  assert.match(backup, /geminiKeyInput\.scrollIntoView\(\{ block: 'center'/);
+  assert.match(backup, /name="gemini-api-key"/);
+  const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
+  assert.match(css, /\.sheet-card \{[^}]*max-height: 92dvh;/s);
 });
