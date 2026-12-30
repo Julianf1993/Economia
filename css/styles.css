@@ -15638,3 +15638,13 @@ html.is-scrolling .dropdown-menu {
 /* v281 · Inicio: cifra principal clara */
 #tab-resumen .home-hero-value { font-size: clamp(2.6rem, 11vw, 3.6rem); line-height: 1.02; }
 .home-hero-formula { margin-top: .15rem; font-size: .92rem; font-weight: 650; color: var(--text-muted); }
+
+/* v286: la casilla de la clave API siempre recibe el toque. */
+#gemini-key-input {
+  pointer-events: auto !important;
+  position: relative;
+  z-index: 2;
+  touch-action: manipulation;
+  -webkit-user-select: text;
+  user-select: text;
+}
