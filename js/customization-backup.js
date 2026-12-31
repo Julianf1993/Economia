@@ -474,7 +474,7 @@ function openCustomizationSheet() {
             <button type="button" class="sheet-tab-btn ${customSheetTab === 'AI_DATA' ? 'active' : ''}" data-sheet-tab="AI_DATA">IA y datos</button>
           </div>
 
-          <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border);text-align:center;color:var(--text-muted);font-size:0.74rem" aria-label="Versión de la aplicación">Versión de la app <strong style="color:var(--text-secondary)">v288</strong></div>
+          <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border);text-align:center;color:var(--text-muted);font-size:0.74rem" aria-label="Versión de la aplicación">Versión de la app <strong style="color:var(--text-secondary)">v289</strong></div>
 
           ${bodyHtml}
         </div>
@@ -767,38 +767,16 @@ function openCustomizationSheet() {
     } else {
       const geminiKeyInput = document.getElementById('gemini-key-input');
       if (geminiKeyInput) {
-        geminiKeyInput.oninput = () => { geminiKeyDraft = geminiKeyInput.value; geminiKeyTestState = null; const st = document.getElementById('gemini-key-test-status'); if (st) st.textContent = 'Clave modificada: tocá Probar clave para verificarla.'; };
+        geminiKeyInput.oninput = () => { geminiKeyDraft = geminiKeyInput.value; customization.geminiApiKey = geminiKeyInput.value.trim(); saveCustomization(true); geminiKeyTestState = null; const st = document.getElementById('gemini-key-test-status'); if (st) st.textContent = 'Clave modificada: tocá Probar clave para verificarla.'; };
         geminiKeyInput.onkeydown = e => {
           if (e.key === 'Enter') {
             e.preventDefault();
             document.getElementById('btn-save-gemini-key')?.click();
           }
         };
-        /* v284: al abrirse el teclado, traer la casilla a la vista
-           (quedaba tapada abajo de la hoja) y, al salir del campo,
-           aplicar el repintado externo que se difirió mientras
-           escribía. */
-        /* v286: enfocar dentro del gesto del toque. Si un repintado
-           recreó la casilla justo antes, el toque nativo caía en un
-           nodo muerto y no abría el teclado; el foco explícito en
-           pointerdown/click lo garantiza. Sin preventDefault: el
-           pegado y la selección siguen nativos. */
-        const focusGeminiKey = () => {
-          geminiKeyTapAt = Date.now();
-          if (document.activeElement !== geminiKeyInput) {
-            try { geminiKeyInput.focus({ preventScroll: true }); } catch (_) {}
-          }
-        };
-        geminiKeyInput.addEventListener('pointerdown', focusGeminiKey);
-        geminiKeyInput.addEventListener('touchend', focusGeminiKey, { passive: true });
-        geminiKeyInput.addEventListener('click', focusGeminiKey);
-        geminiKeyInput.onfocus = () => {
-          setTimeout(() => {
-            if (geminiKeyInput.isConnected && document.activeElement === geminiKeyInput) {
-              try { geminiKeyInput.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {}
-            }
-          }, 280);
-        };
+        geminiKeyInput.addEventListener('pointerdown', () => { geminiKeyTapAt = Date.now(); }, { passive: true });
+        /* v289: foco nativo sin scroll animado ni handlers triples:
+           eso peleaba con la apertura del teclado en Android. */
         geminiKeyInput.onblur = () => {
           if (!pendingExternalRedraw) return;
           pendingExternalRedraw = false;

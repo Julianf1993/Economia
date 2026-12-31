@@ -328,6 +328,19 @@ function supermarketGeminiKeyOrToast() {
 
 function supermarketSleep(ms) { return new Promise(res => setTimeout(res, ms)); }
 
+function parseGeminiJsonText(text) {
+  const clean = String(text || '').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  const start = clean.indexOf('{'); const end = clean.lastIndexOf('}');
+  if (start < 0) throw new Error('La respuesta no trajo datos válidos. Probá de nuevo.');
+  const candidate = end > start ? clean.slice(start, end + 1) : clean.slice(start);
+  try { return JSON.parse(candidate); } catch (_) {
+    const err = new Error('La respuesta de la IA quedó cortada. Probá de nuevo; si es un ticket muy largo, subilo en dos fotos.');
+    err.code = 'GEMINI_JSON_TRUNCATED'; throw err;
+  }
+}
+function geminiResponseText(data) {
+  return (data?.candidates?.[0]?.content?.parts || []).map(part => part.text || '').join('');
+}
 async function supermarketGeminiJson(apiKey, prompt, useSearch, maxOutputTokens) {
   const body = {
     contents: [{ parts: [{ text: prompt }] }],
@@ -349,11 +362,7 @@ async function supermarketGeminiJson(apiKey, prompt, useSearch, maxOutputTokens)
     throw err;
   }
   const data = await resp.json();
-  const text = data?.candidates?.[0]?.content?.parts?.map(part => part.text || '').join('') || '';
-  const match = text.match(/\{[\s\S]*\}/);
-  if (!match) throw new Error('La respuesta no trajo datos válidos. Probá de nuevo.');
-  try { return JSON.parse(match[0]); }
-  catch (_) { throw new Error('La respuesta no trajo datos válidos. Probá de nuevo.'); }
+  return parseGeminiJsonText(geminiResponseText(data));
 }
 
 async function translateSupermarketProducts() {
@@ -507,16 +516,27 @@ No incluyas líneas de IVA, subtotales, descuentos generales ni el total como pr
   let parsed = cachedParsed;
   if (!parsed) {
     const filePart = await prepareGeminiFilePart(file);
-    const resp = await geminiFetch({ model: GEMINI_MODEL, apiKey, kind: 'tickets', body: {
-      contents: [{ parts: [filePart, { text: prompt }] }],
-      generationConfig: geminiGenerationConfig(4096)
-    } });
-    if (!resp.ok) {
-      throw new Error(`No se pudo analizar el ticket (código ${resp.status}). Probá de nuevo en un rato.`);
+    let lastErr = null;
+    for (const model of geminiModels()) {
+      try {
+        const resp = await geminiFetch({ model, apiKey, kind: 'tickets', body: {
+          contents: [{ parts: [filePart, { text: prompt + '\nSé compacto: sin espacios innecesarios y nombres cortos, para que el JSON entre completo.' }] }],
+          generationConfig: geminiGenerationConfig(8192)
+        } });
+        if (!resp.ok) throw new Error(`No se pudo analizar el ticket (código ${resp.status}). Probá de nuevo en un rato.`);
+        const data = await resp.json();
+        if (data?.candidates?.[0]?.finishReason === 'MAX_TOKENS') {
+          const err = new Error('La respuesta de la IA quedó cortada. Probá de nuevo; si es un ticket muy largo, subilo en dos fotos.');
+          err.code = 'GEMINI_JSON_TRUNCATED'; throw err;
+        }
+        parsed = parseGeminiJsonText(geminiResponseText(data));
+        break;
+      } catch (err) {
+        lastErr = err;
+        if (err.code !== 'GEMINI_JSON_TRUNCATED') throw err;
+      }
     }
-    const data = await resp.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    parsed = JSON.parse(rawText);
+    if (!parsed) throw lastErr;
     writeGeminiFileCache('ticket', fileHash, parsed);
   }
   if (parsed.isTicket === false) {

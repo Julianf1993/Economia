@@ -2463,7 +2463,7 @@ table.budget-table tfoot .sticky-col-cell {
   max-height: 92vh;
   /* v284: dvh sigue al teclado en Android; con vh la hoja quedaba
      detrás del teclado y la casilla de la clave no se veía. */
-  max-height: 92dvh;
+  max-height: 92svh;
   overflow-y: auto;
   padding: 1.25rem;
   box-shadow: var(--shadow-md);
@@ -9718,7 +9718,7 @@ body.has-ambient-glass.is-dark .cal-collapse-card {
     width: 100%;
     max-width: 100% !important;
     max-height: 92vh;
-    max-height: 92dvh;
+    max-height: 92svh;
     border-radius: 22px 22px 0 0;
     border-bottom: none;
     padding-top: 0.7rem;
@@ -14846,7 +14846,7 @@ html[data-full-theme="paper"] textarea {
 @media (max-width: 720px) {
   .modal-card.hh-modal-card {
     max-height: 92vh;
-    max-height: 92dvh;
+    max-height: 92svh;
     padding: 0;
   }
   .hh-modal-scroll { padding: 1rem 1rem 0.9rem; }
@@ -15665,3 +15665,7 @@ html.is-scrolling .dropdown-menu {
 @media (max-width: 560px) {
   .cloud-sync-indicator { max-width: 34vw; }
 }
+
+/* v289: teclado estable y clave legible sin zoom. */
+#gemini-key-input { font-size:16px; min-height:48px; }
+.sheet-card { scroll-padding-bottom: 120px; }
