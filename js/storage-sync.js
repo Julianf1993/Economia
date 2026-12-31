@@ -2544,6 +2544,29 @@ function hasPendingAppearanceSync(userId) {
   return readPendingDocSyncRev(KEYS.APPEARANCE_PENDING, userId) > 0;
 }
 
+/* v292: un calendario de la nube SIN días nunca pisa uno local con
+   días (documento vacío/viejo sembrado antes de que la sincronización
+   funcionara borraba todo al aplicarse). Se conserva lo local y se
+   republica. Antes de cualquier pisada con días, copia local previa. */
+function calendarDayCount(state) {
+  return state && state.days && typeof state.days === 'object'
+    ? Object.keys(state.days).length : 0;
+}
+function guardEmptyCloudCalendar(nextCal, userId) {
+  if (calendarDayCount(nextCal) === 0 && calendarDayCount(calendarState) > 0) {
+    console.warn('Calendario nube vacío ignorado: se conserva el local con días');
+    try { scheduleCalendarCloudSave(false); } catch (_) {}
+    return true;
+  }
+  if (userId && calendarDayCount(calendarState) > 0
+      && stableCollectionJson(nextCal) !== stableCollectionJson(calendarState)) {
+    try {
+      localStorage.setItem(`economia_calendar_previo_v292:${userId}`,
+        JSON.stringify({ at: Date.now(), calendarState }));
+    } catch (_) {}
+  }
+  return false;
+}
 function hasPendingCalendarSync(userId) {
   return readPendingDocSyncRev(KEYS.CALENDAR_PENDING, userId) > 0
     || (typeof readCalendarPendingQueue === 'function'
@@ -7089,6 +7112,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         const hasPendingCal = latestCalendarSaveRev > syncedCalendarSaveRev
           || readCalendarPendingQueue(userId).length > 0;
         if (hasPendingCal) return;
+        if (guardEmptyCloudCalendar(nextCal, userId)) return;
         calendarState = nextCal;
         if (iAmOwner) {
           // Un editor cambió el calendario: reflejarlo en el propio sin
@@ -7428,7 +7452,14 @@ function attachCloudListeners(user) {
           return;
         }
         const data = snap.data() || {};
-        calendarState = normalizeCalendarState(data);
+        const nextOwnCal = normalizeCalendarState(data);
+        if (guardEmptyCloudCalendar(nextOwnCal, userId)) {
+          firstCalendar = false;
+          calendarFirstLoadDone = true;
+          noteHouseholdFirstLoad('calendarOwn');
+          return;
+        }
+        calendarState = nextOwnCal;
         saveCalendarState(false, true);
         if (typeof applyCalendarSyncToAllProfiles === 'function') {
           applyCalendarSyncToAllProfiles();
@@ -7698,7 +7729,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v291 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v292 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
