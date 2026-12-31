@@ -947,9 +947,22 @@ function closeTopOverlayForBack() {
   if (document.querySelector('#modal-root .modal-backdrop, #modal-root .sheet-backdrop')) {
     closeModal(); return true;
   }
-  for (const id of ['v117-assistant-overlay','v116-search-overlay','v123-calc-overlay','v125-templates-overlay']) {
+  /* v291: el asistente se cierra con su propio botón, no con remove():
+     su cierre detiene el dictado por voz; borrar el nodo dejaba el
+     micrófono escuchando y la orden podía enviarse con el chat cerrado. */
+  const assistant = document.getElementById('v117-assistant-overlay');
+  if (assistant) {
+    const closeBtn = assistant.querySelector('#v117-close');
+    if (closeBtn) closeBtn.click(); else assistant.remove();
+    return true;
+  }
+  for (const id of ['v116-search-overlay','v123-calc-overlay','v125-templates-overlay']) {
     const el = document.getElementById(id);
     if (el) { el.remove(); return true; }
+  }
+  const dropdown = document.getElementById('toolbar-dropdown');
+  if (dropdown && !dropdown.classList.contains('hidden')) {
+    dropdown.classList.add('hidden'); return true;
   }
   const fabMenu = document.querySelector('.quick-fab-menu.open, #quick-fab-menu.open');
   if (fabMenu && typeof closeQuickFabMenu === 'function') { closeQuickFabMenu(); return true; }
