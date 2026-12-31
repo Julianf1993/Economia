@@ -931,6 +931,53 @@ function showConfirmDialog({ title, message, confirmLabel = 'Confirmar', isDestr
   void token;
 }
 
+
+/* v290: gesto atrás. Una entrada guarda en el historial hace que el
+   gesto/botón atrás llegue como popstate en vez de cerrar la PWA.
+   Si hay modal u overlay abierto, atrás solo lo cierra (navegación
+   interna intacta); sin nada abierto, pregunta ¿Desea salir? */
+let backGuardStarted = false;
+let backGuardExitConfirmed = false;
+function pushBackGuard() {
+  try { history.pushState({ economiaBackGuard: true }, '', window.location.href); } catch (_) {}
+}
+function closeTopOverlayForBack() {
+  const confirmCancel = document.querySelector('#confirm-backdrop #confirm-cancel');
+  if (confirmCancel) { confirmCancel.click(); return true; }
+  if (document.querySelector('#modal-root .modal-backdrop, #modal-root .sheet-backdrop')) {
+    closeModal(); return true;
+  }
+  for (const id of ['v117-assistant-overlay','v116-search-overlay','v123-calc-overlay','v125-templates-overlay']) {
+    const el = document.getElementById(id);
+    if (el) { el.remove(); return true; }
+  }
+  const fabMenu = document.querySelector('.quick-fab-menu.open, #quick-fab-menu.open');
+  if (fabMenu && typeof closeQuickFabMenu === 'function') { closeQuickFabMenu(); return true; }
+  return false;
+}
+function initBackGestureGuard() {
+  if (backGuardStarted) return;
+  backGuardStarted = true;
+  pushBackGuard();
+  window.addEventListener('popstate', () => {
+    if (backGuardExitConfirmed) return;
+    if (closeTopOverlayForBack()) { pushBackGuard(); return; }
+    showConfirmDialog({
+      title: '¿Desea salir?',
+      message: 'Vas a salir de Finanzas Personales.',
+      confirmLabel: 'Salir',
+      isDestructive: false,
+      onCancel: () => pushBackGuard(),
+      onConfirm: () => {
+        backGuardExitConfirmed = true;
+        /* Estamos en la entrada inicial; retroceder una más sale de
+           la PWA (o vuelve a la página anterior en navegador). */
+        try { history.back(); } catch (_) {}
+      }
+    });
+  });
+}
+
 function esc(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
