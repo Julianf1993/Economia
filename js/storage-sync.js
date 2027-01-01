@@ -2567,6 +2567,61 @@ function guardEmptyCloudCalendar(nextCal, userId) {
   }
   return false;
 }
+/* v293: misma guarda que v292 para Sueldo/Presupuesto (finance
+   current) y Supermercados: un documento de nube vacío/todo en cero
+   nunca pisa datos locales con contenido; se conserva lo local y se
+   republica. Antes de cualquier pisada con contenido distinto, copia
+   local previa. Contrapartida (igual que Calendario): poner todo a
+   cero o borrar todos los tickets en otro dispositivo no se
+   propagaría a este. */
+function financeStateHasAmounts(state) {
+  if (!state || typeof state !== 'object') return false;
+  const nz = v => Math.abs(Number(v) || 0) > 0.005;
+  if (nz(state.baremoGeneral)) return true;
+  if ((state.earnings || []).some(e => e && (nz(e.amount) || nz((Number(e.quantity) || 0) * (Number(e.rate) || 0))))) return true;
+  if ((state.partnerSalaries || []).some(e => e && nz(e.amount))) return true;
+  return (state.categories || []).some(c => c && ((c.values || []).some(nz)
+    || (c.subItems || []).some(sub => sub && (sub.values || []).some(nz))));
+}
+function guardEmptyCloudFinance(nextState, userId, householdCode, activeShared) {
+  if (!financeStateHasAmounts(nextState) && financeStateHasAmounts(financeState)) {
+    console.warn('Finance nube vacío ignorado: se conserva el local con importes');
+    try {
+      latestFinanceSaveRev++;
+      markPendingFinanceSync(userId, householdCode, latestFinanceSaveRev, activeShared, 'current');
+      scheduleCloudFinanceSave(false);
+    } catch (_) {}
+    return true;
+  }
+  if (userId && financeStateHasAmounts(financeState)
+      && stableCollectionJson(nextState) !== stableCollectionJson(financeState)) {
+    try {
+      localStorage.setItem(`economia_finance_previo_v293:${userId}`,
+        JSON.stringify({ at: Date.now(), financeState }));
+    } catch (_) {}
+  }
+  return false;
+}
+function supermarketsTicketCount(state) {
+  return state && Array.isArray(state.tickets) ? state.tickets.length : 0;
+}
+function guardEmptyCloudSupermarkets(nextState, userId, canRepublish = true) {
+  if (supermarketsTicketCount(nextState) === 0 && supermarketsTicketCount(supermarketsState) > 0) {
+    console.warn('Supermercados nube vacío ignorado: se conserva el local con tickets');
+    if (canRepublish) {
+      try { scheduleSupermarketsCloudSave(false); } catch (_) {}
+    }
+    return true;
+  }
+  if (userId && supermarketsTicketCount(supermarketsState) > 0
+      && stableCollectionJson(nextState) !== stableCollectionJson(supermarketsState)) {
+    try {
+      localStorage.setItem(`economia_supermercados_previo_v293:${userId}`,
+        JSON.stringify({ at: Date.now(), supermarketsState }));
+    } catch (_) {}
+  }
+  return false;
+}
 function hasPendingCalendarSync(userId) {
   return readPendingDocSyncRev(KEYS.CALENDAR_PENDING, userId) > 0
     || (typeof readCalendarPendingQueue === 'function'
@@ -6740,6 +6795,16 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         const cloudData = snap.data();
         let nextFinanceState = preserveLocalFinanceFields(cloudData, normalizeFinanceState(cloudData), financeState);
         if (useFilteredFinance) nextFinanceState = mergeOwnFinanceParts(nextFinanceState);
+        // v293: nube vacía/todo en cero no pisa importes locales
+        // (solo alcance editable y con caché local de este alcance).
+        if (!readOnlyFinance && !useFilteredFinance && !financeMissHere
+            && guardEmptyCloudFinance(nextFinanceState, userId, householdCode, activeShared)) {
+          markSeeded(userId, seedScopeKey('finance'), 'finance');
+          firstCurrent = false;
+          noteHouseholdFirstLoad('finance');
+          renderAuthAndSyncUI();
+          return;
+        }
         // v176: snapshot idéntico (metadata/reconexión) no re-renderiza:
         // repintar Presupuesto le devolvía el scroll arriba a la solo-ver.
         const financeSnapshotUnchanged = !firstCurrent
@@ -7155,6 +7220,10 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         const hasPending = latestSupermarketsSaveRev > syncedSupermarketsSaveRev
           || readSupermarketsPendingQueue(userId).length > 0;
         if (hasPending) return;
+        // v293: hogar vacío no pisa tickets locales; solo republica
+        // quien puede escribir (titular o editor), nunca solo-ver.
+        if (guardEmptyCloudSupermarkets(nextState, userId,
+            iAmOwner || cloudState.householdRole === 'editor')) return;
         supermarketsState = nextState;
         if (iAmOwner) {
           saveSupermarketsState(false, true);
@@ -7512,9 +7581,15 @@ function attachCloudListeners(user) {
           noteHouseholdFirstLoad('supermarketsOwn');
           return;
         }
+        let nextOwnSuper = null;
         try {
-          supermarketsState = normalizeSupermarketsState(JSON.parse(snap.data()?.dataJson || 'null'));
+          nextOwnSuper = normalizeSupermarketsState(JSON.parse(snap.data()?.dataJson || 'null'));
         } catch (_) { /* documento ilegible: conservar lo local */ }
+        // v293: propio vacío no pisa tickets locales.
+        if (nextOwnSuper && guardEmptyCloudSupermarkets(nextOwnSuper, userId)) {
+          nextOwnSuper = null;
+        }
+        if (nextOwnSuper) supermarketsState = nextOwnSuper;
         saveSupermarketsState(false, true);
         const activeTag = document.activeElement?.tagName;
         if (uiPrefs.activeTab === 'SUPERMERCADOS'
@@ -7729,7 +7804,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v292 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v293 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la

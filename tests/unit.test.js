@@ -288,7 +288,7 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /showWhatsNewV260/);
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=292/);
+  assert.match(index, /\?v=293/);
   assert.doesNotMatch(index, /\?v=259/);
 });
 
@@ -321,7 +321,7 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=292/);
+  assert.match(index, /\?v=293/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -353,7 +353,7 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /Límite Gemini/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=292/);
+  assert.match(index, /\?v=293/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -382,7 +382,7 @@ test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal'
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   assert.match(app, /Teclado:/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=292/);
+  assert.match(index, /\?v=293/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -416,7 +416,7 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
     assert.ok(fs.existsSync(path.join(root, shot.src.replace('./', ''))), shot.src);
   }
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=292/);
+  assert.match(index, /\?v=293/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -459,7 +459,7 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV261 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=292/);
+  assert.match(index, /\?v=293/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -520,7 +520,7 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.equal(rules.split('\n').length - 1, 1853);
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV262 = window\.showWhatsNewV263/);
-  assert.match(index, /\?v=292/);
+  assert.match(index, /\?v=293/);
   assert.doesNotMatch(index, /\?v=262/);
   assert.match(sw, /2026-12-27-web-audit-v264/);
 });
@@ -533,7 +533,8 @@ test('v270: mes del progreso Libre sigue el mes del sueldo asociado y Ritmo cons
   assert.ok(match);
   const label = vm.runInNewContext('(' + match[0] + ')');
   assert.equal(label('Sueldo diciembre', 'Enero'), 'Diciembre');
-  assert.equal(label('Sueldo principal', 'Enero'), 'Diciembre');
+  const currentMonthLabel = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(new Date());
+  assert.equal(label('Sueldo principal', 'Enero'), currentMonthLabel.charAt(0).toLocaleUpperCase('es-ES') + currentMonthLabel.slice(1).toLocaleLowerCase('es-ES'));
   assert.match(resumen, /Presupuesto usado · \${esc\(data\.budgetProgressMonthLabel\)}/);
   assert.match(resumen, /text-transform:none">Ritmo de/);
 });
@@ -564,13 +565,14 @@ test('Inicio: el progreso sigue el mes del sueldo asociado y Ritmo conserva min�
   assert.ok(match, 'helper de etiqueta del mes asociado');
   const label = vm.runInNewContext('(' + match[0] + ')');
   assert.equal(label('Sueldo diciembre', 'Enero'), 'Diciembre');
-  assert.equal(label('Sueldo principal', 'Enero'), 'Diciembre');
+  const currentMonthLabel = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(new Date());
+  assert.equal(label('Sueldo principal', 'Enero'), currentMonthLabel.charAt(0).toLocaleUpperCase('es-ES') + currentMonthLabel.slice(1).toLocaleLowerCase('es-ES'));
   assert.match(summary, /Presupuesto usado · \${esc\(data\.budgetProgressMonthLabel\)}/);
   assert.match(summary, /text-transform:none">Ritmo de/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /window\.showWhatsNewV274/);
   assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV281/);
-  assert.match(app, /Diagnóstico v292/);
+  assert.match(app, /Diagnóstico v293/);
   assert.match(app, /document\.body\.appendChild\(tabsMorePop\)/);
 });
 
@@ -751,4 +753,39 @@ test('v291: gesto atrás cierra asistente con su botón (detiene dictado) y cier
   assert.doesNotMatch(ui, /\['v117-assistant-overlay','v116-search-overlay'/);
   assert.match(ui, /getElementById\('toolbar-dropdown'\)/);
   assert.match(ui, /dropdown\.classList\.add\('hidden'\); return true;/);
+});
+
+test('v293: nube vacía no pisa finance ni supermercados con datos locales', () => {
+  const storage = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
+  const grab = name => {
+    const m = storage.match(new RegExp('function ' + name + '\\([\\s\\S]*?\\n\\}'));
+    assert.ok(m, name);
+    return m[0];
+  };
+  const ctx = {
+    financeState: { categories: [{ values: [100], subItems: [] }], earnings: [], partnerSalaries: [], baremoGeneral: 0 },
+    supermarketsState: { tickets: [{ id: 't1' }] },
+    latestFinanceSaveRev: 0,
+    console,
+    localStorage: { _d: {}, setItem(k, v) { this._d[k] = v; } },
+    stableCollectionJson: v => JSON.stringify(v),
+    markPendingFinanceSync() {}, scheduleCloudFinanceSave() {},
+    scheduleSupermarketsCloudSave() {}
+  };
+  vm.createContext(ctx);
+  vm.runInContext([grab('financeStateHasAmounts'), grab('guardEmptyCloudFinance'),
+    grab('supermarketsTicketCount'), grab('guardEmptyCloudSupermarkets')].join('\n'), ctx);
+  // nube todo en cero + local con importes => frena
+  assert.equal(vm.runInContext("guardEmptyCloudFinance({categories:[{values:[0],subItems:[]}],earnings:[{amount:0}],partnerSalaries:[],baremoGeneral:0}, 'u1', '', null)", ctx), true);
+  // nube con importes => aplica (y deja copia previa)
+  assert.equal(vm.runInContext("guardEmptyCloudFinance({categories:[{values:[50],subItems:[]}],earnings:[],partnerSalaries:[],baremoGeneral:0}, 'u1', '', null)", ctx), false);
+  assert.ok(ctx.localStorage._d['economia_finance_previo_v293:u1']);
+  // supermercados: vacío frena, con tickets aplica
+  assert.equal(vm.runInContext("guardEmptyCloudSupermarkets({tickets:[]}, 'u1')", ctx), true);
+  assert.equal(vm.runInContext("guardEmptyCloudSupermarkets({tickets:[{id:'t2'}]}, 'u1')", ctx), false);
+  assert.ok(ctx.localStorage._d['economia_supermercados_previo_v293:u1']);
+  // guardas conectadas en los tres listeners
+  assert.match(storage, /guardEmptyCloudFinance\(nextFinanceState, userId, householdCode, activeShared\)/);
+  assert.match(storage, /guardEmptyCloudSupermarkets\(nextState, userId,/);
+  assert.match(storage, /guardEmptyCloudSupermarkets\(nextOwnSuper, userId\)/);
 });
