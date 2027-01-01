@@ -288,7 +288,7 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /showWhatsNewV260/);
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=293/);
+  assert.match(index, /\?v=294/);
   assert.doesNotMatch(index, /\?v=259/);
 });
 
@@ -321,7 +321,7 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=293/);
+  assert.match(index, /\?v=294/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -353,7 +353,7 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /Límite Gemini/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=293/);
+  assert.match(index, /\?v=294/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -382,7 +382,7 @@ test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal'
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   assert.match(app, /Teclado:/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=293/);
+  assert.match(index, /\?v=294/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -416,7 +416,7 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
     assert.ok(fs.existsSync(path.join(root, shot.src.replace('./', ''))), shot.src);
   }
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=293/);
+  assert.match(index, /\?v=294/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -459,7 +459,7 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV261 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=293/);
+  assert.match(index, /\?v=294/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -520,7 +520,7 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.equal(rules.split('\n').length - 1, 1853);
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV262 = window\.showWhatsNewV263/);
-  assert.match(index, /\?v=293/);
+  assert.match(index, /\?v=294/);
   assert.doesNotMatch(index, /\?v=262/);
   assert.match(sw, /2026-12-27-web-audit-v264/);
 });
@@ -572,7 +572,7 @@ test('Inicio: el progreso sigue el mes del sueldo asociado y Ritmo conserva min�
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /window\.showWhatsNewV274/);
   assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV281/);
-  assert.match(app, /Diagnóstico v293/);
+  assert.match(app, /Diagnóstico v294/);
   assert.match(app, /document\.body\.appendChild\(tabsMorePop\)/);
 });
 
@@ -785,7 +785,57 @@ test('v293: nube vacía no pisa finance ni supermercados con datos locales', () 
   assert.equal(vm.runInContext("guardEmptyCloudSupermarkets({tickets:[{id:'t2'}]}, 'u1')", ctx), false);
   assert.ok(ctx.localStorage._d['economia_supermercados_previo_v293:u1']);
   // guardas conectadas en los tres listeners
-  assert.match(storage, /guardEmptyCloudFinance\(nextFinanceState, userId, householdCode, activeShared\)/);
+  assert.match(storage, /guardEmptyCloudFinance\(nextFinanceState, userId, householdCode, activeShared, !readOnlyFinance\)/);
   assert.match(storage, /guardEmptyCloudSupermarkets\(nextState, userId,/);
   assert.match(storage, /guardEmptyCloudSupermarkets\(nextOwnSuper, userId\)/);
+});
+
+test('v294: nube vacía no pisa nóminas/deudas/ahorro, accountData, base ni vista filtrada', () => {
+  const storage = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
+  const grab = name => {
+    const m = storage.match(new RegExp('function ' + name + '\\([\\s\\S]*?\\n\\}'));
+    assert.ok(m, name);
+    return m[0];
+  };
+  const republished = [];
+  const ctx = {
+    console,
+    financeState: { baremoGeneral: 1.34, earnings: [{ amount: 2000 }], partnerSalaries: [],
+      categories: [{ values: [100], subItems: [] }] },
+    localStorage: { _d: {}, setItem(k, v) { this._d[k] = v; } },
+    stableCollectionJson: v => JSON.stringify(v),
+    safeCollectionDocId: id => String(id),
+    getPendingCollectionBucket: () => ({ upserts: [], deletes: [] }),
+    isCurrentSectionReadOnly: () => false,
+    saveConfigToCloud() {}
+  };
+  vm.createContext(ctx);
+  vm.runInContext(['financeStateHasAmounts','accountSectionHasContent',
+    'guardEmptyCloudAccountSection','guardEmptyCloudCollection',
+    'guardEmptyCloudFinanceBase','financeSalaryHasAmounts',
+    'financeBudgetHasAmounts','guardEmptyCloudFilteredFinance']
+    .map(grab).join('\n'), ctx);
+  ctx.republish = item => republished.push(item.id);
+  // colección vacía frena y republica; con datos aplica + copia previa
+  assert.equal(vm.runInContext("guardEmptyCloudCollection('debts', [], [{id:'d1'}], 'u1', '', null, republish)", ctx), true);
+  assert.deepEqual(republished, ['d1']);
+  assert.equal(vm.runInContext("guardEmptyCloudCollection('debts', [{id:'d2'}], [{id:'d1'}], 'u1', '', null, republish)", ctx), false);
+  assert.ok(ctx.localStorage._d['economia_debts_previo_v294:u1']);
+  // accountData: vacío/'[]'/'{}' frena, con contenido aplica + copia
+  assert.equal(vm.runInContext("guardEmptyCloudAccountSection('templates', '[]', '[{\"id\":\"t1\"}]', 'u1')", ctx), true);
+  assert.equal(vm.runInContext("guardEmptyCloudAccountSection('templates', '[{\"id\":\"t2\"}]', '[{\"id\":\"t1\"}]', 'u1')", ctx), false);
+  assert.ok(ctx.localStorage._d['economia_account_previo_v294:u1:templates']);
+  // finance base en cero frena
+  assert.equal(vm.runInContext("guardEmptyCloudFinanceBase({categories:[{values:[0],subItems:[]}],earnings:[],partnerSalaries:[],baremoGeneral:0}, financeState, 'u1', '', null)", ctx), true);
+  // vista filtrada: detalle vacío frena; resumen no se bloquea
+  assert.equal(vm.runInContext("guardEmptyCloudFilteredFinance({categories:[{values:[0],subItems:[]}],earnings:[],partnerSalaries:[],baremoGeneral:0}, {salary:'detail',budget:'summary'}, 'u1')", ctx), true);
+  assert.equal(vm.runInContext("guardEmptyCloudFilteredFinance({categories:[],earnings:[],partnerSalaries:[],baremoGeneral:0}, {salary:'summary',budget:'summary'}, 'u1')", ctx), false);
+  // guardas conectadas en todos los listeners
+  ['payslips','debts','savings'].forEach(col =>
+    assert.match(storage, new RegExp(`guardEmptyCloudCollection\\('${col}'`)));
+  assert.match(storage, /guardEmptyCloudAccountSection\(sec, cloudJson, localSections\[sec\], uid\)/);
+  assert.match(storage, /guardEmptyCloudFinanceBase\(normBase, localBase/);
+  assert.match(storage, /guardEmptyCloudFilteredFinance\(cloudOnlyFinance, activeLevels, userId\)/);
+  assert.match(storage, /resumen vacío no borra/);
+  assert.match(storage, /apariencia vacía no resetea/);
 });

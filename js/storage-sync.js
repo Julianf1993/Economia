@@ -712,6 +712,13 @@ function attachAccountDataListener(user) {
       if (sec === 'targetBudget' && !cloudJson && adGet(`economia-presupuesto-objetivo-v236:${uid}`)) {
         needUpload = true; return;
       }
+      // v294: ninguna sección accountData vacía pisa contenido local.
+      const localSections = collectAccountSections(uid);
+      if (sec in localSections
+          && guardEmptyCloudAccountSection(sec, cloudJson, localSections[sec], uid)) {
+        accountDataDirty.add(sec);
+        needUpload = true; return;
+      }
       if (localDirty && (Number(rec.at) || 0) > cloudAt) { needUpload = true; return; }
       if (rec.syncedHash === accountHash(cloudJson)) return; // eco propio
       if (sec === 'salaryProfiles' || cloudAt >= (Number(rec.at) || 0) || !rec.at) {
@@ -801,6 +808,14 @@ function attachHouseholdSalaryListener(user, membershipCode) {
       const data = snap.data() || {};
       const cloudJson = String(data.dataJson || '');
       if (!cloudJson) return;
+      // v294: sueldos del hogar vacíos no pisan perfiles locales.
+      const localSalaryJson = JSON.stringify({ profiles: salaryProfiles || [],
+        activeId: activeSalaryProfileId || '',
+        deleted: readSalaryDeletedTombstones(uid) });
+      if (guardEmptyCloudAccountSection('householdSalaryProfiles', cloudJson, localSalaryJson, uid)) {
+        if (householdSalaryEditable()) scheduleHouseholdSalarySync();
+        return;
+      }
       const localJson = JSON.stringify({ profiles: salaryProfiles || [],
         activeId: activeSalaryProfileId || '',
         deleted: readSalaryDeletedTombstones(uid) });
@@ -2583,10 +2598,10 @@ function financeStateHasAmounts(state) {
   return (state.categories || []).some(c => c && ((c.values || []).some(nz)
     || (c.subItems || []).some(sub => sub && (sub.values || []).some(nz))));
 }
-function guardEmptyCloudFinance(nextState, userId, householdCode, activeShared) {
+function guardEmptyCloudFinance(nextState, userId, householdCode, activeShared, canRepublish = true) {
   if (!financeStateHasAmounts(nextState) && financeStateHasAmounts(financeState)) {
     console.warn('Finance nube vacío ignorado: se conserva el local con importes');
-    try {
+    if (canRepublish) try {
       latestFinanceSaveRev++;
       markPendingFinanceSync(userId, householdCode, latestFinanceSaveRev, activeShared, 'current');
       scheduleCloudFinanceSave(false);
@@ -2618,6 +2633,113 @@ function guardEmptyCloudSupermarkets(nextState, userId, canRepublish = true) {
     try {
       localStorage.setItem(`economia_supermercados_previo_v293:${userId}`,
         JSON.stringify({ at: Date.now(), supermarketsState }));
+    } catch (_) {}
+  }
+  return false;
+}
+
+/* v294: misma guarda que v292/v293 para el resto de secciones:
+   Nóminas/Deudas/Ahorro, accountData, finance base y vista filtrada.
+   Una nube vacía nunca pisa datos locales con contenido; se conserva
+   lo local y se republica solo donde se puede escribir (nunca
+   solo-ver). Antes de cualquier pisada distinta, copia local previa.
+   Contrapartida aceptada: vaciar a propósito desde otro dispositivo
+   no se propaga a un dispositivo que aún tiene los datos. */
+function accountSectionHasContent(json) {
+  const text = String(json ?? '').trim();
+  if (!text || text === '0' || text === 'false' || text === 'null') return false;
+  let value;
+  try { value = JSON.parse(text); } catch (_) { return true; }
+  const meaningful = v => {
+    if (v === null || v === undefined || v === false) return false;
+    if (typeof v === 'number') return v !== 0;
+    if (typeof v === 'string') return v.trim() !== '' && v.trim() !== '0';
+    if (Array.isArray(v)) return v.some(meaningful);
+    if (typeof v === 'object') return Object.values(v).some(meaningful);
+    return Boolean(v);
+  };
+  return meaningful(value);
+}
+function guardEmptyCloudAccountSection(section, cloudJson, localJson, userId) {
+  if (!accountSectionHasContent(cloudJson) && accountSectionHasContent(localJson)) {
+    console.warn('accountData nube vacía ignorada:', section);
+    return true;
+  }
+  if (userId && accountSectionHasContent(localJson) && String(cloudJson ?? '') !== String(localJson ?? '')) {
+    try {
+      localStorage.setItem(`economia_account_previo_v294:${userId}:${section}`,
+        JSON.stringify({ at: Date.now(), json: String(localJson) }));
+    } catch (_) {}
+  }
+  return false;
+}
+function guardEmptyCloudCollection(col, cloudList, localList, userId, householdCode, activeShared, republish) {
+  const local = Array.isArray(localList) ? localList : [];
+  const bucket = getPendingCollectionBucket(col, userId, householdCode, activeShared);
+  const deleteSet = new Set(bucket.deletes.map(x => x.id));
+  const survivors = local.filter(item => item && item.id && !deleteSet.has(safeCollectionDocId(item.id)));
+  if ((!Array.isArray(cloudList) || cloudList.length === 0) && survivors.length > 0) {
+    console.warn(col, 'nube vacía ignorada: se conserva lo local');
+    const readOnly = typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly(col);
+    if (!readOnly && typeof republish === 'function') survivors.forEach(item => republish(item));
+    return true;
+  }
+  if (userId && local.length > 0
+      && stableCollectionJson(cloudList) !== stableCollectionJson(local)) {
+    try {
+      localStorage.setItem(`economia_${col}_previo_v294:${userId}`,
+        JSON.stringify({ at: Date.now(), items: local }));
+    } catch (_) {}
+  }
+  return false;
+}
+function guardEmptyCloudFinanceBase(nextBase, localBase, userId, householdCode, activeShared, canRepublish = true) {
+  if (!financeStateHasAmounts(nextBase) && financeStateHasAmounts(localBase)) {
+    console.warn('Finance base nube vacía ignorada: se conserva la local');
+    if (canRepublish) {
+      try { saveConfigToCloud('base', localBase, householdCode, null, activeShared); } catch (_) {}
+    }
+    return true;
+  }
+  if (userId && financeStateHasAmounts(localBase)
+      && stableCollectionJson(nextBase) !== stableCollectionJson(localBase)) {
+    try {
+      localStorage.setItem(`economia_finance_base_previo_v294:${userId}`,
+        JSON.stringify({ at: Date.now(), financeState: localBase }));
+    } catch (_) {}
+  }
+  return false;
+}
+function financeSalaryHasAmounts(state) {
+  if (!state) return false;
+  const nz = v => Math.abs(Number(v) || 0) > 0.005;
+  return nz(state.baremoGeneral)
+    || (state.earnings || []).some(e => e && (nz(e.amount) || nz((Number(e.quantity) || 0) * (Number(e.rate) || 0))))
+    || (state.partnerSalaries || []).some(e => e && nz(e.amount));
+}
+function financeBudgetHasAmounts(state) {
+  if (!state) return false;
+  const nz = v => Math.abs(Number(v) || 0) > 0.005;
+  return (state.categories || []).some(c => c && ((c.values || []).some(nz)
+    || (c.subItems || []).some(sub => sub && (sub.values || []).some(nz))));
+}
+/* Vista filtrada: solo se protegen las partes en detalle; un resumen
+   (solo totales) puede venir sin ítems legítimamente. Nunca republica:
+   quien mira filtrado no escribe el finance del hogar. */
+function guardEmptyCloudFilteredFinance(cloudOnly, levels, userId) {
+  const salaryWiped = levels?.salary === 'detail'
+    && !financeSalaryHasAmounts(cloudOnly) && financeSalaryHasAmounts(financeState);
+  const budgetWiped = levels?.budget === 'detail'
+    && !financeBudgetHasAmounts(cloudOnly) && financeBudgetHasAmounts(financeState);
+  if (salaryWiped || budgetWiped) {
+    console.warn('Finance filtrado nube vacío ignorado: se conserva lo local');
+    return true;
+  }
+  if (userId && financeStateHasAmounts(financeState)
+      && stableCollectionJson(cloudOnly) !== stableCollectionJson(financeState)) {
+    try {
+      localStorage.setItem(`economia_finance_filtrado_previo_v294:${userId}`,
+        JSON.stringify({ at: Date.now(), financeState }));
     } catch (_) {}
   }
   return false;
@@ -6793,12 +6915,22 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       }
       if (readOnlyFinance || (cloudState.status !== 'error' && !financeCloudErrorPermanent)) {
         const cloudData = snap.data();
-        let nextFinanceState = preserveLocalFinanceFields(cloudData, normalizeFinanceState(cloudData), financeState);
+        const cloudOnlyFinance = normalizeFinanceState(cloudData);
+        let nextFinanceState = preserveLocalFinanceFields(cloudData, cloudOnlyFinance, financeState);
         if (useFilteredFinance) nextFinanceState = mergeOwnFinanceParts(nextFinanceState);
-        // v293: nube vacía/todo en cero no pisa importes locales
-        // (solo alcance editable y con caché local de este alcance).
-        if (!readOnlyFinance && !useFilteredFinance && !financeMissHere
-            && guardEmptyCloudFinance(nextFinanceState, userId, householdCode, activeShared)) {
+        // v294: vista filtrada, partes en detalle vacías no pisan lo local.
+        if (useFilteredFinance && !financeMissHere
+            && guardEmptyCloudFilteredFinance(cloudOnlyFinance, activeLevels, userId)) {
+          markSeeded(userId, seedScopeKey('finance'), 'finance');
+          firstCurrent = false;
+          noteHouseholdFirstLoad('finance');
+          renderAuthAndSyncUI();
+          return;
+        }
+        // v293/v294: nube vacía/todo en cero no pisa importes locales;
+        // en solo-ver se conserva la vista local sin republicar.
+        if (!useFilteredFinance && !financeMissHere
+            && guardEmptyCloudFinance(nextFinanceState, userId, householdCode, activeShared, !readOnlyFinance)) {
           markSeeded(userId, seedScopeKey('finance'), 'finance');
           firstCurrent = false;
           noteHouseholdFirstLoad('finance');
@@ -6882,6 +7014,12 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
     cloudUnsubs.push(fns.onSnapshot(ownRef, snap => {
       if (gen !== scopeAttachGen || !snap.exists()) return;
       const nextOwn = normalizeFinanceState(snap.data());
+      // v294: finance propio vacío no borra la parte propia local.
+      if (!financeStateHasAmounts(nextOwn)
+          && financeStateHasAmounts(ownFinanceCloud || ownFinanceCache)) {
+        console.warn('Finance propio nube vacío ignorado');
+        return;
+      }
       if (stableCollectionJson(nextOwn) === stableCollectionJson(ownFinanceCloud)) return;
       ownFinanceCloud = nextOwn;
       financeState = mergeOwnFinanceParts(financeState);
@@ -6910,7 +7048,10 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
           if (rawLocal) localBase = normalizeFinanceState(JSON.parse(rawLocal));
         } catch (_) {}
         const normBase = preserveLocalFinanceFields(snap.data(), normalizeFinanceState(snap.data()), localBase);
-        try { localStorage.setItem(KEYS.BASE, JSON.stringify(normBase)); } catch (_) {}
+        // v294: base vacía no pisa la base local con importes.
+        if (!guardEmptyCloudFinanceBase(normBase, localBase, userId, householdCode, activeShared, !readOnlyFinanceBase)) {
+          try { localStorage.setItem(KEYS.BASE, JSON.stringify(normBase)); } catch (_) {}
+        }
       }
     } else if (firstBase && !readOnlyFinanceBase && shouldSeedSection('finance', 'base')) {
       cloudState.baseExists = false;
@@ -6959,6 +7100,9 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
 
     if (firstPayslips && cloudList.length === 0 && shouldSeedSection('payslips') && seedPayslipsSnapshot.length > 0) {
       seedPayslipsSnapshot.forEach(p => savePayslipToCloud(p, householdCode, activeShared));
+    } else if (guardEmptyCloudCollection('payslips', cloudList, payslips, userId, householdCode, activeShared,
+        p => savePayslipToCloud(p, householdCode, activeShared))) {
+      // v294: nube vacía, se conserva y republica lo local.
     } else {
       const hasPendingPayslips = hasPendingCollectionOps('payslips', userId, householdCode, activeShared);
       const pendingPayslipIds = new Set(getPendingCollectionBucket('payslips', userId, householdCode, activeShared).upserts.map(e => e.id));
@@ -7026,6 +7170,9 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
 
     if (firstDebts && cloudList.length === 0 && shouldSeedSection('debts') && seedDebtsSnapshot.length > 0) {
       seedDebtsSnapshot.forEach(d => saveDebtToCloud(d, householdCode, activeShared));
+    } else if (guardEmptyCloudCollection('debts', cloudList, debts, userId, householdCode, activeShared,
+        d => saveDebtToCloud(d, householdCode, activeShared))) {
+      // v294: nube vacía, se conserva y republica lo local.
     } else {
       const hasPendingDebts = hasPendingCollectionOps('debts', userId, householdCode, activeShared);
       const localDebtsById = new Map(debts.map(d => [safeCollectionDocId(d.id), d]));
@@ -7092,6 +7239,9 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
 
     if (firstSavings && cloudList.length === 0 && shouldSeedSection('savings') && seedSavingsSnapshot.length > 0) {
       seedSavingsSnapshot.forEach(g => saveSavingsGoalToCloud(g, householdCode, activeShared));
+    } else if (guardEmptyCloudCollection('savings', cloudList, savingsGoals, userId, householdCode, activeShared,
+        g => saveSavingsGoalToCloud(g, householdCode, activeShared))) {
+      // v294: nube vacía, se conserva y republica lo local.
     } else {
       const hasPendingSavings = hasPendingCollectionOps('savings', userId, householdCode, activeShared);
       const localSavingsById = new Map(savingsGoals.map(g => [safeCollectionDocId(g.id), g]));
@@ -7132,6 +7282,8 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       cloudUnsubs.push(fns.onSnapshot(summaryRef, snap => {
         if (gen !== scopeAttachGen) return;
         const nextData = snap.exists() ? (snap.data()?.data || null) : null;
+        // v294: resumen vacío no borra el resumen local ya cargado.
+        if (!nextData && householdSummary?.[t.key]) return;
         const unchanged = stableCollectionJson(householdSummary?.[t.key] || null) === stableCollectionJson(nextData);
         householdSummary = { ...(householdSummary || {}), [t.key]: nextData };
         if (unchanged) return;
@@ -7399,6 +7551,20 @@ function attachCloudListeners(user) {
       }
       if (!snap.metadata.hasPendingWrites) {
         const data = snap.data() || {};
+        // v294: apariencia vacía no resetea personalización local.
+        const appearanceEmpty = (!data.customization || !Object.keys(data.customization).length)
+          && (!data.uiPrefs || !Object.keys(data.uiPrefs).length);
+        if (appearanceEmpty) {
+          console.warn('Apariencia nube vacía ignorada: se conserva la local');
+          scheduleAppearanceCloudSave(false);
+          if (firstAppearance) markSeeded(userId, `users:${userId}`, 'appearance');
+          firstAppearance = false;
+          return;
+        }
+        try {
+          localStorage.setItem(`economia_appearance_previo_v294:${userId}`,
+            JSON.stringify({ at: Date.now(), customization, uiPrefs }));
+        } catch (_) {}
         const keepKey = customization.geminiApiKey;
         if (data.customization && typeof data.customization === 'object') {
           const incomingCust = sanitizeCloudCustomization(data.customization);
@@ -7804,7 +7970,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v293 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v294 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
