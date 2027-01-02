@@ -7186,8 +7186,9 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         .sort((a, b) => (b.createdAtMillis || 0) - (a.createdAtMillis || 0));
       const purgedOnSync = purgeSettledDebts(true, false);
       if (!purgedOnSync.changed) saveDebts({ fromCloud: true });
+      let appliedDebtReductions = 0;
       if (firstDebts) {
-        applyDueMonthlyDebtReductions(true);
+        appliedDebtReductions = applyDueMonthlyDebtReductions(true);
       }
       const activeTag = document.activeElement?.tagName;
       if (uiPrefs.activeTab === 'DEUDAS') {
@@ -7196,6 +7197,10 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         } else {
           refreshDebtLiveTotals();
         }
+      } else if (appliedDebtReductions > 0 && uiPrefs.activeTab === 'RESUMEN'
+          && typeof renderResumenTab === 'function') {
+        // v295: la cuota del día ya aplicada se refleja en Inicio.
+        renderResumenTab();
       }
       if (hasPendingDebts && !collectionsFlushInFlight) {
         flushPendingCollectionOps('debts', householdCode, activeShared);
@@ -7861,6 +7866,8 @@ function enterAppSession(via) {
     guestSessionActive = true;
     try { localStorage.setItem(KEYS.AUTH_HINT, 'guest'); } catch (_) {}
     try { loadGuestSessionData(); } catch (err) { console.warn('[enter] guest data', err); }
+    // v295: cuota automática vencida aplicada antes del primer render.
+    try { applyDueMonthlyDebtReductions(false); } catch (_) {}
   } else if (via === 'google') {
     guestSessionActive = false;
     try { localStorage.setItem(KEYS.AUTH_HINT, '1'); } catch (_) {}
@@ -7893,7 +7900,7 @@ function enterAppSession(via) {
   }
   // La huella nunca espera sincronización: shell visible = listo.
   try { window.AppLocalLock?.appReady?.(); } catch (_) {}
-  try { window.maybeShowWhatsNewV254?.(); } catch (_) {}
+  try { window.maybeShowWhatsNewV295?.(); } catch (_) {}
 }
 
 /* v181: acceso robusto.
@@ -7970,7 +7977,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v294 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v295 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
@@ -8227,8 +8234,9 @@ async function initFirebaseCloud() {
             try { renderAuthAndSyncUI(); } catch (_) {}
             if (guestSessionActive) {
               try {
-                if (applyDueMonthlyDebtReductions(false) > 0 && uiPrefs.activeTab === 'DEUDAS') {
-                  renderDebtsTab();
+                if (applyDueMonthlyDebtReductions(false) > 0) {
+                  if (uiPrefs.activeTab === 'DEUDAS') renderDebtsTab();
+                  else if (uiPrefs.activeTab === 'RESUMEN' && typeof renderResumenTab === 'function') renderResumenTab();
                 }
               } catch (_) {}
             } else {

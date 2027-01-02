@@ -1841,6 +1841,13 @@ function computeIrpfCommunityEstimate(irpf, communityKey) {
     annualNet: round2(Math.max(0, annualGross - annualSs - totalQuota))
   };
 }
+function irpfYearLabel(dataset) {
+  const currentYear = new Date().getFullYear();
+  const tablesYear = Number(dataset?.taxYear) || currentYear;
+  return tablesYear === currentYear
+    ? `${currentYear}`
+    : `${currentYear} · tablas ${tablesYear} (últimas comprobadas)`;
+}
 function buildIrpfCommunityResultsHtml(irpf) {
   const r = computeIrpfCommunityEstimate(irpf);
   if (r.annualGross <= 0) return `<div class="paro-empty">Escribe tu bruto anual o cárgalo desde Sueldo para estimar el IRPF en cada comunidad.</div>`;
@@ -1857,7 +1864,7 @@ function buildIrpfCommunityResultsHtml(irpf) {
       <small class="tabular">${x.totalQuota <= r.totalQuota + 0.005 && x.community.key !== r.community.key ? `−${formatEuro(round2(r.totalQuota - x.totalQuota))}` : (x.community.key === r.community.key ? 'tu comunidad' : `+${formatEuro(round2(x.totalQuota - r.totalQuota))}`)}</small>
     </div>`).join('');
   return `<div class="paro-results irpf-results">
-    <div class="paro-result-main irpf-result-main"><span>IRPF estimado ${currentIrpfRules().taxYear} · ${esc(r.community.label)}</span><strong class="tabular">${formatEuro(r.totalQuota)}<small>/año</small></strong><small>${formatEuro(r.monthlyQuota)}/mes · tipo efectivo ${formatPercent(r.effectivePct)}% sobre el bruto · marginal ${formatPercent(r.marginalPct)}%</small></div>
+    <div class="paro-result-main irpf-result-main"><span>IRPF estimado ${esc(irpfYearLabel(currentIrpfRules()))} · ${esc(r.community.label)}</span><strong class="tabular">${formatEuro(r.totalQuota)}<small>/año</small></strong><small>${formatEuro(r.monthlyQuota)}/mes · tipo efectivo ${formatPercent(r.effectivePct)}% sobre el bruto · marginal ${formatPercent(r.marginalPct)}%</small></div>
     <div class="paro-result-grid">
       <div><span>Base liquidable</span><strong class="tabular">${formatEuro(r.taxableBase)}</strong></div>
       <div><span>Cuota estatal</span><strong class="tabular">${formatEuro(r.stateQuota)}</strong></div>
@@ -1891,7 +1898,7 @@ function renderIrpfCommunityTab(container) {
   container.innerHTML = `${buildSimulatorInnerTabs('irpf')}
     <div class="card flat-section paro-card irpf-card">
       <div class="card-header"><div><div class="card-header-title">IRPF por comunidad</div>
-      <div class="subtle-meta-text">Cuota anual estimada ${dataset.taxYear} y comparación entre comunidades</div></div>
+      <div class="subtle-meta-text">Cuota anual estimada ${esc(irpfYearLabel(dataset))} y comparación entre comunidades</div></div>
       <button class="btn btn-ghost" id="btn-irpf-load-salary" type="button" style="min-height:44px">Cargar de Sueldo</button></div>
       <div class="card-body">
         <div class="paro-fields">
@@ -1915,7 +1922,7 @@ function renderIrpfCommunityTab(container) {
           <span>Las escalas estatal y autonómicas se comprueban automáticamente cada día en la fuente pública Guía Fiscal (CC BY 4.0, con la norma oficial de cada tramo). Si el Gobierno cambia los tipos, se aplican solos; si no hay red, se conservan las tablas anteriores y queda el aviso. Los mínimos y demás parámetros quedan versionados en la app.</span>
           <button class="btn btn-ghost" id="btn-irpf-check-tables" type="button" style="min-height:44px">Comprobar tablas ahora</button>
         </div>
-        <p class="subs-note">Estimación para rendimientos del trabajo en tributación individual: escala estatal + autonómica ${dataset.taxYear}, gastos deducibles de 2.000 €, reducción por rendimientos del trabajo y mínimo personal/familiar (con el autonómico cuando difiere). No incluye deducciones autonómicas, otros ingresos, planes de pensiones ni situaciones especiales. Navarra y País Vasco tienen IRPF foral propio y no están incluidos. La retención de la nómina usa una escala única para toda España; la diferencia se regulariza en la Renta.</p>
+        <p class="subs-note">Estimación para rendimientos del trabajo en tributación individual: escala estatal + autonómica de las tablas ${dataset.taxYear}, gastos deducibles de 2.000 €, reducción por rendimientos del trabajo y mínimo personal/familiar (con el autonómico cuando difiere). No incluye deducciones autonómicas, otros ingresos, planes de pensiones ni situaciones especiales. Navarra y País Vasco tienen IRPF foral propio y no están incluidos. La retención de la nómina usa una escala única para toda España; la diferencia se regulariza en la Renta.</p>
       </div>
     </div>`;
   bindSimulatorInnerTabs();

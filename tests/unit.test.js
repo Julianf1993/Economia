@@ -288,7 +288,7 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /showWhatsNewV260/);
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=294/);
+  assert.match(index, /\?v=295/);
   assert.doesNotMatch(index, /\?v=259/);
 });
 
@@ -321,7 +321,7 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=294/);
+  assert.match(index, /\?v=295/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -353,7 +353,7 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /Límite Gemini/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=294/);
+  assert.match(index, /\?v=295/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -382,7 +382,7 @@ test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal'
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   assert.match(app, /Teclado:/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=294/);
+  assert.match(index, /\?v=295/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -416,7 +416,7 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
     assert.ok(fs.existsSync(path.join(root, shot.src.replace('./', ''))), shot.src);
   }
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=294/);
+  assert.match(index, /\?v=295/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -459,7 +459,7 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV261 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=294/);
+  assert.match(index, /\?v=295/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -520,7 +520,7 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.equal(rules.split('\n').length - 1, 1853);
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV262 = window\.showWhatsNewV263/);
-  assert.match(index, /\?v=294/);
+  assert.match(index, /\?v=295/);
   assert.doesNotMatch(index, /\?v=262/);
   assert.match(sw, /2026-12-27-web-audit-v264/);
 });
@@ -532,9 +532,10 @@ test('v270: mes del progreso Libre sigue el mes del sueldo asociado y Ritmo cons
   const match = resumen.match(/function getHomeBudgetProgressMonthLabel\(profileName, fallbackMonthLabel\) \{[\s\S]*?\n\}/);
   assert.ok(match);
   const label = vm.runInNewContext('(' + match[0] + ')');
-  assert.equal(label('Sueldo diciembre', 'Enero'), 'Diciembre');
+  assert.equal(label('Sueldo diciembre', 'Febrero'), 'Febrero');
+  assert.equal(label('Sueldo diciembre', 'Mes actual'), 'Diciembre');
   const currentMonthLabel = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(new Date());
-  assert.equal(label('Sueldo principal', 'Enero'), currentMonthLabel.charAt(0).toLocaleUpperCase('es-ES') + currentMonthLabel.slice(1).toLocaleLowerCase('es-ES'));
+  assert.equal(label('Sueldo principal', 'Mes actual'), currentMonthLabel.charAt(0).toLocaleUpperCase('es-ES') + currentMonthLabel.slice(1).toLocaleLowerCase('es-ES'));
   assert.match(resumen, /Presupuesto usado · \${esc\(data\.budgetProgressMonthLabel\)}/);
   assert.match(resumen, /text-transform:none">Ritmo de/);
 });
@@ -564,15 +565,16 @@ test('Inicio: el progreso sigue el mes del sueldo asociado y Ritmo conserva min�
   const match = summary.match(/function getHomeBudgetProgressMonthLabel\(profileName, fallbackMonthLabel\) \{[\s\S]*?\n\}/);
   assert.ok(match, 'helper de etiqueta del mes asociado');
   const label = vm.runInNewContext('(' + match[0] + ')');
-  assert.equal(label('Sueldo diciembre', 'Enero'), 'Diciembre');
+  assert.equal(label('Sueldo diciembre', 'Febrero'), 'Febrero');
+  assert.equal(label('Sueldo diciembre', 'Mes actual'), 'Diciembre');
   const currentMonthLabel = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(new Date());
-  assert.equal(label('Sueldo principal', 'Enero'), currentMonthLabel.charAt(0).toLocaleUpperCase('es-ES') + currentMonthLabel.slice(1).toLocaleLowerCase('es-ES'));
+  assert.equal(label('Sueldo principal', 'Mes actual'), currentMonthLabel.charAt(0).toLocaleUpperCase('es-ES') + currentMonthLabel.slice(1).toLocaleLowerCase('es-ES'));
   assert.match(summary, /Presupuesto usado · \${esc\(data\.budgetProgressMonthLabel\)}/);
   assert.match(summary, /text-transform:none">Ritmo de/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /window\.showWhatsNewV274/);
-  assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV281/);
-  assert.match(app, /Diagnóstico v294/);
+  assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV295/);
+  assert.match(app, /Diagnóstico v295/);
   assert.match(app, /document\.body\.appendChild\(tabsMorePop\)/);
 });
 
@@ -838,4 +840,35 @@ test('v294: nube vacía no pisa nóminas/deudas/ahorro, accountData, base ni vis
   assert.match(storage, /guardEmptyCloudFilteredFinance\(cloudOnlyFinance, activeLevels, userId\)/);
   assert.match(storage, /resumen vacío no borra/);
   assert.match(storage, /apariencia vacía no resetea/);
+});
+
+
+test('v295: novedades, Inicio mes/cuota, gráfico proyección, calendario histórico e IRPF año actual', () => {
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(index, /Novedades v295/);
+  assert.match(app, /aria-label="Novedades v295"/);
+  assert.match(app, /<h3>✨ Novedades v295<\/h3>/);
+  assert.doesNotMatch(app, /Novedades v281|whats-new-v281/);
+  const resumen = fs.readFileSync(path.join(root, 'js/resumen.js'), 'utf8');
+  assert.match(resumen, /Te queda libre · \$\{esc\(data\.monthLabel\)\}/);
+  assert.match(resumen, /isProjection/);
+  assert.match(resumen, /barras claras = meses futuros, ingreso proyectado/);
+  assert.match(resumen, /Comparativa de ingresos y presupuesto de \$\{series\.length\}/);
+  assert.doesNotMatch(resumen, /últimos 6 meses/);
+  const storage = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
+  assert.match(storage, /loadGuestSessionData\(\); \} catch \(err\) \{ console\.warn\('\[enter\] guest data', err\); \}\s+\/\/ v295:[^\n]+\s+try \{ applyDueMonthlyDebtReductions\(false\); \}/);
+  assert.match(storage, /appliedDebtReductions > 0 && uiPrefs\.activeTab === 'RESUMEN'/);
+  const cal = fs.readFileSync(path.join(root, 'js/calendario.js'), 'utf8');
+  assert.match(cal, /Histórico completo/);
+  assert.match(cal, /histórico \$\{stats\.totalMarkedAll\} días marcados/);
+  const sim = fs.readFileSync(path.join(root, 'js/simulador.js'), 'utf8');
+  const labelMatch = sim.match(/function irpfYearLabel\(dataset\) \{[\s\S]*?\n\}/);
+  assert.ok(labelMatch);
+  const irpfYearLabel = vm.runInNewContext('(' + labelMatch[0] + ')');
+  const currentYear = new Date().getFullYear();
+  assert.equal(irpfYearLabel({ taxYear: currentYear }), String(currentYear));
+  assert.match(irpfYearLabel({ taxYear: currentYear - 1 }),
+    new RegExp(`^${currentYear} · tablas ${currentYear - 1}`));
+  assert.match(sim, /IRPF estimado \$\{esc\(irpfYearLabel\(currentIrpfRules\(\)\)\)\}/);
 });

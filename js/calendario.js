@@ -104,7 +104,7 @@ function formatShortIsoSpanish(iso) {
 }
 
 function formatDateRangeLabel(range) {
-  if (!range || !range.active) return 'Todo';
+  if (!range || !range.active) return 'Histórico completo';
   if (range.start && range.end) {
     if (range.start === range.end) return formatShortIsoSpanish(range.start);
     return `${formatShortIsoSpanish(range.start)} – ${formatShortIsoSpanish(range.end)}`;
@@ -1520,7 +1520,7 @@ function renderCalendarTab() {
             <span class="cal-collapse-title">Conteo de horas</span>
           </div>
           <div class="cal-collapse-right">
-            ${hoursOpen ? '' : `<span class="subtle-meta-text tabular">${esc(formatHoursSpanish(activeHoursData.hours))}</span>`}
+            ${hoursOpen ? '' : `<span class="subtle-meta-text tabular">${stats.hoursRange.active ? esc(formatHoursSpanish(activeHoursData.hours)) + ' en tramo' : 'histórico ' + esc(formatHoursSpanish(activeHoursData.hours))}</span>`}
             ${calChevronSvg}
           </div>
         </button>
@@ -1574,7 +1574,7 @@ function renderCalendarTab() {
             <span class="cal-collapse-title">Resumen por etiqueta</span>
           </div>
           <div class="cal-collapse-right">
-            <span class="subtle-meta-text tabular">${stats.tagRange.active ? `${stats.totalMarkedRange} tramo` : `${stats.totalMarkedAll} total`}</span>
+            <span class="subtle-meta-text tabular">${stats.tagRange.active ? `${stats.totalMarkedRange} días marcados en tramo` : `histórico ${stats.totalMarkedAll} días marcados`}</span>
             ${calChevronSvg}
           </div>
         </button>
@@ -1622,9 +1622,9 @@ function renderCalendarTab() {
                   const primaryCount = stats.tagRange.active ? rangeCount : allCount;
                   const primaryLabel = stats.tagRange.active
                     ? `${rangeCount === 1 ? 'día' : 'días'} en tramo`
-                    : `${allCount === 1 ? 'día' : 'días'} total`;
+                    : `${allCount === 1 ? 'día' : 'días'} en el histórico`;
                   const subText = stats.tagRange.active
-                    ? `${allCount} en total`
+                    ? `${allCount} en el histórico`
                     : `${yCount} en ${year}`;
                   const isActive = calendarUiState.filterTagId === t.id;
                   return `

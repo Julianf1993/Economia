@@ -207,6 +207,10 @@ function getBudgetFocusMonthIndex() {
 }
 
 function getHomeBudgetProgressMonthLabel(profileName, fallbackMonthLabel) {
+  // v295: el mes del presupuesto en foco manda; el sueldo asociado
+  // solo nombra el mes cuando la etiqueta del mes no trae nombre.
+  const focusMatch = String(fallbackMonthLabel || '').match(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/i);
+  if (focusMatch) return focusMatch[1].charAt(0).toLocaleUpperCase('es-ES') + focusMatch[1].slice(1).toLocaleLowerCase('es-ES');
   const match = String(profileName || '').match(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/i);
   if (!match) {
     const currentMonth = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(new Date());
@@ -259,15 +263,29 @@ function computeHomeSummaryData() {
   const endIdx = months.length > 0 ? Math.min(months.length - 1, Math.max(focusIdx, Math.min(5, months.length - 1))) : 0;
   const startIdx = Math.max(0, endIdx - 5);
   const barSeries = [];
+  const barMonthNames = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const barNow = new Date();
+  let barYearOffset = 0;
+  let barPrevMonthNum = -1;
   for (let i = startIdx; i <= endIdx && i < months.length; i++) {
     const labelRaw = String(months[i] || `M${i + 1}`).trim() || `M${i + 1}`;
     const shortLabel = labelRaw.length > 8 ? labelRaw.slice(0, 3) : labelRaw;
+    const monthMatch = labelRaw.toLocaleLowerCase('es-ES').match(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b/);
+    const monthNum = monthMatch ? barMonthNames.indexOf(monthMatch[1] === 'setiembre' ? 'septiembre' : monthMatch[1]) : -1;
+    if (monthNum >= 0 && barPrevMonthNum >= 0 && monthNum < barPrevMonthNum) barYearOffset++;
+    if (monthNum >= 0) barPrevMonthNum = monthNum;
+    const yearMatch = labelRaw.match(/\b(20\d{2})\b/);
+    const labelYear = yearMatch ? Number(yearMatch[1]) : barNow.getFullYear() + barYearOffset;
+    const isProjection = monthNum >= 0
+      && (labelYear > barNow.getFullYear()
+        || (labelYear === barNow.getFullYear() && monthNum > barNow.getMonth()));
     barSeries.push({
       label: shortLabel,
       fullLabel: labelRaw,
       income: round2(associations[i]?.income ?? netIncome),
       budget: round2(bm.monthTotals[i] ?? 0),
-      isFocus: i === focusIdx
+      isFocus: i === focusIdx,
+      isProjection
     });
   }
 
@@ -536,18 +554,20 @@ function buildHomeSixMonthBarsSvg(series) {
     const labelWeight = d.isFocus ? '700' : '500';
     const pctNum = d.income > 0 ? round2((d.budget / d.income) * 100) : 0;
     const pctText = d.income > 0 ? `${formatPercent(pctNum)}%` : '—';
+    const projectionText = d.isProjection ? ' (proyección)' : '';
+    const barOpacity = d.isProjection ? ' opacity="0.45"' : '';
     return `
       <g class="home-bar-group" tabindex="0" role="button"
         data-bar-idx="${i}"
-        data-tip-title="${esc(d.fullLabel)}"
+        data-tip-title="${esc(d.fullLabel + projectionText)}"
         data-tip-inc="${esc(formatEuro(d.income))}"
         data-tip-bud="${esc(formatEuro(d.budget))}"
         data-tip-pct="${esc(pctText)}"
-        aria-label="${esc(d.fullLabel)}: Ingresos ${esc(formatEuro(d.income))}, Presupuesto ${esc(formatEuro(d.budget))} (${esc(pctText)})">
+        aria-label="${esc(d.fullLabel + projectionText)}: Ingresos ${esc(formatEuro(d.income))}, Presupuesto ${esc(formatEuro(d.budget))} (${esc(pctText)})">
         <rect class="home-bar-hit" x="${(padLeft + slotW * i).toFixed(1)}" y="${padTop}" width="${slotW.toFixed(1)}" height="${chartH + padBottom}" fill="transparent" />
-        <title>${esc(d.fullLabel)}: Ingresos ${esc(formatEuro(d.income))} · Presupuesto ${esc(formatEuro(d.budget))}</title>
-        <rect class="home-bar-rect" style="--bar-delay:${i * 45}ms" x="${incX.toFixed(1)}" y="${incY.toFixed(1)}" width="${barW.toFixed(1)}" height="${incH.toFixed(1)}" rx="4" fill="url(#homeBarGradInc)" />
-        <rect class="home-bar-rect" style="--bar-delay:${i * 45 + 30}ms" x="${budX.toFixed(1)}" y="${budY.toFixed(1)}" width="${barW.toFixed(1)}" height="${budH.toFixed(1)}" rx="4" fill="url(#homeBarGradBud)" />
+        <title>${esc(d.fullLabel + projectionText)}: Ingresos ${esc(formatEuro(d.income))} · Presupuesto ${esc(formatEuro(d.budget))}</title>
+        <rect class="home-bar-rect" style="--bar-delay:${i * 45}ms" x="${incX.toFixed(1)}" y="${incY.toFixed(1)}" width="${barW.toFixed(1)}" height="${incH.toFixed(1)}" rx="4" fill="url(#homeBarGradInc)"${barOpacity} />
+        <rect class="home-bar-rect" style="--bar-delay:${i * 45 + 30}ms" x="${budX.toFixed(1)}" y="${budY.toFixed(1)}" width="${barW.toFixed(1)}" height="${budH.toFixed(1)}" rx="4" fill="url(#homeBarGradBud)"${barOpacity} />
         <text x="${center.toFixed(1)}" y="${height - 12}" text-anchor="middle" class="home-bar-label" fill="${labelColor}" font-weight="${labelWeight}">${esc(d.label)}</text>
       </g>
     `;
@@ -556,7 +576,7 @@ function buildHomeSixMonthBarsSvg(series) {
   return `
     <div class="home-bar-wrap">
       <div class="home-chart-tip hidden" id="home-bar-tip" role="status" aria-live="polite"></div>
-      <svg class="home-bar-svg" viewBox="0 0 ${width} ${height}" role="group" aria-label="Comparativa de ingresos y presupuesto de los últimos 6 meses">
+      <svg class="home-bar-svg" viewBox="0 0 ${width} ${height}" role="group" aria-label="Comparativa de ingresos y presupuesto de ${series.length} ${series.length === 1 ? 'mes' : 'meses'}">
         <defs>
           <linearGradient id="homeBarGradInc" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="var(--secondary)" stop-opacity="1" />
@@ -1056,7 +1076,7 @@ function renderResumenTab() {
       <!-- SINGLE PRIMARY HERO CARD -->
       <div class="home-hero-card primary-surface ${isFreePositive ? '' : 'is-alert'} home-reveal" data-home-widget="hero" style="--stagger:0">
         <div class="home-hero-top">
-          <span class="home-hero-kicker">Te queda libre</span>
+          <span class="home-hero-kicker">Te queda libre · ${esc(data.monthLabel)}</span>
           <div class="home-hero-top-actions">
             <button type="button" class="home-hero-link-btn home-salary-shortcut" data-home-jump="SUELDO">${esc(data.salaryProfileName || 'Sueldo')} ${HOME_ICONS.chevron}</button>
             <button type="button" class="home-hero-link-btn" data-home-jump="PRESUPUESTO">Presupuesto ${HOME_ICONS.chevron}</button>
@@ -1148,6 +1168,7 @@ function renderResumenTab() {
               <div class="home-bars-visible-legend-item"><span class="home-bars-visible-dot is-budget"></span><span>Presupuesto</span></div>
             </div>
             ${buildHomeSixMonthBarsSvg(data.barSeries)}
+            <p class="subtle-meta-text">${data.barSeries.length} ${data.barSeries.length === 1 ? 'mes' : 'meses'}${data.barSeries.some(x => x.isProjection) ? ' · barras claras = meses futuros, ingreso proyectado' : ''}</p>
           ` : `
             <div class="home-empty">
               <p class="home-empty-title">Aún no hay datos comparativos</p>
