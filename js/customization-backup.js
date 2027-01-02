@@ -475,7 +475,7 @@ function openCustomizationSheet(initialTab) {
             <button type="button" class="sheet-tab-btn ${customSheetTab === 'AI_DATA' ? 'active' : ''}" data-sheet-tab="AI_DATA">IA y datos</button>
           </div>
 
-          <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border);text-align:center;color:var(--text-muted);font-size:0.74rem" aria-label="Versión de la aplicación">Versión de la app <strong style="color:var(--text-secondary)">v310</strong></div>
+          <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border);text-align:center;color:var(--text-muted);font-size:0.74rem" aria-label="Versión de la aplicación">Versión de la app <strong style="color:var(--text-secondary)">v311</strong></div>
 
           ${bodyHtml}
         </div>
@@ -950,6 +950,7 @@ function backupSectionHasDetail(section) {
   if (!cloudState.householdCode || isOwnDataView()) return true;
   if (cloudState.householdOwnerUid && cloudState.user
       && cloudState.householdOwnerUid === cloudState.user.uid) return true;
+  if (typeof isHouseholdOwnerKnown === 'function' && isHouseholdOwnerKnown()) return true;
   const lv = getEffectiveShareLevels();
   return section.tabs.every(t => lv[t] === 'detail');
 }

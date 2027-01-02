@@ -65,8 +65,11 @@ function levelsForScopeOverride(sharedOverride) {
 }
 function isHouseholdOwnerScope(householdCode) {
   return Boolean(householdCode && cloudState.user
-    && cloudState.householdOwnerUid === cloudState.user.uid
-    && householdCode === getMembershipHouseholdCode());
+    && householdCode === getMembershipHouseholdCode()
+    && ((cloudState.householdOwnerUid === cloudState.user.uid)
+      // v311: titular confirmado antes en este dispositivo, meta
+      // todavía sin cargar: su alcance sigue siendo el del hogar.
+      || (typeof isHouseholdOwnerKnown === 'function' && isHouseholdOwnerKnown())));
 }
 function sectionUsesHouseholdScope(sectionKey, sharedOverride = null, householdCode = null) {
   const lv = levelsForScopeOverride(sharedOverride);
@@ -171,10 +174,14 @@ function renderFromCloudSafely(renderFn) {
   }
 }
 function scheduleHouseholdListenerRetry(user, membershipCode) {
-  if (!user || householdListenerRetryCount >= 6) return;
+  if (!user) return;
+  // v311: con la meta sin resolver no hay tope de reintentos: el tope
+  // compartido (meta/miembro/base/resúmenes) se agotaba y la sesión
+  // quedaba en solo-ver para siempre aunque fuera el titular.
+  if (householdListenerRetryCount >= 6 && cloudState.householdMetaExists) return;
   householdListenerRetryCount += 1;
   clearTimeout(householdListenerRetryTimer);
-  const delay = Math.min(30000, 2000 * Math.pow(2, householdListenerRetryCount - 1));
+  const delay = Math.min(30000, 2000 * Math.pow(2, Math.min(householdListenerRetryCount - 1, 4)));
   householdListenerRetryTimer = setTimeout(() => {
     householdListenerRetryTimer = null;
     if (cloudState.user && cloudState.user.uid === user.uid
@@ -1318,6 +1325,7 @@ function resetDroppedSharedSections(prevLevels, nextLevels, membershipCode) {
 function leaveHouseholdToIndividual(userId, membershipCode, message) {
   if (message) showToast(message);
   if (membershipCode) setHouseholdOptOut(userId, membershipCode);
+  if (typeof clearHouseholdOwnerProof === 'function') clearHouseholdOwnerProof(userId, membershipCode);
   const wasOwnView = cloudState.dataView === 'own';
   const levels = getMembershipShareLevels();
   const sections = getMembershipSharedSections();
@@ -2970,7 +2978,7 @@ async function flushCalendarToCloud() {
       queueEntry = readCalendarPendingQueue(userId)[0] || null;
       continue;
     }
-    if (!cloudState.householdMetaExists) {
+    if (!cloudState.householdMetaExists && !isHouseholdOwnerScope(queueEntry.code)) {
       syncCalendarPendingRev(userId);
       clearTimeout(calendarRetryTimer);
       calendarRetryTimer = setTimeout(() => {
@@ -3266,7 +3274,7 @@ async function flushSupermarketsToCloud() {
       queueEntry = readSupermarketsPendingQueue(userId)[0] || null;
       continue;
     }
-    if (!cloudState.householdMetaExists) {
+    if (!cloudState.householdMetaExists && !isHouseholdOwnerScope(queueEntry.code)) {
       syncSupermarketsPendingRev(userId);
       clearTimeout(supermarketsRetryTimer);
       supermarketsRetryTimer = setTimeout(() => {
@@ -4416,6 +4424,14 @@ async function recoverHouseholdMembershipIfNeeded(user, force = false) {
       : normalizeShareLevels(member.shareLevels, member.sections || pointer.sections);
     if (isOwnerMember) {
       cloudState.householdShareLevels = normalizeShareLevels(member.shareLevels, member.sections);
+      // v311: titular confirmado (meta o miembro owner): prueba local
+      // y estado titular ya, sin pasar por solo-ver al repintar.
+      if (typeof rememberHouseholdOwnerProof === 'function') rememberHouseholdOwnerProof(user.uid, pointer.code);
+      cloudState.householdOwnerUid = user.uid;
+      cloudState.householdRole = 'owner';
+      if (metaSnap.exists()) cloudState.householdMetaExists = true;
+    } else if (metaSnap.exists() && typeof clearHouseholdOwnerProof === 'function') {
+      clearHouseholdOwnerProof(user.uid, pointer.code);
     }
     const sections = shareLevelsToSections(levels);
     await saveUserHouseholdCode(pointer.code, sections, levels);
@@ -4725,6 +4741,7 @@ async function saveUserHouseholdCode(newCode, sharedSections = null, shareLevels
   const completeEditForDest = Boolean(options.applyShareLevelsToMeta && levelsToApply
     && options.levelsBaseCode === cleanCode);
   let adoptHouseholdLevels = null;
+  let destIsOwner = false;
   let rollbackMetaLevels = null;
   let createdMeta = false;
   let createdMemberDoc = false;
@@ -4786,6 +4803,7 @@ async function saveUserHouseholdCode(newCode, sharedSections = null, shareLevels
               });
             }
           }
+          destIsOwner = true;
           nextLevels = detailShareLevels();
           nextShared = shareLevelsToSections(nextLevels);
         }
@@ -4833,6 +4851,7 @@ async function saveUserHouseholdCode(newCode, sharedSections = null, shareLevels
         createdMeta = true;
         createdMemberDoc = !ownMemberSnap.exists();
         adoptHouseholdLevels = createLevels;
+        destIsOwner = true;
         nextLevels = detailShareLevels();
         nextShared = shareLevelsToSections(nextLevels);
       }
@@ -4896,6 +4915,12 @@ async function saveUserHouseholdCode(newCode, sharedSections = null, shareLevels
     throw err;
   }
   if (adoptHouseholdLevels) cloudState.householdShareLevels = adoptHouseholdLevels;
+  if (destIsOwner && cleanCode) {
+    cloudState.householdMetaExists = true;
+    cloudState.householdOwnerUid = userId;
+    cloudState.householdRole = 'owner';
+    if (typeof rememberHouseholdOwnerProof === 'function') rememberHouseholdOwnerProof(userId, cleanCode);
+  }
   if (cleanCode) {
     clearHouseholdOptOut(userId, cleanCode);
     rememberHouseholdPointer(userId, cleanCode, nextShared, nextLevels);
@@ -6579,6 +6604,8 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
   // Para no-titulares, las secciones de la membresía mandan: son las
   // que evalúan las reglas de Firestore.
   if (membershipCode && isValidHouseholdCode(membershipCode)) {
+    const wasOwnerKnown = typeof isHouseholdOwnerKnown === 'function' && isHouseholdOwnerKnown();
+    let memberOwnerEvidence = false;
     try {
       // v179: meta solo la leen titular/miembro activo; a un revocado
       // le deniega y eso no debe impedir salir limpio.
@@ -6597,6 +6624,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         cloudState.householdShareLevels = normalizeShareLevels(md.shareLevels, md.sections);
         if (md.ownerUid === userId) {
           cloudState.householdRole = 'owner';
+          if (typeof rememberHouseholdOwnerProof === 'function') rememberHouseholdOwnerProof(userId, membershipCode);
           if (cloudState.dataView === 'own') {
             // v178: titular que quedó en Propio: sus datos son los del
             // hogar. Guardar la caché propia y volver a Compartido.
@@ -6631,6 +6659,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
           }
         } else if (memberSnap.exists() && memberSnap.data()?.status === 'active') {
           const member = memberSnap.data() || {};
+          if (typeof clearHouseholdOwnerProof === 'function') clearHouseholdOwnerProof(userId, membershipCode);
           // v179: role=owner sin ser titular de la meta no da escritura.
           cloudState.householdRole = member.role === 'editor' ? 'editor' : 'viewer';
           cloudState.membershipShareLevels = normalizeShareLevels(member.shareLevels, member.sections);
@@ -6653,9 +6682,24 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
           && typeof ensureHouseholdMetaAndOwner === 'function') {
         // Hogar legado sin meta: crearla (las reglas ya no dan acceso
         // sin meta) y seguir como titular.
+        memberOwnerEvidence = true;
         cloudState.householdShareLevels = normalizeShareLevels(
           memberSnap.data().shareLevels, memberSnap.data().sections);
-        await ensureHouseholdMetaAndOwner(membershipCode);
+        try {
+          await ensureHouseholdMetaAndOwner(membershipCode);
+        } catch (ensureErr) {
+          // v311: si la meta dice otro titular, manda la meta. Si
+          // falló la red/lectura, el documento role=owner (que las
+          // reglas solo dejan crear al titular) alcanza para no
+          // dejar al titular en solo-ver mientras se reintenta.
+          if (/Solo la persona titular/.test(String(ensureErr?.message || ensureErr))) throw ensureErr;
+          console.warn('Meta del hogar sin confirmar; titular por documento de miembro:', ensureErr?.code || ensureErr);
+          cloudState.householdMetaExists = false;
+          cloudState.householdOwnerUid = userId;
+          cloudState.householdRole = 'owner';
+          if (typeof rememberHouseholdOwnerProof === 'function') rememberHouseholdOwnerProof(userId, membershipCode);
+          scheduleHouseholdListenerRetry(user, membershipCode);
+        }
         if (gen !== scopeAttachGen) return;
         cloudState.membershipShareLevels = detailShareLevels();
         cloudState.membershipSharedSections = shareLevelsToSections(cloudState.membershipShareLevels);
@@ -6669,11 +6713,41 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
     } catch (err) {
       if (gen !== scopeAttachGen) return;
       console.warn('No se pudo precargar meta/membresía del hogar:', err);
-      // v179 fail-closed hasta reintentar: solo ver, sin sembrar.
-      cloudState.householdMetaExists = false;
-      cloudState.householdOwnerUid = '';
-      cloudState.householdRole = 'viewer';
+      const metaSaysOtherOwner = Boolean(cloudState.householdOwnerUid
+        && cloudState.householdOwnerUid !== userId);
+      if (metaSaysOtherOwner && typeof clearHouseholdOwnerProof === 'function') {
+        clearHouseholdOwnerProof(userId, membershipCode);
+      }
+      const ownerProof = !metaSaysOtherOwner && (memberOwnerEvidence
+        || (typeof hasHouseholdOwnerProof === 'function'
+          && hasHouseholdOwnerProof(userId, membershipCode)));
+      if (ownerProof) {
+        // v311: titular ya confirmado antes (o miembro owner): la
+        // precarga fallida no lo baja a solo-ver.
+        cloudState.householdMetaExists = false;
+        cloudState.householdOwnerUid = userId;
+        cloudState.householdRole = 'owner';
+        cloudState.membershipShareLevels = detailShareLevels();
+        cloudState.membershipSharedSections = shareLevelsToSections(detailShareLevels());
+        if (!isOwnDataView()) {
+          activeShared = getMembershipSharedSections();
+          cloudState.sharedSections = activeShared;
+          cloudState.shareLevels = getMembershipShareLevels();
+        }
+      } else {
+        // v179 fail-closed hasta reintentar: solo ver, sin sembrar.
+        cloudState.householdMetaExists = false;
+        cloudState.householdOwnerUid = '';
+        cloudState.householdRole = 'viewer';
+      }
       scheduleHouseholdListenerRetry(user, membershipCode);
+    }
+    // v311: la pestaña pudo pintarse en solo-ver antes de precargar la
+    // meta; al confirmarse el titular se repinta editable ya.
+    if (!wasOwnerKnown && cloudState.householdOwnerUid === userId
+        && typeof renderActiveTab === 'function') {
+      renderAuthAndSyncUI();
+      withScrollPreserved(() => renderActiveTab());
     }
   }
   attachHouseholdSalaryListener(user, membershipCode);
@@ -6737,6 +6811,8 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
     cloudUnsubs.push(fns.onSnapshot(metaRef, metaSnap => {
       if (gen !== scopeAttachGen) return;
       householdListenerRetryCount = 0;
+      const wasOwnerBeforeMeta = cloudState.householdOwnerUid === userId
+        && cloudState.householdRole === 'owner';
       if (metaSnap.exists()) {
         const md = metaSnap.data() || {};
         cloudState.householdMetaExists = true;
@@ -6744,6 +6820,24 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         cloudState.householdShareLevels = normalizeShareLevels(md.shareLevels, md.sections);
         if (md.ownerUid === userId) {
           cloudState.householdRole = 'owner';
+          if (typeof rememberHouseholdOwnerProof === 'function') rememberHouseholdOwnerProof(userId, membershipCode);
+          if (!wasOwnerBeforeMeta && cloudState.dataView !== 'own') {
+            // v311: el listener de miembro pudo bajarlo a viewer y
+            // pisar niveles con lo compartido antes de llegar la
+            // meta. Titular confirmado: detalle completo, listeners
+            // re-alcanzados y pestaña repintada editable.
+            cloudState.membershipShareLevels = detailShareLevels();
+            cloudState.membershipSharedSections = shareLevelsToSections(detailShareLevels());
+            applyEffectiveDataScope();
+            cloudState.activeScope = `households:${membershipCode}|${getShareLevelsSignature(getMembershipShareLevels())}|${cloudState.dataView}`;
+            attachDataListeners(user, cloudState.householdCode,
+              'update_shared_sections', cloudState.sharedSections);
+            renderAuthAndSyncUI();
+            if (typeof renderActiveTab === 'function') {
+              withScrollPreserved(() => renderActiveTab());
+            }
+            return;
+          }
           if (cloudState.dataView === 'own') {
             // v179: volver a Compartido de verdad: alcance efectivo,
             // activeScope y listeners del hogar (antes la UI decía
@@ -6765,19 +6859,25 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
             }
             return;
           }
+        } else if (typeof clearHouseholdOwnerProof === 'function') {
+          clearHouseholdOwnerProof(userId, membershipCode);
         }
       } else {
         // v179: meta borrada en vivo. Receptor: salir (antes quedaba
-        // editable). Titular: solo ver hasta recrearla.
-        const wasOwner = cloudState.householdOwnerUid === userId;
+        // editable). v311: el titular sigue editable mientras se
+        // recrea, nunca solo-ver en su propio hogar.
+        const wasOwner = cloudState.householdOwnerUid === userId
+          || (typeof hasHouseholdOwnerProof === 'function'
+            && hasHouseholdOwnerProof(userId, membershipCode));
         cloudState.householdMetaExists = false;
-        cloudState.householdRole = 'viewer';
         if (!wasOwner) {
+          cloudState.householdRole = 'viewer';
           leaveHouseholdToIndividual(userId, membershipCode,
             'El espacio compartido ya no existe. Volviste al modo individual.');
           return;
         }
-        cloudState.householdOwnerUid = '';
+        cloudState.householdOwnerUid = userId;
+        cloudState.householdRole = 'owner';
         if (typeof ensureHouseholdMetaAndOwner === 'function') {
           ensureHouseholdMetaAndOwner(membershipCode)
             .then(() => {
@@ -6802,6 +6902,16 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       householdListenerRetryCount = 0;
       if (!memSnap.exists()) {
         // v178: documento de miembro borrado = acceso quitado (salvo titular).
+        const ownerEvidence = cloudState.householdOwnerUid === userId
+          || (typeof hasHouseholdOwnerProof === 'function'
+            && hasHouseholdOwnerProof(userId, membershipCode)
+            && !cloudState.householdOwnerUid);
+        if (ownerEvidence) {
+          cloudState.householdOwnerUid = userId;
+          cloudState.householdRole = 'owner';
+          renderAuthAndSyncUI();
+          return;
+        }
         if (cloudState.householdOwnerUid && cloudState.householdOwnerUid !== userId) {
           leaveHouseholdToIndividual(userId, membershipCode,
             'Tu acceso al espacio compartido fue quitado. Volviste al modo individual.');
@@ -6817,12 +6927,32 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       const prevMemberRole = cloudState.householdRole;
       const prevLevels = { ...getMembershipShareLevels() };
       const prevLevelsSig = getShareLevelsSignature(prevLevels);
+      // v311: documento de miembro role=owner activo = titular (las
+      // reglas solo dejan crearlo al titular), salvo que la meta ya
+      // haya dicho otro titular. Antes, si este listener llegaba
+      // antes que la meta, bajaba al titular a viewer, le pisaba los
+      // niveles con lo compartido y purgaba pendientes propios.
+      const memberOwnerEvidence = md.status === 'active' && md.role === 'owner'
+        && !cloudState.householdOwnerUid;
+      const ownerProof = typeof hasHouseholdOwnerProof === 'function'
+        && hasHouseholdOwnerProof(userId, membershipCode)
+        && !cloudState.householdOwnerUid;
+      const iAmOwnerNow = cloudState.householdOwnerUid === userId
+        || memberOwnerEvidence || ownerProof;
+      if (iAmOwnerNow) {
+        cloudState.householdOwnerUid = userId;
+        if (typeof rememberHouseholdOwnerProof === 'function') rememberHouseholdOwnerProof(userId, membershipCode);
+        if (!cloudState.householdMetaExists && md.shareLevels) {
+          cloudState.householdShareLevels = normalizeShareLevels(md.shareLevels, md.sections);
+        }
+        cloudState.membershipShareLevels = detailShareLevels();
+        cloudState.membershipSharedSections = shareLevelsToSections(detailShareLevels());
+      }
       // Guardar la vista compartida con la firma VIEJA antes de aplicar
       // niveles nuevos; si no, la caché nueva resucita el detalle bajado.
-      if (cloudState.dataView !== 'own' && cloudState.householdOwnerUid !== userId) {
+      if (cloudState.dataView !== 'own' && !iAmOwnerNow) {
         cacheCurrentScopeState('shared', membershipCode);
       }
-      const iAmOwnerNow = cloudState.householdOwnerUid === userId;
       if (md.status === 'active' && !iAmOwnerNow) {
         cloudState.membershipShareLevels = normalizeShareLevels(md.shareLevels, md.sections);
         cloudState.membershipSharedSections = shareLevelsToSections(cloudState.membershipShareLevels);
@@ -8027,7 +8157,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v310 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v311 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la

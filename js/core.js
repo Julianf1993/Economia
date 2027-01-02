@@ -1407,7 +1407,8 @@ function getUiScopeKey() {
 function isUiScopeResolved() {
   if (!cloudState.user) return true; // invitado / sin sesión: alcance local
   if (!cloudState.profileLoaded) return false;
-  if (getMembershipHouseholdCode() && !cloudState.householdMetaExists) return false;
+  if (getMembershipHouseholdCode() && !cloudState.householdMetaExists
+      && !isHouseholdOwnerKnown()) return false;
   return true;
 }
 const SHARE_LEVEL_RANK = { none: 0, summary: 1, detail: 2 };
@@ -1428,9 +1429,45 @@ function uiScopeDowngraded(prevKey, nextKey) {
   }
   return false;
 }
+/* v311: prueba local de titular ya confirmado por la meta (o por el
+   documento de miembro role=owner, que las reglas solo dejan crear al
+   titular) en ESTE dispositivo y cuenta. Si la meta tarda o falla al
+   abrir, el titular no cae a solo-ver: antes la pestaña se pintaba
+   antes de precargar la meta, el listener de miembro lo bajaba a
+   viewer y nadie repintaba al confirmarse el titular. La prueba no
+   abre nada a un receptor: solo se escribe tras confirmación de la
+   meta/miembro owner, se ignora si la meta dice otro titular y las
+   reglas de Firestore siguen mandando en la nube. */
+function householdOwnerProofKey(uid) {
+  return `economia_household_owner_v311:${uid}`;
+}
+function rememberHouseholdOwnerProof(uid, code) {
+  if (!uid || !isValidHouseholdCode(code)) return;
+  try { localStorage.setItem(householdOwnerProofKey(uid), normalizeHouseholdCode(code)); } catch (_) {}
+}
+function clearHouseholdOwnerProof(uid, code = '') {
+  if (!uid) return;
+  try {
+    const key = householdOwnerProofKey(uid);
+    if (!code || localStorage.getItem(key) === normalizeHouseholdCode(code)) {
+      localStorage.removeItem(key);
+    }
+  } catch (_) {}
+}
+function hasHouseholdOwnerProof(uid, code) {
+  if (!uid || !isValidHouseholdCode(code)) return false;
+  try {
+    return localStorage.getItem(householdOwnerProofKey(uid)) === normalizeHouseholdCode(code);
+  } catch (_) { return false; }
+}
 function isHouseholdOwnerKnown() {
-  return Boolean(cloudState.user && cloudState.householdMetaExists
-    && cloudState.householdOwnerUid === cloudState.user.uid);
+  if (!cloudState.user) return false;
+  if (cloudState.householdMetaExists
+      && cloudState.householdOwnerUid === cloudState.user.uid) return true;
+  // Meta aún sin cargar (o borrada para recrearla): vale la prueba
+  // local, salvo que la meta ya haya dicho otro titular.
+  return !cloudState.householdOwnerUid
+    && hasHouseholdOwnerProof(cloudState.user.uid, getMembershipHouseholdCode());
 }
 function isOwnDataView() {
   // v178: el titular siempre ve lo suyo en el alcance del hogar; la

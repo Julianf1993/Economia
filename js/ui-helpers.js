@@ -932,12 +932,11 @@ function showConfirmDialog({ title, message, confirmLabel = 'Confirmar', isDestr
 }
 
 
-/* v290: gesto atrás. Una entrada guarda en el historial hace que el
-   gesto/botón atrás llegue como popstate en vez de cerrar la PWA.
-   Si hay modal u overlay abierto, atrás solo lo cierra (navegación
-   interna intacta); sin nada abierto, pregunta ¿Desea salir? */
+/* v290/v311: gesto atrás. Una entrada guarda en el historial hace que
+   el gesto/botón atrás llegue como popstate en vez de cerrar la PWA.
+   Si hay modal u overlay abierto, atrás solo lo cierra; sin nada
+   abierto, doble atrás natural para salir (ver v311 abajo). */
 let backGuardStarted = false;
-let backGuardExitConfirmed = false;
 function pushBackGuard() {
   try { history.pushState({ economiaBackGuard: true }, '', window.location.href); } catch (_) {}
 }
@@ -956,7 +955,7 @@ function closeTopOverlayForBack() {
     if (closeBtn) closeBtn.click(); else assistant.remove();
     return true;
   }
-  for (const id of ['v116-search-overlay','v123-calc-overlay','v125-templates-overlay']) {
+  for (const id of ['fx-converter-overlay','v116-search-overlay','v123-calc-overlay','v125-templates-overlay']) {
     const el = document.getElementById(id);
     if (el) { el.remove(); return true; }
   }
@@ -968,47 +967,29 @@ function closeTopOverlayForBack() {
   if (fabMenu && typeof closeQuickFabMenu === 'function') { closeQuickFabMenu(); return true; }
   return false;
 }
-/* v297: en la PWA instalada no hay página anterior: tras consumir la
-   entrada guarda estamos en la entrada inicial y history.back() es un
-   no-op (por eso «Salir» no salía). En standalone se cierra la ventana
-   de la app; en navegador se retrocede a la página anterior. Si el
-   sistema no deja cerrar, se rearma la guarda y se avisa, en vez de
-   dejar el botón muerto. */
-function exitAppFromBackGuard() {
-  backGuardExitConfirmed = true;
-  const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
-    || window.navigator.standalone === true;
-  const tryClose = () => { try { window.close(); } catch (_) {} };
-  const tryBack = () => { try { history.back(); } catch (_) {} };
-  if (standalone) {
-    tryClose();
-    setTimeout(() => { if (document.visibilityState !== 'hidden') tryBack(); }, 350);
-  } else {
-    tryBack();
-    setTimeout(() => { if (document.visibilityState !== 'hidden') tryClose(); }, 350);
-  }
-  setTimeout(() => {
-    if (document.visibilityState === 'hidden') return;
-    backGuardExitConfirmed = false;
-    pushBackGuard();
-    showToast('Android no permitió cerrar desde acá; salí con el gesto de inicio.');
-  }, 900);
-}
+/* v311: una PWA instalada en Chrome Android no se puede cerrar por
+   código de forma fiable: window.close() solo cierra ventanas abiertas
+   por script y history.back() en la entrada inicial no hace nada. Por
+   eso ya no hay cartel «¿Desea salir?» con un botón que promete salir.
+   Doble atrás natural: el primer gesto consume la guarda y avisa breve;
+   el segundo, sin guarda de por medio, lo maneja Android y sale de la
+   app. Si no hay segundo gesto en 2,5 s, la guarda se rearma sola. */
+let backGuardExitArmedUntil = 0;
+let backGuardRearmTimer = null;
 function initBackGestureGuard() {
   if (backGuardStarted) return;
   backGuardStarted = true;
   pushBackGuard();
   window.addEventListener('popstate', () => {
-    if (backGuardExitConfirmed) return;
     if (closeTopOverlayForBack()) { pushBackGuard(); return; }
-    showConfirmDialog({
-      title: '¿Desea salir?',
-      message: 'Vas a salir de Finanzas Personales.',
-      confirmLabel: 'Salir',
-      isDestructive: false,
-      onCancel: () => pushBackGuard(),
-      onConfirm: () => exitAppFromBackGuard()
-    });
+    backGuardExitArmedUntil = Date.now() + 2500;
+    showToast('Tocá atrás otra vez para salir.');
+    clearTimeout(backGuardRearmTimer);
+    backGuardRearmTimer = setTimeout(() => {
+      if (document.visibilityState === 'hidden') return;
+      if (Date.now() < backGuardExitArmedUntil) return;
+      pushBackGuard();
+    }, 2600);
   });
 }
 

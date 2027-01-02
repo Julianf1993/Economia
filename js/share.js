@@ -140,9 +140,9 @@ function isHouseholdMetaProtected() {
 function isCurrentUserHouseholdOwner() {
   if (!cloudState.user || !getMembershipHouseholdCode()) return false;
   // v178: sin meta cargada no asumir titular (un viewer veía controles
-  // de titular antes de precargar la membresía).
-  if (!cloudState.householdMetaExists) return false;
-  return cloudState.householdOwnerUid === cloudState.user.uid;
+  // de titular antes de precargar la membresía). v311: la excepción es
+  // la prueba local de titular ya confirmado en este dispositivo.
+  return typeof isHouseholdOwnerKnown === 'function' && isHouseholdOwnerKnown();
 }
 
 function isCurrentSectionReadOnly(sectionKey) {
@@ -152,9 +152,12 @@ function isCurrentSectionReadOnly(sectionKey) {
   if (sectionKey !== 'calendar' && sectionKey !== 'supermarkets' && !isSectionShared(sectionKey)) return false;
   if (sectionKey === 'calendar' && getEffectiveShareLevels().calendar === 'none') return false;
   if (sectionKey === 'supermarkets' && getEffectiveShareLevels().supermarkets === 'none') return false;
+  // v311: el titular nunca es solo-ver, ni con la meta todavía sin
+  // cargar (prueba local de titular confirmado en este dispositivo).
+  if (cloudState.householdOwnerUid === cloudState.user.uid) return false;
+  if (typeof isHouseholdOwnerKnown === 'function' && isHouseholdOwnerKnown()) return false;
   // v179: hay membresía pero meta/rol no cargaron: solo ver.
   if (!cloudState.householdMetaExists) return true;
-  if (cloudState.householdOwnerUid === cloudState.user.uid) return false;
   if (cloudState.householdRole === 'viewer') return true;
   // v177: con nivel «solo total» no se edita lo que no se ve en detalle.
   // En finance, si sueldo o presupuesto no son detalle, la vista es
@@ -223,8 +226,11 @@ async function ensureHouseholdMetaAndOwner(householdCode) {
     cloudState.householdMetaExists = true;
     cloudState.householdOwnerUid = data.ownerUid || '';
     if (data.ownerUid !== user.uid) {
+      if (typeof clearHouseholdOwnerProof === 'function') clearHouseholdOwnerProof(user.uid, cleanCode);
       throw new Error('Solo la persona titular del espacio compartido puede gestionar invitaciones y accesos.');
     }
+    cloudState.householdRole = 'owner';
+    if (typeof rememberHouseholdOwnerProof === 'function') rememberHouseholdOwnerProof(user.uid, cleanCode);
     if (data.shareLevels) {
       cloudState.householdShareLevels = normalizeShareLevels(data.shareLevels, data.sections);
     } else {
@@ -297,6 +303,7 @@ async function ensureHouseholdMetaAndOwner(householdCode) {
   cloudState.householdMetaExists = true;
   cloudState.householdOwnerUid = user.uid;
   cloudState.householdRole = 'owner';
+  if (typeof rememberHouseholdOwnerProof === 'function') rememberHouseholdOwnerProof(user.uid, cleanCode);
   return { ownerUid: user.uid, ownerLabel };
 }
 
