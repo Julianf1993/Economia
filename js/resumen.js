@@ -622,14 +622,14 @@ function homeWidgetQuickEditMiniHtml() {
   const config = getHomeQuickEditConfig();
   const target = config ? resolveHomeQuickEditTarget(config) : null;
   if (!target) {
-    return '<div class="home-widget-quick-note">Elegí un ítem en «Ver detalle» y su importe queda editable acá.</div>';
+    return '<div class="home-widget-quick-note">Elegí un ítem arriba y su valor queda editable acá.</div>';
   }
   const disabled = readOnly || !target.editable;
   const note = readOnly
     ? 'Solo ver con tu acceso actual.'
     : (target.reason || '');
   return `<form class="home-widget-quick-form" aria-label="Editar ${esc(target.title)} sin desplegar">
-    <label class="home-widget-quick-field"><span>${esc(target.fieldLabel)} · ${esc(target.title)}</span>
+    <label class="home-widget-quick-field">
       <span class="home-widget-quick-input-wrap"><input class="input tabular home-widget-quick-value" type="number" inputmode="decimal" step="0.01" min="0" max="${target.max}" value="${target.value}" ${disabled ? 'disabled' : ''} aria-label="${esc(target.fieldLabel)} de ${esc(target.title)}" /><span>${esc(target.unit)}</span></span>
     </label>
     <button type="submit" class="btn btn-primary home-widget-quick-save" ${disabled ? 'disabled' : ''}>Guardar</button>
@@ -670,19 +670,29 @@ function enhanceHomeCleanWidget(el) {
   const expanded = expandedMap[key] === true;
   const summary = document.createElement('div');
   summary.className = 'home-widget-summary';
+  /* v308 · Acceso rápido compacto como los demás cuadrados: sin
+     selector «Mostrar», sin título grande del ítem y sin líneas. El
+     desplegable para elegir ítem (el mismo del detalle, movido acá)
+     y solo el valor editable con Guardar. */
+  const isQuickEdit = key === 'quick-edit';
   summary.innerHTML = `
     <div class="home-widget-summary-head">
       <span class="home-widget-icon" aria-hidden="true">${meta.icon}</span>
       <span class="home-widget-short-title">${esc(meta.title)}</span>
       <button type="button" class="home-widget-hide" aria-label="Ocultar ${esc(meta.title)} de Inicio" title="Ocultar de Inicio">🙈</button>
     </div>
-    <label class="home-widget-value-picker"><span>Mostrar</span><select class="home-widget-value-select" aria-label="Qué valor muestra ${esc(meta.title)}">${homeWidgetValueOptions(key).map(o => `<option value="${esc(o.id)}" ${o.id === homeWidgetChosenOption(key).id ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label>
+    ${isQuickEdit ? '' : `<label class="home-widget-value-picker"><span>Mostrar</span><select class="home-widget-value-select" aria-label="Qué valor muestra ${esc(meta.title)}">${homeWidgetValueOptions(key).map(o => `<option value="${esc(o.id)}" ${o.id === homeWidgetChosenOption(key).id ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label>
     <div class="home-widget-big tabular">${esc(summaryData.value)}</div>
-    ${summaryData.lines.map(line => `<div class="home-widget-line">${esc(line)}</div>`).join('')}
+    ${summaryData.lines.map(line => `<div class="home-widget-line">${esc(line)}</div>`).join('')}`}
     <button type="button" class="home-widget-expand" aria-expanded="${expanded ? 'true' : 'false'}">${expanded ? 'Ver menos' : 'Ver detalle'}</button>`;
-  if (key === 'quick-edit') {
-    summary.querySelector('.home-widget-expand')
-      .insertAdjacentHTML('beforebegin', homeWidgetQuickEditMiniHtml());
+  if (isQuickEdit) {
+    const expandEl = summary.querySelector('.home-widget-expand');
+    const picker = detail.querySelector('.quick-edit-picker');
+    if (picker) {
+      picker.classList.add('home-widget-quick-picker');
+      expandEl.insertAdjacentElement('beforebegin', picker);
+    }
+    expandEl.insertAdjacentHTML('beforebegin', homeWidgetQuickEditMiniHtml());
   }
   widget.append(summary, detail);
   widget.dataset.homeClean = '1';
@@ -723,7 +733,8 @@ function enhanceHomeCleanWidget(el) {
       summary.querySelector('.home-widget-big').textContent = nextValue;
     };
   }
-  summary.querySelector('.home-widget-big').onclick = toggle;
+  const bigEl = summary.querySelector('.home-widget-big');
+  if (bigEl) bigEl.onclick = toggle;
   summary.querySelector('.home-widget-hide').onclick = event => {
     event.stopPropagation();
     if (!uiPrefs.homeWidgetVisibility || typeof uiPrefs.homeWidgetVisibility !== 'object') uiPrefs.homeWidgetVisibility = {};
