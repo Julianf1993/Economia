@@ -5190,6 +5190,8 @@ function openHouseholdModal() {
             <strong>Siempre privados:</strong> apariencia y preferencias, clave API de Gemini, borrador del Simulador de salario y tablas de IRPF locales.
             ${activeCode ? '<strong>Editar en vivo:</strong> al guardar, el cambio se aplica a las personas del hogar al instante, sin cerrar el hogar ni volver a invitar.' : ''}
           </div>
+          <button class="btn btn-tonal btn-block" id="btn-hh-preview" type="button" style="min-height:48px" aria-expanded="false">Ver como lo ve la otra persona</button>
+          <div id="hh-preview-box"></div>
         </div>
         ` : ''}
 
@@ -5232,6 +5234,31 @@ function openHouseholdModal() {
     activateBtn.classList.add('hidden');
   }
 
+  /* v315: vista previa de solo lectura con los niveles del borrador.
+     No muta permisos, datos ni sincronización; si está abierta y un
+     nivel cambia, se repinta con el borrador nuevo. */
+  let hhPreviewOpen = false;
+  const renderHhPreview = () => {
+    const box = document.getElementById('hh-preview-box');
+    const btn = document.getElementById('btn-hh-preview');
+    if (!box || !btn) return;
+    btn.setAttribute('aria-expanded', hhPreviewOpen ? 'true' : 'false');
+    btn.textContent = hhPreviewOpen
+      ? 'Ocultar vista previa' : 'Ver como lo ve la otra persona';
+    if (!hhPreviewOpen) { box.innerHTML = ''; return; }
+    if (typeof renderHouseholdPreviewHtml !== 'function'
+        || typeof buildHouseholdSummary !== 'function') {
+      box.innerHTML = '<p style="font-size:0.8rem;color:var(--text-muted)">La vista previa no está disponible ahora.</p>';
+      return;
+    }
+    try {
+      box.innerHTML = renderHouseholdPreviewHtml(
+        draftLevels, buildHouseholdSummary(), SHAREABLE_TABS, esc, formatEuro);
+    } catch (_) {
+      box.innerHTML = '<p style="font-size:0.8rem;color:var(--text-muted)">No se pudo armar la vista previa; no se tocó nada.</p>';
+    }
+  };
+
   const syncShareUi = () => {
     const n = countSharedLevels(draftLevels);
     if (countEl) {
@@ -5258,6 +5285,7 @@ function openHouseholdModal() {
       activateBtn.title = metaPending
         ? 'Esperando la configuración del hogar para poder guardar' : '';
     }
+    if (hhPreviewOpen) renderHhPreview();
   };
 
   if (householdModalLiveState) householdModalLiveState.refreshUi = syncShareUi;
@@ -5281,6 +5309,14 @@ function openHouseholdModal() {
   document.getElementById('m-cancel').onclick = closeModal;
   document.getElementById('m-close-x').onclick = closeModal;
   document.getElementById('m-backdrop').onclick = e => { if (e.target.id === 'm-backdrop') closeModal(); };
+
+  const hhPreviewBtn = document.getElementById('btn-hh-preview');
+  if (hhPreviewBtn) {
+    hhPreviewBtn.onclick = () => {
+      hhPreviewOpen = !hhPreviewOpen;
+      renderHhPreview();
+    };
+  }
 
   const inviteModalBtn = document.getElementById('btn-open-invite-modal');
   if (inviteModalBtn) {
@@ -8234,7 +8270,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v313 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v315 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la

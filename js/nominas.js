@@ -1929,7 +1929,8 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con estos campos exactos:
 - auditSummary (string claro en español evaluando si la retención es baja con riesgo de pagar en la Renta, óptima o excesiva)
 - bracketExplanation (string breve explicando el encaje frente a los tramos estatales/autonómicos según el bruto proyectado)
 - actionRecommendation (string consejo concreto a solicitar a la empresa)
-- notes (string resumen breve de los conceptos detectados)`;
+- notes (string resumen breve de los conceptos detectados)
+- uncertainFields (array de strings con los nombres EXACTOS de los campos de esta lista que no pudiste leer con seguridad en el documento, por borroso, cortado o ambiguo: periodLabel, grossSalary, netSalary, irpfRateApplied, irpfWithheldAmount, socialSecurityAmount, salarioBase, complementos, incentivos, totalNocturnidad, totalFestivos, baseCotizacion, baremoGeneral. Array vacío si leíste todo con seguridad; no inventes dudas)`;
 
   let parsed = cachedParsed;
   if (!parsed) {
@@ -2043,7 +2044,11 @@ Devuelve EXCLUSIVAMENTE un objeto JSON válido con estos campos exactos:
     bracketExplanation: String(parsed.bracketExplanation || ''),
     actionRecommendation: String(parsed.actionRecommendation || '')
   };
-  return { record: newRec, breakdown, auditReport };
+  // v315: campos que Gemini no leyó con seguridad, solo para
+  // resaltarlos en la confirmación. No se guardan con la nómina.
+  const uncertainFields = typeof normalizeUncertainFields === 'function'
+    ? normalizeUncertainFields(parsed.uncertainFields) : [];
+  return { record: newRec, breakdown, auditReport, uncertainFields };
 }
 
 /* Guarda una nómina ya extraída y devuelve una función para deshacerlo. */
@@ -2098,8 +2103,10 @@ async function analyzePayslipFilesWithGemini(fileList) {
   renderPayslipsTab();
 
   try {
+    let uncertainCount = 0;
     for (let i = 0; i < files.length; i++) {
       const candidate = await extractPayslipFileWithGemini(files[i], apiKey);
+      uncertainCount += (candidate.uncertainFields || []).length;
       commitExtractedPayslip(candidate);
       payslipAnalysisState.completed = i + 1;
       renderPayslipsTab();
@@ -2109,7 +2116,9 @@ async function analyzePayslipFilesWithGemini(fileList) {
     uiPrefs.payslipAveragesExpanded = true;
     saveUiPrefs();
     renderPayslipsTab();
-    showToast(files.length === 1 ? 'Nómina extraída y auditada con IA' : `${files.length} nóminas analizadas y auditadas`);
+    showToast(uncertainCount > 0
+      ? `Nómina cargada con ${uncertainCount} importe${uncertainCount === 1 ? '' : 's'} leído${uncertainCount === 1 ? '' : 's'} con duda: revisalo${uncertainCount === 1 ? '' : 's'} en el detalle`
+      : (files.length === 1 ? 'Nómina extraída y auditada con IA' : `${files.length} nóminas analizadas y auditadas`));
   } catch (err) {
     payslipAnalysisState = { status: 'error', completed: 0, total: 0, error: err.message || 'No se pudo analizar la nómina.' };
     renderPayslipsTab();
