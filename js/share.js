@@ -609,6 +609,9 @@ async function applyHouseholdShareLevelsLive(nextLevelsInput) {
     SHAREABLE_TABS.forEach(t => {
       out[t.key] = rank[cur[t.key]] <= rank[nextLevels[t.key]] ? cur[t.key] : nextLevels[t.key];
     });
+    // v314: las reglas exigen las 8 claves (incl. simulator); sin ella
+    // el batch entero denegaba con miembros personalizados.
+    out.simulator = 'none';
     return out;
   };
   members.forEach(m => {
@@ -680,7 +683,7 @@ const SUMMARY_TAB_BY_UI_TAB = {
 };
 function summaryTabForUiTab(uiTab) {
   if (!cloudState.householdCode || isOwnDataView()) return null;
-  if (cloudState.householdOwnerUid === cloudState.user?.uid) return null;
+  if (cloudState.householdOwnerUid === cloudState.user?.uid || isHouseholdOwnerKnown()) return null;
   const tab = SUMMARY_TAB_BY_UI_TAB[uiTab];
   if (!tab) return null;
   return getEffectiveShareLevels()[tab] === 'summary' ? tab : null;

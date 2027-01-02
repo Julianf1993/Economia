@@ -294,6 +294,8 @@ let householdSalaryTimer = null;
 let householdSalaryTimerDueAt = 0;
 let householdSalaryLastSig = '';
 let householdSalaryPending = false;
+let householdSalaryInFlight = false;
+let householdSalaryRetryCount = 0;
 function accountDataMetaKey(uid) { return `economia_account_data_meta_v211:${uid}`; }
 function readAccountDataMeta(uid) {
   try { const p = JSON.parse(localStorage.getItem(accountDataMetaKey(uid)) || '{}'); return p && typeof p === 'object' ? p : {}; }
@@ -689,7 +691,7 @@ function attachAccountDataListener(user) {
   accountDataUnsub = fns.onSnapshot(fns.doc(fb.db, 'users', uid, 'profile', 'accountData'), snap => {
     if (!cloudState.user || cloudState.user.uid !== uid) return;
     if (snap.metadata && snap.metadata.hasPendingWrites) return;
-    if (!snap.exists()) { scheduleAccountDataSync(); return; } // migración: subir todo
+    if (!snap.exists()) { if (!snap.metadata?.fromCache) scheduleAccountDataSync(); return; } // v314: no sembrar desde caché
     const data = snap.data() || {};
     const cloudSections = data.sections || {}, cloudTimes = data.sectionUpdatedAt || {};
     const meta = readAccountDataMeta(uid);
@@ -762,6 +764,7 @@ function scheduleHouseholdSalarySync() {
   householdSalaryTimer = setTimeout(flushHouseholdSalarySync, 2500);
 }
 async function flushHouseholdSalarySync() {
+  if (householdSalaryInFlight) { householdSalaryPending = true; return; }
   clearTimeout(householdSalaryTimer);
   householdSalaryTimer = null;
   householdSalaryTimerDueAt = 0;
@@ -785,6 +788,7 @@ async function flushHouseholdSalarySync() {
     try { renderAuthAndSyncUI(); } catch (_) {}
     return;
   }
+  householdSalaryInFlight = true;
   try {
     const fns = fb.fns;
     await fns.setDoc(fns.doc(fb.db, 'households', code, 'salaryProfiles', 'main'), {
@@ -793,10 +797,19 @@ async function flushHouseholdSalarySync() {
     }, { merge: true });
     householdSalaryLastSig = sig;
     householdSalaryPending = false;
+    householdSalaryRetryCount = 0;
   } catch (err) {
     householdSalaryPending = true;
     noteFirestoreQuotaError(err, user.uid);
     console.warn('salaryProfiles hogar pendiente:', err?.code || err);
+    // v314: reintento con backoff; antes quedaba pendiente sin timer.
+    householdSalaryRetryCount = Math.min(householdSalaryRetryCount + 1, 8);
+    const backoffMs = Math.min(60000, 2000 * Math.pow(2, householdSalaryRetryCount - 1));
+    clearTimeout(householdSalaryTimer);
+    householdSalaryTimerDueAt = Date.now() + backoffMs;
+    householdSalaryTimer = setTimeout(flushHouseholdSalarySync, backoffMs);
+  } finally {
+    householdSalaryInFlight = false;
   }
   try { renderAuthAndSyncUI(); } catch (_) {}
 }
@@ -811,7 +824,7 @@ function attachHouseholdSalaryListener(user, membershipCode) {
     fns.doc(fb.db, 'households', membershipCode, 'salaryProfiles', 'main'), snap => {
       if (!cloudState.user || cloudState.user.uid !== uid
           || getMembershipHouseholdCode() !== membershipCode) return;
-      if (!snap.exists()) { scheduleHouseholdSalarySync(); return; }
+      if (!snap.exists()) { if (!snap.metadata?.fromCache) scheduleHouseholdSalarySync(); return; } // v314: no sembrar desde caché
       const data = snap.data() || {};
       const cloudJson = String(data.dataJson || '');
       if (!cloudJson) return;
@@ -841,6 +854,13 @@ function attachHouseholdSalaryListener(user, membershipCode) {
       }
       householdSalaryLastSig = `${membershipCode}|${accountHash(JSON.stringify({
         profiles: salaryProfiles || [], deleted: merged.deleted }))}`;
+      // v314: si la fusión difiere de la nube, republicarla; antes la
+      // firma fusionada tapaba el pendiente y nunca subía.
+      const mergedJson = JSON.stringify({ profiles: salaryProfiles || [], deleted: merged.deleted });
+      if (accountHash(mergedJson) !== accountHash(cloudJson) && householdSalaryEditable()) {
+        householdSalaryLastSig = '';
+        scheduleHouseholdSalarySync();
+      }
       if (accountHash(JSON.stringify(salaryProfiles || [])) !== before
           && typeof renderActiveTab === 'function') {
         renderFromCloudSafely(() => renderActiveTab());
@@ -3019,6 +3039,7 @@ async function flushCalendarToCloud() {
     if ((entryHousehold && !isHouseholdOwnerScope(queueEntry.code)) || sharedViewNoEntry) {
       const hhCode = entryHousehold ? queueEntry.code : membership;
       if (!cloudState.householdMetaExists) {
+        calendarCloudErrorAt = Date.now(); // v314: evita bucle 120ms del finally
         clearTimeout(calendarRetryTimer);
         calendarRetryTimer = setTimeout(() => {
           calendarRetryTimer = null;
@@ -3090,9 +3111,11 @@ async function flushCalendarToCloud() {
     // no se publica en el nuevo).
     const publishCode = queueEntry ? (queueEntry.code || '') : membership;
     if (publishCode && publishCode === membership && isHouseholdOwnerScope(publishCode)) {
+      // v314: sin tragar el error (como supermercados v298): si la
+      // publicación al hogar falla, la cola queda pendiente y reintenta.
       await fns.setDoc(fns.doc(fb.db, 'households', publishCode, 'calendar', 'main'), {
         userId, tags: payload.tags, days: payload.days, paydayRule: payload.paydayRule, warranties: payload.warranties, updatedAt: fns.serverTimestamp()
-      }, { merge: true }).catch(err => console.warn('Calendario del hogar no publicado:', err?.code || err));
+      }, { merge: true });
     }
     if (queueEntry) removeCalendarQueueEntry(userId, queueEntry);
     syncedCalendarSaveRev = Math.max(syncedCalendarSaveRev, revAtStart);
@@ -3314,6 +3337,7 @@ async function flushSupermarketsToCloud() {
     if ((entryHousehold && !isHouseholdOwnerScope(queueEntry.code)) || sharedViewNoEntry) {
       const hhCode = entryHousehold ? queueEntry.code : membership;
       if (!cloudState.householdMetaExists) {
+        supermarketsCloudErrorAt = Date.now(); // v314: evita bucle 120ms del finally
         clearTimeout(supermarketsRetryTimer);
         supermarketsRetryTimer = setTimeout(() => {
           supermarketsRetryTimer = null;
@@ -3908,6 +3932,8 @@ let householdSummary = null;
 let householdSummaryPublishTimer = null;
 let householdSummaryPublishInFlight = false;
 let householdSummaryPublishQueued = false;
+let householdSummaryPublishPending = false;
+let householdSummaryPublishRetryCount = 0;
 
 function buildHouseholdSummary() {
   const sm = computeSalaryMetrics(financeState);
@@ -4024,13 +4050,26 @@ function canPublishHouseholdSummary() {
 }
 
 function scheduleHouseholdSummaryPublish(immediate = false) {
-  if (!canPublishHouseholdSummary()) return;
+  // v314: pendiente con reintento; antes si no se podía publicar en
+  // ese momento (meta tardía) o el batch fallaba, quedaba viejo.
+  householdSummaryPublishPending = true;
   clearTimeout(householdSummaryPublishTimer);
+  const delay = canPublishHouseholdSummary() ? (immediate ? 60 : 700) : 5000;
   householdSummaryPublishTimer = setTimeout(() => {
     householdSummaryPublishTimer = null;
-    publishHouseholdSummaryAndViews().catch(err =>
-      console.warn('No se pudo publicar el resumen del hogar:', err?.code || err));
-  }, immediate ? 60 : 700);
+    publishHouseholdSummaryAndViews().then(ok => {
+      if (ok) { householdSummaryPublishPending = false; householdSummaryPublishRetryCount = 0; }
+      else if (householdSummaryPublishPending) scheduleHouseholdSummaryPublish();
+    }).catch(err => {
+      console.warn('No se pudo publicar el resumen del hogar:', err?.code || err);
+      householdSummaryPublishRetryCount = Math.min(householdSummaryPublishRetryCount + 1, 8);
+      clearTimeout(householdSummaryPublishTimer);
+      householdSummaryPublishTimer = setTimeout(() => {
+        householdSummaryPublishTimer = null;
+        scheduleHouseholdSummaryPublish(true);
+      }, Math.min(60000, 2000 * Math.pow(2, householdSummaryPublishRetryCount - 1)));
+    });
+  }, delay);
 }
 
 async function publishHouseholdSummaryAndViews() {
@@ -5442,11 +5481,15 @@ function openHouseholdModal() {
         let iAmOwner = Boolean(cloudState.householdMetaExists
           && cloudState.householdOwnerUid === cloudState.user.uid);
         if (!cloudState.householdMetaExists && fb.ready && fb.db) {
-          const deniedSnap = { exists: () => false, data: () => ({}) };
+          const deniedSnap = { exists: () => false, data: () => ({}), readFailed: true };
           const [metaSnap, memberSnap] = await Promise.all([
             fb.fns.getDoc(fb.fns.doc(fb.db, 'households', activeCode, 'meta', 'config')).catch(() => deniedSnap),
             fb.fns.getDoc(fb.fns.doc(fb.db, 'households', activeCode, 'members', cloudState.user.uid)).catch(() => deniedSnap)
           ]);
+          // v314: no poder leer no es «no soy titular»: salir solo en
+          // local, sin borrar el documento de miembro (podía ser el
+          // del titular y quedar bloqueado para re-entrar).
+          var leaveReadFailed = Boolean(metaSnap.readFailed || memberSnap.readFailed);
           iAmOwner = metaSnap.exists()
             ? metaSnap.data()?.ownerUid === cloudState.user.uid
             : (memberSnap.exists() && memberSnap.data()?.role === 'owner'
@@ -5456,7 +5499,7 @@ function openHouseholdModal() {
             cloudState.householdOwnerUid = metaSnap.data()?.ownerUid || '';
           }
         }
-        if (!iAmOwner && fb.ready && fb.db) {
+        if (!iAmOwner && !(typeof leaveReadFailed !== 'undefined' && leaveReadFailed) && fb.ready && fb.db) {
           await fb.fns.deleteDoc(fb.fns.doc(fb.db, 'households', activeCode, 'members', cloudState.user.uid));
         }
         // Transición local inmediata + guardar settings con niveles
@@ -6463,7 +6506,7 @@ async function flushAllPendingCloudOps(forceRetry = false) {
     accountDataTimerDueAt = 0;
     parallelFlushes.push(Promise.resolve(flushAccountDataSync()).catch(() => {}));
   }
-  if (householdSalaryTimer && debounceDue(householdSalaryTimerDueAt)) {
+  if ((householdSalaryTimer || householdSalaryPending) && !householdSalaryInFlight && (forceRetry || debounceDue(householdSalaryTimerDueAt))) {
     clearTimeout(householdSalaryTimer);
     householdSalaryTimer = null;
     householdSalaryTimerDueAt = 0;
@@ -6476,7 +6519,7 @@ async function flushAllPendingCloudOps(forceRetry = false) {
     supermarketsCloudTimer = null;
     parallelFlushes.push(Promise.resolve(flushSupermarketsToCloud()).catch(() => {}));
   }
-  if (householdSummaryPublishTimer && !householdSummaryPublishInFlight) {
+  if ((householdSummaryPublishTimer || householdSummaryPublishPending) && !householdSummaryPublishInFlight) {
     clearTimeout(householdSummaryPublishTimer);
     householdSummaryPublishTimer = null;
     parallelFlushes.push(Promise.resolve(publishHouseholdSummaryAndViews()).catch(() => {}));
@@ -6719,12 +6762,26 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         cloudState.sharedSections = activeShared;
         cloudState.shareLevels = getMembershipShareLevels();
       } else if (metaReadFailed || memberReadFailed) {
-        // v312: no se pudo leer, no es lo mismo que no existir. No
-        // salir del hogar ni asumir titular: reintentar y dejar la
-        // vista Propio editable como salida segura.
+        // v312: no se pudo leer, no es lo mismo que no existir.
+        // v314: con prueba local de titular ya confirmado, sigue
+        // titular editable (la rama catch ya lo respetaba, esta no).
+        const ownerProof314 = typeof hasHouseholdOwnerProof === 'function'
+          && hasHouseholdOwnerProof(userId, membershipCode);
         cloudState.householdMetaExists = false;
-        cloudState.householdOwnerUid = '';
-        cloudState.householdRole = 'viewer';
+        if (ownerProof314) {
+          cloudState.householdOwnerUid = userId;
+          cloudState.householdRole = 'owner';
+          cloudState.membershipShareLevels = detailShareLevels();
+          cloudState.membershipSharedSections = shareLevelsToSections(detailShareLevels());
+          if (!isOwnDataView()) {
+            activeShared = getMembershipSharedSections();
+            cloudState.sharedSections = activeShared;
+            cloudState.shareLevels = getMembershipShareLevels();
+          }
+        } else {
+          cloudState.householdOwnerUid = '';
+          cloudState.householdRole = 'viewer';
+        }
         scheduleHouseholdListenerRetry(user, membershipCode);
       } else {
         leaveHouseholdToIndividual(userId, membershipCode, '');
@@ -7125,7 +7182,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         }
         return;
       }
-      if (readOnlyFinance || (cloudState.status !== 'error' && !financeCloudErrorPermanent)) {
+      if (true) { // v314: un error global de otra sección no descarta el snapshot de finance
         const cloudData = snap.data();
         const cloudOnlyFinance = normalizeFinanceState(cloudData);
         let nextFinanceState = preserveLocalFinanceFields(cloudData, cloudOnlyFinance, financeState);
@@ -7179,7 +7236,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       noteHouseholdFirstLoad('finance');
       // v179 + lote B: solo el titular siembra finance del hogar y
       // solo sin marcador (probe: el snapshot ya dijo que no existe).
-      if (!readOnlyFinance && !useFilteredFinance && shouldSeedSection('finance')) {
+      if (!snap.metadata?.fromCache && !readOnlyFinance && !useFilteredFinance && shouldSeedSection('finance')) { // v314
         saveConfigToCloud('current', seedFinanceState, householdCode, null, activeShared);
       } else {
         if (financeMissHere) {
@@ -7199,7 +7256,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
     if (snap.exists()) markSeeded(userId, seedScopeKey('finance'), 'finance');
     firstCurrent = false;
     noteHouseholdFirstLoad('finance');
-    if (!hasPendingLocal && !currentCloudWriteInFlight && cloudState.status !== 'error' && !financeCloudErrorPermanent) {
+    if (!hasPendingLocal && !currentCloudWriteInFlight) { // v314: error global no descarta
       cloudState.status = 'synced';
       cloudState.error = '';
     } else if (!hasPendingLocal && !currentCloudWriteInFlight && financeCloudErrorPermanent && cloudState.status === 'syncing') {
@@ -7265,7 +7322,7 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
           try { localStorage.setItem(KEYS.BASE, JSON.stringify(normBase)); } catch (_) {}
         }
       }
-    } else if (firstBase && !readOnlyFinanceBase && shouldSeedSection('finance', 'base')) {
+    } else if (firstBase && !snap.metadata?.fromCache && !readOnlyFinanceBase && shouldSeedSection('finance', 'base')) { // v314
       cloudState.baseExists = false;
       const localBaseRaw = localStorage.getItem(KEYS.BASE) || localStorage.getItem(KEYS.LEGACY_BASE)
         || seedOwnCache?.baseRaw;
@@ -7920,7 +7977,7 @@ function attachCloudListeners(user) {
       }
     } else if (firstCalendar) {
       calendarCloudExists = false;
-      if (!hasSeedMarker(userId, `users:${userId}`, 'calendar')) flushCalendarToCloud();
+      if (!snap.metadata?.fromCache && !hasSeedMarker(userId, `users:${userId}`, 'calendar')) flushCalendarToCloud(); // v314
     }
     if (firstCalendar) markSeeded(userId, `users:${userId}`, 'calendar');
     firstCalendar = false;
@@ -7969,7 +8026,7 @@ function attachCloudListeners(user) {
         }
       }
     } else if (firstSupermarkets) {
-      if (!hasSeedMarker(userId, `users:${userId}`, 'supermarkets')) flushSupermarketsToCloud();
+      if (!snap.metadata?.fromCache && !hasSeedMarker(userId, `users:${userId}`, 'supermarkets')) flushSupermarketsToCloud(); // v314
     }
     if (firstSupermarkets) markSeeded(userId, `users:${userId}`, 'supermarkets');
     firstSupermarkets = false;
