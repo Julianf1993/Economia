@@ -968,6 +968,32 @@ function closeTopOverlayForBack() {
   if (fabMenu && typeof closeQuickFabMenu === 'function') { closeQuickFabMenu(); return true; }
   return false;
 }
+/* v297: en la PWA instalada no hay página anterior: tras consumir la
+   entrada guarda estamos en la entrada inicial y history.back() es un
+   no-op (por eso «Salir» no salía). En standalone se cierra la ventana
+   de la app; en navegador se retrocede a la página anterior. Si el
+   sistema no deja cerrar, se rearma la guarda y se avisa, en vez de
+   dejar el botón muerto. */
+function exitAppFromBackGuard() {
+  backGuardExitConfirmed = true;
+  const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+    || window.navigator.standalone === true;
+  const tryClose = () => { try { window.close(); } catch (_) {} };
+  const tryBack = () => { try { history.back(); } catch (_) {} };
+  if (standalone) {
+    tryClose();
+    setTimeout(() => { if (document.visibilityState !== 'hidden') tryBack(); }, 350);
+  } else {
+    tryBack();
+    setTimeout(() => { if (document.visibilityState !== 'hidden') tryClose(); }, 350);
+  }
+  setTimeout(() => {
+    if (document.visibilityState === 'hidden') return;
+    backGuardExitConfirmed = false;
+    pushBackGuard();
+    showToast('Android no permitió cerrar desde acá; salí con el gesto de inicio.');
+  }, 900);
+}
 function initBackGestureGuard() {
   if (backGuardStarted) return;
   backGuardStarted = true;
@@ -981,12 +1007,7 @@ function initBackGestureGuard() {
       confirmLabel: 'Salir',
       isDestructive: false,
       onCancel: () => pushBackGuard(),
-      onConfirm: () => {
-        backGuardExitConfirmed = true;
-        /* Estamos en la entrada inicial; retroceder una más sale de
-           la PWA (o vuelve a la página anterior en navegador). */
-        try { history.back(); } catch (_) {}
-      }
+      onConfirm: () => exitAppFromBackGuard()
     });
   });
 }
