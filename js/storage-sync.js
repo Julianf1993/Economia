@@ -1198,7 +1198,16 @@ function restoreScopeState(view, membershipCode) {
     } else if (detailUsable('supermarkets') && cache.supermarketsState) {
       supermarketsState = normalizeSupermarketsState(cache.supermarketsState);
     } else if (view === 'own' && cache && cache.supermarketsState) {
-      supermarketsState = normalizeSupermarketsState(cache.supermarketsState);
+      // v298: la caché de alcance puede ser vieja; fusionar con lo
+      // propio guardado en el dispositivo en vez de pisarlo.
+      let ownLocalSuper = null;
+      try {
+        const rawOwnSuper = localStorage.getItem(getUserStorageKey(KEYS.SUPERMARKETS, cloudState.user.uid));
+        if (rawOwnSuper) ownLocalSuper = JSON.parse(rawOwnSuper);
+      } catch (_) {}
+      supermarketsState = ownLocalSuper
+        ? mergeSupermarketsStates(ownLocalSuper, cache.supermarketsState)
+        : normalizeSupermarketsState(cache.supermarketsState);
     } else if (view === 'own') {
       try {
         const rawSuper = localStorage.getItem(getUserStorageKey(KEYS.SUPERMARKETS, cloudState.user.uid));
@@ -1284,9 +1293,19 @@ function resetDroppedSharedSections(prevLevels, nextLevels, membershipCode) {
     }
   }
   if (dropped('supermarkets')) {
-    supermarketsState = nextLevels.supermarkets === 'none'
-      ? (own && own.supermarketsState ? normalizeSupermarketsState(own.supermarketsState) : defaultSupermarketsState())
-      : defaultSupermarketsState();
+    if (nextLevels.supermarkets === 'none' && own && own.supermarketsState) {
+      // v298: fusionar la caché propia con lo propio local, sin pisar.
+      let ownLocalSuper = null;
+      try {
+        const rawOwnSuper = localStorage.getItem(getUserStorageKey(KEYS.SUPERMARKETS, cloudState.user.uid));
+        if (rawOwnSuper) ownLocalSuper = JSON.parse(rawOwnSuper);
+      } catch (_) {}
+      supermarketsState = ownLocalSuper
+        ? mergeSupermarketsStates(ownLocalSuper, own.supermarketsState)
+        : normalizeSupermarketsState(own.supermarketsState);
+    } else {
+      supermarketsState = defaultSupermarketsState();
+    }
     if (nextLevels.supermarkets === 'none') {
       try { localStorage.setItem(getUserStorageKey(KEYS.SUPERMARKETS, cloudState.user.uid), JSON.stringify(supermarketsState)); } catch (_) {}
     }
@@ -2638,6 +2657,37 @@ function guardEmptyCloudSupermarkets(nextState, userId, canRepublish = true) {
   return false;
 }
 
+/* v298: aplicar la nube de Supermercados fusionando por ticket
+   (mergeSupermarketsStates), nunca pisando el documento entero.
+   Antes ganaba el último documento en llegar (propio u hogar, sin
+   comparar antigüedad): una nube vieja hacía desaparecer el
+   ticket nuevo y resucitaba el borrado. Con la fusión, lo que la
+   nube no trae se conserva y se republica, y las marcas de
+   borrado impiden la resurrección. Copia previa antes de cambiar
+   lo local. Solo republica quien puede escribir. */
+function supermarketsStatesEqual(a, b) {
+  const strip = s => stableCollectionJson({ ...normalizeSupermarketsState(s), updatedAtMillis: 0 });
+  return strip(a) === strip(b);
+}
+function applyMergedSupermarkets(cloudState, userId, canRepublish) {
+  const merged = mergeSupermarketsStates(supermarketsState, cloudState);
+  const localChanged = !supermarketsStatesEqual(merged, supermarketsState);
+  if (localChanged) {
+    if (userId && supermarketsTicketCount(supermarketsState) > 0) {
+      try {
+        localStorage.setItem(`economia_supermercados_previo_v298:${userId}`,
+          JSON.stringify({ at: Date.now(), supermarketsState }));
+      } catch (_) {}
+    }
+    supermarketsState = merged;
+    saveSupermarketsState(false, true);
+  }
+  if (canRepublish && !supermarketsStatesEqual(merged, cloudState)) {
+    try { scheduleSupermarketsCloudSave(false); } catch (_) {}
+  }
+  return localChanged;
+}
+
 /* v294: misma guarda que v292/v293 para el resto de secciones:
    Nóminas/Deudas/Ahorro, accountData, finance base y vista filtrada.
    Una nube vacía nunca pisa datos locales con contenido; se conserva
@@ -3276,11 +3326,16 @@ async function flushSupermarketsToCloud() {
       updatedAtMs: Date.now(), updatedAt: fns.serverTimestamp()
     }, { merge: true });
     const publishCode = queueEntry ? (queueEntry.code || '') : membership;
-    if (publishCode && publishCode === membership && isHouseholdOwnerScope(publishCode)) {
+    // v298: publicar al hogar solo si el detalle está compartido, y
+    // sin tragar el error: antes un fallo acá dejaba el hogar viejo
+    // y la cola se daba por subida; al volver, ese documento viejo
+    // pisaba lo nuevo. Si falla, la cola queda pendiente y reintenta.
+    if (publishCode && publishCode === membership && isHouseholdOwnerScope(publishCode)
+        && getMembershipShareLevels().supermarkets === 'detail') {
       await fns.setDoc(fns.doc(fb.db, 'households', publishCode, 'supermarkets', 'main'), {
         userId, updatedBy: userId, dataJson,
         updatedAtMs: Date.now(), updatedAt: fns.serverTimestamp()
-      }, { merge: true }).catch(err => console.warn('Supermercados del hogar no publicado:', err?.code || err));
+      }, { merge: true });
     }
     if (queueEntry) removeSupermarketsQueueEntry(userId, queueEntry);
     syncedSupermarketsSaveRev = Math.max(syncedSupermarketsSaveRev, revAtStart);
@@ -3312,6 +3367,11 @@ async function flushSupermarketsToCloud() {
 function scheduleSupermarketsCloudSave(immediate = false) {
   if (!cloudState.user || !cloudState.user.uid) return;
   const userId = cloudState.user.uid;
+  supermarketsState = normalizeSupermarketsState({
+    ...supermarketsState,
+    updatedAtMillis: Math.max(Date.now(), supermarketsState.updatedAtMillis || 0)
+  });
+  try { saveSupermarketsState(false, true); } catch (_) {}
   latestSupermarketsSaveRev = Math.max(latestSupermarketsSaveRev,
     readPendingDocSyncRev(KEYS.SUPERMARKETS_PENDING, userId)) + 1;
   markPendingDocSync(KEYS.SUPERMARKETS_PENDING, userId, latestSupermarketsSaveRev);
@@ -7373,19 +7433,12 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         let nextState = null;
         try { nextState = normalizeSupermarketsState(JSON.parse(snap.data()?.dataJson || 'null')); }
         catch (_) { return; }
-        if (stableCollectionJson(nextState) === stableCollectionJson(supermarketsState)) return;
-        const hasPending = latestSupermarketsSaveRev > syncedSupermarketsSaveRev
-          || readSupermarketsPendingQueue(userId).length > 0;
-        if (hasPending) return;
-        // v293: hogar vacío no pisa tickets locales; solo republica
-        // quien puede escribir (titular o editor), nunca solo-ver.
-        if (guardEmptyCloudSupermarkets(nextState, userId,
-            iAmOwner || cloudState.householdRole === 'editor')) return;
-        supermarketsState = nextState;
-        if (iAmOwner) {
-          saveSupermarketsState(false, true);
-          scheduleSupermarketsCloudSave(false);
-        }
+        // v298: fusionar por ticket aunque haya pendientes: lo
+        // pendiente se reencola ya fusionado, así una nube vieja
+        // del hogar no borra el ticket nuevo ni resucita el
+        // borrado. Solo republica titular o editor, nunca solo-ver.
+        applyMergedSupermarkets(nextState, userId,
+          iAmOwner || cloudState.householdRole === 'editor');
         if (uiPrefs.activeTab === 'SUPERMERCADOS') {
           renderFromCloudSafely(() => renderSupermarketsTab());
         }
@@ -7731,17 +7784,13 @@ function attachCloudListeners(user) {
   supermarketsUnsub = fns.onSnapshot(supermarketsRef, snap => {
     if (!cloudState.user || cloudState.user.uid !== userId) return;
     if (snap.exists()) {
-      if (hasPendingSupermarketsSync(userId) || supermarketsCloudTimer || supermarketsCloudInFlight
-          || latestSupermarketsSaveRev > syncedSupermarketsSaveRev) {
-        firstSupermarkets = false;
-        supermarketsFirstLoadDone = true;
-        noteHouseholdFirstLoad('supermarketsOwn');
-        if (!supermarketsCloudInFlight && (Date.now() - supermarketsCloudErrorAt > 15000)) {
-          flushSupermarketsToCloud();
-        }
-        return;
-      }
-      if (!snap.metadata.hasPendingWrites) {
+      {
+        // v298: ya no se ignora la nube por haber pendientes ni se
+        // pisa lo local con el documento entero: se fusiona por
+        // ticket y lo pendiente se reencola fusionado. Antes, si
+        // la subida del ticket nuevo ya había terminado, un
+        // documento viejo que llegaba después lo hacía desaparecer
+        // (y resucitaba el borrado).
         const sharedActive = Boolean(getMembershipHouseholdCode()
           && cloudState.dataView !== 'own'
           && getMembershipShareLevels().supermarkets !== 'none'
@@ -7756,12 +7805,7 @@ function attachCloudListeners(user) {
         try {
           nextOwnSuper = normalizeSupermarketsState(JSON.parse(snap.data()?.dataJson || 'null'));
         } catch (_) { /* documento ilegible: conservar lo local */ }
-        // v293: propio vacío no pisa tickets locales.
-        if (nextOwnSuper && guardEmptyCloudSupermarkets(nextOwnSuper, userId)) {
-          nextOwnSuper = null;
-        }
-        if (nextOwnSuper) supermarketsState = nextOwnSuper;
-        saveSupermarketsState(false, true);
+        if (nextOwnSuper) applyMergedSupermarkets(nextOwnSuper, userId, true);
         const activeTag = document.activeElement?.tagName;
         if (uiPrefs.activeTab === 'SUPERMERCADOS'
             && (firstSupermarkets || (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA'))) {
@@ -7900,7 +7944,7 @@ function enterAppSession(via) {
   }
   // La huella nunca espera sincronización: shell visible = listo.
   try { window.AppLocalLock?.appReady?.(); } catch (_) {}
-  try { window.maybeShowWhatsNewV296?.(); } catch (_) {}
+  try { window.maybeShowWhatsNewV298?.(); } catch (_) {}
 }
 
 /* v181: acceso robusto.
@@ -7977,7 +8021,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v297 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v298 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la

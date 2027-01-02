@@ -7,10 +7,10 @@
 // para leerlo (igual que las nóminas). Lo que se guarda y
 // sincroniza es el ticket ya leído: súper, fecha e ítems.
 // =========================================================
-let supermarketsState = { tickets: [], translations: {}, external: null };
+let supermarketsState = { tickets: [], deletedTickets: [], translations: {}, external: null, updatedAtMillis: 0 };
 const supermarketsUiState = { expandedTicketId: '', query: '', busy: false, comparing: false, translating: false, compareProgress: '', sections: {} };
 
-function defaultSupermarketsState() { return { tickets: [], translations: {}, external: null }; }
+function defaultSupermarketsState() { return { tickets: [], deletedTickets: [], translations: {}, external: null, updatedAtMillis: 0 }; }
 
 function normalizeSupermarketItem(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -96,16 +96,68 @@ function normalizeSupermarketExternal(raw) {
   };
 }
 
+/* v298: marcas de borrado (tombstones). Sin ellas, un documento
+   viejo de la nube (propio u hogar) que todavía traía el ticket
+   borrado lo resucitaba al aplicarse entero, y uno al que le
+   faltaba el ticket nuevo lo hacía desaparecer. */
+function normalizeSupermarketDeletedTickets(raw) {
+  const byId = new Map();
+  (Array.isArray(raw) ? raw : []).forEach(entry => {
+    if (!entry || typeof entry !== 'object') return;
+    const id = String(entry.id || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
+    if (!id) return;
+    const deletedAtMillis = Math.max(0, Number(entry.deletedAtMillis) || 0);
+    const prev = byId.get(id);
+    if (!prev || deletedAtMillis > prev.deletedAtMillis) byId.set(id, { id, deletedAtMillis });
+  });
+  return [...byId.values()]
+    .sort((a, b) => b.deletedAtMillis - a.deletedAtMillis).slice(0, 300);
+}
 function normalizeSupermarketsState(raw) {
-  const tickets = (raw && Array.isArray(raw.tickets) ? raw.tickets : [])
-    .map(normalizeSupermarketTicket).filter(Boolean).slice(0, 120);
+  const deletedTickets = normalizeSupermarketDeletedTickets(raw && raw.deletedTickets);
+  const deletedById = new Map(deletedTickets.map(d => [d.id, d.deletedAtMillis]));
+  const byId = new Map();
+  (raw && Array.isArray(raw.tickets) ? raw.tickets : [])
+    .map(normalizeSupermarketTicket).filter(Boolean)
+    .forEach(ticket => {
+      const deletedAt = deletedById.get(ticket.id);
+      if (deletedAt !== undefined && deletedAt >= ticket.createdAtMillis) return;
+      const prev = byId.get(ticket.id);
+      if (!prev || ticket.createdAtMillis > prev.createdAtMillis) byId.set(ticket.id, ticket);
+    });
+  const tickets = [...byId.values()].slice(0, 120);
   tickets.sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))
     || (b.createdAtMillis - a.createdAtMillis));
   return {
     tickets,
+    deletedTickets,
     translations: normalizeSupermarketTranslations(raw && raw.translations),
-    external: normalizeSupermarketExternal(raw && raw.external)
+    external: normalizeSupermarketExternal(raw && raw.external),
+    updatedAtMillis: Math.max(0, Number(raw && raw.updatedAtMillis) || 0)
   };
+}
+/* v298: fusión por ticket entre lo local y la nube, en vez de que
+   el último documento entero pise al otro. Unión de tickets y de
+   marcas de borrado: un ticket nuevo local sobrevive a una nube
+   vieja que no lo trae, y un ticket borrado no resucita desde una
+   nube vieja que todavía lo trae. */
+function mergeSupermarketsStates(localRaw, cloudRaw) {
+  const local = normalizeSupermarketsState(localRaw);
+  const cloud = normalizeSupermarketsState(cloudRaw);
+  const localNewer = local.updatedAtMillis >= cloud.updatedAtMillis;
+  const external = !local.external ? cloud.external
+    : !cloud.external ? local.external
+    : (local.external.checkedAtMillis >= cloud.external.checkedAtMillis
+      ? local.external : cloud.external);
+  return normalizeSupermarketsState({
+    tickets: [...cloud.tickets, ...local.tickets],
+    deletedTickets: [...cloud.deletedTickets, ...local.deletedTickets],
+    translations: localNewer
+      ? { ...cloud.translations, ...local.translations }
+      : { ...local.translations, ...cloud.translations },
+    external,
+    updatedAtMillis: Math.max(local.updatedAtMillis, cloud.updatedAtMillis)
+  });
 }
 
 function supermarketsReadOnly() {
@@ -600,7 +652,10 @@ function commitSupermarketTicket(ticket) {
   }
   supermarketsState = normalizeSupermarketsState({
     ...supermarketsState,
-    tickets: [ticket, ...supermarketsState.tickets]
+    tickets: [ticket, ...supermarketsState.tickets],
+    deletedTickets: (supermarketsState.deletedTickets || [])
+      .filter(d => d.id !== ticket.id),
+    updatedAtMillis: Date.now()
   });
   saveSupermarketsState(true);
 }
@@ -964,16 +1019,31 @@ function renderSupermarketsTab() {
   container.querySelectorAll('[data-super-delete]').forEach(btn => {
     btn.onclick = () => {
       if (supermarketsReadOnly()) return;
-      const before = clone(supermarketsState);
+      const removedTicket = (supermarketsState.tickets || [])
+        .find(t => t.id === btn.dataset.superDelete);
       supermarketsState = normalizeSupermarketsState({
         ...supermarketsState,
-        tickets: supermarketsState.tickets.filter(t => t.id !== btn.dataset.superDelete)
+        tickets: supermarketsState.tickets.filter(t => t.id !== btn.dataset.superDelete),
+        deletedTickets: [
+          { id: btn.dataset.superDelete, deletedAtMillis: Date.now() },
+          ...(supermarketsState.deletedTickets || [])
+        ],
+        updatedAtMillis: Date.now()
       });
       saveSupermarketsState(true);
       renderSupermarketsTab();
       showUndoToast('Ticket borrado', () => {
         if (supermarketsReadOnly()) return;
-        supermarketsState = normalizeSupermarketsState(before);
+        // v298: restaurar solo ese ticket sobre el estado actual,
+        // sin pisar altas/borrados que hayan llegado después.
+        if (!removedTicket) return;
+        supermarketsState = normalizeSupermarketsState({
+          ...supermarketsState,
+          tickets: [removedTicket, ...supermarketsState.tickets],
+          deletedTickets: (supermarketsState.deletedTickets || [])
+            .filter(d => d.id !== removedTicket.id),
+          updatedAtMillis: Date.now()
+        });
         saveSupermarketsState(true);
         renderSupermarketsTab();
         showToast('Ticket restaurado');
@@ -984,7 +1054,8 @@ function renderSupermarketsTab() {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    normalizeSupermarketsState, supermarketProductKey, supermarketPctChange,
+    normalizeSupermarketsState, mergeSupermarketsStates,
+    supermarketProductKey, supermarketPctChange,
     supermarketPriceChanges, supermarketRecommendations,
     supermarketBasketComparison, supermarketMonthlySpend,
     supermarketExternalCandidates, supermarketExternalSummary,

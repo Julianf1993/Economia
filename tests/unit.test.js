@@ -288,7 +288,7 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /showWhatsNewV260/);
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=297/);
+  assert.match(index, /\?v=298/);
   assert.doesNotMatch(index, /\?v=259/);
 });
 
@@ -321,7 +321,7 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=297/);
+  assert.match(index, /\?v=298/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -353,7 +353,7 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /Límite Gemini/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=297/);
+  assert.match(index, /\?v=298/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -382,7 +382,7 @@ test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal'
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   assert.match(app, /Teclado:/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=297/);
+  assert.match(index, /\?v=298/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -416,7 +416,7 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
     assert.ok(fs.existsSync(path.join(root, shot.src.replace('./', ''))), shot.src);
   }
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=297/);
+  assert.match(index, /\?v=298/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -459,7 +459,7 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV261 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=297/);
+  assert.match(index, /\?v=298/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -520,7 +520,7 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.equal(rules.split('\n').length - 1, 1853);
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV262 = window\.showWhatsNewV263/);
-  assert.match(index, /\?v=297/);
+  assert.match(index, /\?v=298/);
   assert.doesNotMatch(index, /\?v=262/);
   assert.match(sw, /2026-12-27-web-audit-v264/);
 });
@@ -573,8 +573,8 @@ test('Inicio: el progreso sigue el mes del sueldo asociado y Ritmo conserva min�
   assert.match(summary, /text-transform:none">Ritmo de/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /window\.showWhatsNewV274/);
-  assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV297/);
-  assert.match(app, /Diagnóstico v297/);
+  assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV298/);
+  assert.match(app, /Diagnóstico v298/);
   assert.match(app, /document\.body\.appendChild\(tabsMorePop\)/);
 });
 
@@ -788,8 +788,9 @@ test('v293: nube vacía no pisa finance ni supermercados con datos locales', () 
   assert.ok(ctx.localStorage._d['economia_supermercados_previo_v293:u1']);
   // guardas conectadas en los tres listeners
   assert.match(storage, /guardEmptyCloudFinance\(nextFinanceState, userId, householdCode, activeShared, !readOnlyFinance\)/);
-  assert.match(storage, /guardEmptyCloudSupermarkets\(nextState, userId,/);
-  assert.match(storage, /guardEmptyCloudSupermarkets\(nextOwnSuper, userId\)/);
+  // v298: supermercados ya no pisa el documento entero; fusiona por ticket
+  assert.match(storage, /applyMergedSupermarkets\(nextState, userId,/);
+  assert.match(storage, /applyMergedSupermarkets\(nextOwnSuper, userId, true\)/);
 });
 
 test('v294: nube vacía no pisa nóminas/deudas/ahorro, accountData, base ni vista filtrada', () => {
@@ -846,9 +847,9 @@ test('v294: nube vacía no pisa nóminas/deudas/ahorro, accountData, base ni vis
 test('v295: novedades, Inicio mes/cuota, gráfico proyección, calendario histórico e IRPF año actual', () => {
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v297/);
-  assert.match(app, /aria-label="Novedades v297"/);
-  assert.match(app, /<h3>✨ Novedades v297<\/h3>/);
+  assert.match(index, /Novedades v298/);
+  assert.match(app, /aria-label="Novedades v298"/);
+  assert.match(app, /<h3>✨ Novedades v298<\/h3>/);
   assert.doesNotMatch(app, /Novedades v281|whats-new-v281/);
   const resumen = fs.readFileSync(path.join(root, 'js/resumen.js'), 'utf8');
   assert.match(resumen, /Te queda libre · \$\{esc\(data\.monthLabel\)\}/);
@@ -893,7 +894,7 @@ test('v296: supermercados precio por kilo/litro', () => {
   assert.match(superJs, /supermarketUnitPriceHtml\(supermarketDisplayName\(i\.name\), i\.unitPrice\)/);
   assert.match(superJs, /Precio por kg\/L/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v297/);
+  assert.match(index, /Novedades v298/);
 });
 
 
@@ -906,6 +907,48 @@ test('v297: Salir cierra la PWA instalada y rearma si Android no deja', () => {
   assert.match(ui, /backGuardExitConfirmed = false;\s+pushBackGuard\(\);/);
   assert.match(ui, /Android no permitió cerrar desde acá/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v297/);
-  assert.match(index, /\?v=297/);
+  assert.match(index, /Novedades v298/);
+  assert.match(index, /\?v=298/);
+});
+
+
+test('v298: supermercados fusiona por ticket y el borrado no resucita', () => {
+  global.round2 = n => Math.round(n * 100) / 100;
+  delete require.cache[require.resolve('../js/supermercados.js')];
+  const s = require('../js/supermercados.js');
+  const ticket = (id, createdAtMillis) => ({
+    id, store: 'Consum', date: '2027-01-01', total: 10, createdAtMillis,
+    items: [{ name: 'Leche 1L', qty: 1, unitPrice: 10, total: 10 }]
+  });
+  // Nube vieja sin el ticket nuevo: el nuevo sobrevive a la fusión.
+  const localNew = { tickets: [ticket('nuevo', 2000), ticket('viejo', 1000)] };
+  const cloudOld = { tickets: [ticket('viejo', 1000)] };
+  assert.deepEqual(
+    s.mergeSupermarketsStates(localNew, cloudOld).tickets.map(t => t.id).sort(),
+    ['nuevo', 'viejo']);
+  // Nube vieja con el ticket borrado: la marca de borrado lo frena.
+  const localDeleted = {
+    tickets: [ticket('viejo', 1000)],
+    deletedTickets: [{ id: 'borrado', deletedAtMillis: 3000 }]
+  };
+  const cloudResurrect = { tickets: [ticket('borrado', 1500), ticket('viejo', 1000)] };
+  const merged = s.mergeSupermarketsStates(localDeleted, cloudResurrect);
+  assert.deepEqual(merged.tickets.map(t => t.id), ['viejo']);
+  assert.deepEqual(merged.deletedTickets.map(d => d.id), ['borrado']);
+  // Borrado en la nube (marca) también gana sobre lo local viejo.
+  assert.deepEqual(
+    s.mergeSupermarketsStates(cloudResurrect, localDeleted).tickets.map(t => t.id),
+    ['viejo']);
+  // Nube vacía no borra; duplicados por id se deduplican.
+  assert.equal(s.mergeSupermarketsStates(localNew, { tickets: [] }).tickets.length, 2);
+  assert.equal(s.normalizeSupermarketsState(
+    { tickets: [ticket('a', 1), ticket('a', 2)] }).tickets.length, 1);
+  const storage = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
+  assert.match(storage, /applyMergedSupermarkets\(nextState, userId,/);
+  assert.match(storage, /applyMergedSupermarkets\(nextOwnSuper, userId, true\)/);
+  assert.match(storage, /economia_supermercados_previo_v298/);
+  assert.doesNotMatch(storage, /Supermercados del hogar no publicado/);
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(index, /Novedades v298/);
+  assert.match(index, /\?v=298/);
 });
