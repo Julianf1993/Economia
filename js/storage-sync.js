@@ -1378,8 +1378,12 @@ function renderDataViewToggle() {
   const membership = getMembershipHouseholdCode();
   // v178: solo quien recibe lo compartido puede ocultarlo. El titular
   // no ve el interruptor: sus datos son los del hogar.
-  const show = Boolean(cloudState.user && membership && cloudState.householdMetaExists
-    && cloudState.householdOwnerUid !== cloudState.user.uid);
+  // v312: también sin meta cargada. Si el acceso compartido quedó
+  // solo-ver sin resolver, Propio es la vía editable segura: no abre
+  // lo compartido a un receptor, solo deja editar lo propio.
+  const show = Boolean(cloudState.user && membership
+    && cloudState.householdOwnerUid !== cloudState.user.uid
+    && !(typeof isHouseholdOwnerKnown === 'function' && isHouseholdOwnerKnown()));
   wrap.classList.toggle('hidden', !show);
   wrap.querySelectorAll('[data-data-view]').forEach(btn => {
     const active = btn.dataset.dataView === (cloudState.dataView === 'own' ? 'own' : 'shared');
@@ -4410,7 +4414,8 @@ async function recoverHouseholdMembershipIfNeeded(user, force = false) {
       fns.getDoc(fns.doc(fb.db, 'households', pointer.code, 'meta', 'config'))
         .catch(() => ({ exists: () => false, data: () => ({}) }))
     ]);
-    if (!memberSnap.exists() || memberSnap.data()?.status !== 'active') {
+    const metaOwnerRecovery = metaSnap.exists() && metaSnap.data()?.ownerUid === user.uid;
+    if (!metaOwnerRecovery && (!memberSnap.exists() || memberSnap.data()?.status !== 'active')) {
       clearHouseholdPointer(user.uid);
       return false;
     }
@@ -6612,9 +6617,16 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
       const deniedSnap = { exists: () => false, data: () => ({}) };
       const metaPath = `households/${membershipCode}/meta/config`;
       const memberPath = `households/${membershipCode}/members/${userId}`;
+      // v312: lecturas independientes. Antes Promise.all: si fallaba
+      // el documento de miembro, se caía toda la precarga y el
+      // titular quedaba solo-ver aunque la meta lo confirmara (y la
+      // prueba local de v311 nunca llegaba a crearse).
+      let metaReadFailed = false, memberReadFailed = false;
       const [metaSnap, memberSnap] = await Promise.all([
-        runFirestoreWithTimeout('getDoc', metaPath, () => fns.getDoc(fns.doc(fb.db, 'households', membershipCode, 'meta', 'config')), 10000).catch(() => deniedSnap),
+        runFirestoreWithTimeout('getDoc', metaPath, () => fns.getDoc(fns.doc(fb.db, 'households', membershipCode, 'meta', 'config')), 10000)
+          .catch(() => { metaReadFailed = true; return deniedSnap; }),
         runFirestoreWithTimeout('getDoc', memberPath, () => fns.getDoc(fns.doc(fb.db, 'households', membershipCode, 'members', userId)), 10000)
+          .catch(() => { memberReadFailed = true; return deniedSnap; })
       ]);
       if (gen !== scopeAttachGen) return;
       if (metaSnap.exists()) {
@@ -6706,6 +6718,14 @@ async function attachDataListeners(user, householdCode, transitionMode = 'initia
         activeShared = getMembershipSharedSections();
         cloudState.sharedSections = activeShared;
         cloudState.shareLevels = getMembershipShareLevels();
+      } else if (metaReadFailed || memberReadFailed) {
+        // v312: no se pudo leer, no es lo mismo que no existir. No
+        // salir del hogar ni asumir titular: reintentar y dejar la
+        // vista Propio editable como salida segura.
+        cloudState.householdMetaExists = false;
+        cloudState.householdOwnerUid = '';
+        cloudState.householdRole = 'viewer';
+        scheduleHouseholdListenerRetry(user, membershipCode);
       } else {
         leaveHouseholdToIndividual(userId, membershipCode, '');
         return;
@@ -8157,7 +8177,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v311 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v312 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
