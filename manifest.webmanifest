@@ -64,20 +64,6 @@
       ]
     },
     {
-      "id": "supermercados",
-      "name": "Supermercados",
-      "short_name": "Supermercados",
-      "description": "Tickets, precios y aumentos del súper",
-      "url": "./?tab=SUPERMERCADOS",
-      "icons": [
-        {
-          "src": "./icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
       "id": "buscar",
       "name": "Buscar con IA",
       "short_name": "Buscar con IA",

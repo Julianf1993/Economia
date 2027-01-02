@@ -543,8 +543,7 @@ const ALL_TABS = [
   { key: 'DEUDAS', label: 'Deudas', desc: 'Seguimiento de préstamos y cuotas' },
   { key: 'NOMINAS', label: 'Nóminas', desc: 'Historial de recibos y análisis IA' },
   { key: 'SIMULADOR', label: 'Simulador', desc: 'Comparar subidas u ofertas' },
-  { key: 'CALENDARIO', label: 'Calendario', desc: 'Días trabajados, vacaciones, festivos y notas' },
-  { key: 'SUPERMERCADOS', label: 'Supermercados', desc: 'Tickets, aumentos en % y comparación de precios' }
+  { key: 'CALENDARIO', label: 'Calendario', desc: 'Días trabajados, vacaciones, festivos y notas' }
 ];
 
 const COMPACT_COLOR_SWATCHES = [

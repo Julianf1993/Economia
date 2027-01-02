@@ -124,12 +124,12 @@ function buildDebtNextInstallmentPillHtml(payDay, amount = 0) {
   return `<span class="debt-next-installment-pill debt-next-installment-countdown" title="Próxima cuota: ${label} · ${countdownLabel}"><strong>Próxima cuota</strong> · ${esc(label)} <b class="debt-countdown-label">${countdownLabel}</b>${isThisWeek ? '<span class="debt-this-week-badge">Esta semana</span>' : ''}${amountLabel}</span>`;
 }
 
-function buildDebtCardNextInstallmentHtml(debt) {
+function getDebtNextInstallment(debt) {
   const d = normalizeDebt(debt);
   const candidates = d.subDebts.length
     ? d.subDebts.filter(s => s.frequency === 'monthly' && s.remainingAmount > 0.005 && s.reductionAmount > 0.005)
     : (d.frequency === 'monthly' && d.remainingAmount > 0.005 && d.reductionAmount > 0.005 ? [d] : []);
-  if (!candidates.length) return '';
+  if (!candidates.length) return null;
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const dueItems = candidates.map(item => {
@@ -140,7 +140,21 @@ function buildDebtCardNextInstallmentHtml(debt) {
   }).sort((a, b) => a.due - b.due);
   const next = dueItems[0];
   const amount = round2(dueItems.filter(item => item.due.getTime() === next.due.getTime()).reduce((sum, item) => sum + item.amount, 0));
-  return `<div class="debt-card-next-installment" data-debt-next-installment>${buildDebtNextInstallmentPillHtml(next.due.getDate(), amount)}</div>`;
+  return { due: next.due, amount };
+}
+
+function buildDebtCardNextInstallmentHtml(debt) {
+  const next = getDebtNextInstallment(debt);
+  if (!next) return '';
+  return `<div class="debt-card-next-installment" data-debt-next-installment>${buildDebtNextInstallmentPillHtml(next.due.getDate(), next.amount)}</div>`;
+}
+
+// v305: fila simple de Deudas — próxima cuota en texto corto, sin píldora.
+function buildDebtNextInstallmentCompactHtml(debt) {
+  const next = getDebtNextInstallment(debt);
+  if (!next) return '';
+  const label = next.due.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '');
+  return `<span class="debt-next-compact tabular" data-debt-next-compact title="Próxima cuota: ${formatEuro(next.amount)} · ${esc(label)}">· ${formatEuro(next.amount)} · ${esc(label)}</span>`;
 }
 
 function buildDebtInstallmentDotsHtml(debt, stats) {
@@ -731,11 +745,9 @@ function refreshDebtLiveTotals() {
     const installmentDotsEl = card.querySelector('.debt-installment-dots-wrap');
     if (installmentDotsEl) installmentDotsEl.outerHTML = buildDebtInstallmentDotsHtml(d, st);
     const nextInstallmentEl = card.querySelector('[data-debt-next-installment]');
-    if (nextInstallmentEl) nextInstallmentEl.outerHTML = buildDebtCardNextInstallmentHtml(d) || '<span></span>';
-    const ringEl = card.querySelector('.debt-mini-ring');
-    if (ringEl) ringEl.style.setProperty('--debt-pct', `${st.pct}%`);
-    const headPctEl = card.querySelector('.debt-head-paid-pct');
-    if (headPctEl) headPctEl.textContent = `${formatPercent(st.pct)}% pagado`;
+    if (nextInstallmentEl) nextInstallmentEl.outerHTML = buildDebtCardNextInstallmentHtml(d) || '<span data-debt-next-installment></span>';
+    const nextCompactEl = card.querySelector('[data-debt-next-compact]');
+    if (nextCompactEl) nextCompactEl.outerHTML = buildDebtNextInstallmentCompactHtml(d) || '<span data-debt-next-compact></span>';
     const metaPctEl = card.querySelector('.debt-meta-pct');
     if (metaPctEl) metaPctEl.textContent = `${formatEuro(st.paid)} de ${formatEuro(d.originalAmount)}`;
 
@@ -1683,13 +1695,11 @@ function renderDebtsTab() {
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
             </button>
             <span class="debt-name-text">${esc(d.name)}</span>
-            ${d.id === topInterestDebtId ? `<span class="debt-highest-interest-badge" title="Mayor tipo de interés registrado">${formatPercent(d.interestRate)}% interés</span>` : ""}
+            ${buildDebtNextInstallmentCompactHtml(d) || '<span data-debt-next-compact></span>'}
             ${st.isPaid ? '<span class="debt-badge debt-badge-paid debt-card-paid-badge">Saldada</span>' : ''}
           </div>
           <div class="debt-head-summary-right">
             <div class="debt-balance-big tabular" data-debt-toggle-area="${esc(d.id)}">${formatEuro(d.remainingAmount)}</div>
-            <span class="debt-mini-ring" style="--debt-pct:${st.pct}%" role="img" aria-label="${formatPercent(st.pct)}% pagado"></span>
-            <span class="debt-head-paid-pct tabular">${formatPercent(st.pct)}% pagado</span>
             <div class="debt-head-right">
               <div class="overflow-menu-wrap">
                 <button class="overflow-menu-btn" type="button" data-overflow-toggle aria-expanded="false" aria-label="Opciones de ${esc(d.name)}" title="Más opciones">${DOTS_ICON_SVG}</button>
@@ -1710,16 +1720,19 @@ function renderDebtsTab() {
               </div>
             </div>
           </div>
-          ${buildDebtCardNextInstallmentHtml(d)}
-          ${!st.isPaid ? `<span class="debt-finish-date-pill">${st.finishMonthKey ? `Fin estimado · ${esc(formatMonthKeyEs(st.finishMonthKey))}` : 'Fin estimado · sin fecha automática'}</span>` : ''}
         </div>
-        <div class="debt-card-progress-mini" role="progressbar" aria-valuenow="${Math.round(st.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(d.name)}: ${formatPercent(st.pct)}% pagado">
-          <span style="width:${st.pct}%"></span>
-        </div>
-        ${buildDebtInstallmentDotsHtml(d, st)}
-
         <div class="debt-card-body">
           <div class="accordion-inner" style="display:flex;flex-direction:column;gap:0.75rem">
+            <div class="debt-detail-pills">
+              ${buildDebtCardNextInstallmentHtml(d) || '<span data-debt-next-installment></span>'}
+              ${!st.isPaid ? `<span class="debt-finish-date-pill">${st.finishMonthKey ? `Fin estimado · ${esc(formatMonthKeyEs(st.finishMonthKey))}` : 'Fin estimado · sin fecha automática'}</span>` : ''}
+              ${d.id === topInterestDebtId ? `<span class="debt-highest-interest-badge" title="Mayor tipo de interés registrado">${formatPercent(d.interestRate)}% interés</span>` : ''}
+              <span class="debt-detail-paid-pct tabular">${formatPercent(st.pct)}% pagado</span>
+            </div>
+            <div class="debt-card-progress-mini" role="progressbar" aria-valuenow="${Math.round(st.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(d.name)}: ${formatPercent(st.pct)}% pagado">
+              <span style="width:${st.pct}%"></span>
+            </div>
+            ${buildDebtInstallmentDotsHtml(d, st)}
             <div class="debt-progress-wrap">
               <div class="debt-progress-top">
                 
@@ -1796,7 +1809,7 @@ function renderDebtsTab() {
               <span class="subtle-meta-text tabular">${debts.filter(d => d.remainingAmount > 0.005).length} ${debts.filter(d => d.remainingAmount > 0.005).length === 1 ? 'activa' : 'activas'}</span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
-              <button class="btn btn-primary" id="btn-add-debt" type="button" style="min-height:44px;padding:0.35rem 0.85rem">+ Nueva deuda</button>
+              <button class="btn btn-primary debt-add-btn" id="btn-add-debt" type="button">+ Nueva deuda</button>
               <svg class="ico collapse-chevron ${debtsSectionOpen ? 'open' : ''}" id="toggle-debts-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted);cursor:pointer">
                 <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
               </svg>
@@ -1804,8 +1817,8 @@ function renderDebtsTab() {
           </div>
           <div class="accordion-body ${debtsSectionOpen ? '' : 'is-collapsed'}" id="debts-collapse">
             <div class="accordion-inner">
-              <div class="debt-toolbar-card" style="display:flex;align-items:center;justify-content:space-between;gap:0.45rem;flex-wrap:wrap;padding:0.35rem 1rem 0.15rem">
-                <div class="budget-mode-seg" role="radiogroup" aria-label="Orden de deudas">
+              <div class="debt-toolbar-card">
+                <div class="budget-mode-seg debt-sort-seg" role="radiogroup" aria-label="Orden de deudas">
                   <button type="button" class="${(uiPrefs.debtSortMode !== 'AMOUNT' && uiPrefs.debtSortMode !== 'CUSTOM') ? 'active' : ''}" data-debt-sort="FINISH">Plazo</button>
                   <button type="button" class="${uiPrefs.debtSortMode === 'AMOUNT' ? 'active' : ''}" data-debt-sort="AMOUNT" title="Ordenar de menor a mayor saldo restante">Menor importe</button>
                   <button type="button" class="${uiPrefs.debtSortMode === 'CUSTOM' ? 'active' : ''}" data-debt-sort="CUSTOM" title="Orden manual (mantén apretado y arrastra)">Manual</button>
