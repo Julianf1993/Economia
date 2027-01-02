@@ -835,7 +835,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const errEl = document.getElementById('entry-gate-error');
         if (errEl) { errEl.textContent = detail; errEl.classList.remove('hidden'); }
         const diagEl = document.getElementById('entry-gate-diagnostic');
-        if (diagEl) diagEl.textContent = `Diagnóstico v301 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · error al ingresar · ${code}`;
+        if (diagEl) diagEl.textContent = `Diagnóstico v302 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · error al ingresar · ${code}`;
         safeBoot('toast-google', () => showToast(detail));
       } finally {
         gateGoogleBtn.disabled = false;
@@ -888,7 +888,7 @@ document.addEventListener('DOMContentLoaded', () => {
   } catch (_) {}
   try { renderEntryGateDiagnostic(); } catch (err) {
     const diagEl = document.getElementById('entry-gate-diagnostic');
-    if (diagEl) diagEl.textContent = `Diagnóstico v301 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
+    if (diagEl) diagEl.textContent = `Diagnóstico v302 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · error de carga (${err?.name || 'sin-codigo'}): ${err?.message || err}`;
   }
   const gateGuestBtn = document.getElementById('gate-btn-guest');
   if (gateGuestBtn) {
@@ -983,17 +983,18 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* v256: mini Novedades, una vez por versión y reabrible desde el menú. */
-  window.showWhatsNewV301 = () => {
-    try { localStorage.setItem('economia-novedades-v301', '1'); } catch (_) {}
-    document.getElementById('whats-new-v301')?.remove();
+  window.showWhatsNewV302 = () => {
+    try { localStorage.setItem('economia-novedades-v302', '1'); } catch (_) {}
+    document.getElementById('whats-new-v302')?.remove();
     const wrap = document.createElement('div');
-    wrap.id = 'whats-new-v301';
+    wrap.id = 'whats-new-v302';
     wrap.className = 'whats-new-backdrop';
     wrap.innerHTML = `
-      <div class="whats-new-card" role="dialog" aria-modal="true" aria-label="Novedades v301">
+      <div class="whats-new-card" role="dialog" aria-modal="true" aria-label="Novedades v302">
         <button class="whats-new-close" type="button" aria-label="Cerrar novedades">×</button>
-        <h3>✨ Novedades v301</h3>
+        <h3>✨ Novedades v302</h3>
         <ul>
+          <li><strong>Widgets legibles y a tu elección:</strong> corregido el fondo blanco con texto blanco en tema oscuro; cada mini widget tiene selector «Mostrar» para elegir qué valor se ve grande, y la elección se guarda y sincroniza; al desplegar un widget, el detalle empuja al resto sin superponerse.</li>
           <li><strong>Widgets limpios:</strong> cada tarjeta muestra un dato grande, máximo dos líneas, icono y color suave; tocá «Ver detalle» para expandir todo y el ojo 🙈 para ocultar lo que no usás.</li>
           <li><strong>Inicio se desplaza:</strong> los widgets cuadrados ya no atrapan el gesto; la página se mueve arriba y abajo y cada tarjeta crece con su detalle, sin scroll interno.</li>
           <li><strong>Inicio en widgets cuadrados:</strong> las tarjetas se ordenan en una grilla tipo layout, con el dato importante a la vista y el detalle dentro de cada cuadrado; se puede volver a la vista anterior desde Personalizar.</li>
@@ -1024,42 +1025,42 @@ document.addEventListener('DOMContentLoaded', () => {
           <li><strong>Divisas y movimiento:</strong> tipo EUR/ARS/USD en caché 12 h para usar sin conexión y respeto global a «reducir movimiento».</li>
           <li><strong>Antes:</strong> conflictos de Hogar, demo invitado y zonas táctiles de 44 px.</li>
         </ul>
-        <button class="btn" type="button" id="whats-new-v301-close">Entendido</button>
+        <button class="btn" type="button" id="whats-new-v302-close">Entendido</button>
       </div>`;
     document.body.appendChild(wrap);
     const close = () => wrap.remove();
-    wrap.querySelector('#whats-new-v301-close')?.addEventListener('click', close);
+    wrap.querySelector('#whats-new-v302-close')?.addEventListener('click', close);
     wrap.querySelector('.whats-new-close')?.addEventListener('click', close);
     wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
   };
-  window.maybeShowWhatsNewV301 = () => {
+  window.maybeShowWhatsNewV302 = () => {
     try {
-      if (localStorage.getItem('economia-novedades-v301') === '1') return;
+      if (localStorage.getItem('economia-novedades-v302') === '1') return;
     } catch (_) { return; }
     setTimeout(() => {
-      if (!document.body.classList.contains('app-gated')) window.showWhatsNewV301();
+      if (!document.body.classList.contains('app-gated')) window.showWhatsNewV302();
     }, 900);
   };
-  window.showWhatsNewV298 = window.showWhatsNewV301;
-  window.maybeShowWhatsNewV298 = window.maybeShowWhatsNewV301;
-  window.showWhatsNewV295 = window.showWhatsNewV301;
-  window.maybeShowWhatsNewV295 = window.maybeShowWhatsNewV301;
-  window.showWhatsNewV281 = window.showWhatsNewV301;
-  window.maybeShowWhatsNewV281 = window.maybeShowWhatsNewV301;
-  window.showWhatsNewV276 = window.showWhatsNewV301;
-  window.maybeShowWhatsNewV276 = window.maybeShowWhatsNewV301;
-  window.showWhatsNewV274 = window.showWhatsNewV301;
-  window.maybeShowWhatsNewV274 = window.maybeShowWhatsNewV301;
-  window.showWhatsNewV273 = window.showWhatsNewV301;
-  window.maybeShowWhatsNewV273 = window.maybeShowWhatsNewV301;
-  window.showWhatsNewV272 = window.showWhatsNewV301;
-  window.maybeShowWhatsNewV272 = window.maybeShowWhatsNewV301;
-  window.showWhatsNewV271 = window.showWhatsNewV301;
-  window.maybeShowWhatsNewV271 = window.maybeShowWhatsNewV301;
-  window.showWhatsNewV268 = window.showWhatsNewV301;
-  window.maybeShowWhatsNewV268 = window.maybeShowWhatsNewV301;
-  window.showWhatsNewV263 = window.showWhatsNewV301;
-  window.maybeShowWhatsNewV263 = window.maybeShowWhatsNewV301;
+  window.showWhatsNewV298 = window.showWhatsNewV302;
+  window.maybeShowWhatsNewV298 = window.maybeShowWhatsNewV302;
+  window.showWhatsNewV295 = window.showWhatsNewV302;
+  window.maybeShowWhatsNewV295 = window.maybeShowWhatsNewV302;
+  window.showWhatsNewV281 = window.showWhatsNewV302;
+  window.maybeShowWhatsNewV281 = window.maybeShowWhatsNewV302;
+  window.showWhatsNewV276 = window.showWhatsNewV302;
+  window.maybeShowWhatsNewV276 = window.maybeShowWhatsNewV302;
+  window.showWhatsNewV274 = window.showWhatsNewV302;
+  window.maybeShowWhatsNewV274 = window.maybeShowWhatsNewV302;
+  window.showWhatsNewV273 = window.showWhatsNewV302;
+  window.maybeShowWhatsNewV273 = window.maybeShowWhatsNewV302;
+  window.showWhatsNewV272 = window.showWhatsNewV302;
+  window.maybeShowWhatsNewV272 = window.maybeShowWhatsNewV302;
+  window.showWhatsNewV271 = window.showWhatsNewV302;
+  window.maybeShowWhatsNewV271 = window.maybeShowWhatsNewV302;
+  window.showWhatsNewV268 = window.showWhatsNewV302;
+  window.maybeShowWhatsNewV268 = window.maybeShowWhatsNewV302;
+  window.showWhatsNewV263 = window.showWhatsNewV302;
+  window.maybeShowWhatsNewV263 = window.maybeShowWhatsNewV302;
   window.showWhatsNewV262 = window.showWhatsNewV263;
   window.maybeShowWhatsNewV262 = window.maybeShowWhatsNewV263;
   window.showWhatsNewV261 = window.showWhatsNewV263;
@@ -1084,7 +1085,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (whatsNewMenuBtn) {
     whatsNewMenuBtn.onclick = () => {
       document.getElementById('toolbar-dropdown')?.classList.add('hidden');
-      window.showWhatsNewV301();
+      window.showWhatsNewV302();
     };
   }
 

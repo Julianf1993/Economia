@@ -774,6 +774,100 @@ function homeWidgetCleanText(el, selectors) {
   }
   return '';
 }
+/* v302 · Valor principal a elección por widget: Julian elige qué dato
+   muestra cada mini widget entre las opciones relevantes de su tarjeta.
+   La elección vive en uiPrefs.homeWidgetValueChoice y se sincroniza
+   como el resto de la apariencia (sanitizeCloudUiPrefs). */
+const HOME_WIDGET_VALUE_OPTIONS = {
+  calendar:[
+    {id:'worked',label:'Trabajados este mes',sel:'.home-calendar-worked-pill'},
+    {id:'today',label:'Hoy',sel:'.home-calendar-today-mark'},
+    {id:'next',label:'Próximo día marcado',sel:'.home-next-worked-pill'}],
+  fx:[
+    {id:'ars',label:'Pesos argentinos',sel:'#fx-ars'},
+    {id:'usd',label:'Dólares',sel:'#fx-usd'},
+    {id:'rate',label:'Tipo de cambio',sel:'.fx-meta'}],
+  hero:[
+    {id:'free',label:'Libre del mes',sel:'.home-hero-value'},
+    {id:'used',label:'Presupuesto usado %',sel:'.home-budget-progress-meta strong'},
+    {id:'formula',label:'Ingreso − presupuesto',sel:'.home-hero-formula'},
+    {id:'payday',label:'Próximo cobro',sel:'.home-hero-payday'}],
+  health:[
+    {id:'score',label:'Puntuación /100',sel:'.health-score strong',suffix:'/100'},
+    {id:'label',label:'Estado',sel:'.health-copy p'},
+    {id:'margin',label:'Margen libre',sel:'.health-part strong',index:0},
+    {id:'savings-part',label:'Ahorro (3 meses)',sel:'.health-part strong',index:3}],
+  inflation:[
+    {id:'annual',label:'IPC anual',sel:'#inflation-value'},
+    {id:'detail',label:'Mes elegido',sel:'#inflation-detail'},
+    {id:'meta',label:'Periodo y fuente',sel:'#inflation-meta'}],
+  vat:[
+    {id:'general',label:'IVA general',sel:'.vat-rate strong',index:0,suffix:' general'},
+    {id:'reduced',label:'IVA reducido',sel:'.vat-rate strong',index:1,suffix:' reducido'},
+    {id:'super',label:'IVA superreducido',sel:'.vat-rate strong',index:2,suffix:' superreducido'}],
+  'quick-edit':[
+    {id:'item',label:'Ítem elegido',sel:'.quick-edit-current strong,.quick-edit-picker-copy strong'},
+    {id:'value',label:'Valor del ítem',sel:'.quick-edit-current span,.quick-edit-current small'},
+    {id:'count',label:'Ítems disponibles',sel:'.quick-edit-picker-copy small'}],
+  debts:[
+    {id:'remaining',label:'Restante',sel:'.home-debt-shortcut-right > strong'},
+    {id:'active',label:'Deudas activas',sel:'.home-debt-shortcut-sub'},
+    {id:'paid',label:'Pagado',sel:'.home-debt-paid-mini small'}],
+  savings:[
+    {id:'total',label:'Total ahorrado',sel:'.header-inline-total'},
+    {id:'nearest',label:'Meta más cercana',sel:'.home-nearest-savings-name'},
+    {id:'nearest-pct',label:'% meta cercana',sel:'.home-nearest-savings-ring strong'}],
+  upcoming:[
+    {id:'next',label:'Próximo vencimiento',sel:'.home-upcoming-next strong,.home-due-title'},
+    {id:'amount',label:'Importe próximo',sel:'.home-upcoming-next-meta strong,.home-due-amt'},
+    {id:'when',label:'Cuándo vence',sel:'.home-due-sub'}],
+  'chart-donut':[
+    {id:'categories',label:'Categorías',sel:'#home-donut-center-value'},
+    {id:'top',label:'Categoría mayor',sel:'.home-legend-name'},
+    {id:'top-amount',label:'Importe mayor',sel:'.home-legend-amt'}],
+  'chart-income-budget':[
+    {id:'months',label:'Meses del gráfico',sel:'.subtle-meta-text'},
+    {id:'legend',label:'Leyenda',sel:'.home-bars-visible-legend'}],
+  'chart-net-history':[
+    {id:'latest',label:'Última nómina',sel:'.home-last-payslip-amount,strong.tabular'},
+    {id:'label',label:'Periodo última',sel:'.home-last-payslip-copy small,small'}],
+  'chart-free-months':[
+    {id:'focus',label:'Libre mes en foco',sel:'.home-free-month.is-focus .home-free-month-value,.home-free-month-value'},
+    {id:'first',label:'Primer mes',sel:'.home-free-month-value',index:0}],
+  'chart-category-compare':[
+    {id:'top',label:'Categoría mayor',sel:'.home-compare-name'},
+    {id:'values',label:'Mes vs. anterior',sel:'.home-compare-vals'}],
+  'chart-savings-goals':[
+    {id:'goal',label:'Primera meta',sel:'.home-compare-name'},
+    {id:'values',label:'Ahorrado vs. objetivo',sel:'.home-compare-vals'}],
+  'chart-debts-compare':[
+    {id:'debt',label:'Primera deuda',sel:'.home-compare-name'},
+    {id:'values',label:'Pagado vs. restante',sel:'.home-compare-vals'}],
+  'chart-payslip-gross-net':[
+    {id:'period',label:'Última nómina',sel:'.home-compare-name'},
+    {id:'values',label:'Bruto vs. neto',sel:'.home-compare-vals'}],
+  'chart-budget-months':[
+    {id:'value',label:'Presupuesto del mes',sel:'strong.tabular,strong'},
+    {id:'label',label:'Mes',sel:'small,.subtle-meta-text'}]
+};
+function homeWidgetValueOptions(key) {
+  return HOME_WIDGET_VALUE_OPTIONS[key] || [{id:'main',label:'Dato principal',sel:'strong.tabular,strong'}];
+}
+function homeWidgetChosenOption(key) {
+  const options = homeWidgetValueOptions(key);
+  const chosen = uiPrefs.homeWidgetValueChoice && typeof uiPrefs.homeWidgetValueChoice === 'object'
+    ? uiPrefs.homeWidgetValueChoice[key] : '';
+  return options.find(o => o.id === chosen) || options[0];
+}
+function homeWidgetOptionValue(el, option) {
+  if (!option) return '';
+  const nodes = el.querySelectorAll(option.sel);
+  const idx = Number.isInteger(option.index) ? option.index : 0;
+  const node = nodes[idx] || nodes[0];
+  let text = String(node?.textContent || '').replace(/\s+/g, ' ').trim();
+  if (text && option.suffix && !text.includes(option.suffix.trim())) text += option.suffix;
+  return text;
+}
 function homeWidgetCleanSummary(el, key) {
   const valueByKey = {
     calendar:['.home-calendar-worked-pill'],
@@ -789,9 +883,8 @@ function homeWidgetCleanSummary(el, key) {
     'chart-donut':['#home-donut-center-value'],
     'chart-net-history':['.home-last-payslip-amount','strong.tabular']
   };
-  let value = homeWidgetCleanText(el, valueByKey[key] || ['strong.tabular','strong']);
-  if (key === 'health' && value && !value.includes('/')) value += '/100';
-  if (key === 'vat' && value) value += ' general';
+  let value = homeWidgetOptionValue(el, homeWidgetChosenOption(key));
+  if (!value) value = homeWidgetCleanText(el, valueByKey[key] || ['strong.tabular','strong']);
   if (!value) value = '—';
   const lineSelectors = [
     '.home-hero-formula','.home-hero-payday','.home-debt-shortcut-sub',
@@ -849,6 +942,7 @@ function enhanceHomeCleanWidget(el) {
       <span class="home-widget-short-title">${esc(meta.title)}</span>
       <button type="button" class="home-widget-hide" aria-label="Ocultar ${esc(meta.title)} de Inicio" title="Ocultar de Inicio">🙈</button>
     </div>
+    <label class="home-widget-value-picker"><span>Mostrar</span><select class="home-widget-value-select" aria-label="Qué valor muestra ${esc(meta.title)}">${homeWidgetValueOptions(key).map(o => `<option value="${esc(o.id)}" ${o.id === homeWidgetChosenOption(key).id ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label>
     <div class="home-widget-big tabular">${esc(summaryData.value)}</div>
     ${summaryData.lines.map(line => `<div class="home-widget-line">${esc(line)}</div>`).join('')}
     <button type="button" class="home-widget-expand" aria-expanded="${expanded ? 'true' : 'false'}">${expanded ? 'Ver menos' : 'Ver detalle'}</button>`;
@@ -869,6 +963,18 @@ function enhanceHomeCleanWidget(el) {
     saveUiPrefs(true);
   };
   expandBtn.onclick = event => { event.stopPropagation(); toggle(); };
+  const valueSelect = summary.querySelector('.home-widget-value-select');
+  if (valueSelect) {
+    valueSelect.onclick = event => event.stopPropagation();
+    valueSelect.onchange = () => {
+      if (!uiPrefs.homeWidgetValueChoice || typeof uiPrefs.homeWidgetValueChoice !== 'object') uiPrefs.homeWidgetValueChoice = {};
+      uiPrefs.homeWidgetValueChoice[key] = valueSelect.value;
+      saveUiPrefs();
+      const option = homeWidgetChosenOption(key);
+      const nextValue = homeWidgetOptionValue(detail, option) || '—';
+      summary.querySelector('.home-widget-big').textContent = nextValue;
+    };
+  }
   summary.querySelector('.home-widget-big').onclick = toggle;
   summary.querySelector('.home-widget-hide').onclick = event => {
     event.stopPropagation();

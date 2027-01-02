@@ -11626,7 +11626,7 @@ body .sim-offer-card > .card-header:first-child {
 .earn-editor-calc-row button.active { border-color:var(--primary); background:var(--primary-soft); color:var(--primary); }
 .earn-editor-calc-row button:disabled { opacity:.45; }
 .earn-editor-items { display:flex; flex-direction:column; gap:.35rem; margin:.1rem 0 .8rem; }
-.earn-editor-item-row { display:grid; grid-template-columns:minmax(0,1fr) auto 32px; align-items:center; gap:.4rem; padding:.35rem .45rem; border:1px solid var(--border); border-radius:10px; background:var(--surface, var(--bg-subtle)); }
+.earn-editor-item-row { display:grid; grid-template-columns:minmax(0,1fr) auto 32px; align-items:center; gap:.4rem; padding:.35rem .45rem; border:1px solid var(--border); border-radius:10px; background:var(--bg-subtle); }
 .earn-editor-item-name { min-width:0; width:100%; border:0; background:transparent; color:var(--text); font:inherit; font-size:.86rem; padding:.45rem .2rem; }
 .earn-editor-item-amount { border:0; background:transparent; color:var(--text); font-weight:800; font-size:.95rem; padding:.45rem .2rem; white-space:nowrap; }
 .earn-editor-advanced { border:1px solid var(--border); border-radius:11px; margin:.6rem 0 0; overflow:hidden; }
@@ -11639,7 +11639,7 @@ body .sim-offer-card > .card-header:first-child {
 .earn-editor-sub-advanced > strong { display:block; margin-bottom:.45rem; font-size:.8rem; }
 .earn-editor-add-actions { display:flex; flex-wrap:wrap; gap:.4rem; }
 .earn-editor-add-actions > button { flex:1 1 130px; min-height:38px; font-size:.8rem; }
-.earn-editor-actions { flex:0 0 auto; position:relative; z-index:2; padding:.65rem 1rem calc(.65rem + env(safe-area-inset-bottom)); background:var(--surface, var(--bg)); border-top:1px solid var(--border); box-shadow:0 -5px 16px rgba(0,0,0,.07); }
+.earn-editor-actions { flex:0 0 auto; position:relative; z-index:2; padding:.65rem 1rem calc(.65rem + env(safe-area-inset-bottom)); background:var(--bg-card); border-top:1px solid var(--border); box-shadow:0 -5px 16px rgba(0,0,0,.07); }
 .earn-editor-actions .earn-editor-delete { margin-right:auto; opacity:.72; font-size:.76rem; min-height:34px; }
 @media(max-width:390px) { .earn-editor-heading {padding-left:.75rem;padding-right:.75rem} .earn-editor-scroll {padding-left:.75rem;padding-right:.75rem} .earn-editor-actions {padding-left:.75rem;padding-right:.75rem} }
 
@@ -14911,7 +14911,7 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 }
 
 /* v187 · Paro, suscripciones y salud financiera */
-.sim-inner-tabs{display:flex;gap:.35rem;padding:.3rem;margin:0 0 .8rem;border:1px solid var(--border);border-radius:999px;background:var(--surface,#fff)}
+.sim-inner-tabs{display:flex;gap:.35rem;padding:.3rem;margin:0 0 .8rem;border:1px solid var(--border);border-radius:999px;background:var(--bg-card);color:var(--text-main)}
 .sim-inner-tabs button{flex:1;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--text-muted);font:inherit;font-weight:700;cursor:pointer}
 .sim-inner-tabs button.active{background:var(--primary);color:#fff}
 .paro-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.8rem}
@@ -15384,7 +15384,7 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 .super-section:not([open]) .super-section-head span:last-child { transform: rotate(-90deg); }
 .super-section-body { padding: 0 16px 14px; }
 .super-note { font-size: 0.84rem; color: var(--text-muted); line-height: 1.5; margin: 0 0 8px; }
-.super-verdict { font-size: 0.9rem; color: var(--text-main); line-height: 1.55; background: var(--surface-muted, rgba(127,127,127,0.08)); border-radius: 12px; padding: 12px; margin-bottom: 6px; }
+.super-verdict { font-size: 0.9rem; color: var(--text-main); line-height: 1.55; background: var(--bg-subtle); border-radius: 12px; padding: 12px; margin-bottom: 6px; }
 .super-verdict span { display: block; margin-top: 6px; }
 .super-row-main a { color: var(--accent, #4f46e5); font-weight: 700; }
 
@@ -15790,11 +15790,23 @@ html.is-scrolling .dropdown-menu {
    libre y la tarjeta crece solo cuando se expande. */
 #tab-resumen .home-wrap.is-clean-widgets>[data-home-widget].home-widget-clean{
   --widget-tone:#64748b;
-  background:color-mix(in srgb,var(--widget-tone) 9%,var(--surface,#fff));
+  /* v302: --surface no existe; su fallback blanco dejaba fondo blanco
+     con texto blanco en tema oscuro (Semana/Libre ilegibles). El fondo
+     sale de --bg-card y el texto de --text-main, que sí cambian con
+     el tema claro/oscuro. */
+  background:color-mix(in srgb,var(--widget-tone) 9%,var(--bg-card));
+  color:var(--text-main);
   border:1px solid color-mix(in srgb,var(--widget-tone) 28%,transparent);
   border-radius:20px;padding:.85rem !important;overflow:visible;
   overscroll-behavior:auto;touch-action:pan-y;
 }
+#tab-resumen .home-widget-clean .home-widget-summary,
+#tab-resumen .home-widget-clean .home-widget-detail{color:var(--text-main)}
+#tab-resumen .home-widget-clean .home-widget-big{color:var(--text-main)}
+#tab-resumen .home-widget-clean .home-widget-short-title{color:var(--text-muted)}
+#tab-resumen .home-widget-clean .home-widget-line{color:var(--text-muted)}
+.home-widget-value-picker{display:flex;align-items:center;gap:.4rem;font-size:.72rem;font-weight:700;color:var(--text-muted)}
+.home-widget-value-select{flex:1;min-width:0;min-height:36px;border:1px solid var(--border);border-radius:10px;background:var(--bg-card);color:var(--text-main);font:inherit;font-size:.78rem;padding:.3rem .45rem}
 #tab-resumen .home-widget-tone-green{--widget-tone:#16a34a}
 #tab-resumen .home-widget-tone-red{--widget-tone:#dc2626}
 #tab-resumen .home-widget-tone-blue{--widget-tone:#2563eb}
@@ -15806,7 +15818,7 @@ html.is-scrolling .dropdown-menu {
 #tab-resumen .home-widget-tone-amber{--widget-tone:#d97706}
 #tab-resumen .home-widget-tone-orange{--widget-tone:#ea580c}
 #tab-resumen .home-widget-tone-slate{--widget-tone:#64748b}
-.home-widget-summary{display:flex;flex-direction:column;gap:.35rem;min-height:100%}
+.home-widget-summary{display:flex;flex-direction:column;gap:.35rem;flex:1 1 auto;min-height:0}
 .home-widget-summary-head{display:flex;align-items:center;gap:.45rem}
 .home-widget-icon{display:inline-flex;align-items:center;justify-content:center;width:2rem;height:2rem;border-radius:999px;background:color-mix(in srgb,var(--widget-tone) 18%,transparent);font-size:1rem;flex-shrink:0}
 .home-widget-short-title{font-size:.82rem;font-weight:800;letter-spacing:.02em;color:var(--text-secondary);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -15818,7 +15830,25 @@ html.is-scrolling .dropdown-menu {
 .home-widget-detail{margin-top:.7rem;padding-top:.7rem;border-top:1px solid color-mix(in srgb,var(--widget-tone) 22%,transparent)}
 .home-widget-detail[hidden]{display:none !important}
 .home-widget-open-btn{margin-top:.6rem;border:0;background:transparent;color:var(--widget-tone);font:inherit;font-weight:800;cursor:pointer;padding:.3rem 0}
-#tab-resumen .home-wrap.is-clean-widgets>[data-home-widget].is-expanded{grid-column:1/-1}
+/* v302: al desplegar, el widget empuja la grilla y nunca se superpone.
+   Antes el resumen pedía min-height:100% de la tarjeta y el detalle
+   quedaba fuera de esa altura, desbordando sobre el widget siguiente.
+   Ahora la tarjeta es columna flex en flujo normal: resumen y detalle
+   suman su altura real, la fila de la grilla crece y el resto baja.
+   Sin absolute, sin altura fija y con el scroll en la página. */
+#tab-resumen .home-wrap.is-clean-widgets{grid-auto-flow:row;align-items:start}
+#tab-resumen .home-wrap.is-clean-widgets>[data-home-widget].home-widget-clean{
+  display:flex;flex-direction:column;position:relative;height:auto;align-self:start;
+}
+#tab-resumen .home-wrap.is-clean-widgets>[data-home-widget].is-expanded{
+  grid-column:1/-1;height:auto;min-height:0;align-self:start;overflow:visible;
+}
+#tab-resumen .home-widget-clean .home-widget-summary,
+#tab-resumen .home-widget-clean .home-widget-detail{
+  position:static;width:100%;max-width:100%;height:auto;box-sizing:border-box;
+}
+#tab-resumen .home-widget-clean .home-widget-detail{flex:0 0 auto;overflow:visible}
+#tab-resumen .home-widget-clean .home-widget-detail>*{max-width:100%;box-sizing:border-box}
 @media (min-width:900px){
   #tab-resumen .home-wrap.is-clean-widgets>[data-home-widget].is-expanded{grid-column:span 2}
 }
