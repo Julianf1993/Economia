@@ -739,6 +739,158 @@ function setHomeMosaicEnabled(on) {
   if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('mosaic');
 }
 
+
+/* v301 · Widgets limpios: un dato grande, máximo dos líneas chicas,
+   icono y color suave por tipo, título corto, detalle expandible al
+   tocar y ojo para ocultar el que no se usa. Nada se elimina: todo el
+   contenido original queda dentro del detalle expandible, y la página
+   sigue desplazándose libre (sin scroll interno que atrape el gesto). */
+const HOME_WIDGET_CLEAN_META = {
+  calendar:{icon:'📅',title:'Semana',tone:'violet'},
+  fx:{icon:'💱',title:'Conversor',tone:'cyan'},
+  hero:{icon:'🟢',title:'Libre',tone:'green'},
+  health:{icon:'❤️',title:'Salud',tone:'rose'},
+  inflation:{icon:'📈',title:'Inflación',tone:'amber'},
+  vat:{icon:'🧾',title:'IVA',tone:'slate'},
+  'quick-edit':{icon:'⚡',title:'Acceso rápido',tone:'indigo'},
+  debts:{icon:'🔴',title:'Deudas',tone:'red'},
+  savings:{icon:'🔵',title:'Ahorro',tone:'blue'},
+  upcoming:{icon:'⏰',title:'Vencimientos',tone:'orange'},
+  'chart-donut':{icon:'🍩',title:'Presupuesto',tone:'teal'},
+  'chart-income-budget':{icon:'⚖️',title:'Ingreso vs. gasto',tone:'green'},
+  'chart-net-history':{icon:'💶',title:'Nóminas',tone:'cyan'},
+  'chart-free-months':{icon:'📊',title:'Libre por mes',tone:'green'},
+  'chart-category-compare':{icon:'📊',title:'Categorías',tone:'teal'},
+  'chart-savings-goals':{icon:'🎯',title:'Metas',tone:'blue'},
+  'chart-debts-compare':{icon:'📊',title:'Deudas',tone:'red'},
+  'chart-payslip-gross-net':{icon:'💶',title:'Bruto vs. neto',tone:'cyan'},
+  'chart-budget-months':{icon:'📊',title:'Presupuesto',tone:'teal'}
+};
+function homeWidgetCleanText(el, selectors) {
+  for (const sel of selectors) {
+    const node = el.querySelector(sel);
+    const text = String(node?.textContent || '').replace(/\s+/g, ' ').trim();
+    if (text) return text;
+  }
+  return '';
+}
+function homeWidgetCleanSummary(el, key) {
+  const valueByKey = {
+    calendar:['.home-calendar-worked-pill'],
+    fx:['#fx-ars'],
+    hero:['.home-hero-value'],
+    health:['.health-score strong'],
+    inflation:['#inflation-value'],
+    vat:['.vat-rate strong'],
+    'quick-edit':['.quick-edit-current strong','.quick-edit-picker-copy strong'],
+    debts:['.home-debt-shortcut-right > strong'],
+    savings:['.header-inline-total'],
+    upcoming:['.home-upcoming-next strong','.home-due-amt'],
+    'chart-donut':['#home-donut-center-value'],
+    'chart-net-history':['.home-last-payslip-amount','strong.tabular']
+  };
+  let value = homeWidgetCleanText(el, valueByKey[key] || ['strong.tabular','strong']);
+  if (key === 'health' && value && !value.includes('/')) value += '/100';
+  if (key === 'vat' && value) value += ' general';
+  if (!value) value = '—';
+  const lineSelectors = [
+    '.home-hero-formula','.home-hero-payday','.home-debt-shortcut-sub',
+    '.home-nearest-savings-name','.home-calendar-today-mark',
+    '.health-copy p','#inflation-meta','.fx-meta','.subtle-meta-text',
+    '.home-empty-title','small'
+  ];
+  const lines = [];
+  for (const sel of lineSelectors) {
+    el.querySelectorAll(sel).forEach(node => {
+      const text = String(node.textContent || '').replace(/\s+/g, ' ').trim();
+      if (text && text !== value && !lines.includes(text) && lines.length < 2) lines.push(text);
+    });
+    if (lines.length >= 2) break;
+  }
+  return { value, lines: lines.slice(0, 2) };
+}
+function enhanceHomeCleanWidget(el) {
+  if (!el || el.dataset.homeClean === '1') return el;
+  const key = el.dataset.homeWidget;
+  const meta = HOME_WIDGET_CLEAN_META[key] || {icon:'▦',title:'Widget',tone:'slate'};
+  let widget = el;
+  // Un <button> no puede contener los botones de expandir/ocultar:
+  // se convierte en contenedor y el salto original queda en el detalle.
+  if (widget.tagName === 'BUTTON') {
+    const div = document.createElement('div');
+    [...widget.attributes].forEach(attr => div.setAttribute(attr.name, attr.value));
+    div.removeAttribute('type');
+    const jump = widget.dataset.homeJump;
+    while (widget.firstChild) div.appendChild(widget.firstChild);
+    widget.replaceWith(div);
+    widget = div;
+    if (jump) {
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'home-widget-open-btn';
+      open.dataset.homeJump = jump;
+      open.textContent = 'Abrir →';
+      widget.appendChild(open);
+    }
+    delete widget.dataset.homeJump;
+  }
+  const summaryData = homeWidgetCleanSummary(widget, key);
+  const detail = document.createElement('div');
+  detail.className = 'home-widget-detail';
+  while (widget.firstChild) detail.appendChild(widget.firstChild);
+  const expandedMap = (uiPrefs.homeWidgetExpanded && typeof uiPrefs.homeWidgetExpanded === 'object')
+    ? uiPrefs.homeWidgetExpanded : {};
+  const expanded = expandedMap[key] === true;
+  const summary = document.createElement('div');
+  summary.className = 'home-widget-summary';
+  summary.innerHTML = `
+    <div class="home-widget-summary-head">
+      <span class="home-widget-icon" aria-hidden="true">${meta.icon}</span>
+      <span class="home-widget-short-title">${esc(meta.title)}</span>
+      <button type="button" class="home-widget-hide" aria-label="Ocultar ${esc(meta.title)} de Inicio" title="Ocultar de Inicio">🙈</button>
+    </div>
+    <div class="home-widget-big tabular">${esc(summaryData.value)}</div>
+    ${summaryData.lines.map(line => `<div class="home-widget-line">${esc(line)}</div>`).join('')}
+    <button type="button" class="home-widget-expand" aria-expanded="${expanded ? 'true' : 'false'}">${expanded ? 'Ver menos' : 'Ver detalle'}</button>`;
+  widget.append(summary, detail);
+  widget.dataset.homeClean = '1';
+  widget.classList.add('home-widget-clean', `home-widget-tone-${meta.tone}`);
+  widget.classList.toggle('is-expanded', expanded);
+  detail.hidden = !expanded;
+  const expandBtn = summary.querySelector('.home-widget-expand');
+  const toggle = () => {
+    const next = !widget.classList.contains('is-expanded');
+    widget.classList.toggle('is-expanded', next);
+    detail.hidden = !next;
+    expandBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
+    expandBtn.textContent = next ? 'Ver menos' : 'Ver detalle';
+    if (!uiPrefs.homeWidgetExpanded || typeof uiPrefs.homeWidgetExpanded !== 'object') uiPrefs.homeWidgetExpanded = {};
+    uiPrefs.homeWidgetExpanded[key] = next;
+    saveUiPrefs(true);
+  };
+  expandBtn.onclick = event => { event.stopPropagation(); toggle(); };
+  summary.querySelector('.home-widget-big').onclick = toggle;
+  summary.querySelector('.home-widget-hide').onclick = event => {
+    event.stopPropagation();
+    if (!uiPrefs.homeWidgetVisibility || typeof uiPrefs.homeWidgetVisibility !== 'object') uiPrefs.homeWidgetVisibility = {};
+    uiPrefs.homeWidgetVisibility[key] = false;
+    saveUiPrefs(true);
+    widget.classList.add('home-custom-hidden');
+    const wrap = widget.closest('.home-wrap');
+    const anyVisible = wrap && [...wrap.querySelectorAll('[data-home-widget]')]
+      .some(node => !node.classList.contains('home-custom-hidden'));
+    const emptyBox = document.getElementById('home-widgets-empty');
+    if (emptyBox) emptyBox.classList.toggle('hidden', Boolean(anyVisible));
+    if (typeof showToast === 'function') showToast(`${meta.title} oculto. Volvé a mostrarlo desde Personalizar.`);
+  };
+  return widget;
+}
+function enhanceHomeCleanWidgets(homeWrap) {
+  if (!homeWrap || !isHomeMosaicEnabled()) return;
+  homeWrap.classList.add('is-clean-widgets');
+  [...homeWrap.querySelectorAll('[data-home-widget]')].forEach(enhanceHomeCleanWidget);
+}
+
 function openHomeCardsCustomizer() {
   const root = document.getElementById('modal-root');
   if (!root) return;
@@ -750,7 +902,7 @@ function openHomeCardsCustomizer() {
 
   root.innerHTML = `<div class="modal-backdrop" id="home-cards-backdrop"><div class="modal-card home-cards-modal" role="dialog" aria-modal="true" aria-label="Personalizar Inicio">
     <div class="modal-title">Personalizar Inicio</div>
-    <p class="modal-sub">Marcá qué tarjetas y gráficos se ven, y ordenalos con las flechas. Los gráficos comparativos vienen apagados: activalos si los querés.</p>
+    <p class="modal-sub">Marcá qué se ve y ordenalo con las flechas. En Inicio cada widget se oculta también con el ojo 🙈 y se vuelve a mostrar desde acá.</p>
     <div class="home-card-sort-row home-mosaic-toggle-row">
       <label><input type="checkbox" id="home-mosaic-toggle" ${mosaic ? 'checked' : ''} /> Inicio en widgets cuadrados <small>grilla tipo layout, dato importante a la vista</small></label>
     </div>
@@ -1321,6 +1473,7 @@ function renderResumenTab() {
       el.classList.toggle('home-custom-hidden', !visible);
       if (visible) visibleCount++;
     });
+    enhanceHomeCleanWidgets(homeWrap);
     const emptyBox = document.getElementById('home-widgets-empty');
     if (emptyBox) {
       emptyBox.style.order = '99';
@@ -1701,7 +1854,7 @@ async function fetchVatRates(force) {
       const hidden = card.classList.contains('home-custom-hidden');
       card.outerHTML = buildVatHtml();
       const fresh = document.querySelector('[data-home-widget="vat"]');
-      if (fresh) { fresh.style.order = order; fresh.classList.toggle('home-custom-hidden', hidden); }
+      let freshWidget = fresh; if (fresh) { fresh.style.order = order; fresh.classList.toggle('home-custom-hidden', hidden); if (isHomeMosaicEnabled()) freshWidget = enhanceHomeCleanWidget(fresh); }
       bindVatWidget(true);
     }
   } catch (_) {
@@ -1967,7 +2120,7 @@ async function fetchInflation(force) {
       const hidden = card.classList.contains('home-custom-hidden');
       card.outerHTML = buildInflationHtml();
       const fresh = document.querySelector('[data-home-widget="inflation"]');
-      if (fresh) { fresh.style.order = order; fresh.classList.toggle('home-custom-hidden', hidden); }
+      let freshWidget = fresh; if (fresh) { fresh.style.order = order; fresh.classList.toggle('home-custom-hidden', hidden); if (isHomeMosaicEnabled()) freshWidget = enhanceHomeCleanWidget(fresh); }
       bindInflationWidget(true);
     }
   } catch (_) {
