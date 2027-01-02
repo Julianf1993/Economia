@@ -15372,6 +15372,7 @@ body:has(.fab-root.is-unavailable) .assistant-floating-btn {
 .super-items-list { display: flex; flex-direction: column; max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; padding: 4px 12px; margin-bottom: 10px; }
 .super-item-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 0.86rem; color: var(--text-main); }
 .super-item-row:first-child { border-top: none; }
+.super-unit-price { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
 .super-delete { margin-bottom: 10px; }
 .super-field { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; font-size: 0.84rem; font-weight: 600; color: var(--text-main); }
 

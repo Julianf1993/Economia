@@ -288,7 +288,7 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /showWhatsNewV260/);
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=295/);
+  assert.match(index, /\?v=296/);
   assert.doesNotMatch(index, /\?v=259/);
 });
 
@@ -321,7 +321,7 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=295/);
+  assert.match(index, /\?v=296/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -353,7 +353,7 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /Límite Gemini/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=295/);
+  assert.match(index, /\?v=296/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -382,7 +382,7 @@ test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal'
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   assert.match(app, /Teclado:/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=295/);
+  assert.match(index, /\?v=296/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -416,7 +416,7 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
     assert.ok(fs.existsSync(path.join(root, shot.src.replace('./', ''))), shot.src);
   }
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=295/);
+  assert.match(index, /\?v=296/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -459,7 +459,7 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV261 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=295/);
+  assert.match(index, /\?v=296/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -520,7 +520,7 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.equal(rules.split('\n').length - 1, 1853);
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV262 = window\.showWhatsNewV263/);
-  assert.match(index, /\?v=295/);
+  assert.match(index, /\?v=296/);
   assert.doesNotMatch(index, /\?v=262/);
   assert.match(sw, /2026-12-27-web-audit-v264/);
 });
@@ -573,8 +573,8 @@ test('Inicio: el progreso sigue el mes del sueldo asociado y Ritmo conserva min�
   assert.match(summary, /text-transform:none">Ritmo de/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /window\.showWhatsNewV274/);
-  assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV295/);
-  assert.match(app, /Diagnóstico v295/);
+  assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV296/);
+  assert.match(app, /Diagnóstico v296/);
   assert.match(app, /document\.body\.appendChild\(tabsMorePop\)/);
 });
 
@@ -846,9 +846,9 @@ test('v294: nube vacía no pisa nóminas/deudas/ahorro, accountData, base ni vis
 test('v295: novedades, Inicio mes/cuota, gráfico proyección, calendario histórico e IRPF año actual', () => {
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v295/);
-  assert.match(app, /aria-label="Novedades v295"/);
-  assert.match(app, /<h3>✨ Novedades v295<\/h3>/);
+  assert.match(index, /Novedades v296/);
+  assert.match(app, /aria-label="Novedades v296"/);
+  assert.match(app, /<h3>✨ Novedades v296<\/h3>/);
   assert.doesNotMatch(app, /Novedades v281|whats-new-v281/);
   const resumen = fs.readFileSync(path.join(root, 'js/resumen.js'), 'utf8');
   assert.match(resumen, /Te queda libre · \$\{esc\(data\.monthLabel\)\}/);
@@ -871,4 +871,27 @@ test('v295: novedades, Inicio mes/cuota, gráfico proyección, calendario histó
   assert.match(irpfYearLabel({ taxYear: currentYear - 1 }),
     new RegExp(`^${currentYear} · tablas ${currentYear - 1}`));
   assert.match(sim, /IRPF estimado \$\{esc\(irpfYearLabel\(currentIrpfRules\(\)\)\)\}/);
+});
+
+
+test('v296: supermercados precio por kilo/litro', () => {
+  global.round2 = n => Math.round(n * 100) / 100;
+  delete require.cache[require.resolve('../js/supermercados.js')];
+  const s = require('../js/supermercados.js');
+  assert.equal(s.supermarketUnitPriceLabel('Arroz largo 500 g', 0.8), '1,60 €/kg');
+  assert.equal(s.supermarketUnitPriceLabel('Leche entera 1L', 0.95), '0,95 €/L');
+  assert.equal(s.supermarketUnitPriceLabel('Leche entera 1,5 l', 1.5), '1,00 €/L');
+  assert.equal(s.supermarketUnitPriceLabel('Cerveza pack 6 x 33 cl', 3.96), '2,00 €/L');
+  assert.equal(s.supermarketUnitPriceLabel('Refresco 33cl x 6', 3.96), '2,00 €/L');
+  assert.equal(s.supermarketUnitPriceLabel('Aceite de oliva 750 ml', 6), '8,00 €/L');
+  assert.equal(s.supermarketUnitPriceLabel('Queso curado 1 kg', 12.5), '12,50 €/kg');
+  assert.equal(s.supermarketUnitPriceLabel('Pack 6 botellas de 33 cl', 3.96), '2,00 €/L');
+  assert.equal(s.supermarketUnitPriceLabel('Huevos 12 unidades', 3), '');
+  assert.equal(s.supermarketUnitPriceLabel('Yogur natural', 0.5), '');
+  assert.equal(s.supermarketUnitPriceLabel('Leche 1L', 0), '');
+  const superJs = fs.readFileSync(path.join(root, 'js/supermercados.js'), 'utf8');
+  assert.match(superJs, /supermarketUnitPriceHtml\(supermarketDisplayName\(i\.name\), i\.unitPrice\)/);
+  assert.match(superJs, /Precio por kg\/L/);
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(index, /Novedades v296/);
 });

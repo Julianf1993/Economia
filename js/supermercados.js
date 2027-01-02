@@ -132,6 +132,50 @@ function supermarketPctLabel(pct) {
 function supermarketEuro(n) {
   return `${(Number(n) || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 }
+// v296: precio por kilo/litro cuando el nombre trae peso/volumen.
+// Ej.: «Arroz 500 g» a 0,80 € -> 1,60 €/kg; «Pack 6 x 33 cl» a
+// 3,96 € -> 2,00 €/L. Sin tamaño detectable no se inventa nada.
+function supermarketUnitPriceInfo(name, price) {
+  const amountPrice = Number(price) || 0;
+  if (!(amountPrice > 0)) return null;
+  const text = String(name || '').toLowerCase().replace(/,/g, '.');
+  const unitPattern = '(kg|kilos?|g|gr|gramos?|l|lt|litros?|cl|ml)';
+  let count = 1;
+  let m = text.match(new RegExp('(\\d+)\\s*[x×]\\s*(\\d+(?:\\.\\d+)?)\\s*' + unitPattern + '\\b'));
+  if (!m) {
+    m = text.match(new RegExp('(?:pack|paquete|caja)\\s*(?:de\\s*)?(\\d+)\\b[^0-9]{0,24}?(\\d+(?:\\.\\d+)?)\\s*' + unitPattern + '\\b'))
+      || text.match(new RegExp('(\\d+)\\s+(?:unidades|uds?|botellas|latas|envases|bricks?)\\s+(?:de\\s+)?(\\d+(?:\\.\\d+)?)\\s*' + unitPattern + '\\b'));
+  }
+  if (m) { count = Number(m[1]); }
+  else {
+    m = text.match(new RegExp('(\\d+(?:\\.\\d+)?)\\s*' + unitPattern + '\\b(?:\\s*[x×]\\s*(\\d+))?'));
+    if (!m) return null;
+    count = m[3] ? Number(m[3]) : 1;
+    m = [m[0], count, m[1], m[2]];
+  }
+  const size = Number(m[2]);
+  const rawUnit = m[3];
+  if (!(count >= 1 && count <= 100) || !(size > 0)) return null;
+  const isWeight = /^(kg|kilo|g|gr|gramo)/.test(rawUnit);
+  const factor = rawUnit.startsWith('kg') || rawUnit.startsWith('kilo') || rawUnit === 'l' || rawUnit === 'lt' || rawUnit.startsWith('litro')
+    ? 1 : (rawUnit === 'cl' ? 0.01 : 0.001);
+  const totalAmount = count * size * factor;
+  if (!(totalAmount >= 0.01 && totalAmount <= 50)) return null;
+  return {
+    amount: totalAmount,
+    unit: isWeight ? 'kg' : 'L',
+    perUnit: round2(amountPrice / totalAmount)
+  };
+}
+function supermarketUnitPriceLabel(name, price) {
+  const info = supermarketUnitPriceInfo(name, price);
+  if (!info || !(info.perUnit > 0)) return '';
+  return `${info.perUnit.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €/${info.unit}`;
+}
+function supermarketUnitPriceHtml(name, price) {
+  const label = supermarketUnitPriceLabel(name, price);
+  return label ? ` <span class="super-unit-price">${esc(label)}</span>` : '';
+}
 function supermarketDisplayName(name) {
   const key = supermarketProductKey(name);
   return (supermarketsState.translations && supermarketsState.translations[key]) || name;
@@ -576,7 +620,7 @@ function openSupermarketTicketPreview(ticket) {
           ${ticket.items.map(i => `
             <div class="super-item-row">
               <span>${esc(supermarketDisplayName(i.name))}${i.qty !== 1 ? ` × ${esc(String(i.qty).replace('.', ','))}` : ''}</span>
-              <strong>${esc(supermarketEuro(i.unitPrice))}</strong>
+              <strong>${esc(supermarketEuro(i.unitPrice))}${supermarketUnitPriceHtml(supermarketDisplayName(i.name), i.unitPrice)}</strong>
             </div>`).join('')}
         </div>
         <div class="modal-actions">
@@ -688,7 +732,7 @@ function openSupermarketManualModal() {
 
 /* v251: CSV de tickets (una fila por producto). */
 function buildSupermarketsCsvText(tickets) {
-  const rows = [['Fecha', 'Supermercado', 'Producto', 'Cantidad', 'Precio unidad', 'Total ítem', 'Total ticket']];
+  const rows = [['Fecha', 'Supermercado', 'Producto', 'Cantidad', 'Precio unidad', 'Precio por kg/L', 'Total ítem', 'Total ticket']];
   [...(Array.isArray(tickets) ? tickets : [])]
     .sort((a, b) => String(a?.date || '').localeCompare(String(b?.date || '')))
     .forEach(ticket => {
@@ -699,6 +743,9 @@ function buildSupermarketsCsvText(tickets) {
           typeof supermarketDisplayName === 'function' ? supermarketDisplayName(item?.name || '') : String(item?.name || ''),
           csvAmount(item?.qty ?? 1),
           csvAmount(item?.unitPrice ?? 0),
+          supermarketUnitPriceLabel(
+            typeof supermarketDisplayName === 'function' ? supermarketDisplayName(item?.name || '') : String(item?.name || ''),
+            item?.unitPrice ?? 0),
           csvAmount(item?.total ?? 0),
           csvAmount(ticket?.total ?? 0)
         ]);
@@ -749,7 +796,7 @@ function renderSupermarketsTab() {
     <div class="super-row">
       <div class="super-row-main">
         <strong>${esc(supermarketDisplayName(c.name))}</strong>
-        <span>${esc(supermarketEuro(c.prev.unitPrice))} → ${esc(supermarketEuro(c.last.unitPrice))}
+        <span>${esc(supermarketEuro(c.prev.unitPrice))} → ${esc(supermarketEuro(c.last.unitPrice))}${supermarketUnitPriceHtml(supermarketDisplayName(c.name), c.last.unitPrice)}
           · ${esc(c.last.store)}${c.last.date ? ` · ${esc(supermarketDateLabel(c.last.date))}` : ''}</span>
       </div>
       <span class="super-pct ${c.pct > 0 ? 'is-up' : 'is-down'}">${esc(supermarketPctLabel(c.pct))}</span>
@@ -776,9 +823,9 @@ function renderSupermarketsTab() {
       <div class="super-row">
         <div class="super-row-main">
           <strong>${esc(item.name)}</strong>
-          <span>Pagaste ${esc(supermarketEuro(item.currentPrice))} en ${esc(item.currentStore)}</span>
+          <span>Pagaste ${esc(supermarketEuro(item.currentPrice))}${supermarketUnitPriceHtml(item.name, item.currentPrice)} en ${esc(item.currentStore)}</span>
           ${item.alternatives.map(alt => `
-            <span>${esc(alt.store)}: ${esc(supermarketEuro(alt.price))}
+            <span>${esc(alt.store)}: ${esc(supermarketEuro(alt.price))}${supermarketUnitPriceHtml(alt.productName || item.name, alt.price)}
               · ${alt.match === 'exacto' ? 'producto exacto' : 'casi el mismo producto'}
               ${alt.productName && supermarketProductKey(alt.productName) !== supermarketProductKey(item.name)
                 ? `· ${esc(alt.productName)}` : ''}
@@ -837,7 +884,7 @@ function renderSupermarketsTab() {
           <div class="super-row">
             <div class="super-row-main">
               <strong>${esc(supermarketDisplayName(r.name))}</strong>
-              <span>En ${esc(r.best.store)} ${esc(supermarketEuro(r.best.unitPrice))}
+              <span>En ${esc(r.best.store)} ${esc(supermarketEuro(r.best.unitPrice))}${supermarketUnitPriceHtml(supermarketDisplayName(r.name), r.best.unitPrice)}
                 frente a ${esc(supermarketEuro(r.worst.unitPrice))} en ${esc(r.worst.store)}</span>
             </div>
             <span class="super-pct is-down">${esc(supermarketPctLabel(r.pct))}</span>
@@ -867,7 +914,7 @@ function renderSupermarketsTab() {
                   ${t.items.map(i => `
                     <div class="super-item-row">
                       <span>${esc(supermarketDisplayName(i.name))}${i.qty !== 1 ? ` × ${esc(String(i.qty).replace('.', ','))}` : ''}</span>
-                      <strong>${esc(supermarketEuro(i.unitPrice))}</strong>
+                      <strong>${esc(supermarketEuro(i.unitPrice))}${supermarketUnitPriceHtml(supermarketDisplayName(i.name), i.unitPrice)}</strong>
                     </div>`).join('')}
                 </div>
                 ${readOnly ? '' : `<button type="button" class="btn btn-ghost super-delete" data-super-delete="${esc(t.id)}">Borrar ticket</button>`}
@@ -941,6 +988,7 @@ if (typeof module !== 'undefined' && module.exports) {
     supermarketPriceChanges, supermarketRecommendations,
     supermarketBasketComparison, supermarketMonthlySpend,
     supermarketExternalCandidates, supermarketExternalSummary,
-    parseSupermarketManualItems, buildSupermarketsCsvText
+    parseSupermarketManualItems, buildSupermarketsCsvText,
+    supermarketUnitPriceInfo, supermarketUnitPriceLabel
   };
 }
