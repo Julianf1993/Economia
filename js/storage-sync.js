@@ -392,7 +392,7 @@ function collectAccountSections(uid) {
   out.assistant = collectAssistantSection();
   out.fx = adGet('economia-currency-converter-v1') || '';
   out.visual = adGet('economia-visual-v155') || '';
-  out.mosaic = adGet('economia-home-mosaic-v158') === '1' ? '1' : '0';
+  out.mosaic = adGet('economia-home-square-v299') === '0' ? '0' : '1';
   out.taxRules = adGet(KEYS.IRPF_RULES) || '';
   out.aiAudit = adGet(getUserStorageKey(KEYS.AI_AUDIT, uid)) || '';
   out.payslipBreakdowns = adGet(getUserStorageKey(KEYS.PAYSLIP_BREAKDOWNS, uid)) || '';
@@ -471,7 +471,7 @@ function applyAccountSection(section, json, uid) {
       }
       case 'fx': adSet('economia-currency-converter-v1', json); break;
       case 'visual': adSet('economia-visual-v155', json); break;
-      case 'mosaic': adSet('economia-home-mosaic-v158', json === '1' ? '1' : null); break;
+      case 'mosaic': adSet('economia-home-square-v299', json === '0' ? '0' : '1'); break;
       case 'taxRules':
         adSet(KEYS.IRPF_RULES, json);
         try { if (json) taxRules = { ...defaultIrpfTaxRules(), ...JSON.parse(json) }; } catch (_) {}

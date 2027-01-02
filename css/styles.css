@@ -15670,3 +15670,103 @@ html.is-scrolling .dropdown-menu {
 /* v289: teclado estable y clave legible sin zoom. */
 #gemini-key-input { font-size:16px; min-height:48px; }
 .sheet-card { scroll-padding-bottom: 120px; }
+
+/* ===== v299 · Inicio en widgets cuadrados tipo layout =====
+   Grilla de unidades cuadradas: tarjetas chicas 1x1 que comparten
+   fila y tarjetas principales 2x2 (cuadrado grande a todo el ancho
+   en el teléfono). El dato relevante queda a la vista y el detalle
+   se desplaza dentro de cada cuadrado: no se saca información, no
+   hay carruseles ni encabezados fijos que tapen contenido. */
+#tab-resumen .home-wrap.is-square-widgets{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-auto-flow:dense;
+  align-items:stretch;
+  gap:.7rem;
+}
+#tab-resumen .home-wrap.is-square-widgets>.home-head,
+#tab-resumen .home-wrap.is-square-widgets>.home-month-rhythm,
+#tab-resumen .home-wrap.is-square-widgets>.home-widgets-empty{grid-column:1/-1}
+#tab-resumen .home-wrap.is-square-widgets>[data-home-widget]{
+  grid-column:span 1;
+  aspect-ratio:1/1;
+  width:auto;
+  height:auto;
+  min-width:0;
+  min-height:0;
+  margin:0;
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  box-sizing:border-box;
+  align-self:stretch;
+}
+/* Cuadrado grande 2x2: libre del mes, gráficos principales,
+   vencimientos y comparativas con etiquetas largas. */
+#tab-resumen .home-wrap.is-square-widgets>[data-home-widget="hero"],
+#tab-resumen .home-wrap.is-square-widgets>[data-home-widget="upcoming"],
+#tab-resumen .home-wrap.is-square-widgets>[data-home-widget="chart-donut"],
+#tab-resumen .home-wrap.is-square-widgets>[data-home-widget="chart-income-budget"],
+#tab-resumen .home-wrap.is-square-widgets>[data-home-widget="chart-category-compare"],
+#tab-resumen .home-wrap.is-square-widgets>[data-home-widget="chart-payslip-gross-net"]{
+  grid-column:1/-1;
+  aspect-ratio:1/1;
+}
+/* Encabezados nunca fijos dentro del cuadrado. */
+#tab-resumen .home-wrap.is-square-widgets .card-header,
+#tab-resumen .home-wrap.is-square-widgets .home-card-head{position:static !important;top:auto !important}
+/* Dato relevante primero: título chico, cifra grande, detalle debajo. */
+#tab-resumen .home-wrap.is-square-widgets .home-card-title{font-size:.88rem;line-height:1.25}
+#tab-resumen .home-wrap.is-square-widgets>[data-home-widget].home-card.flat-section{padding:.8rem !important}
+#tab-resumen .home-wrap.is-square-widgets .home-hero-card{display:flex;flex-direction:column;justify-content:center;gap:.4rem}
+#tab-resumen .home-wrap.is-square-widgets .home-hero-value{font-size:clamp(2.7rem,14vw,4.2rem)}
+/* Deudas: en el cuadrado se ve todo (activas, restante y pagado). */
+#tab-resumen .home-wrap.is-square-widgets>[data-home-widget="debts"]{
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:.45rem;text-align:left;
+}
+#tab-resumen .home-wrap.is-square-widgets>[data-home-widget="debts"] .home-debt-shortcut-sub,
+#tab-resumen .home-wrap.is-square-widgets>[data-home-widget="debts"] .home-debt-paid-mini{display:block}
+#tab-resumen .home-wrap.is-square-widgets .home-debt-shortcut-right{align-items:flex-start;text-align:left}
+#tab-resumen .home-wrap.is-square-widgets .home-debt-shortcut-right>strong{font-size:1.45rem}
+/* Semana en 1x1: los 7 días entran sin desplazamiento lateral. */
+#tab-resumen .home-wrap.is-square-widgets .home-calendar-preview-days{gap:.18rem}
+#tab-resumen .home-wrap.is-square-widgets .home-calendar-day{min-width:0;padding:.3rem .05rem}
+#tab-resumen .home-wrap.is-square-widgets .home-calendar-day span{font-size:.52rem}
+#tab-resumen .home-wrap.is-square-widgets .home-calendar-day strong{font-size:.82rem}
+/* Conversor abierto en 1x1: importe y resultados a la vista. */
+#tab-resumen .home-wrap.is-square-widgets .fx-results{grid-template-columns:1fr;gap:.45rem}
+#tab-resumen .home-wrap.is-square-widgets .fx-result strong{font-size:1.02rem;overflow-wrap:anywhere}
+/* Salud e inflación: cifra protagonista, partes/barras debajo. */
+#tab-resumen .home-wrap.is-square-widgets .health-score{width:58px;height:58px}
+#tab-resumen .home-wrap.is-square-widgets .inflation-bars{height:56px}
+/* IVA y acceso rápido: lista/formulario dentro del cuadrado. */
+#tab-resumen .home-wrap.is-square-widgets .vat-rates{gap:.45rem}
+#tab-resumen .home-wrap.is-square-widgets .vat-rate{padding:.55rem}
+#tab-resumen .home-wrap.is-square-widgets .quick-edit-list{max-height:46dvh}
+/* Ahorro 1x1: total y meta cercana primero; el resto, al desplazar. */
+#tab-resumen .home-wrap.is-square-widgets .home-nearest-savings{flex-wrap:wrap}
+/* Vencimientos 2x2: próximo visible aun colapsado. */
+#tab-resumen .home-wrap.is-square-widgets .home-upcoming-next{
+  display:flex;align-items:center;justify-content:space-between;gap:.6rem;width:100%;
+  margin-top:.6rem;padding:.65rem .75rem;border:1px solid var(--border);border-radius:14px;
+  background:var(--bg-subtle);color:var(--text-main);font:inherit;text-align:left;cursor:pointer;
+}
+#tab-resumen .home-wrap.is-square-widgets .home-upcoming-next small{display:block;color:var(--text-muted);font-size:.68rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase}
+#tab-resumen .home-wrap.is-square-widgets .home-upcoming-next-meta{display:flex;align-items:center;gap:.5rem;flex-shrink:0}
+/* Gráficos sin carrusel: todo envuelve dentro del cuadrado. */
+#tab-resumen .home-wrap.is-square-widgets .home-free-months{overflow-x:visible;flex-wrap:wrap}
+#tab-resumen .home-wrap.is-square-widgets .home-free-month{flex:1 1 30px;min-width:30px}
+#tab-resumen .home-wrap.is-square-widgets svg{max-width:100%;height:auto}
+#tab-resumen .home-wrap.is-square-widgets .home-donut-layout{flex-wrap:wrap}
+#tab-resumen .home-wrap.is-square-widgets .home-donut-legend{min-width:0;flex:1 1 150px}
+/* Escritorio: 4 columnas; 1x1 = un cuarto, 2x2 = cuadrado de media pantalla. */
+@media (min-width:900px){
+  #tab-resumen .home-wrap.is-square-widgets{grid-template-columns:repeat(4,minmax(0,1fr));gap:.85rem}
+  #tab-resumen .home-wrap.is-square-widgets>[data-home-widget="hero"],
+  #tab-resumen .home-wrap.is-square-widgets>[data-home-widget="upcoming"],
+  #tab-resumen .home-wrap.is-square-widgets>[data-home-widget="chart-donut"],
+  #tab-resumen .home-wrap.is-square-widgets>[data-home-widget="chart-income-budget"],
+  #tab-resumen .home-wrap.is-square-widgets>[data-home-widget="chart-category-compare"],
+  #tab-resumen .home-wrap.is-square-widgets>[data-home-widget="chart-payslip-gross-net"]{grid-column:span 2}
+}

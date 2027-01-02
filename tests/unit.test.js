@@ -288,7 +288,7 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /showWhatsNewV260/);
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=298/);
+  assert.match(index, /\?v=299/);
   assert.doesNotMatch(index, /\?v=259/);
 });
 
@@ -321,7 +321,7 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=298/);
+  assert.match(index, /\?v=299/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -353,7 +353,7 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /Límite Gemini/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=298/);
+  assert.match(index, /\?v=299/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -382,7 +382,7 @@ test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal'
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   assert.match(app, /Teclado:/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=298/);
+  assert.match(index, /\?v=299/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -416,7 +416,7 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
     assert.ok(fs.existsSync(path.join(root, shot.src.replace('./', ''))), shot.src);
   }
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=298/);
+  assert.match(index, /\?v=299/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -459,7 +459,7 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV261 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=298/);
+  assert.match(index, /\?v=299/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -520,7 +520,7 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.equal(rules.split('\n').length - 1, 1853);
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV262 = window\.showWhatsNewV263/);
-  assert.match(index, /\?v=298/);
+  assert.match(index, /\?v=299/);
   assert.doesNotMatch(index, /\?v=262/);
   assert.match(sw, /2026-12-27-web-audit-v264/);
 });
@@ -573,8 +573,8 @@ test('Inicio: el progreso sigue el mes del sueldo asociado y Ritmo conserva min�
   assert.match(summary, /text-transform:none">Ritmo de/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /window\.showWhatsNewV274/);
-  assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV298/);
-  assert.match(app, /Diagnóstico v298/);
+  assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV299/);
+  assert.match(app, /Diagnóstico v299/);
   assert.match(app, /document\.body\.appendChild\(tabsMorePop\)/);
 });
 
@@ -847,9 +847,9 @@ test('v294: nube vacía no pisa nóminas/deudas/ahorro, accountData, base ni vis
 test('v295: novedades, Inicio mes/cuota, gráfico proyección, calendario histórico e IRPF año actual', () => {
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v298/);
-  assert.match(app, /aria-label="Novedades v298"/);
-  assert.match(app, /<h3>✨ Novedades v298<\/h3>/);
+  assert.match(index, /Novedades v299/);
+  assert.match(app, /aria-label="Novedades v299"/);
+  assert.match(app, /<h3>✨ Novedades v299<\/h3>/);
   assert.doesNotMatch(app, /Novedades v281|whats-new-v281/);
   const resumen = fs.readFileSync(path.join(root, 'js/resumen.js'), 'utf8');
   assert.match(resumen, /Te queda libre · \$\{esc\(data\.monthLabel\)\}/);
@@ -894,7 +894,7 @@ test('v296: supermercados precio por kilo/litro', () => {
   assert.match(superJs, /supermarketUnitPriceHtml\(supermarketDisplayName\(i\.name\), i\.unitPrice\)/);
   assert.match(superJs, /Precio por kg\/L/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v298/);
+  assert.match(index, /Novedades v299/);
 });
 
 
@@ -907,8 +907,8 @@ test('v297: Salir cierra la PWA instalada y rearma si Android no deja', () => {
   assert.match(ui, /backGuardExitConfirmed = false;\s+pushBackGuard\(\);/);
   assert.match(ui, /Android no permitió cerrar desde acá/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v298/);
-  assert.match(index, /\?v=298/);
+  assert.match(index, /Novedades v299/);
+  assert.match(index, /\?v=299/);
 });
 
 
@@ -949,6 +949,33 @@ test('v298: supermercados fusiona por ticket y el borrado no resucita', () => {
   assert.match(storage, /economia_supermercados_previo_v298/);
   assert.doesNotMatch(storage, /Supermercados del hogar no publicado/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v298/);
-  assert.match(index, /\?v=298/);
+  assert.match(index, /Novedades v299/);
+  assert.match(index, /\?v=299/);
+});
+
+
+test('v299: Inicio en widgets cuadrados por defecto, sin sacar datos', () => {
+  const resumen = fs.readFileSync(path.join(root, 'js/resumen.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
+  const storage = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
+  // Activo por defecto; solo un «0» explícito lo apaga, y se sincroniza.
+  assert.match(resumen, /economia-home-square-v299/);
+  assert.match(resumen, /localStorage\.getItem\(HOME_MOSAIC_KEY\) !== '0'/);
+  assert.match(resumen, /Inicio en widgets cuadrados/);
+  assert.match(storage, /adGet\('economia-home-square-v299'\) === '0' \? '0' : '1'/);
+  assert.match(resumen, /classList\.toggle\('is-square-widgets', isHomeMosaicEnabled\(\)\)/);
+  // Grilla cuadrada 1x1 y 2x2, detalle con desplazamiento interno.
+  assert.match(css, /\.home-wrap\.is-square-widgets\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(css, /\.home-wrap\.is-square-widgets>\[data-home-widget\]\{[^}]*aspect-ratio:1\/1[^}]*overflow-y:auto/);
+  assert.match(css, /\[data-home-widget="hero"\][\s\S]*?grid-column:1\/-1;\s*aspect-ratio:1\/1/);
+  // Sin encabezados fijos ni carrusel, y Deudas no esconde su detalle.
+  assert.match(css, /is-square-widgets \.card-header,[\s\S]*?position:static !important/);
+  assert.match(css, /is-square-widgets \.home-free-months\{overflow-x:visible/);
+  assert.match(css, /is-square-widgets>\[data-home-widget="debts"\] \.home-debt-shortcut-sub,[\s\S]*?display:block/);
+  // Dato relevante a la vista: conversor abierto y próximo vencimiento.
+  assert.match(resumen, /data-home-widget="fx" \$\{isHomeMosaicEnabled\(\) \? 'open' : ''\}/);
+  assert.match(resumen, /home-upcoming-next/);
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(index, /Novedades v299/);
+  assert.match(index, /\?v=299/);
 });

@@ -724,18 +724,18 @@ function buildHomeCategoryCompareHtml(data) {
   return buildHomePairedBarsHtml(rows, labels.current, labels.prev);
 }
 
-/* v158 · Inicio en mosaico tipo galería: optativo, apagado por
-   defecto y guardado solo en este dispositivo (sin tocar la
-   sincronización). Los tamaños por importancia viven en CSS. */
-const HOME_MOSAIC_KEY = 'economia-home-mosaic-v158';
+/* v299 · Inicio en widgets cuadrados tipo layout: activo por
+   defecto a pedido de Julian, con vuelta a la vista anterior desde
+   «Personalizar Inicio». La preferencia se sincroniza como el resto
+   de la apariencia (sección mosaic); sin elección guardada = activo,
+   y solo un «0» explícito lo apaga. Los tamaños 1x1 y 2x2 según la
+   importancia de cada tarjeta viven en CSS. */
+const HOME_MOSAIC_KEY = 'economia-home-square-v299';
 function isHomeMosaicEnabled() {
-  try { return localStorage.getItem(HOME_MOSAIC_KEY) === '1'; } catch (_) { return false; }
+  try { return localStorage.getItem(HOME_MOSAIC_KEY) !== '0'; } catch (_) { return true; }
 }
 function setHomeMosaicEnabled(on) {
-  try {
-    if (on) localStorage.setItem(HOME_MOSAIC_KEY, '1');
-    else localStorage.removeItem(HOME_MOSAIC_KEY);
-  } catch (_) {}
+  try { localStorage.setItem(HOME_MOSAIC_KEY, on ? '1' : '0'); } catch (_) {}
   if (typeof scheduleAccountDataSync === 'function') scheduleAccountDataSync('mosaic');
 }
 
@@ -752,7 +752,7 @@ function openHomeCardsCustomizer() {
     <div class="modal-title">Personalizar Inicio</div>
     <p class="modal-sub">Marcá qué tarjetas y gráficos se ven, y ordenalos con las flechas. Los gráficos comparativos vienen apagados: activalos si los querés.</p>
     <div class="home-card-sort-row home-mosaic-toggle-row">
-      <label><input type="checkbox" id="home-mosaic-toggle" ${mosaic ? 'checked' : ''} /> Inicio en mosaico <small>tipo galería, tamaños según importancia</small></label>
+      <label><input type="checkbox" id="home-mosaic-toggle" ${mosaic ? 'checked' : ''} /> Inicio en widgets cuadrados <small>grilla tipo layout, dato importante a la vista</small></label>
     </div>
     <div id="home-cards-slot"></div>
     <div class="modal-actions">
@@ -798,8 +798,8 @@ function openHomeCardsCustomizer() {
   document.getElementById('home-cards-reset').onclick = () => {
     order = HOME_WIDGET_KEYS.slice();
     HOME_WIDGETS.forEach(w => { visibility[w.key] = w.def; });
-    mosaic = false;
-    if (mosaicToggle) mosaicToggle.checked = false;
+    mosaic = true;
+    if (mosaicToggle) mosaicToggle.checked = true;
     renderList();
   };
   document.getElementById('home-cards-save').onclick = () => {
@@ -893,7 +893,7 @@ function buildCurrencyConverterHtml() {
   const fx = loadFxState();
   const meta = fxMetaLabel(fx);
   return `
-      <details class="home-card flat-section home-reveal fx-card" data-home-widget="fx" style="--stagger:2" aria-label="Conversor de euros a pesos y dólares">
+      <details class="home-card flat-section home-reveal fx-card" data-home-widget="fx" ${isHomeMosaicEnabled() ? 'open' : ''} style="--stagger:2" aria-label="Conversor de euros a pesos y dólares">
         <summary class="fx-summary"><span class="home-card-title">💱 Euros a pesos y dólares</span><span class="fx-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></summary>
         <div class="fx-head"><span></span>
         <button type="button" class="btn btn-ghost fx-refresh" id="btn-fx-refresh" style="min-height:34px;padding:0.25rem 0.6rem;font-size:0.76rem">Actualizar tipo</button></div>
@@ -1265,6 +1265,7 @@ function renderResumenTab() {
               <svg class="ico collapse-chevron" viewBox="0 0 24 24" fill="currentColor" style="color:var(--text-muted)"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
             </div>
           </div>
+          ${isHomeMosaicEnabled() && !upExpanded && data.upcoming.length ? `<button type="button" class="home-upcoming-next" data-home-jump="${esc(data.upcoming[0].source)}"><span><small>Próximo</small><strong>${esc(data.upcoming[0].title)}</strong></span><span class="home-upcoming-next-meta">${renderHomeDueDaysPill(data.upcoming[0].diffDays, data.upcoming[0].isDebt)}${data.upcoming[0].amount !== null ? `<strong class="tabular">${formatEuro(data.upcoming[0].amount)}</strong>` : ''}</span></button>` : ''}
           <div class="accordion-body ${upExpanded ? '' : 'is-collapsed'}" id="home-upcoming-collapse">
             <div class="accordion-inner">
               <div class="home-collapse-content">
@@ -1308,6 +1309,7 @@ function renderResumenTab() {
   const homeWrap = container.querySelector('.home-wrap');
   if (homeWrap) {
     homeWrap.classList.toggle('is-mosaic', isHomeMosaicEnabled());
+    homeWrap.classList.toggle('is-square-widgets', isHomeMosaicEnabled());
     const order = getHomeWidgetOrder();
     const head = homeWrap.querySelector('.home-head');
     if (head) head.style.order = '-1';
