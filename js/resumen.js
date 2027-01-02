@@ -916,7 +916,8 @@ function buildCurrencyConverterHtml() {
           </div>
         </details>`;
 }
-/* v306 · Conversor en la barra superior, al lado de la calculadora:
+/* v307 · Conversor en la barra superior, al lado de la calculadora:
+   panel sólido encima de la pantalla, con todo el contenido dentro;
    mismo conversor y mismos datos guardados, fuera de Inicio. */
 function openCurrencyConverter() {
   document.getElementById('fx-converter-overlay')?.remove();
@@ -925,12 +926,14 @@ function openCurrencyConverter() {
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.setAttribute('aria-label', 'Conversor de euros a pesos y dólares');
-  overlay.style.cssText = 'position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:4.5rem 1rem 1rem';
+  overlay.className = 'fx-converter-overlay';
   overlay.innerHTML = `
-    <div class="fx-card" style="background:var(--bg-card);color:var(--text-main);border:1px solid var(--border);border-radius:var(--radius-lg,16px);width:min(420px,100%);padding:.9rem;box-shadow:var(--shadow-md)">
-      <div style="display:flex;justify-content:flex-end;margin-top:.6rem"><button type="button" class="btn btn-ghost" id="fx-converter-close">Cerrar</button></div>
+    <div class="fx-card fx-converter-panel">
+      ${buildCurrencyConverterHtml()}
+      <div class="fx-converter-actions"><button type="button" class="btn btn-ghost" id="fx-converter-close">Cerrar</button></div>
     </div>`;
   document.body.appendChild(overlay);
+  bindCurrencyConverter();
   const close = () => overlay.remove();
   overlay.querySelector('#fx-converter-close').onclick = close;
   overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
@@ -1115,7 +1118,6 @@ function renderResumenTab() {
         </div>
       </div>
       ${buildHomeCalendarPreviewHtml()}
-      ${buildCurrencyConverterHtml()}
 
       <!-- SINGLE PRIMARY HERO CARD -->
       <div class="home-hero-card primary-surface ${isFreePositive ? '' : 'is-alert'} home-reveal" data-home-widget="hero" style="--stagger:0">
@@ -1315,7 +1317,6 @@ function renderResumenTab() {
   }
 
   const homeCustomizeBtn=document.getElementById('btn-home-customize'); if(homeCustomizeBtn)homeCustomizeBtn.onclick=openHomeCardsCustomizer;
-  bindCurrencyConverter();
   bindInflationWidget();
   bindVatWidget();
   bindHomeQuickEditWidget();
