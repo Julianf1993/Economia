@@ -207,6 +207,13 @@ function formatInviteExpiryEs(expiresAt) {
   return days === 1 ? 'Vence en 1 día' : `Vence en ${days} días`;
 }
 
+function householdOpTimeout(promise, label, ms = 12000) {
+  // v315: ninguna lectura/escritura del hogar puede dejar el modal
+  // en «Cargando hogar…» para siempre; si tarda, error visible.
+  return Promise.race([promise, new Promise((_, reject) =>
+    setTimeout(() => reject(new Error(`El hogar tardó demasiado (${label}). Revisá tu conexión y volvé a guardar.`)), ms))]);
+}
+
 async function ensureHouseholdMetaAndOwner(householdCode) {
   if (!fb.ready || !fb.db || !cloudState.user) {
     throw new Error('Debes iniciar sesión con Google.');
@@ -219,7 +226,7 @@ async function ensureHouseholdMetaAndOwner(householdCode) {
   const user = cloudState.user;
   const metaRef = fns.doc(fb.db, 'households', cleanCode, 'meta', 'config');
   const memberRef = fns.doc(fb.db, 'households', cleanCode, 'members', user.uid);
-  const metaSnap = await fns.getDoc(metaRef);
+  const metaSnap = await householdOpTimeout(fns.getDoc(metaRef), 'leer configuración');
 
   if (metaSnap.exists()) {
     const data = metaSnap.data() || {};
@@ -245,9 +252,9 @@ async function ensureHouseholdMetaAndOwner(householdCode) {
     }
     // Si el documento del titular se borró, recrearlo: la lista de
     // personas y el respaldo de niveles dependen de él.
-    const memberSnap = await fns.getDoc(memberRef);
+    const memberSnap = await householdOpTimeout(fns.getDoc(memberRef), 'leer membresía');
     if (!memberSnap.exists()) {
-      await fns.setDoc(memberRef, {
+      await householdOpTimeout(fns.setDoc(memberRef, {
         userId: user.uid,
         displayName: getOwnerDisplayLabel(user),
         email: String(user.email || '').slice(0, 120),
@@ -259,7 +266,7 @@ async function ensureHouseholdMetaAndOwner(householdCode) {
         accessCustomized: false,
         joinedAt: fns.serverTimestamp(),
         updatedAt: fns.serverTimestamp()
-      });
+      }), 'recrear titular');
     }
     return data;
   }
@@ -267,7 +274,7 @@ async function ensureHouseholdMetaAndOwner(householdCode) {
   // v179: sin meta solo reclama el titular legado (su documento de
   // miembro role=owner). Sin ese documento el hogar puede existir con
   // miembros/datos ajenos: no se reclama a ciegas.
-  const existingMemberSnap = await fns.getDoc(memberRef);
+  const existingMemberSnap = await householdOpTimeout(fns.getDoc(memberRef), 'leer membresía');
   if (!existingMemberSnap.exists() || existingMemberSnap.data()?.role !== 'owner'
       || existingMemberSnap.data()?.status !== 'active') {
     throw new Error('Este espacio compartido está protegido. Pide un enlace de invitación o código QR al titular.');
@@ -298,7 +305,7 @@ async function ensureHouseholdMetaAndOwner(householdCode) {
     joinedAt: existingMemberSnap.data().joinedAt || fns.serverTimestamp(),
     updatedAt: fns.serverTimestamp()
   });
-  await batch.commit();
+  await householdOpTimeout(batch.commit(), 'crear configuración');
 
   cloudState.householdMetaExists = true;
   cloudState.householdOwnerUid = user.uid;
@@ -579,10 +586,10 @@ async function applyHouseholdShareLevelsLive(nextLevelsInput) {
   // v179: listar invitaciones falla cerrado: si no se pueden leer,
   // no se aplica la bajada a medias dejando invitaciones con el
   // acceso anterior.
-  const [members, invites] = await Promise.all([
+  const [members, invites] = await householdOpTimeout(Promise.all([
     listHouseholdMembers(householdCode),
     listOwnerInvites(householdCode)
-  ]);
+  ]), 'leer personas e invitaciones');
   // v179: edición en vivo troceada (límite de 500 escrituras/batch).
   const pendingWrites = [];
   const batchUpdate = (ref, data) => { pendingWrites.push({ ref, data }); };
@@ -660,8 +667,21 @@ async function applyHouseholdShareLevelsLive(nextLevelsInput) {
       if (w.delete) batch.delete(w.ref);
       else batch.update(w.ref, w.data);
     });
-    await batch.commit();
+    await householdOpTimeout(batch.commit(), 'guardar niveles');
   }
+  // v315: verificar en la nube antes de decir «guardado». Si la meta
+  // no refleja la selección, error visible en vez de perderla al salir.
+  const verifySnap = await householdOpTimeout(
+    fns.getDoc(fns.doc(fb.db, 'households', householdCode, 'meta', 'config')),
+    'verificar niveles');
+  const savedLevels = verifySnap.exists()
+    ? normalizeShareLevels(verifySnap.data()?.shareLevels, verifySnap.data()?.sections)
+    : null;
+  if (!savedLevels || getShareLevelsSignature(savedLevels) !== getShareLevelsSignature(nextLevels)) {
+    throw new Error('La selección no quedó guardada en la nube. Volvé a guardar.');
+  }
+  cloudState.householdMetaExists = true;
+  cloudState.householdOwnerUid = cloudState.user.uid;
   cloudState.householdShareLevels = nextLevels;
   // El puntero propio del titular guarda su acceso (detalle en todo),
   // no lo que comparte: si no, su propia app se filtraría a sí mismo.

@@ -2288,7 +2288,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       log.scrollTop = log.scrollHeight;
     };
     /* v146: confirmación como tarjeta, con el cambio en grande */
-    const addConfirmation = (text, { danger = false, onYes, onNo, persist = true, highlights = [] } = {}) => {
+    const addConfirmation = (text, { danger = false, onYes, onNo, persist = true } = {}) => {
       const clean = String(text || '').replace(/^Entendí:\s*/i, '').replace(/\s*¿Lo hago\?\s*$/i, '').trim();
       if (persist) {
         chatState = appendChatMessage(chatState, 'assistant', text);
@@ -2310,38 +2310,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
           <button type="button" class="ai-chat-action ${danger ? 'is-danger' : 'is-primary'}" data-confirm="yes">✓ Sí, hacelo</button>
           <button type="button" class="ai-chat-action" data-confirm="no">✕ No</button>
         </div>`;
-      // v315: resaltado amarillo de fragmentos exactos (p. ej. importes
-      // de nómina leídos con duda), armado con nodos de texto: nunca
-      // innerHTML con datos del documento.
-      const changeEl = card.querySelector('.ai-confirm-change');
-      const marks = (Array.isArray(highlights) ? highlights : [])
-        .map(h => String(h || '')).filter(h => h && clean.includes(h));
-      if (!marks.length) {
-        changeEl.textContent = clean;
-      } else {
-        let rest = clean;
-        while (rest) {
-          let bestIdx = -1;
-          let bestMark = '';
-          for (const mark of marks) {
-            const idx = rest.indexOf(mark);
-            if (idx >= 0 && (bestIdx < 0 || idx < bestIdx)) {
-              bestIdx = idx;
-              bestMark = mark;
-            }
-          }
-          if (bestIdx < 0) {
-            changeEl.appendChild(document.createTextNode(rest));
-            break;
-          }
-          if (bestIdx > 0) changeEl.appendChild(document.createTextNode(rest.slice(0, bestIdx)));
-          const markEl = document.createElement('mark');
-          markEl.className = 'ai-uncertain';
-          markEl.textContent = bestMark;
-          changeEl.appendChild(markEl);
-          rest = rest.slice(bestIdx + bestMark.length);
-        }
-      }
+      card.querySelector('.ai-confirm-change').textContent = clean;
       const finish = yes => {
         card.classList.add('is-resolved');
         card.querySelectorAll('button').forEach(b => { b.disabled = true; });
@@ -2761,30 +2730,14 @@ Orden: ${JSON.stringify(String(text || ''))}`;
       const items = candidate.breakdown?.items?.length || 0;
       const duplicate = (typeof payslips !== 'undefined' ? payslips : [])
         .some(item => norm(item.periodLabel) === norm(r.periodLabel));
-      // v315: importes que Gemini no leyó con seguridad, en amarillo.
-      const uncertain = typeof uncertainPayslipEntries === 'function'
-        ? uncertainPayslipEntries(candidate) : [];
-      const uncertainParts = uncertain.map(e => e.isText
-        ? `${e.label}: ${e.value}`
-        : (e.isPercent
-          ? `${e.label}: ${String(e.value).replace('.', ',')} %`
-          : `${e.label}: ${eur(e.value)}`));
       addConfirmation([
         `Leí la nómina de ${r.periodLabel} (${r.fileName}).`,
         `• Bruto: ${eur(r.grossSalary)} · Neto: ${eur(r.netSalary)}`,
         `• IRPF: ${String(r.irpfRateApplied).replace('.', ',')} % (${eur(r.irpfWithheldAmount)}) · Seg. Social: ${eur(r.socialSecurityAmount)}`,
         items ? `• ${items} conceptos detectados.` : null,
-        uncertainParts.length
-          ? `⚠️ Revisá estos importes, no los leí con seguridad: ${uncertainParts.join(' · ')}`
-          : null,
         duplicate ? `⚠️ Ya tenés una nómina de ${r.periodLabel}; si la cargás, quedará duplicada.` : null,
         '¿La cargo en Nóminas? El archivo no se guarda, solo los datos extraídos.'
-      ].filter(Boolean).join('\n'), {
-        persist: false,
-        highlights: uncertainParts,
-        onYes: () => resolve(true),
-        onNo: () => resolve(false)
-      });
+      ].filter(Boolean).join('\n'), { persist: false, onYes: () => resolve(true), onNo: () => resolve(false) });
     });
     const handleAttachedFiles = async files => {
       if (sending || !files.length) return;

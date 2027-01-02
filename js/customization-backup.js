@@ -391,15 +391,6 @@ function openCustomizationSheet(initialTab) {
       `;
     } else {
       bodyHtml = `
-        <!-- v316: SESIONES Y DISPOSITIVOS -->
-        ${typeof renderDevicesHtml === 'function' ? renderDevicesHtml({
-          signedIn: Boolean(cloudState.user),
-          devices: cloudState.user && typeof readDeviceRegistry === 'function'
-            ? readDeviceRegistry(cloudState.user.uid) : [],
-          currentId: typeof currentDeviceId === 'function' ? currentDeviceId() : '',
-          escFn: esc
-        }) : ''}
-
         <!-- JSON BACKUP -->
         <div class="field-group">
           <div class="field-label" style="color:var(--text-main);font-size:0.84rem">Copia de seguridad (JSON)</div>
@@ -484,7 +475,7 @@ function openCustomizationSheet(initialTab) {
             <button type="button" class="sheet-tab-btn ${customSheetTab === 'AI_DATA' ? 'active' : ''}" data-sheet-tab="AI_DATA">IA y datos</button>
           </div>
 
-          <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border);text-align:center;color:var(--text-muted);font-size:0.74rem" aria-label="Versión de la aplicación">Versión de la app <strong style="color:var(--text-secondary)">v316</strong></div>
+          <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border);text-align:center;color:var(--text-muted);font-size:0.74rem" aria-label="Versión de la aplicación">Versión de la app <strong style="color:var(--text-secondary)">v315</strong></div>
 
           ${bodyHtml}
         </div>
@@ -867,25 +858,6 @@ function openCustomizationSheet(initialTab) {
         try { await window.__economiaErrorLog.copy(); showToast('Log de errores copiado'); }
         catch (_) { showToast('No se pudo copiar el log'); }
       };
-      document.querySelectorAll('[data-revoke-device]').forEach(btn => {
-        btn.onclick = () => {
-          const deviceId = btn.dataset.revokeDevice;
-          showConfirmDialog({
-            title: '¿Cerrar sesión en ese dispositivo?',
-            message: 'Ese dispositivo cerrará su sesión cuando vuelva a abrir la app y sincronice. No es instantáneo: si no la abre, la sesión sigue ahí hasta que la abra. Tu sesión en este dispositivo no se toca.',
-            confirmLabel: 'Cerrar sesión ahí',
-            isDestructive: false,
-            onConfirm: () => {
-              const done = typeof revokeOtherDevice === 'function'
-                && revokeOtherDevice(deviceId);
-              showToast(done
-                ? 'Listo: ese dispositivo cerrará sesión al abrir y sincronizar.'
-                : 'No se pudo cerrar sesión en ese dispositivo.');
-              drawSheet();
-            }
-          });
-        };
-      });
       const deleteAccountBtn = document.getElementById('sheet-delete-account');
       if (deleteAccountBtn) deleteAccountBtn.onclick = () => { if (typeof deleteMyAccountAndData === 'function') deleteMyAccountAndData(); };
       const clearLogBtn = document.getElementById('sheet-clear-error-log');
