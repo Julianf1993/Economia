@@ -15975,3 +15975,15 @@ input[type="checkbox"],input[type="radio"]{width:20px;height:20px;accent-color:v
 
 /* v310 · Ocultar solo desde Personalizar, sin ojos visibles. */
 .clean-blocks-sub{margin:.35rem 0;color:var(--text-muted);font-size:.82rem}
+
+/* ===== v313 · Borde uniforme en todos los widgets de Inicio =====
+   Libre (hero) conservaba la línea superior verde de ::before y
+   border-top:0, y las tarjetas .home-card un borde superior de 2px:
+   cada widget se veía con un borde distinto. Ahora todos comparten
+   el mismo borde completo de 1px con su tono, sin línea superior. */
+#tab-resumen .home-wrap.is-clean-widgets>[data-home-widget].home-widget-clean{
+  border:1px solid color-mix(in srgb,var(--widget-tone,#64748b) 28%,transparent) !important;
+  border-radius:20px !important;
+}
+#tab-resumen .home-wrap .home-hero-card::before{display:none !important;content:none !important}
+#tab-resumen .home-wrap .home-card.flat-section{border-top:1px solid color-mix(in srgb,var(--widget-tone,#64748b) 28%,transparent) !important}
