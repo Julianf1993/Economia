@@ -15671,13 +15671,20 @@ html.is-scrolling .dropdown-menu {
 #gemini-key-input { font-size:16px; min-height:48px; }
 .sheet-card { scroll-padding-bottom: 120px; }
 
-/* ===== v299 · Inicio en widgets cuadrados tipo layout =====
+/* ===== v299/v300 · Inicio en widgets cuadrados tipo layout =====
    Grilla de unidades cuadradas: tarjetas chicas 1x1 que comparten
    fila y tarjetas principales 2x2 (cuadrado grande a todo el ancho
-   en el teléfono). El dato relevante queda a la vista y el detalle
-   se desplaza dentro de cada cuadrado: no se saca información, no
-   hay carruseles ni encabezados fijos que tapen contenido. */
+   en el teléfono). El dato relevante queda a la vista.
+   v300: el cuadrado es la altura MÍNIMA, no una caja con scroll
+   propio. Antes cada widget tenía overflow-y:auto con
+   overscroll-behavior:contain y el gesto vertical moría dentro de
+   la tarjeta sin llegar nunca a la página (Inicio no se podía
+   desplazar). Ahora la tarjeta crece con su detalle, no hay
+   desplazamiento interno que atrape el dedo y la página se mueve
+   siempre; no se saca información, no hay carruseles ni
+   encabezados fijos que tapen contenido. */
 #tab-resumen .home-wrap.is-square-widgets{
+  container-type:inline-size;
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
   grid-auto-flow:dense;
@@ -15689,16 +15696,17 @@ html.is-scrolling .dropdown-menu {
 #tab-resumen .home-wrap.is-square-widgets>.home-widgets-empty{grid-column:1/-1}
 #tab-resumen .home-wrap.is-square-widgets>[data-home-widget]{
   grid-column:span 1;
-  aspect-ratio:1/1;
   width:auto;
   height:auto;
   min-width:0;
-  min-height:0;
+  /* Cuadrado como mínimo: (ancho de grilla - hueco) / 2. Si el
+     detalle es más alto, la tarjeta crece y lo desplaza la página. */
+  min-height:150px;
+  min-height:calc((100cqw - .7rem)/2);
   margin:0;
-  overflow-y:auto;
-  overflow-x:hidden;
-  overscroll-behavior:contain;
-  scrollbar-width:thin;
+  overflow:visible;
+  overscroll-behavior:auto;
+  touch-action:pan-y;
   box-sizing:border-box;
   align-self:stretch;
 }
@@ -15711,7 +15719,8 @@ html.is-scrolling .dropdown-menu {
 #tab-resumen .home-wrap.is-square-widgets>[data-home-widget="chart-category-compare"],
 #tab-resumen .home-wrap.is-square-widgets>[data-home-widget="chart-payslip-gross-net"]{
   grid-column:1/-1;
-  aspect-ratio:1/1;
+  min-height:280px;
+  min-height:100cqw;
 }
 /* Encabezados nunca fijos dentro del cuadrado. */
 #tab-resumen .home-wrap.is-square-widgets .card-header,
@@ -15743,7 +15752,8 @@ html.is-scrolling .dropdown-menu {
 /* IVA y acceso rápido: lista/formulario dentro del cuadrado. */
 #tab-resumen .home-wrap.is-square-widgets .vat-rates{gap:.45rem}
 #tab-resumen .home-wrap.is-square-widgets .vat-rate{padding:.55rem}
-#tab-resumen .home-wrap.is-square-widgets .quick-edit-list{max-height:46dvh}
+/* La lista interna tampoco atrapa el gesto: crece con la tarjeta. */
+#tab-resumen .home-wrap.is-square-widgets .quick-edit-list{max-height:none;overflow:visible;overscroll-behavior:auto}
 /* Ahorro 1x1: total y meta cercana primero; el resto, al desplazar. */
 #tab-resumen .home-wrap.is-square-widgets .home-nearest-savings{flex-wrap:wrap}
 /* Vencimientos 2x2: próximo visible aun colapsado. */
@@ -15763,10 +15773,11 @@ html.is-scrolling .dropdown-menu {
 /* Escritorio: 4 columnas; 1x1 = un cuarto, 2x2 = cuadrado de media pantalla. */
 @media (min-width:900px){
   #tab-resumen .home-wrap.is-square-widgets{grid-template-columns:repeat(4,minmax(0,1fr));gap:.85rem}
+  #tab-resumen .home-wrap.is-square-widgets>[data-home-widget]{min-height:calc((100cqw - 2.55rem)/4)}
   #tab-resumen .home-wrap.is-square-widgets>[data-home-widget="hero"],
   #tab-resumen .home-wrap.is-square-widgets>[data-home-widget="upcoming"],
   #tab-resumen .home-wrap.is-square-widgets>[data-home-widget="chart-donut"],
   #tab-resumen .home-wrap.is-square-widgets>[data-home-widget="chart-income-budget"],
   #tab-resumen .home-wrap.is-square-widgets>[data-home-widget="chart-category-compare"],
-  #tab-resumen .home-wrap.is-square-widgets>[data-home-widget="chart-payslip-gross-net"]{grid-column:span 2}
+  #tab-resumen .home-wrap.is-square-widgets>[data-home-widget="chart-payslip-gross-net"]{grid-column:span 2;min-height:calc((100cqw - .85rem)/2)}
 }
