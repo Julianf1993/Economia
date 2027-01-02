@@ -15923,3 +15923,60 @@ html.is-scrolling .dropdown-menu {
 #tab-resumen .home-widget-clean[data-home-widget="quick-edit"] .quick-edit-list{max-height:220px;overflow-y:auto;overscroll-behavior:auto}
 #tab-resumen .home-widget-clean[data-home-widget="quick-edit"] .home-widget-quick-form{flex-wrap:nowrap;margin-top:0}
 #tab-resumen .home-widget-clean[data-home-widget="quick-edit"] .home-widget-quick-note{flex:1 1 100%}
+
+/* ===== v309 · Vista más limpia en toda la web =====
+   Menos bordes y píldoras (fondo suave), un botón principal por
+   pantalla y el resto iconos/ghost, títulos cortos con cifras
+   grandes, barra inferior con nombre solo en la activa, controles
+   de la misma altura y bloques ocultables reversibles. Sin sacar
+   información ni funciones: el detalle queda al tocar. */
+.card,.flat-section,.home-card,.salary-net-highlight,.salary-profiles-card,
+.salary-history-card,.debt-card,.target-budget-card,.subs-card{
+  border-color:transparent !important;
+  box-shadow:none !important;
+  background:color-mix(in srgb,var(--bg-card) 88%,transparent);
+}
+[class*="-pill"],.badge,.chip,.budget-month-chip,.debt-detail-pills>*{
+  border-color:transparent !important;
+  background:color-mix(in srgb,var(--text-main) 7%,transparent);
+  box-shadow:none !important;
+}
+.card-header{border-bottom-color:transparent !important}
+.card-header-title{font-size:.92rem;font-weight:800;letter-spacing:.01em}
+.salary-net-highlight-amount,.budget-total-label+*,.home-widget-big{letter-spacing:-.02em}
+.salary-net-highlight-amount{font-size:clamp(2rem,9vw,2.8rem);font-weight:850;line-height:1.05}
+.item-row-amount,.header-inline-total{font-size:1.05rem;font-weight:850}
+/* Un principal por pantalla: el resto, ghost/icono. */
+.btn:not(.btn-primary){background:transparent !important;border-color:transparent !important;box-shadow:none !important;color:var(--text-secondary)}
+.btn:not(.btn-primary):hover,.btn:not(.btn-primary):focus-visible{background:color-mix(in srgb,var(--text-main) 8%,transparent) !important;color:var(--text-main)}
+.btn-primary{box-shadow:none !important}
+/* Misma altura de controles. */
+.btn,select.input,input.input,.home-widget-value-select,.quick-edit-picker-btn,
+.budget-month-chip,.nav-more-item,.dropdown-item{
+  min-height:44px;box-sizing:border-box;
+}
+input[type="checkbox"],input[type="radio"]{width:20px;height:20px;accent-color:var(--primary)}
+/* Barra inferior: iconos solos, nombre solo en la activa. */
+.main-tabs .tab-btn .tab-label-full,.main-tabs .tab-btn .tab-label-short{display:none !important}
+.main-tabs .tab-btn.active .tab-label-short{display:inline !important}
+.main-tabs .tab-btn{flex:1 1 0;min-width:0;gap:.35rem}
+.main-tabs .tab-btn.active{flex:1.6 1 0}
+@media (min-width:900px){
+  .main-tabs .tab-btn .tab-label-full{display:none !important}
+  .main-tabs .tab-btn.active .tab-label-full{display:inline !important}
+  .main-tabs .tab-btn.active .tab-label-short{display:none !important}
+}
+/* Bloques ocultables Sueldo/Presupuesto + ojo en Más. */
+.clean-blocks-bar{margin:.2rem 0 .6rem;border:0;background:transparent;color:var(--text-muted);font-size:.82rem}
+.clean-blocks-bar>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:800;list-style:none}
+.clean-blocks-list{display:flex;flex-wrap:wrap;gap:.4rem 1rem;padding:.4rem .2rem}
+.clean-blocks-list label{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;cursor:pointer}
+.clean-section-host{position:relative}
+.clean-section-hide{position:absolute;top:.35rem;right:.35rem;z-index:3;border:0;background:transparent;cursor:pointer;font-size:.9rem;line-height:1;padding:.45rem;border-radius:999px;opacity:.65}
+.clean-section-hide:hover,.clean-section-hide:focus-visible{opacity:1;background:color-mix(in srgb,var(--text-main) 10%,transparent)}
+.clean-section-hidden{display:none !important}
+.clean-note>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:.8rem;font-weight:800;color:var(--text-muted)}
+.nav-more-row{display:flex;align-items:center;gap:.25rem}
+.nav-more-row .nav-more-item{flex:1;min-width:0}
+.nav-more-hide{border:0;background:transparent;cursor:pointer;font-size:.95rem;padding:.6rem;border-radius:999px;opacity:.7;min-height:44px}
+.nav-more-hide:hover,.nav-more-hide:focus-visible{opacity:1;background:color-mix(in srgb,var(--text-main) 10%,transparent)}

@@ -914,6 +914,7 @@ function defaultUiPrefs() {
     homeTabMigrated: true,
     hiddenTabs: {},
     hiddenTabsUpdatedAt: 0,
+    cleanSectionsHidden: {},
     earningsExpanded: false,
     deductionsExpanded: false,
     partnersExpanded: false,
