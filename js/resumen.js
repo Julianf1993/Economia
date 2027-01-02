@@ -16,7 +16,6 @@ let homeCountUpPlayed = false;
 let homeLastUserScrollAt = 0;
 ['touchstart','touchmove','pointerdown','wheel','keydown'].forEach(ev => window.addEventListener(ev, () => { homeLastUserScrollAt = Date.now(); }, { passive: true }));
 let homeEntrancePlayed = false;
-let homeDonutClickHandler = null;
 
 function animateHomeCountUp(container) {
   if (!container || homeCountUpPlayed) return;
@@ -422,184 +421,11 @@ function computeHomeSummaryData() {
 }
 
 
-function buildHomeNetHistoryHtml(history) {
-  const values=Array.isArray(history)?history:[]; if(!values.length)return '';
-  const nums=values.map(item=>Math.max(0,Number(item.amount)||0)),max=Math.max(...nums,1);
-  return `<section class="home-net-history flat-section" data-home-widget="chart-net-history" aria-label="Evolución del neto en las últimas nóminas">
-    <div class="home-net-history-head"><strong>Neto · últimas nóminas</strong></div>
-    <div class="home-net-history-bars">${values.map((item,index)=>`<div class="home-net-history-item" title="${esc(item.label)} · ${esc(formatEuro(item.amount))}">
-      <span class="home-net-history-value tabular">${esc(formatEuro(item.amount))}</span><span class="home-net-history-track"><i style="height:${Math.max(4,nums[index]/max*100).toFixed(1)}%"></i></span><span class="home-net-history-label">${esc(item.label)}</span></div>`).join('')}</div></section>`;
-}
-
-function buildHomeDonutChartSvg(slices, total) {
-  const size = 180;
-  const stroke = 26;
-  const r = (size - stroke) / 2;
-  const cx = size / 2;
-  const cy = size / 2;
-  const circ = 2 * Math.PI * r;
-
-  const grads = slices.map((s, idx) => `
-    <linearGradient id="homeDonutGrad${idx}" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="${s.color}" stop-opacity="1" />
-      <stop offset="100%" stop-color="${s.color}" stop-opacity="0.72" />
-    </linearGradient>
-  `).join('');
-
-  let offset = 0;
-  const hitTargets = [];
-  const segments = slices.map((s, idx) => {
-    const frac = total > 0 ? s.amount / total : 0;
-    const dash = Math.max(0, frac * circ);
-    const gap = Math.max(0, circ - dash);
-    const tipPct = `${formatPercent(s.pct)}%`;
-    const hitDash = Math.max(dash, 22);
-    const hitOffset = -(offset + dash / 2 - hitDash / 2);
-    const seg = `<circle class="home-donut-seg" cx="${cx}" cy="${cy}" r="${r}" fill="none"
-      stroke="url(#homeDonutGrad${idx})" stroke-width="${stroke}"
-      stroke-dasharray="${dash.toFixed(2)} ${gap.toFixed(2)}"
-      stroke-dashoffset="${(-offset).toFixed(2)}"
-      transform="rotate(-90 ${cx} ${cy})"
-      tabindex="0" role="button" data-donut-idx="${idx}"
-      data-tip-title="${esc(s.name)}" data-tip-val="${esc(formatEuro(s.amount))}" data-tip-pct="${esc(tipPct)}"
-      aria-label="${esc(s.name)}: ${esc(formatEuro(s.amount))} (${esc(tipPct)})"
-      style="--seg-delay:${idx * 55}ms" />`;
-    hitTargets.push(`<circle class="home-donut-hit" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="transparent" stroke-width="46"
-      stroke-dasharray="${hitDash.toFixed(2)} ${(circ-hitDash).toFixed(2)}"
-      stroke-dashoffset="${hitOffset.toFixed(2)}" transform="rotate(-90 ${cx} ${cy})"
-      tabindex="0" role="button" data-donut-idx="${idx}"
-      data-tip-title="${esc(s.name)}" data-tip-val="${esc(formatEuro(s.amount))}" data-tip-pct="${esc(tipPct)}"
-      aria-label="${esc(s.name)}: ${esc(formatEuro(s.amount))} (${esc(tipPct)})" />`);
-    offset += dash;
-    return seg;
-  }).join('');
-
-  return `
-    <div class="home-donut-wrap">
-      <svg class="home-donut-svg" viewBox="0 0 ${size} ${size}" role="group" aria-label="Reparto del presupuesto por categoría">
-        <defs>${grads}</defs>
-        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--bg-subtle)" stroke-width="${stroke}" />
-        ${segments}${hitTargets.join('')}
-        <text id="home-donut-center-kicker" x="${cx}" y="${cy - 17}" text-anchor="middle" class="home-donut-kicker">PRESUPUESTO</text>
-        <text id="home-donut-center-value" x="${cx}" y="${cy + 3}" text-anchor="middle" class="home-donut-total tabular">${slices.length} ${slices.length===1?'categoría':'categorías'}</text>
-        <text id="home-donut-center-pct" x="${cx}" y="${cy + 20}" text-anchor="middle" class="home-donut-center-pct">Selecciona un tramo</text>
-      </svg>
-    </div>
-  `;
-}
-
-function buildHomeBudgetMiniBarsHtml(series) {
-  const values = (Array.isArray(series) ? series : []).map(item => ({
-    label: item.label, fullLabel: item.fullLabel,
-    budget: Math.max(0, Number(item.budget) || 0), isFocus: Boolean(item.isFocus)
-  }));
-  if (!values.length || !values.some(item => item.budget > 0.005)) return '';
-  const maxBudget = Math.max(...values.map(item => item.budget), 1);
-  return `
-    <div class="home-budget-history-mini" aria-label="Presupuesto de los últimos meses">
-      <div class="home-budget-history-head"><strong>Presupuesto · últimos meses</strong><span>por mes</span></div>
-      <div class="home-budget-history-bars">
-        ${values.map(item => `
-          <div class="home-budget-history-item ${item.isFocus ? 'is-focus' : ''}" title="${esc(item.fullLabel)}: ${esc(formatEuro(item.budget))}">
-            <span class="home-budget-history-value tabular">${item.budget > 0 ? esc(formatEuro(item.budget)) : '—'}</span>
-            <span class="home-budget-history-track"><i style="height:${item.budget > 0 ? Math.max(3, item.budget / maxBudget * 100) : 0}%"></i></span>
-            <span class="home-budget-history-label">${esc(item.label)}</span>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-  `;
-}
-
-function buildHomeSixMonthBarsSvg(series) {
-  const hasAny = series.some(x => x.income > 0.005 || x.budget > 0.005);
-  if (!series.length || !hasAny) return '';
-
-  const maxVal = Math.max(...series.map(x => Math.max(x.income, x.budget)), 1);
-  // Nice rounded ceiling
-  const mag = Math.pow(10, Math.floor(Math.log10(maxVal)));
-  const niceMax = Math.ceil(maxVal / mag) * mag;
-
-  const width = 360;
-  const height = 196;
-  const padLeft = 46;
-  const padRight = 10;
-  const padTop = 14;
-  const padBottom = 34;
-  const chartW = width - padLeft - padRight;
-  const chartH = height - padTop - padBottom;
-
-  const ticks = [0, 0.5, 1];
-  const gridSvg = ticks.map(t => {
-    const y = padTop + chartH - t * chartH;
-    const val = niceMax * t;
-    const shortVal = val >= 1000 ? `${(val / 1000).toFixed(val % 1000 === 0 ? 0 : 1).replace('.', ',')}k` : `${Math.round(val)}`;
-    return `
-      <line x1="${padLeft}" y1="${y.toFixed(1)}" x2="${width - padRight}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-width="1" stroke-dasharray="${t === 0 ? '' : '3 3'}" />
-      <text x="${padLeft - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="home-bar-axis">${esc(shortVal)}</text>
-    `;
-  }).join('');
-
-  const slotW = chartW / series.length;
-  const barW = Math.min(18, Math.max(9, (slotW - 14) / 2));
-  const barsSvg = series.map((d, i) => {
-    const center = padLeft + slotW * i + slotW / 2;
-    const incH = Math.max(d.income > 0 ? 2 : 0, (d.income / niceMax) * chartH);
-    const budH = Math.max(d.budget > 0 ? 2 : 0, (d.budget / niceMax) * chartH);
-    const incY = padTop + chartH - incH;
-    const budY = padTop + chartH - budH;
-    const incX = center - barW - 2;
-    const budX = center + 2;
-    const labelColor = d.isFocus ? 'var(--text-main)' : 'var(--text-muted)';
-    const labelWeight = d.isFocus ? '700' : '500';
-    const pctNum = d.income > 0 ? round2((d.budget / d.income) * 100) : 0;
-    const pctText = d.income > 0 ? `${formatPercent(pctNum)}%` : '—';
-    const projectionText = d.isProjection ? ' (proyección)' : '';
-    const barOpacity = d.isProjection ? ' opacity="0.45"' : '';
-    return `
-      <g class="home-bar-group" tabindex="0" role="button"
-        data-bar-idx="${i}"
-        data-tip-title="${esc(d.fullLabel + projectionText)}"
-        data-tip-inc="${esc(formatEuro(d.income))}"
-        data-tip-bud="${esc(formatEuro(d.budget))}"
-        data-tip-pct="${esc(pctText)}"
-        aria-label="${esc(d.fullLabel + projectionText)}: Ingresos ${esc(formatEuro(d.income))}, Presupuesto ${esc(formatEuro(d.budget))} (${esc(pctText)})">
-        <rect class="home-bar-hit" x="${(padLeft + slotW * i).toFixed(1)}" y="${padTop}" width="${slotW.toFixed(1)}" height="${chartH + padBottom}" fill="transparent" />
-        <title>${esc(d.fullLabel + projectionText)}: Ingresos ${esc(formatEuro(d.income))} · Presupuesto ${esc(formatEuro(d.budget))}</title>
-        <rect class="home-bar-rect" style="--bar-delay:${i * 45}ms" x="${incX.toFixed(1)}" y="${incY.toFixed(1)}" width="${barW.toFixed(1)}" height="${incH.toFixed(1)}" rx="4" fill="url(#homeBarGradInc)"${barOpacity} />
-        <rect class="home-bar-rect" style="--bar-delay:${i * 45 + 30}ms" x="${budX.toFixed(1)}" y="${budY.toFixed(1)}" width="${barW.toFixed(1)}" height="${budH.toFixed(1)}" rx="4" fill="url(#homeBarGradBud)"${barOpacity} />
-        <text x="${center.toFixed(1)}" y="${height - 12}" text-anchor="middle" class="home-bar-label" fill="${labelColor}" font-weight="${labelWeight}">${esc(d.label)}</text>
-      </g>
-    `;
-  }).join('');
-
-  return `
-    <div class="home-bar-wrap">
-      <div class="home-chart-tip hidden" id="home-bar-tip" role="status" aria-live="polite"></div>
-      <svg class="home-bar-svg" viewBox="0 0 ${width} ${height}" role="group" aria-label="Comparativa de ingresos y presupuesto de ${series.length} ${series.length === 1 ? 'mes' : 'meses'}">
-        <defs>
-          <linearGradient id="homeBarGradInc" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="var(--secondary)" stop-opacity="1" />
-            <stop offset="100%" stop-color="var(--secondary)" stop-opacity="0.62" />
-          </linearGradient>
-          <linearGradient id="homeBarGradBud" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="var(--primary)" stop-opacity="1" />
-            <stop offset="100%" stop-color="var(--primary)" stop-opacity="0.62" />
-          </linearGradient>
-        </defs>
-        ${gridSvg}
-        ${barsSvg}
-      </svg>
-    </div>
-  `;
-}
-
 // v152 · Inicio personalizable: cada tarjeta/gráfico es un widget que se
 // puede mostrar, ocultar y reordenar desde «Personalizar». La elección vive
 // en uiPrefs (local + sincronizada como el resto de la apariencia).
 const HOME_WIDGETS = [
   { key:'calendar', label:'Esta semana (calendario)', group:'Tarjetas', def:true },
-  { key:'fx', label:'Conversor de moneda', group:'Tarjetas', def:true },
   { key:'hero', label:'Libre del mes', group:'Tarjetas', def:true },
   { key:'health', label:'Salud financiera 0-100', group:'Tarjetas', def:true },
   { key:'inflation', label:'Inflación en España (IPC)', group:'Tarjetas', def:true },
@@ -608,15 +434,6 @@ const HOME_WIDGETS = [
   { key:'debts', label:'Deudas', group:'Tarjetas', def:true },
   { key:'savings', label:'Progreso de ahorro', group:'Tarjetas', def:true },
   { key:'upcoming', label:'Próximos vencimientos', group:'Tarjetas', def:true },
-  { key:'chart-donut', label:'Presupuesto por categoría', group:'Gráficos', def:true },
-  { key:'chart-income-budget', label:'Ingresos vs. presupuesto', group:'Gráficos', def:true },
-  { key:'chart-net-history', label:'Neto de últimas nóminas', group:'Gráficos', def:true },
-  { key:'chart-free-months', label:'Libre por mes', group:'Gráficos comparativos', def:false },
-  { key:'chart-category-compare', label:'Categorías: mes vs. anterior', group:'Gráficos comparativos', def:false },
-  { key:'chart-savings-goals', label:'Ahorro por meta: actual vs. objetivo', group:'Gráficos comparativos', def:false },
-  { key:'chart-debts-compare', label:'Deudas: pagado vs. restante', group:'Gráficos comparativos', def:false },
-  { key:'chart-payslip-gross-net', label:'Nóminas: bruto vs. neto', group:'Gráficos comparativos', def:false },
-  { key:'chart-budget-months', label:'Presupuesto por mes', group:'Gráficos comparativos', def:false }
 ];
 const HOME_WIDGET_KEYS = HOME_WIDGETS.map(w => w.key);
 
@@ -649,79 +466,9 @@ function isHomeWidgetVisible(key) {
   // Migración de la personalización anterior por bloques (v82).
   const legacy = uiPrefs.homeCardVisibility || {};
   if (key === 'hero' && legacy.hero === false) return false;
-  if (['chart-donut','chart-income-budget','chart-net-history'].includes(key) && legacy.charts === false) return false;
   if (['savings','upcoming','debts'].includes(key) && legacy.bottom === false) return false;
   const widget = HOME_WIDGETS.find(w => w.key === key);
   return widget ? widget.def : true;
-}
-
-function buildHomeChartCard(key, title, innerHtml, emptyText) {
-  return `<section class="home-card flat-section home-reveal" data-home-widget="${key}" aria-label="${esc(title)}">
-    <div class="home-card-head"><div class="home-card-title-group"><h2 class="home-card-title"><span class="home-section-icon">${HOME_ICONS.budget}</span>${esc(title)}</h2></div></div>
-    ${innerHtml || `<div class="home-empty"><p class="home-empty-title">${esc(emptyText)}</p></div>`}
-  </section>`;
-}
-
-function buildHomeCompareLegend(aLabel, bLabel) {
-  return `<div class="home-bars-visible-legend" aria-label="Leyenda del gráfico">
-    <div class="home-bars-visible-legend-item"><span class="home-bars-visible-dot is-income"></span><span>${esc(aLabel)}</span></div>
-    <div class="home-bars-visible-legend-item"><span class="home-bars-visible-dot is-budget"></span><span>${esc(bLabel)}</span></div>
-  </div>`;
-}
-
-// Barras horizontales pareadas (comparativas): filas {name, a, b}.
-function buildHomePairedBarsHtml(rows, aLabel, bLabel) {
-  const list = (Array.isArray(rows) ? rows : []).filter(r => r && (r.a > 0.005 || r.b > 0.005));
-  if (!list.length) return '';
-  const max = Math.max(...list.map(r => Math.max(r.a, r.b)), 1);
-  return `${buildHomeCompareLegend(aLabel, bLabel)}
-  <div class="home-compare-rows">${list.map(r => `
-    <div class="home-compare-row">
-      <div class="home-compare-row-head"><span class="home-compare-name">${esc(r.name)}</span><span class="home-compare-vals tabular">${esc(formatEuro(r.a))} · ${esc(formatEuro(r.b))}</span></div>
-      <div class="home-compare-track"><i class="is-a" style="width:${(r.a / max * 100).toFixed(1)}%"></i></div>
-      <div class="home-compare-track"><i class="is-b" style="width:${(r.b / max * 100).toFixed(1)}%"></i></div>
-    </div>`).join('')}</div>`;
-}
-
-function buildHomeFreeMonthsHtml(series) {
-  const values = (Array.isArray(series) ? series : []).map(item => ({
-    label:item.label, fullLabel:item.fullLabel, isFocus:Boolean(item.isFocus),
-    free:round2((Number(item.income) || 0) - (Number(item.budget) || 0))
-  }));
-  if (!values.length || !values.some(v => Math.abs(v.free) > 0.005)) return '';
-  const max = Math.max(...values.map(v => Math.abs(v.free)), 1);
-  return `<div class="home-free-months" aria-label="Libre por mes">${values.map(v => `
-    <div class="home-free-month ${v.isFocus ? 'is-focus' : ''}" title="${esc(v.fullLabel)}: ${esc(formatSignedEuro(v.free))}">
-      <span class="home-free-month-value tabular ${v.free < 0 ? 'is-negative' : ''}">${esc(formatSignedEuro(v.free))}</span>
-      <span class="home-free-month-plot"><i class="${v.free < 0 ? 'is-negative' : 'is-positive'}" style="height:${Math.max(3, Math.abs(v.free) / max * 100).toFixed(1)}%"></i></span>
-      <span class="home-free-month-label">${esc(v.label)}</span>
-    </div>`).join('')}</div>`;
-}
-
-function buildHomeSavingsGoalsChartHtml(goals) {
-  const rows = (Array.isArray(goals) ? goals : [])
-    .map(({ goal }) => ({ name:String(goal.name || 'Objetivo'), a:round2(Math.max(0, Number(goal.currentAmount) || 0)), b:round2(Math.max(0, Number(goal.targetAmount) || 0)) }))
-    .filter(r => r.b > 0.005).slice(0, 6);
-  return buildHomePairedBarsHtml(rows, 'Ahorrado', 'Objetivo');
-}
-
-function buildHomeDebtsCompareHtml(debtList) {
-  const rows = (Array.isArray(debtList) ? debtList : [])
-    .map(d => ({ name:String(d.name || 'Deuda'), a:round2(Math.max(0, d.original - d.remaining)), b:round2(Math.max(0, d.remaining)) }));
-  return buildHomePairedBarsHtml(rows, 'Pagado', 'Restante');
-}
-
-function buildHomePayslipGrossNetHtml(payslipCompare) {
-  const rows = (Array.isArray(payslipCompare) ? payslipCompare : [])
-    .map(item => ({ name:String(item.label || 'Nómina'), a:round2(Math.max(0, item.gross)), b:round2(Math.max(0, item.net)) }));
-  return buildHomePairedBarsHtml(rows, 'Bruto', 'Neto');
-}
-
-function buildHomeCategoryCompareHtml(data) {
-  const rows = (Array.isArray(data?.categoryCompare) ? data.categoryCompare : [])
-    .map(c => ({ name:c.name, a:c.current, b:c.prev }));
-  const labels = data?.categoryCompareLabels || { current:'Este mes', prev:'Mes anterior' };
-  return buildHomePairedBarsHtml(rows, labels.current, labels.prev);
 }
 
 /* v299 · Inicio en widgets cuadrados tipo layout: activo por
@@ -747,7 +494,6 @@ function setHomeMosaicEnabled(on) {
    sigue desplazándose libre (sin scroll interno que atrape el gesto). */
 const HOME_WIDGET_CLEAN_META = {
   calendar:{icon:'📅',title:'Semana',tone:'violet'},
-  fx:{icon:'💱',title:'Conversor',tone:'cyan'},
   hero:{icon:'🟢',title:'Libre',tone:'green'},
   health:{icon:'❤️',title:'Salud',tone:'rose'},
   inflation:{icon:'📈',title:'Inflación',tone:'amber'},
@@ -756,15 +502,6 @@ const HOME_WIDGET_CLEAN_META = {
   debts:{icon:'🔴',title:'Deudas',tone:'red'},
   savings:{icon:'🔵',title:'Ahorro',tone:'blue'},
   upcoming:{icon:'⏰',title:'Vencimientos',tone:'orange'},
-  'chart-donut':{icon:'🍩',title:'Presupuesto',tone:'teal'},
-  'chart-income-budget':{icon:'⚖️',title:'Ingreso vs. gasto',tone:'green'},
-  'chart-net-history':{icon:'💶',title:'Nóminas',tone:'cyan'},
-  'chart-free-months':{icon:'📊',title:'Libre por mes',tone:'green'},
-  'chart-category-compare':{icon:'📊',title:'Categorías',tone:'teal'},
-  'chart-savings-goals':{icon:'🎯',title:'Metas',tone:'blue'},
-  'chart-debts-compare':{icon:'📊',title:'Deudas',tone:'red'},
-  'chart-payslip-gross-net':{icon:'💶',title:'Bruto vs. neto',tone:'cyan'},
-  'chart-budget-months':{icon:'📊',title:'Presupuesto',tone:'teal'}
 };
 function homeWidgetCleanText(el, selectors) {
   for (const sel of selectors) {
@@ -783,10 +520,6 @@ const HOME_WIDGET_VALUE_OPTIONS = {
     {id:'worked',label:'Trabajados este mes',sel:'.home-calendar-worked-pill'},
     {id:'today',label:'Hoy',sel:'.home-calendar-today-mark'},
     {id:'next',label:'Próximo día marcado',sel:'.home-next-worked-pill'}],
-  fx:[
-    {id:'ars',label:'Pesos argentinos',sel:'#fx-ars'},
-    {id:'usd',label:'Dólares',sel:'#fx-usd'},
-    {id:'rate',label:'Tipo de cambio',sel:'.fx-meta'}],
   hero:[
     {id:'free',label:'Libre del mes',sel:'.home-hero-value'},
     {id:'used',label:'Presupuesto usado %',sel:'.home-budget-progress-meta strong'},
@@ -821,34 +554,15 @@ const HOME_WIDGET_VALUE_OPTIONS = {
     {id:'next',label:'Próximo vencimiento',sel:'.home-upcoming-next strong,.home-due-title'},
     {id:'amount',label:'Importe próximo',sel:'.home-upcoming-next-meta strong,.home-due-amt'},
     {id:'when',label:'Cuándo vence',sel:'.home-due-sub'}],
-  'chart-donut':[
-    {id:'categories',label:'Categorías',sel:'#home-donut-center-value'},
-    {id:'top',label:'Categoría mayor',sel:'.home-legend-name'},
-    {id:'top-amount',label:'Importe mayor',sel:'.home-legend-amt'}],
-  'chart-income-budget':[
-    {id:'months',label:'Meses del gráfico',sel:'.subtle-meta-text'},
-    {id:'legend',label:'Leyenda',sel:'.home-bars-visible-legend'}],
-  'chart-net-history':[
-    {id:'latest',label:'Última nómina',sel:'.home-last-payslip-amount,strong.tabular'},
-    {id:'label',label:'Periodo última',sel:'.home-last-payslip-copy small,small'}],
-  'chart-free-months':[
-    {id:'focus',label:'Libre mes en foco',sel:'.home-free-month.is-focus .home-free-month-value,.home-free-month-value'},
-    {id:'first',label:'Primer mes',sel:'.home-free-month-value',index:0}],
-  'chart-category-compare':[
-    {id:'top',label:'Categoría mayor',sel:'.home-compare-name'},
-    {id:'values',label:'Mes vs. anterior',sel:'.home-compare-vals'}],
-  'chart-savings-goals':[
-    {id:'goal',label:'Primera meta',sel:'.home-compare-name'},
-    {id:'values',label:'Ahorrado vs. objetivo',sel:'.home-compare-vals'}],
-  'chart-debts-compare':[
-    {id:'debt',label:'Primera deuda',sel:'.home-compare-name'},
-    {id:'values',label:'Pagado vs. restante',sel:'.home-compare-vals'}],
-  'chart-payslip-gross-net':[
-    {id:'period',label:'Última nómina',sel:'.home-compare-name'},
-    {id:'values',label:'Bruto vs. neto',sel:'.home-compare-vals'}],
-  'chart-budget-months':[
-    {id:'value',label:'Presupuesto del mes',sel:'strong.tabular,strong'},
-    {id:'label',label:'Mes',sel:'small,.subtle-meta-text'}]
+
+
+
+
+
+
+
+
+
 };
 function homeWidgetValueOptions(key) {
   return HOME_WIDGET_VALUE_OPTIONS[key] || [{id:'main',label:'Dato principal',sel:'strong.tabular,strong'}];
@@ -871,7 +585,6 @@ function homeWidgetOptionValue(el, option) {
 function homeWidgetCleanSummary(el, key) {
   const valueByKey = {
     calendar:['.home-calendar-worked-pill'],
-    fx:['#fx-ars'],
     hero:['.home-hero-value'],
     health:['.health-score strong'],
     inflation:['#inflation-value'],
@@ -880,8 +593,6 @@ function homeWidgetCleanSummary(el, key) {
     debts:['.home-debt-shortcut-right > strong'],
     savings:['.header-inline-total'],
     upcoming:['.home-upcoming-next strong','.home-due-amt'],
-    'chart-donut':['#home-donut-center-value'],
-    'chart-net-history':['.home-last-payslip-amount','strong.tabular']
   };
   let value = homeWidgetOptionValue(el, homeWidgetChosenOption(key));
   if (!value) value = homeWidgetCleanText(el, valueByKey[key] || ['strong.tabular','strong']);
@@ -1188,9 +899,7 @@ function buildCurrencyConverterHtml() {
   const fx = loadFxState();
   const meta = fxMetaLabel(fx);
   return `
-      <details class="home-card flat-section home-reveal fx-card" data-home-widget="fx" ${isHomeMosaicEnabled() ? 'open' : ''} style="--stagger:2" aria-label="Conversor de euros a pesos y dólares">
-        <summary class="fx-summary"><span class="home-card-title">💱 Euros a pesos y dólares</span><span class="fx-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></summary>
-        <div class="fx-head"><span></span>
+        <div class="fx-head"><span class="home-card-title">💱 Euros a pesos y dólares</span>
         <button type="button" class="btn btn-ghost fx-refresh" id="btn-fx-refresh" style="min-height:34px;padding:0.25rem 0.6rem;font-size:0.76rem">Actualizar tipo</button></div>
         <label class="fx-amount-label">Importe en euros
           <span class="fx-amount-wrap"><input type="number" inputmode="decimal" min="0" step="any" id="fx-amount" value="${fx.amount}" aria-label="Importe en euros"><span>€</span></span>
@@ -1205,8 +914,42 @@ function buildCurrencyConverterHtml() {
             <label>1 € = ARS<input type="number" inputmode="decimal" min="0" step="any" id="fx-rate-ars" value="${fx.arsRate || ''}" placeholder="Ej.: 1500"></label>
             <label>1 € = USD<input type="number" inputmode="decimal" min="0" step="any" id="fx-rate-usd" value="${fx.usdRate || ''}" placeholder="Ej.: 1,08"></label>
           </div>
-        </details>
-      </details>`;
+        </details>`;
+}
+/* v306 · Conversor en la barra superior, al lado de la calculadora:
+   mismo conversor y mismos datos guardados, fuera de Inicio. */
+function openCurrencyConverter() {
+  document.getElementById('fx-converter-overlay')?.remove();
+  const overlay = document.createElement('div');
+  overlay.id = 'fx-converter-overlay';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-label', 'Conversor de euros a pesos y dólares');
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:4.5rem 1rem 1rem';
+  overlay.innerHTML = `
+    <div class="fx-card" style="background:var(--bg-card);color:var(--text-main);border:1px solid var(--border);border-radius:var(--radius-lg,16px);width:min(420px,100%);padding:.9rem;box-shadow:var(--shadow-md)">
+      <div style="display:flex;justify-content:flex-end;margin-top:.6rem"><button type="button" class="btn btn-ghost" id="fx-converter-close">Cerrar</button></div>
+    </div>`;
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  overlay.querySelector('#fx-converter-close').onclick = close;
+  overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+  overlay.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  setTimeout(() => overlay.querySelector('#fx-amount')?.focus(), 30);
+}
+function ensureCurrencyConverterButton() {
+  const actions = document.querySelector('.toolbar-actions');
+  if (!actions || document.getElementById('btn-currency-converter')) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'icon-btn';
+  btn.id = 'btn-currency-converter';
+  btn.title = 'Conversor de moneda';
+  btn.setAttribute('aria-label', 'Conversor de moneda');
+  btn.innerHTML = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 12 4 4-4 4"/><path d="M21 16H7"/></svg>';
+  btn.onclick = openCurrencyConverter;
+  const calc = document.getElementById('btn-quick-calc');
+  actions.insertBefore(btn, calc || document.getElementById('btn-more-menu') || null);
 }
 function refreshFxResults() {
   const fx = loadFxState();
@@ -1282,6 +1025,24 @@ function bindCurrencyConverter() {
   fetchFxRates(false);
 }
 
+let fxButtonScheduled = false;
+function scheduleCurrencyConverterButton() {
+  if (fxButtonScheduled) return;
+  fxButtonScheduled = true;
+  requestAnimationFrame(() => {
+    fxButtonScheduled = false;
+    try { ensureCurrencyConverterButton(); } catch (_) {}
+  });
+}
+if (typeof document !== 'undefined') {
+  const startFxButton = () => {
+    new MutationObserver(scheduleCurrencyConverterButton).observe(document.body, { subtree: true, childList: true });
+    scheduleCurrencyConverterButton();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startFxButton, { once: true });
+  else startFxButton();
+}
+
 function renderResumenTab() {
   const container = document.getElementById('tab-resumen');
   if (!container) return;
@@ -1293,13 +1054,6 @@ function renderResumenTab() {
   const homeRenderStartedAt = Date.now();
 
   const data = computeHomeSummaryData();
-  // v265: ritmo del mes, indicador visual independiente del presupuesto.
-  const rhythmNow = new Date();
-  const rhythmDaysTotal = new Date(rhythmNow.getFullYear(), rhythmNow.getMonth() + 1, 0).getDate();
-  const rhythmDay = rhythmNow.getDate();
-  const rhythmPct = Math.round((rhythmDay / rhythmDaysTotal) * 100);
-  const rhythmMonthLabel = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(rhythmNow).toLocaleLowerCase('es-ES');
-  const salaryMonthLabel = rhythmMonthLabel.charAt(0).toLocaleUpperCase('es-ES') + rhythmMonthLabel.slice(1);
 
   const isFreePositive = data.free >= 0;
   const freeTightThreshold = Math.max(50, Math.max(0, data.netIncome) * 0.05);
@@ -1360,11 +1114,6 @@ function renderResumenTab() {
           </button>
         </div>
       </div>
-      <section class="home-month-rhythm" aria-label="Ritmo del mes: día ${rhythmDay} de ${rhythmDaysTotal}, ${rhythmPct}% transcurrido">
-        <div class="home-month-rhythm-meta"><span><strong style="text-transform:none">Ritmo de ${esc(rhythmMonthLabel)}</strong><small>Día ${rhythmDay} de ${rhythmDaysTotal}</small></span><strong class="home-month-rhythm-pct tabular">${rhythmPct}%</strong></div>
-        <div class="home-month-rhythm-track" role="img" aria-label="${rhythmPct}% del mes transcurrido"><span style="width:${rhythmPct}%"></span></div>
-        <div class="home-month-rhythm-foot"><span>Mes iniciado</span><span>${rhythmDaysTotal - rhythmDay} días restantes</span></div>
-      </section>
       ${buildHomeCalendarPreviewHtml()}
       ${buildCurrencyConverterHtml()}
 
@@ -1419,67 +1168,6 @@ function renderResumenTab() {
           ${HOME_ICONS.chevron}
         </span>
       </button>
-      ${data.latestPayslip && !data.netHistory.length ? `
-        <button type="button" class="home-last-payslip-link flat-section" data-home-widget="chart-net-history" data-home-jump="NOMINAS" aria-label="Abrir Nóminas, última nómina ${esc(data.latestPayslip.label)} por ${formatEuro(data.latestPayslip.amount)}">
-          <span class="home-last-payslip-icon">${HOME_ICONS.income}</span>
-          <span class="home-last-payslip-copy"><strong>Última nómina</strong><small>${esc(data.latestPayslip.label)}</small></span>
-          <strong class="home-last-payslip-amount tabular">${formatEuro(data.latestPayslip.amount)}</strong>
-          ${HOME_ICONS.chevron}
-        </button>
-      ` : ""}
-      ${buildHomeNetHistoryHtml(data.netHistory)}
-      <!-- FLAT CHARTS SECTION -->
-        <section class="home-card flat-section home-reveal" data-home-widget="chart-donut" style="--stagger:3">
-          <div class="home-card-head">
-            <div class="home-card-title-group">
-              <h2 class="home-card-title"><span class="home-section-icon">${HOME_ICONS.budget}</span>Presupuesto por categoría</h2>
-            </div>
-            <button type="button" class="home-card-action" data-home-jump="PRESUPUESTO">Editar</button>
-          </div>
-          ${hasBudget ? `
-            <div class="home-donut-layout is-single">
-              ${buildHomeDonutChartSvg(data.slices, data.donutTotal)}
-              <div class="home-donut-legend" aria-label="Seleccionar categoría del presupuesto">
-                ${data.slices.map((s, idx) => `<button type="button" class="home-legend-row" data-donut-select="${idx}" aria-label="Ver ${esc(s.name)}: ${esc(formatEuro(s.amount))}, ${formatPercent(s.pct)} por ciento"><span class="home-legend-main"><i class="home-legend-dot" style="background:${s.color}"></i><span class="home-legend-name">${esc(s.name)}</span></span><span class="home-legend-meta"><strong class="home-legend-amt tabular">${formatEuro(s.amount)}</strong><span class="home-legend-pct tabular">${formatPercent(s.pct)}%</span></span></button>`).join('')}
-              </div>
-            </div>
-          ` : `
-            <div class="home-empty">
-              <p class="home-empty-title">Sin presupuesto cargado</p>
-              <button type="button" class="btn btn-tonal" data-home-jump="PRESUPUESTO">Ir a Presupuesto</button>
-            </div>
-          `}
-        </section>
-
-        <section class="home-card flat-section home-reveal" data-home-widget="chart-income-budget" style="--stagger:4">
-          <div class="home-card-head">
-            <div class="home-card-title-group">
-              <h2 class="home-card-title"><span class="home-section-icon">${HOME_ICONS.balance}</span>Ingresos vs. presupuesto</h2>
-            </div>
-          </div>
-          ${hasBars ? `
-            <div class="home-bars-visible-legend" aria-label="Leyenda del gráfico">
-              <div class="home-bars-visible-legend-item"><span class="home-bars-visible-dot is-income"></span><span>Ingresos netos</span></div>
-              <div class="home-bars-visible-legend-item"><span class="home-bars-visible-dot is-budget"></span><span>Presupuesto</span></div>
-            </div>
-            ${buildHomeSixMonthBarsSvg(data.barSeries)}
-            <p class="subtle-meta-text">${data.barSeries.length} ${data.barSeries.length === 1 ? 'mes' : 'meses'}${data.barSeries.some(x => x.isProjection) ? ' · barras claras = meses futuros, ingreso proyectado' : ''}</p>
-          ` : `
-            <div class="home-empty">
-              <p class="home-empty-title">Aún no hay datos comparativos</p>
-              <div class="home-empty-actions">
-                <button type="button" class="btn btn-tonal" data-home-jump="SUELDO">Cargar Sueldo</button>
-              </div>
-            </div>
-          `}
-        </section>
-      ${buildHomeChartCard('chart-free-months', 'Libre por mes', buildHomeFreeMonthsHtml(data.barSeries), 'Sin datos para comparar todavía')}
-      ${buildHomeChartCard('chart-category-compare', 'Categorías: mes vs. anterior', buildHomeCategoryCompareHtml(data), 'Sin presupuesto cargado')}
-      ${buildHomeChartCard('chart-savings-goals', 'Ahorro por meta', buildHomeSavingsGoalsChartHtml(data.goals), 'Sin metas con objetivo')}
-      ${buildHomeChartCard('chart-debts-compare', 'Deudas: pagado vs. restante', buildHomeDebtsCompareHtml(data.debtList), 'Sin deudas cargadas')}
-      ${buildHomeChartCard('chart-payslip-gross-net', 'Nóminas: bruto vs. neto', buildHomePayslipGrossNetHtml(data.payslipCompare), 'Sin nóminas guardadas')}
-      ${buildHomeChartCard('chart-budget-months', 'Presupuesto por mes', buildHomeBudgetMiniBarsHtml(data.barSeries), 'Sin presupuesto cargado')}
-
       <!-- COLLAPSIBLE SAVINGS & UPCOMING SECTIONS (CLOSED BY DEFAULT) -->
         <section class="home-card flat-section home-reveal" data-home-widget="savings" style="--stagger:5">
           <div class="card-header collapsible ${savExpanded ? 'open' : ''}" id="toggle-home-savings" role="button" tabindex="0" aria-expanded="${savExpanded ? 'true' : 'false'}">
@@ -1668,130 +1356,6 @@ function renderResumenTab() {
       const target = btn.dataset.homeJump;
       if (target) switchTab(target);
     };
-  });
-  const lastPayslipShortcut = container.querySelector('.home-last-payslip-link[data-home-jump="NOMINAS"]');
-  if (lastPayslipShortcut) {
-    lastPayslipShortcut.style.pointerEvents = 'auto';
-    lastPayslipShortcut.style.position = 'relative';
-    lastPayslipShortcut.style.zIndex = '2';
-    lastPayslipShortcut.onclick = event => {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      switchTab('NOMINAS');
-    };
-  }
-
-  // Interactive donut chart: selection shows in the center and legend only
-  const donutCenterKicker = container.querySelector('#home-donut-center-kicker');
-  const donutCenterValue = container.querySelector('#home-donut-center-value');
-  const donutCenterPct = container.querySelector('#home-donut-center-pct');
-  const donutDefaultTotal = donutCenterValue ? donutCenterValue.textContent : '';
-  let activeDonutIdx = -1;
-  const selectDonutIdx = idx => {
-    const segs = container.querySelectorAll('.home-donut-seg');
-    if (idx < 0 || idx === activeDonutIdx) {
-      activeDonutIdx = -1;
-      segs.forEach(s => s.classList.remove('is-active', 'is-muted'));
-      if (donutCenterKicker) donutCenterKicker.textContent = 'PRESUPUESTO';
-      if (donutCenterValue) donutCenterValue.textContent = donutDefaultTotal;
-      if (donutCenterPct) donutCenterPct.textContent = 'Selecciona un tramo';
-      document.querySelectorAll('[data-donut-select]').forEach(btn => {
-        btn.classList.remove('is-active');
-        btn.setAttribute('aria-pressed', 'false');
-      });
-      return;
-    }
-    const seg = container.querySelector(`.home-donut-seg[data-donut-idx="${idx}"]`);
-    if (!seg) return;
-    activeDonutIdx = idx;
-    segs.forEach(s => {
-      const match = Number(s.dataset.donutIdx) === idx;
-      s.classList.toggle('is-active', match);
-      s.classList.toggle('is-muted', !match);
-    });
-    if (donutCenterKicker) donutCenterKicker.textContent = seg.dataset.tipTitle;
-    if (donutCenterValue) donutCenterValue.textContent = seg.dataset.tipVal;
-    if (donutCenterPct) donutCenterPct.textContent = seg.dataset.tipPct;
-    document.querySelectorAll('[data-donut-select]').forEach(btn => {
-      btn.classList.toggle('is-active', Number(btn.dataset.donutSelect) === idx);
-      btn.setAttribute('aria-pressed', Number(btn.dataset.donutSelect) === idx ? 'true' : 'false');
-    });
-  };
-  if (homeDonutClickHandler) document.removeEventListener('click', homeDonutClickHandler, true);
-  homeDonutClickHandler = e => {
-    const target = e.target instanceof Element ? e.target : null;
-    if (!target) return;
-
-    const legendButton = target.closest('[data-donut-select]');
-    if (legendButton) {
-      const idx = Number(legendButton.dataset.donutSelect);
-      if (Number.isInteger(idx)) {
-        e.preventDefault();
-        selectDonutIdx(idx);
-      }
-      return;
-    }
-
-    const svg = target.closest('.home-donut-svg');
-    if (!svg || !container.contains(svg)) return;
-
-    const directSegment = target.closest('.home-donut-hit, .home-donut-seg');
-    if (directSegment && svg.contains(directSegment)) {
-      selectDonutIdx(Number(directSegment.dataset.donutIdx));
-      return;
-    }
-
-    // Some mobile browsers retarget taps on transparent SVG strokes to the SVG
-    // itself. Resolve the slice from the tap's position on the ring in that case.
-    const rect = svg.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const x = ((e.clientX - rect.left) / rect.width) * 180;
-    const y = ((e.clientY - rect.top) / rect.height) * 180;
-    const dx = x - 90;
-    const dy = y - 90;
-    const radius = Math.hypot(dx, dy);
-    if (radius < 52 || radius > 103) return;
-
-    const angle = ((Math.atan2(dy, dx) * 180 / Math.PI + 90) % 360 + 360) % 360;
-    const total = Number(data.donutTotal) || 0;
-    if (total <= 0) return;
-    const targetAmount = angle / 360 * total;
-    let accumulated = 0;
-    for (let idx = 0; idx < data.slices.length; idx++) {
-      accumulated += Math.max(0, Number(data.slices[idx].amount) || 0);
-      if (targetAmount <= accumulated || idx === data.slices.length - 1) {
-        selectDonutIdx(idx);
-        return;
-      }
-    }
-  };
-  document.addEventListener('click', homeDonutClickHandler, true);
-
-  // Interactive 6-month bar chart tooltips
-  const barTip = document.getElementById('home-bar-tip');
-  let activeBarIdx = -1;
-  const selectBarIdx = idx => {
-    const groups = container.querySelectorAll('.home-bar-group');
-    if (idx < 0 || idx === activeBarIdx) {
-      activeBarIdx = -1;
-      groups.forEach(g => g.classList.remove('is-active', 'is-muted'));
-      if (barTip) barTip.classList.add('hidden');
-      return;
-    }
-    const grp = container.querySelector(`.home-bar-group[data-bar-idx="${idx}"]`);
-    if (!grp || !barTip) return;
-    activeBarIdx = idx;
-    groups.forEach(g => {
-      const match = Number(g.dataset.barIdx) === idx;
-      g.classList.toggle('is-active', match);
-      g.classList.toggle('is-muted', !match);
-    });
-    barTip.innerHTML = `<strong>${esc(grp.dataset.tipTitle)}</strong><span class="tabular is-inc">Ing: ${esc(grp.dataset.tipInc)}</span><span class="tabular is-bud">Pres: ${esc(grp.dataset.tipBud)}</span><span class="home-chart-tip-pct tabular">${esc(grp.dataset.tipPct)}</span>`;
-    barTip.classList.remove('hidden');
-  };
-  container.querySelectorAll('.home-bar-group').forEach(grp => {
-    grp.addEventListener('click', e => { e.stopPropagation(); selectBarIdx(Number(grp.dataset.barIdx)); });
-    grp.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectBarIdx(Number(grp.dataset.barIdx)); } });
   });
 
   if (!document.body.classList.contains('app-lock-active') && !document.body.classList.contains('app-gated')) {

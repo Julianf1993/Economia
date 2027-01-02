@@ -147,7 +147,7 @@
      destino (local si es claro; Gemini con la clave de Ajustes si
      hay y hace falta, enviando solo nombres) y lleva ahí resaltando. */
   const DESTINATIONS = [
-    { tab: 'RESUMEN', kind: 'Sección', name: 'Inicio', keywords: 'inicio resumen libre del mes graficos conversor euros pesos dolares' },
+    { tab: 'RESUMEN', kind: 'Sección', name: 'Inicio', keywords: 'inicio resumen libre del mes' },
     { tab: 'SUELDO', kind: 'Sección', name: 'Sueldo', keywords: 'sueldo salario neto bruto devengos deducciones irpf baremo nocturnidad festivos incentivos' },
     { tab: 'PRESUPUESTO', kind: 'Sección', name: 'Presupuesto', keywords: 'presupuesto categorias conceptos meses reparto plantillas nota del mes' },
     { tab: 'AHORROS', kind: 'Sección', name: 'Ahorros', keywords: 'ahorro metas objetivos fondo de emergencia' },
@@ -159,7 +159,6 @@
     { tab: null, action: 'settings', kind: 'Ajustes', name: 'Clave de Gemini', keywords: 'clave api gemini google ia inteligencia artificial' },
     { tab: null, action: 'settings', kind: 'Ajustes', name: 'Copia de seguridad', keywords: 'copia seguridad backup exportar importar json datos' },
     { tab: null, action: 'assistant', kind: 'IA', name: 'Asistente IA y su avatar', keywords: 'asistente ia chat avatar ordenes voz adjuntar nomina' },
-    { tab: 'RESUMEN', kind: 'Inicio', name: 'Conversor de moneda', keywords: 'conversor moneda euros pesos argentinos dolares cambio', highlight: 'pesos' },
     { tab: 'PRESUPUESTO', kind: 'Presupuesto', name: 'Sueldo asociado al presupuesto', keywords: 'asociar sueldo presupuesto mes libre sobra', highlight: 'Sueldo para' }
   ];
   const STOPWORDS = new Set('donde esta estan puse pongo tengo hay el la los las un una unos unas mi mis de del en a al y o que es se lo me quiero ver ir llevame busca buscar encontrar aparece guarde cargue anote'.split(' '));

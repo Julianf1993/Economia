@@ -289,7 +289,7 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /showWhatsNewV260/);
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=305/);
+  assert.match(index, /\?v=306/);
   assert.doesNotMatch(index, /\?v=259/);
 });
 
@@ -322,7 +322,7 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=305/);
+  assert.match(index, /\?v=306/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -354,7 +354,7 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /Límite Gemini/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=305/);
+  assert.match(index, /\?v=306/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -383,7 +383,7 @@ test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal'
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   assert.match(app, /Teclado:/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=305/);
+  assert.match(index, /\?v=306/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -417,7 +417,7 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
     assert.ok(fs.existsSync(path.join(root, shot.src.replace('./', ''))), shot.src);
   }
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=305/);
+  assert.match(index, /\?v=306/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -460,7 +460,7 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV261 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=305/);
+  assert.match(index, /\?v=306/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -521,7 +521,7 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.equal(rules.split('\n').length - 1, 1853);
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV262 = window\.showWhatsNewV263/);
-  assert.match(index, /\?v=305/);
+  assert.match(index, /\?v=306/);
   assert.doesNotMatch(index, /\?v=262/);
   assert.match(sw, /2026-12-27-web-audit-v264/);
 });
@@ -538,7 +538,7 @@ test('v270: mes del progreso Libre sigue el mes del sueldo asociado y Ritmo cons
   const currentMonthLabel = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(new Date());
   assert.equal(label('Sueldo principal', 'Mes actual'), currentMonthLabel.charAt(0).toLocaleUpperCase('es-ES') + currentMonthLabel.slice(1).toLocaleLowerCase('es-ES'));
   assert.match(resumen, /Presupuesto usado · \${esc\(data\.budgetProgressMonthLabel\)}/);
-  assert.match(resumen, /text-transform:none">Ritmo de/);
+  assert.doesNotMatch(resumen, /home-month-rhythm/); // Ritmo eliminado en v306
 });
 
 
@@ -571,11 +571,11 @@ test('Inicio: el progreso sigue el mes del sueldo asociado y Ritmo conserva min�
   const currentMonthLabel = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(new Date());
   assert.equal(label('Sueldo principal', 'Mes actual'), currentMonthLabel.charAt(0).toLocaleUpperCase('es-ES') + currentMonthLabel.slice(1).toLocaleLowerCase('es-ES'));
   assert.match(summary, /Presupuesto usado · \${esc\(data\.budgetProgressMonthLabel\)}/);
-  assert.match(summary, /text-transform:none">Ritmo de/);
+  assert.doesNotMatch(summary, /home-month-rhythm/); // Ritmo eliminado en v306
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /window\.showWhatsNewV274/);
-  assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV305/);
-  assert.match(app, /Diagnóstico v305/);
+  assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV306/);
+  assert.match(app, /Diagnóstico v306/);
   assert.match(app, /document\.body\.appendChild\(tabsMorePop\)/);
 });
 
@@ -848,16 +848,14 @@ test('v294: nube vacía no pisa nóminas/deudas/ahorro, accountData, base ni vis
 test('v295: novedades, Inicio mes/cuota, gráfico proyección, calendario histórico e IRPF año actual', () => {
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v305/);
-  assert.match(app, /aria-label="Novedades v305"/);
-  assert.match(app, /<h3>✨ Novedades v305<\/h3>/);
+  assert.match(index, /Novedades v306/);
+  assert.match(app, /aria-label="Novedades v306"/);
+  assert.match(app, /<h3>✨ Novedades v306<\/h3>/);
   assert.doesNotMatch(app, /Novedades v281|whats-new-v281/);
   const resumen = fs.readFileSync(path.join(root, 'js/resumen.js'), 'utf8');
   assert.match(resumen, /Te queda libre · \$\{esc\(data\.monthLabel\)\}/);
-  assert.match(resumen, /isProjection/);
-  assert.match(resumen, /barras claras = meses futuros, ingreso proyectado/);
-  assert.match(resumen, /Comparativa de ingresos y presupuesto de \$\{series\.length\}/);
-  assert.doesNotMatch(resumen, /últimos 6 meses/);
+  // v306: el widget de gráfico se eliminó de Inicio a pedido de Julian.
+  assert.doesNotMatch(resumen, /data-home-widget="chart-income-budget"/);
   const storage = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
   assert.match(storage, /loadGuestSessionData\(\); \} catch \(err\) \{ console\.warn\('\[enter\] guest data', err\); \}\s+\/\/ v295:[^\n]+\s+try \{ applyDueMonthlyDebtReductions\(false\); \}/);
   assert.match(storage, /appliedDebtReductions > 0 && uiPrefs\.activeTab === 'RESUMEN'/);
@@ -895,7 +893,7 @@ test('v296: supermercados precio por kilo/litro', () => {
   assert.match(superJs, /supermarketUnitPriceHtml\(supermarketDisplayName\(i\.name\), i\.unitPrice\)/);
   assert.match(superJs, /Precio por kg\/L/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v305/);
+  assert.match(index, /Novedades v306/);
 });
 
 
@@ -908,8 +906,8 @@ test('v297: Salir cierra la PWA instalada y rearma si Android no deja', () => {
   assert.match(ui, /backGuardExitConfirmed = false;\s+pushBackGuard\(\);/);
   assert.match(ui, /Android no permitió cerrar desde acá/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v305/);
-  assert.match(index, /\?v=305/);
+  assert.match(index, /Novedades v306/);
+  assert.match(index, /\?v=306/);
 });
 
 
@@ -950,8 +948,8 @@ test('v298: supermercados fusiona por ticket y el borrado no resucita', () => {
   assert.match(storage, /economia_supermercados_previo_v298/);
   assert.doesNotMatch(storage, /Supermercados del hogar no publicado/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v305/);
-  assert.match(index, /\?v=305/);
+  assert.match(index, /Novedades v306/);
+  assert.match(index, /\?v=306/);
 });
 
 
@@ -973,12 +971,13 @@ test('v299: Inicio en widgets cuadrados por defecto, sin sacar datos', () => {
   assert.match(css, /is-square-widgets \.card-header,[\s\S]*?position:static !important/);
   assert.match(css, /is-square-widgets \.home-free-months\{overflow-x:visible/);
   assert.match(css, /is-square-widgets>\[data-home-widget="debts"\] \.home-debt-shortcut-sub,[\s\S]*?display:block/);
-  // Dato relevante a la vista: conversor abierto y próximo vencimiento.
-  assert.match(resumen, /data-home-widget="fx" \$\{isHomeMosaicEnabled\(\) \? 'open' : ''\}/);
+  // Dato relevante a la vista: próximo vencimiento (conversor fuera
+  // de Inicio desde v306, en la barra superior).
+  assert.doesNotMatch(resumen, /data-home-widget="fx"/);
   assert.match(resumen, /home-upcoming-next/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v305/);
-  assert.match(index, /\?v=305/);
+  assert.match(index, /Novedades v306/);
+  assert.match(index, /\?v=306/);
 });
 
 test('v300: Inicio se desplaza, los widgets no atrapan el gesto', () => {
@@ -996,8 +995,8 @@ test('v300: Inicio se desplaza, los widgets no atrapan el gesto', () => {
   // Novedades y caché en v300.
   assert.match(app, /Inicio se desplaza/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v305/);
-  assert.match(index, /\?v=305/);
+  assert.match(index, /Novedades v306/);
+  assert.match(index, /\?v=306/);
   assert.doesNotMatch(index, /\?v=300/);
 });
 
@@ -1027,8 +1026,8 @@ test('v301: widgets limpios con detalle expandible y ojo para ocultar', () => {
   assert.match(css, /is-clean-widgets>\[data-home-widget\]\.home-widget-clean\{[\s\S]*?overflow:visible;[\s\S]*?touch-action:pan-y/);
   assert.match(app, /Widgets limpios/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v305/);
-  assert.match(index, /\?v=305/);
+  assert.match(index, /Novedades v306/);
+  assert.match(index, /\?v=306/);
   assert.doesNotMatch(index, /\?v=300/);
 });
 
@@ -1047,7 +1046,7 @@ test('v302: contraste widgets y selector de valor por widget sincronizado', () =
   assert.match(resumen, /HOME_WIDGET_VALUE_OPTIONS/);
   assert.match(resumen, /calendar:\[[\s\S]*?Trabajados este mes[\s\S]*?Próximo día marcado/);
   assert.match(resumen, /hero:\[[\s\S]*?Libre del mes[\s\S]*?Próximo cobro/);
-  assert.match(resumen, /fx:\[[\s\S]*?Pesos argentinos[\s\S]*?Dólares/);
+  assert.doesNotMatch(resumen, /fx:\[/); // conversor fuera de Inicio (v306)
   assert.match(resumen, /home-widget-value-select/);
   assert.match(resumen, /uiPrefs\.homeWidgetValueChoice\[key\] = valueSelect\.value;\s+saveUiPrefs\(\);/);
   // Guardado/sincronizado como apariencia, con saneado en la nube.
@@ -1066,8 +1065,8 @@ test('v302: contraste widgets y selector de valor por widget sincronizado', () =
   assert.match(app, /Widgets legibles y a tu elección/);
   assert.match(app, /el detalle empuja al resto sin superponerse/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v305/);
-  assert.match(index, /\?v=305/);
+  assert.match(index, /Novedades v306/);
+  assert.match(index, /\?v=306/);
 });
 
 test('v303: Libre y Vencimientos cuadrados 1x1 y Acceso rápido editable sin desplegar', () => {
@@ -1101,8 +1100,8 @@ test('v303: Libre y Vencimientos cuadrados 1x1 y Acceso rápido editable sin des
   assert.match(resumen, /const disabled = readOnly \|\| !target\.editable;/);
   assert.match(app, /Libre y Vencimientos cuadrados/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v305/);
-  assert.match(index, /\?v=305/);
+  assert.match(index, /Novedades v306/);
+  assert.match(index, /\?v=306/);
   assert.doesNotMatch(index, /\?v=302/);
 });
 
@@ -1123,8 +1122,8 @@ test('v304: sin comparación con otros supermercados, tickets y resto intactos',
   assert.match(superJs, /guardado se conserva tal cual/);
   assert.match(app, /Supermercados más simple/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v305/);
-  assert.match(index, /\?v=305/);
+  assert.match(index, /Novedades v306/);
+  assert.match(index, /\?v=306/);
   assert.doesNotMatch(index, /\?v=304/);
 });
 
@@ -1143,13 +1142,13 @@ test('v305: sin pestaña Supermercados, datos y sync intactos', () => {
   assert.doesNotMatch(gestos, /tab: 'SUPERMERCADOS'/);
   assert.doesNotMatch(manifest, /tab=SUPERMERCADOS/);
   // Datos/sync/hogar intactos: script cargado, estado, fusión y niveles.
-  assert.match(index, /js\/supermercados\.js\?v=305/);
+  assert.match(index, /js\/supermercados\.js\?v=306/);
   assert.match(core, /key: 'supermarkets', label: 'Supermercados'/);
   assert.match(storage, /mergeSupermarketsStates/);
   assert.match(storage, /supermarketsState/);
   assert.match(app, /Sin pestaña Supermercados/);
-  assert.match(index, /Novedades v305/);
-  assert.match(index, /\?v=305/);
+  assert.match(index, /Novedades v306/);
+  assert.match(index, /\?v=306/);
   assert.doesNotMatch(index, /\?v=304/);
 });
 
@@ -1178,4 +1177,30 @@ test('v305: Deudas en una línea, sin círculo y detalle completo', () => {
   assert.match(deudas, /debt-sort-seg/);
   assert.match(css, /\.debt-sort-seg button\{min-height:26px/);
   assert.match(app, /Deudas simple/);
+});
+
+
+test('v306: sin Ritmo ni gráficos en Inicio, conversor en barra superior', () => {
+  const resumen = fs.readFileSync(path.join(root, 'js/resumen.js'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const storage = fs.readFileSync(path.join(root, 'js/storage-sync.js'), 'utf8');
+  // Ritmo del mes fuera de Inicio.
+  assert.doesNotMatch(resumen, /home-month-rhythm|Ritmo de \$\{esc\(rhythmMonthLabel\)\}/);
+  // Widgets de gráficos fuera: registro, render y personalizar.
+  assert.doesNotMatch(resumen, /key:'chart-|data-home-widget="chart-|buildHomeChartCard\('chart-/);
+  assert.doesNotMatch(resumen, /group:'Gráficos/);
+  // Conversor fuera de Inicio y en la barra, al lado de la calculadora.
+  assert.doesNotMatch(resumen, /key:'fx'|data-home-widget="fx"/);
+  assert.match(resumen, /btn-currency-converter/);
+  assert.match(resumen, /insertBefore\(btn, calc \|\| document\.getElementById\('btn-more-menu'\)/);
+  assert.match(resumen, /function openCurrencyConverter\(\)/);
+  assert.match(resumen, /bindCurrencyConverter\(\);/);
+  // Mismos datos guardados del conversor, sin borrar nada.
+  assert.match(resumen, /economia-currency-converter-v1/);
+  assert.match(storage, /fx: 'Conversor'/);
+  assert.match(app, /Inicio más simple/);
+  assert.match(index, /Novedades v306/);
+  assert.match(index, /\?v=306/);
+  assert.doesNotMatch(index, /\?v=305/);
 });

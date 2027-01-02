@@ -1272,7 +1272,7 @@ Orden: ${JSON.stringify(String(text || ''))}`;
         }
         const keepLast = { section: cmd.section || null, name: cmd.name || null, amount: cmd.amount };
         if (!(rate > 0)) return { last: keepLast,
-          message: `No tengo un tipo de cambio cargado para ${cmd.currency === 'USD' ? 'dólares' : 'pesos'}: cargalo en el conversor de Inicio («Euros a pesos y dólares») y te convierto ${eur(cmd.amount)} sin inventar el tipo.` };
+          message: `No tengo un tipo de cambio cargado para ${cmd.currency === 'USD' ? 'dólares' : 'pesos'}: cargalo en el conversor de la barra superior («Euros a pesos y dólares») y te convierto ${eur(cmd.amount)} sin inventar el tipo.` };
         const converted = Math.round(cmd.amount * rate * 100) / 100;
         const formatted = new Intl.NumberFormat('es-ES', { style: 'currency', currency: cmd.currency,
           maximumFractionDigits: cmd.currency === 'ARS' ? 0 : 2 }).format(converted);
