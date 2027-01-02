@@ -208,7 +208,7 @@ function formatInviteExpiryEs(expiresAt) {
 }
 
 function householdOpTimeout(promise, label, ms = 12000) {
-  // v315: ninguna lectura/escritura del hogar puede dejar el modal
+  // v317: ninguna lectura/escritura del hogar puede dejar el modal
   // en «Cargando hogar…» para siempre; si tarda, error visible.
   return Promise.race([promise, new Promise((_, reject) =>
     setTimeout(() => reject(new Error(`El hogar tardó demasiado (${label}). Revisá tu conexión y volvé a guardar.`)), ms))]);
@@ -669,7 +669,7 @@ async function applyHouseholdShareLevelsLive(nextLevelsInput) {
     });
     await householdOpTimeout(batch.commit(), 'guardar niveles');
   }
-  // v315: verificar en la nube antes de decir «guardado». Si la meta
+  // v317: verificar en la nube antes de decir «guardado». Si la meta
   // no refleja la selección, error visible en vez de perderla al salir.
   const verifySnap = await householdOpTimeout(
     fns.getDoc(fns.doc(fb.db, 'households', householdCode, 'meta', 'config')),

@@ -388,6 +388,116 @@ function collectAssistantSection() {
     avatarCustom: adGet('economia-assistant-avatar-custom-v143'),
     bubble: adGet('economia-assistant-bubble-v158'), chat, changes });
 }
+
+/* v316: sesiones y dispositivos. El registro privado de la cuenta
+   viaja dentro de uiSession (sección ya aceptada por las reglas
+   publicadas; una sección nueva sería rechazada) y nunca se
+   comparte con el hogar. Al recibir la nube se fusiona siempre,
+   incluso si uiSession local es más nueva, para que una copia
+   vieja no pierda una revocación ni resucite una sesión cerrada. */
+let revokedDeviceSignOutStarted = false;
+function deviceIdStorageKey() { return 'economia-device-id-v316'; }
+function deviceRegistryStorageKey(uid) { return `economia-devices-v316:${uid || ''}`; }
+function newDeviceId() {
+  try {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+  } catch (_) {}
+  return `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+function currentDeviceId() {
+  let id = adGet(deviceIdStorageKey()) || '';
+  if (!id) { id = newDeviceId(); adSet(deviceIdStorageKey(), id); }
+  return id;
+}
+function readDeviceRegistry(uid) {
+  try {
+    const parsed = JSON.parse(adGet(deviceRegistryStorageKey(uid)) || '[]');
+    return typeof normalizeDeviceRegistry === 'function'
+      ? normalizeDeviceRegistry(parsed) : (Array.isArray(parsed) ? parsed : []);
+  } catch (_) { return []; }
+}
+function writeDeviceRegistry(uid, registry) {
+  adSet(deviceRegistryStorageKey(uid), JSON.stringify(registry || []));
+}
+function currentDeviceName() {
+  const standalone = Boolean(
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+    || window.navigator.standalone);
+  return typeof deviceDisplayName === 'function'
+    ? deviceDisplayName(window.navigator.userAgent, window.navigator.platform, standalone)
+    : 'Dispositivo';
+}
+function registerCurrentDevice(uid) {
+  if (!uid || typeof upsertCurrentDevice !== 'function') return;
+  const id = currentDeviceId();
+  const registry = readDeviceRegistry(uid);
+  if (typeof isCurrentDeviceRevoked === 'function'
+      && isCurrentDeviceRevoked(registry, id)) {
+    signOutRevokedDevice(uid);
+    return;
+  }
+  const now = Date.now();
+  const name = currentDeviceName();
+  const prev = registry.find(d => d.id === id);
+  // No subir uiSession en cada apertura solo por la última vez:
+  // se refresca como mucho cada 12 h o si cambia el nombre.
+  if (prev && prev.name === name && now - (Number(prev.lastSeen) || 0) < 12 * 3600000) return;
+  const next = upsertCurrentDevice(registry, {
+    id, name, firstSeen: prev ? prev.firstSeen : now, lastSeen: now
+  });
+  writeDeviceRegistry(uid, next);
+  scheduleAccountDataSync('uiSession');
+}
+function mergeCloudDevices(uid, cloudDevices) {
+  if (!uid || !Array.isArray(cloudDevices)
+      || typeof mergeDeviceRegistries !== 'function') return false;
+  const local = readDeviceRegistry(uid);
+  const merged = mergeDeviceRegistries(local, cloudDevices);
+  const changed = JSON.stringify(merged) !== JSON.stringify(local);
+  if (changed) writeDeviceRegistry(uid, merged);
+  if (typeof isCurrentDeviceRevoked === 'function'
+      && isCurrentDeviceRevoked(merged, currentDeviceId())) {
+    signOutRevokedDevice(uid);
+  }
+  return changed;
+}
+function revokeOtherDevice(deviceId) {
+  const uid = cloudState.user && cloudState.user.uid;
+  if (!uid || typeof revokeDevice !== 'function') return false;
+  const result = revokeDevice(readDeviceRegistry(uid), deviceId, currentDeviceId(), Date.now());
+  if (!result.changed) return false;
+  writeDeviceRegistry(uid, result.registry);
+  scheduleAccountDataSync('uiSession');
+  return true;
+}
+/* Este dispositivo fue revocado desde otro: cerrar la sesión de
+   Google y volver a la puerta de acceso. Se rota el id local para
+   que, si Julian vuelve a ingresar acá con su cuenta, este
+   dispositivo se registre como nuevo y no quede en un bucle de
+   cierre; la entrada revocada queda en la lista. */
+function signOutRevokedDevice(uid) {
+  if (revokedDeviceSignOutStarted) return;
+  if (!cloudState.user || cloudState.user.uid !== uid) return;
+  revokedDeviceSignOutStarted = true;
+  try { showToast('Sesión cerrada desde otro dispositivo.'); } catch (_) {}
+  explicitGoogleSignOut = true;
+  setAuthHint(false);
+  clearCloudListeners();
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    // Rotar el id solo al completar el cierre: si la red falla y
+    // la sesión sigue, al reabrir se vuelve a intentar el cierre
+    // en vez de registrarse como dispositivo nuevo.
+    adSet(deviceIdStorageKey(), newDeviceId());
+    try { window.location.reload(); } catch (_) {}
+  };
+  if (fb.ready && fb.auth && fb.fns && typeof fb.fns.signOut === 'function') {
+    Promise.resolve(fb.fns.signOut(fb.auth)).then(finish, finish);
+    setTimeout(finish, 2500);
+  } else finish();
+}
 function collectAccountSections(uid) {
   const out = {};
   if (ownSalaryScopeActive()) {
@@ -422,7 +532,8 @@ function collectAccountSections(uid) {
     calSyncExpanded: uiPrefs.calSyncExpanded, budgetSortByAmount: uiPrefs.budgetSortByAmount,
     homeSavingsExpanded: uiPrefs.homeSavingsExpanded, homeUpcomingExpanded: uiPrefs.homeUpcomingExpanded,
     calendarUiState: (typeof calendarUiState !== 'undefined' ? calendarUiState : null),
-    weatherCity: adGet('economia-weather-city-v251') || '' });
+    weatherCity: adGet('economia-weather-city-v251') || '',
+    devices: readDeviceRegistry(uid) });
   return out;
 }
 function mergeSalarySection(localJson, cloudJson, uid) {
@@ -521,6 +632,9 @@ function applyAccountSection(section, json, uid) {
           adSet('economia-weather-city-v251', s.weatherCity);
           try { window.dispatchEvent(new CustomEvent('economia-weather-city')); } catch (_) {}
         }
+        // v316: fusionar dispositivos aunque el resto de uiSession
+        // no se aplique; una revocación nunca se pierde.
+        if (Array.isArray(s.devices)) mergeCloudDevices(uid, s.devices);
         saveUiPrefs(true);
         break;
       }
@@ -688,6 +802,7 @@ function attachAccountDataListener(user) {
   if (accountDataUnsub) { try { accountDataUnsub(); } catch (_) {} accountDataUnsub = null; }
   if (!fb.ready || !fb.db || !user) return;
   const fns = fb.fns, uid = user.uid;
+  registerCurrentDevice(uid);
   accountDataUnsub = fns.onSnapshot(fns.doc(fb.db, 'users', uid, 'profile', 'accountData'), snap => {
     if (!cloudState.user || cloudState.user.uid !== uid) return;
     if (snap.metadata && snap.metadata.hasPendingWrites) return;
@@ -716,7 +831,16 @@ function attachAccountDataListener(user) {
       // jubilación/antigüedad, o con la fecha de nacimiento vacía)
       // pisaba lo recién cargado en Simulador y repintaba la pestaña,
       // así que la fecha de nacimiento no quedaba cargada.
-      if ((sec === 'uiSession' || sec === 'targetBudget' || sec === 'tools') && localDirty) { needUpload = true; return; }
+      if ((sec === 'uiSession' || sec === 'targetBudget' || sec === 'tools') && localDirty) {
+        // v316: aunque uiSession local sea más nueva y no se aplique,
+        // el registro de dispositivos de la nube se fusiona igual:
+        // así una revocación hecha en otro dispositivo llega acá y
+        // la subida local ya sale fusionada, sin pisarla.
+        if (sec === 'uiSession') {
+          try { mergeCloudDevices(uid, JSON.parse(cloudJson || '{}').devices); } catch (_) {}
+        }
+        needUpload = true; return;
+      }
       // v236: una nube vacía no borra un Presupuesto objetivo local.
       if (sec === 'targetBudget' && !cloudJson && adGet(`economia-presupuesto-objetivo-v236:${uid}`)) {
         needUpload = true; return;
@@ -5190,6 +5314,8 @@ function openHouseholdModal() {
             <strong>Siempre privados:</strong> apariencia y preferencias, clave API de Gemini, borrador del Simulador de salario y tablas de IRPF locales.
             ${activeCode ? '<strong>Editar en vivo:</strong> al guardar, el cambio se aplica a las personas del hogar al instante, sin cerrar el hogar ni volver a invitar.' : ''}
           </div>
+          <button class="btn btn-tonal btn-block" id="btn-hh-preview" type="button" style="min-height:48px" aria-expanded="false">Ver como lo ve la otra persona</button>
+          <div id="hh-preview-box"></div>
         </div>
         ` : ''}
 
@@ -5232,6 +5358,31 @@ function openHouseholdModal() {
     activateBtn.classList.add('hidden');
   }
 
+  /* v315: vista previa de solo lectura con los niveles del borrador.
+     No muta permisos, datos ni sincronización; si está abierta y un
+     nivel cambia, se repinta con el borrador nuevo. */
+  let hhPreviewOpen = false;
+  const renderHhPreview = () => {
+    const box = document.getElementById('hh-preview-box');
+    const btn = document.getElementById('btn-hh-preview');
+    if (!box || !btn) return;
+    btn.setAttribute('aria-expanded', hhPreviewOpen ? 'true' : 'false');
+    btn.textContent = hhPreviewOpen
+      ? 'Ocultar vista previa' : 'Ver como lo ve la otra persona';
+    if (!hhPreviewOpen) { box.innerHTML = ''; return; }
+    if (typeof renderHouseholdPreviewHtml !== 'function'
+        || typeof buildHouseholdSummary !== 'function') {
+      box.innerHTML = '<p style="font-size:0.8rem;color:var(--text-muted)">La vista previa no está disponible ahora.</p>';
+      return;
+    }
+    try {
+      box.innerHTML = renderHouseholdPreviewHtml(
+        draftLevels, buildHouseholdSummary(), SHAREABLE_TABS, esc, formatEuro);
+    } catch (_) {
+      box.innerHTML = '<p style="font-size:0.8rem;color:var(--text-muted)">No se pudo armar la vista previa; no se tocó nada.</p>';
+    }
+  };
+
   const syncShareUi = () => {
     const n = countSharedLevels(draftLevels);
     if (countEl) {
@@ -5258,11 +5409,12 @@ function openHouseholdModal() {
       activateBtn.title = metaPending
         ? 'Esperando la configuración del hogar para poder guardar' : '';
     }
+    if (hhPreviewOpen) renderHhPreview();
   };
 
   if (householdModalLiveState) householdModalLiveState.refreshUi = syncShareUi;
   syncShareUi();
-  // v315: lectura activa meta/miembro al abrir (independientes, con
+  // v317: lectura activa meta/miembro al abrir (independientes, con
   // timeout). Antes se esperaba al listener y el titular activo
   // quedaba en «Cargando hogar…» con 0/7 aunque su membresía owner
   // ya trajera los niveles; su selección nunca se podía guardar.
@@ -5315,6 +5467,14 @@ function openHouseholdModal() {
   document.getElementById('m-cancel').onclick = closeModal;
   document.getElementById('m-close-x').onclick = closeModal;
   document.getElementById('m-backdrop').onclick = e => { if (e.target.id === 'm-backdrop') closeModal(); };
+
+  const hhPreviewBtn = document.getElementById('btn-hh-preview');
+  if (hhPreviewBtn) {
+    hhPreviewBtn.onclick = () => {
+      hhPreviewOpen = !hhPreviewOpen;
+      renderHhPreview();
+    };
+  }
 
   const inviteModalBtn = document.getElementById('btn-open-invite-modal');
   if (inviteModalBtn) {
@@ -8269,7 +8429,7 @@ function renderEntryGateDiagnostic() {
     const when = diag.at ? new Date(diag.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
     last = `último intento ${when}: ${diag.event}${diag.code ? ` (${diag.code})` : ''}`;
   }
-  el.textContent = `Diagnóstico v313 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
+  el.textContent = `Diagnóstico v315 (v196 + todo nube + calendario→sueldo + calendario limpio + deudas resumen + inicio sin tirones + IVA actualizable + presupuesto check visible por subítems + fecha de cobro automática + falta para cobrar + supermercados arreglo comparación y desplegables + presupuesto objetivo separado + editar objetivo sin saltos + sin jubilación ni antigüedad en Simulador + revertir simuladores desde nóminas + asistente Gemini con contexto, reintento con modelos alternativos y error en español + limpieza técnica, tests e indicador de sincronización + tests y docs seguros + rendimiento sin lags + ingreso directo estable + auditoría rendimiento y fallas + plantillas/v123 en copia, ciudad del clima, CSV y garantías/renovaciones + conflictos hogar, Gemini central, novedades, zonas táctiles y demo invitado + log de errores, deshacer global, instantánea de seguridad, caché de divisas y movimiento reducido + medidor de uso de localStorage + ahorro de cuota Gemini + rendimiento 2 + borrado de cuenta y datos con confirmación + edición/borrado de clave API sin repintado + límite diario estimado de Gemini por modelo + teclado no se reabre solo + borrado de cuenta completo en reglas, timeout de red en la app y atajos de instalación + precache con reintento por archivo y botón Probar clave Gemini + vaciado al ocultar/cerrar, barra de estado según tema y CSP) · ${mode} · ${window.location.hostname} · ${fbState} · ${session} · ${last}`;
 }
 /* Salida que sí funciona si la ventana emergente no vuelve a la PWA:
    abrir la misma app en el navegador (popup normal ahí); en Android la
