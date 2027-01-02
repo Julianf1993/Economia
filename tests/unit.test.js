@@ -288,7 +288,7 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /showWhatsNewV260/);
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=302/);
+  assert.match(index, /\?v=303/);
   assert.doesNotMatch(index, /\?v=259/);
 });
 
@@ -321,7 +321,7 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=302/);
+  assert.match(index, /\?v=303/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -353,7 +353,7 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /Límite Gemini/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=302/);
+  assert.match(index, /\?v=303/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -382,7 +382,7 @@ test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal'
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   assert.match(app, /Teclado:/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=302/);
+  assert.match(index, /\?v=303/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -416,7 +416,7 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
     assert.ok(fs.existsSync(path.join(root, shot.src.replace('./', ''))), shot.src);
   }
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=302/);
+  assert.match(index, /\?v=303/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -459,7 +459,7 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV261 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=302/);
+  assert.match(index, /\?v=303/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -520,7 +520,7 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.equal(rules.split('\n').length - 1, 1853);
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV262 = window\.showWhatsNewV263/);
-  assert.match(index, /\?v=302/);
+  assert.match(index, /\?v=303/);
   assert.doesNotMatch(index, /\?v=262/);
   assert.match(sw, /2026-12-27-web-audit-v264/);
 });
@@ -573,8 +573,8 @@ test('Inicio: el progreso sigue el mes del sueldo asociado y Ritmo conserva min�
   assert.match(summary, /text-transform:none">Ritmo de/);
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /window\.showWhatsNewV274/);
-  assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV302/);
-  assert.match(app, /Diagnóstico v302/);
+  assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV303/);
+  assert.match(app, /Diagnóstico v303/);
   assert.match(app, /document\.body\.appendChild\(tabsMorePop\)/);
 });
 
@@ -847,9 +847,9 @@ test('v294: nube vacía no pisa nóminas/deudas/ahorro, accountData, base ni vis
 test('v295: novedades, Inicio mes/cuota, gráfico proyección, calendario histórico e IRPF año actual', () => {
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v302/);
-  assert.match(app, /aria-label="Novedades v302"/);
-  assert.match(app, /<h3>✨ Novedades v302<\/h3>/);
+  assert.match(index, /Novedades v303/);
+  assert.match(app, /aria-label="Novedades v303"/);
+  assert.match(app, /<h3>✨ Novedades v303<\/h3>/);
   assert.doesNotMatch(app, /Novedades v281|whats-new-v281/);
   const resumen = fs.readFileSync(path.join(root, 'js/resumen.js'), 'utf8');
   assert.match(resumen, /Te queda libre · \$\{esc\(data\.monthLabel\)\}/);
@@ -894,7 +894,7 @@ test('v296: supermercados precio por kilo/litro', () => {
   assert.match(superJs, /supermarketUnitPriceHtml\(supermarketDisplayName\(i\.name\), i\.unitPrice\)/);
   assert.match(superJs, /Precio por kg\/L/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v302/);
+  assert.match(index, /Novedades v303/);
 });
 
 
@@ -907,8 +907,8 @@ test('v297: Salir cierra la PWA instalada y rearma si Android no deja', () => {
   assert.match(ui, /backGuardExitConfirmed = false;\s+pushBackGuard\(\);/);
   assert.match(ui, /Android no permitió cerrar desde acá/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v302/);
-  assert.match(index, /\?v=302/);
+  assert.match(index, /Novedades v303/);
+  assert.match(index, /\?v=303/);
 });
 
 
@@ -949,8 +949,8 @@ test('v298: supermercados fusiona por ticket y el borrado no resucita', () => {
   assert.match(storage, /economia_supermercados_previo_v298/);
   assert.doesNotMatch(storage, /Supermercados del hogar no publicado/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v302/);
-  assert.match(index, /\?v=302/);
+  assert.match(index, /Novedades v303/);
+  assert.match(index, /\?v=303/);
 });
 
 
@@ -976,8 +976,8 @@ test('v299: Inicio en widgets cuadrados por defecto, sin sacar datos', () => {
   assert.match(resumen, /data-home-widget="fx" \$\{isHomeMosaicEnabled\(\) \? 'open' : ''\}/);
   assert.match(resumen, /home-upcoming-next/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v302/);
-  assert.match(index, /\?v=302/);
+  assert.match(index, /Novedades v303/);
+  assert.match(index, /\?v=303/);
 });
 
 test('v300: Inicio se desplaza, los widgets no atrapan el gesto', () => {
@@ -995,8 +995,8 @@ test('v300: Inicio se desplaza, los widgets no atrapan el gesto', () => {
   // Novedades y caché en v300.
   assert.match(app, /Inicio se desplaza/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v302/);
-  assert.match(index, /\?v=302/);
+  assert.match(index, /Novedades v303/);
+  assert.match(index, /\?v=303/);
   assert.doesNotMatch(index, /\?v=300/);
 });
 
@@ -1026,8 +1026,8 @@ test('v301: widgets limpios con detalle expandible y ojo para ocultar', () => {
   assert.match(css, /is-clean-widgets>\[data-home-widget\]\.home-widget-clean\{[\s\S]*?overflow:visible;[\s\S]*?touch-action:pan-y/);
   assert.match(app, /Widgets limpios/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v302/);
-  assert.match(index, /\?v=302/);
+  assert.match(index, /Novedades v303/);
+  assert.match(index, /\?v=303/);
   assert.doesNotMatch(index, /\?v=300/);
 });
 
@@ -1065,6 +1065,42 @@ test('v302: contraste widgets y selector de valor por widget sincronizado', () =
   assert.match(app, /Widgets legibles y a tu elección/);
   assert.match(app, /el detalle empuja al resto sin superponerse/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v302/);
-  assert.match(index, /\?v=302/);
+  assert.match(index, /Novedades v303/);
+  assert.match(index, /\?v=303/);
+});
+
+test('v303: Libre y Vencimientos cuadrados 1x1 y Acceso rápido editable sin desplegar', () => {
+  const resumen = fs.readFileSync(path.join(root, 'js/resumen.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  // Libre (hero) y Vencimientos (upcoming) 1x1 como los demás, misma
+  // altura mínima cuadrada; escritorio también 1 de 4 columnas.
+  assert.match(css, /v303 · Libre y Vencimientos cuadrados[\s\S]*?\[data-home-widget="hero"\],\s+#tab-resumen \.home-wrap\.is-square-widgets>\[data-home-widget="upcoming"\]\{\s+grid-column:span 1;\s+min-height:150px;\s+min-height:calc\(\(100cqw - \.7rem\)\/2\);/);
+  assert.match(css, /@media \(min-width:900px\)\{\s+#tab-resumen \.home-wrap\.is-square-widgets>\[data-home-widget="hero"\],[\s\S]*?grid-column:span 1;\s+min-height:calc\(\(100cqw - 2\.55rem\)\/4\);/);
+  // La regla v303 va después de la 2x2 vieja, así la pisa; desplegar
+  // sigue a todo el ancho empujando (v302) y el scroll es de página.
+  assert.ok(css.indexOf('v303 · Libre') > css.indexOf('min-height:100cqw'));
+  assert.match(css, /is-clean-widgets>\[data-home-widget\]\.is-expanded\{\s+grid-column:1\/-1;height:auto;min-height:0;align-self:start;overflow:visible;/);
+  assert.match(css, /\[data-home-widget="upcoming"\]\{[\s\S]*?overflow:visible;overscroll-behavior:auto;touch-action:pan-y;/);
+  // Acceso rápido: importe del ítem elegido visible y editable en el
+  // mini widget, antes de «Ver detalle», sin desplegar.
+  assert.match(resumen, /function homeWidgetQuickEditMiniHtml\(\)/);
+  assert.match(resumen, /home-widget-quick-value[^>]*value="\$\{target\.value\}"/);
+  assert.match(resumen, /key === 'quick-edit'[\s\S]*?insertAdjacentHTML\('beforebegin', homeWidgetQuickEditMiniHtml\(\)\)/);
+  assert.match(css, /\.home-widget-quick-form\{display:flex;flex-wrap:wrap;[^}]*touch-action:pan-y\}/);
+  assert.match(css, /\.home-widget-quick-value\{[^}]*background:var\(--bg-card\);color:var\(--text-main\)/);
+  // Un solo guardado compartido con el detalle: edita en origen y
+  // sincroniza igual (finance o perfil de sueldo guardado).
+  assert.match(resumen, /function saveHomeQuickEditFromInput\(input, scopeAtBind\)/);
+  assert.match(resumen, /saveHomeQuickEditFromInput\(miniQuickForm\.querySelector\('\.home-widget-quick-value'\), miniScope\)/);
+  assert.match(resumen, /saveHomeQuickEditFromInput\(document\.getElementById\('home-quick-edit-value'\), scopeAtBind\)/);
+  assert.match(resumen, /saveFinanceState\(true\)/);
+  assert.match(resumen, /saveSalaryProfilesLocal\(\)/);
+  // Solo-ver / no editable: importe visible pero deshabilitado.
+  assert.match(resumen, /const disabled = readOnly \|\| !target\.editable;/);
+  assert.match(app, /Libre y Vencimientos cuadrados/);
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(index, /Novedades v303/);
+  assert.match(index, /\?v=303/);
+  assert.doesNotMatch(index, /\?v=302/);
 });

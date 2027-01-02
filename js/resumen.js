@@ -902,6 +902,29 @@ function homeWidgetCleanSummary(el, key) {
   }
   return { value, lines: lines.slice(0, 2) };
 }
+
+/* v303 · Acceso rápido sin desplegar: el importe del ítem elegido se
+   ve y se edita en el mini widget, guardando en origen igual que el
+   formulario del detalle (saveHomeQuickEditFromInput). */
+function homeWidgetQuickEditMiniHtml() {
+  const readOnly = homeQuickEditReadOnly();
+  const config = getHomeQuickEditConfig();
+  const target = config ? resolveHomeQuickEditTarget(config) : null;
+  if (!target) {
+    return '<div class="home-widget-quick-note">Elegí un ítem en «Ver detalle» y su importe queda editable acá.</div>';
+  }
+  const disabled = readOnly || !target.editable;
+  const note = readOnly
+    ? 'Solo ver con tu acceso actual.'
+    : (target.reason || '');
+  return `<form class="home-widget-quick-form" aria-label="Editar ${esc(target.title)} sin desplegar">
+    <label class="home-widget-quick-field"><span>${esc(target.fieldLabel)} · ${esc(target.title)}</span>
+      <span class="home-widget-quick-input-wrap"><input class="input tabular home-widget-quick-value" type="number" inputmode="decimal" step="0.01" min="0" max="${target.max}" value="${target.value}" ${disabled ? 'disabled' : ''} aria-label="${esc(target.fieldLabel)} de ${esc(target.title)}" /><span>${esc(target.unit)}</span></span>
+    </label>
+    <button type="submit" class="btn btn-primary home-widget-quick-save" ${disabled ? 'disabled' : ''}>Guardar</button>
+    ${note ? `<span class="home-widget-quick-note">${esc(note)}</span>` : ''}
+  </form>`;
+}
 function enhanceHomeCleanWidget(el) {
   if (!el || el.dataset.homeClean === '1') return el;
   const key = el.dataset.homeWidget;
@@ -946,6 +969,10 @@ function enhanceHomeCleanWidget(el) {
     <div class="home-widget-big tabular">${esc(summaryData.value)}</div>
     ${summaryData.lines.map(line => `<div class="home-widget-line">${esc(line)}</div>`).join('')}
     <button type="button" class="home-widget-expand" aria-expanded="${expanded ? 'true' : 'false'}">${expanded ? 'Ver menos' : 'Ver detalle'}</button>`;
+  if (key === 'quick-edit') {
+    summary.querySelector('.home-widget-expand')
+      .insertAdjacentHTML('beforebegin', homeWidgetQuickEditMiniHtml());
+  }
   widget.append(summary, detail);
   widget.dataset.homeClean = '1';
   widget.classList.add('home-widget-clean', `home-widget-tone-${meta.tone}`);
@@ -963,6 +990,16 @@ function enhanceHomeCleanWidget(el) {
     saveUiPrefs(true);
   };
   expandBtn.onclick = event => { event.stopPropagation(); toggle(); };
+  const miniQuickForm = summary.querySelector('.home-widget-quick-form');
+  if (miniQuickForm) {
+    const miniScope = homeQuickEditScopeKey();
+    miniQuickForm.onclick = event => event.stopPropagation();
+    miniQuickForm.onsubmit = event => {
+      event.preventDefault();
+      event.stopPropagation();
+      saveHomeQuickEditFromInput(miniQuickForm.querySelector('.home-widget-quick-value'), miniScope);
+    };
+  }
   const valueSelect = summary.querySelector('.home-widget-value-select');
   if (valueSelect) {
     valueSelect.onclick = event => event.stopPropagation();
@@ -2593,6 +2630,70 @@ function buildHomeQuickEditHtml() {
     ${body}
   </section>`;
 }
+/* v303: un solo guardado para el detalle y para el mini widget;
+   edita en origen y sincroniza igual en ambos (saveFinanceState /
+   saveSalaryProfilesLocal según el ítem). */
+function saveHomeQuickEditFromInput(input, scopeAtBind) {
+  // Revalidar alcance y permiso al guardar: un cambio de hogar,
+  // vista o rol entre el render y el toque no debe editar otro dato.
+  if (homeQuickEditScopeKey() !== scopeAtBind) {
+    showToast('Cambió el alcance; revisá el ítem antes de guardar.');
+    renderResumenTab();
+    return;
+  }
+  if (homeQuickEditReadOnly()) {
+    showToast('Solo ver: no puedes editar con tu acceso.');
+    renderResumenTab();
+    return;
+  }
+  const target = resolveHomeQuickEditTarget(getHomeQuickEditConfig());
+  if (!target || !target.editable || !input) return;
+  const raw = String(input.value || '').trim().replace(',', '.');
+  const parsed = Number(raw);
+  if (!raw || !Number.isFinite(parsed) || parsed < 0 || parsed > target.max) {
+    showToast(`Ingresá un valor entre 0 y ${target.max}.`);
+    input.focus();
+    return;
+  }
+  const nextValue = clamp(round2(parsed), 0, target.max);
+  if (Math.abs(nextValue - target.value) < 0.005) {
+    showToast('Sin cambios.');
+    return;
+  }
+  const editsDraftSalary = target.config.source === 'salary' && target.salary && !target.salary.isPrimary;
+  if (!editsDraftSalary && typeof pushUndoSnapshot === 'function') pushUndoSnapshot(financeState);
+  if (target.config.source === 'budget') {
+    if (!Array.isArray(target.cat.values)) target.cat.values = [];
+    if (target.sub) {
+      if (!Array.isArray(target.sub.values)) target.sub.values = [];
+      target.sub.values[target.monthIdx] = nextValue;
+      syncCategoryFromSubItems(target.cat, financeState.months.length);
+    } else {
+      target.cat.values[target.monthIdx] = nextValue;
+    }
+  } else if (target.config.kind === 'deduction') {
+    target.ded.value = nextValue;
+  } else {
+    const calcMode = target.item.type === 'quantity_rate' ? 'qty_rate' : target.item.calcMode;
+    if (calcMode === 'qty_rate') target.item.quantity = nextValue;
+    else target.item.amount = nextValue;
+    syncEarningsNormalizedValues(target.salary?.earnings || financeState.earnings,
+      target.salary?.baremoGeneral ?? financeState.baremoGeneral);
+  }
+  if (editsDraftSalary) {
+    // Sueldo guardado no principal: se persiste en su perfil,
+    // igual que al editarlo desde la pestaña Sueldo.
+    target.salary.profile.updatedAt = Date.now();
+    if (typeof saveSalaryProfilesLocal === 'function') saveSalaryProfilesLocal();
+    showToast(`Guardado en «${target.salary.name}».`);
+  } else {
+    saveFinanceState(true);
+    showToast(target.config.source === 'budget' ? 'Guardado en Presupuesto.'
+      : (target.salary ? `Guardado en «${target.salary.name}».` : 'Guardado en Sueldo.'));
+  }
+  if (typeof withScrollPreserved === 'function') withScrollPreserved(() => renderResumenTab());
+  else renderResumenTab();
+}
 function bindHomeQuickEditWidget() {
   const toggle = document.getElementById('home-quick-edit-toggle');
   const list = document.getElementById('home-quick-edit-list');
@@ -2665,66 +2766,7 @@ function bindHomeQuickEditWidget() {
   if (form) {
     form.onsubmit = event => {
       event.preventDefault();
-      // Revalidar alcance y permiso al guardar: un cambio de hogar,
-      // vista o rol entre el render y el toque no debe editar otro dato.
-      if (homeQuickEditScopeKey() !== scopeAtBind) {
-        showToast('Cambió el alcance; revisá el ítem antes de guardar.');
-        renderResumenTab();
-        return;
-      }
-      if (homeQuickEditReadOnly()) {
-        showToast('Solo ver: no puedes editar con tu acceso.');
-        renderResumenTab();
-        return;
-      }
-      const target = resolveHomeQuickEditTarget(getHomeQuickEditConfig());
-      const input = document.getElementById('home-quick-edit-value');
-      if (!target || !target.editable || !input) return;
-      const raw = String(input.value || '').trim().replace(',', '.');
-      const parsed = Number(raw);
-      if (!raw || !Number.isFinite(parsed) || parsed < 0 || parsed > target.max) {
-        showToast(`Ingresá un valor entre 0 y ${target.max}.`);
-        input.focus();
-        return;
-      }
-      const nextValue = clamp(round2(parsed), 0, target.max);
-      if (Math.abs(nextValue - target.value) < 0.005) {
-        showToast('Sin cambios.');
-        return;
-      }
-      const editsDraftSalary = target.config.source === 'salary' && target.salary && !target.salary.isPrimary;
-      if (!editsDraftSalary && typeof pushUndoSnapshot === 'function') pushUndoSnapshot(financeState);
-      if (target.config.source === 'budget') {
-        if (!Array.isArray(target.cat.values)) target.cat.values = [];
-        if (target.sub) {
-          if (!Array.isArray(target.sub.values)) target.sub.values = [];
-          target.sub.values[target.monthIdx] = nextValue;
-          syncCategoryFromSubItems(target.cat, financeState.months.length);
-        } else {
-          target.cat.values[target.monthIdx] = nextValue;
-        }
-      } else if (target.config.kind === 'deduction') {
-        target.ded.value = nextValue;
-      } else {
-        const calcMode = target.item.type === 'quantity_rate' ? 'qty_rate' : target.item.calcMode;
-        if (calcMode === 'qty_rate') target.item.quantity = nextValue;
-        else target.item.amount = nextValue;
-        syncEarningsNormalizedValues(target.salary?.earnings || financeState.earnings,
-          target.salary?.baremoGeneral ?? financeState.baremoGeneral);
-      }
-      if (editsDraftSalary) {
-        // Sueldo guardado no principal: se persiste en su perfil,
-        // igual que al editarlo desde la pestaña Sueldo.
-        target.salary.profile.updatedAt = Date.now();
-        if (typeof saveSalaryProfilesLocal === 'function') saveSalaryProfilesLocal();
-        showToast(`Guardado en «${target.salary.name}».`);
-      } else {
-        saveFinanceState(true);
-        showToast(target.config.source === 'budget' ? 'Guardado en Presupuesto.'
-          : (target.salary ? `Guardado en «${target.salary.name}».` : 'Guardado en Sueldo.'));
-      }
-      if (typeof withScrollPreserved === 'function') withScrollPreserved(() => renderResumenTab());
-      else renderResumenTab();
+      saveHomeQuickEditFromInput(document.getElementById('home-quick-edit-value'), scopeAtBind);
     };
   }
 }
