@@ -289,7 +289,7 @@ test('v256: rendimiento 2 alturas, gutter, blur, listas y repintados', () => {
   assert.match(app, /showWhatsNewV260/);
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=309/);
+  assert.match(index, /\?v=310/);
   assert.doesNotMatch(index, /\?v=259/);
 });
 
@@ -322,7 +322,7 @@ test('v258: clave API editable y borrable sin repintado que la reponga', () => {
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /showWhatsNewV258 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=309/);
+  assert.match(index, /\?v=310/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -354,7 +354,7 @@ test('v259: contador Gemini muestra límite diario estimado por modelo y uso', (
   assert.match(app, /showWhatsNewV259/);
   assert.match(app, /Límite Gemini/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=309/);
+  assert.match(index, /\?v=310/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -383,7 +383,7 @@ test('v260: cerrar el teclado no lo reabre un repintado ni un redibujo de modal'
   assert.match(app, /showWhatsNewV259 = window\.showWhatsNewV263/);
   assert.match(app, /Teclado:/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=309/);
+  assert.match(index, /\?v=310/);
   assert.doesNotMatch(index, /\?v=259/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sw, /2026-12-27-web-audit-v264/);
@@ -417,7 +417,7 @@ test('v261: reglas borrado cuenta, timeout SW y manifest', () => {
     assert.ok(fs.existsSync(path.join(root, shot.src.replace('./', ''))), shot.src);
   }
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=309/);
+  assert.match(index, /\?v=310/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -460,7 +460,7 @@ test('v262: precache allSettled con reintento y botón Probar clave', async () =
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV261 = window\.showWhatsNewV263/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /\?v=309/);
+  assert.match(index, /\?v=310/);
   assert.doesNotMatch(index, /\?v=261/);
 });
 
@@ -521,7 +521,7 @@ test('v263: pagehide vacía debounce, theme-color dinámico, CSP e índices audi
   assert.equal(rules.split('\n').length - 1, 1853);
   assert.match(app, /showWhatsNewV263/);
   assert.match(app, /showWhatsNewV262 = window\.showWhatsNewV263/);
-  assert.match(index, /\?v=309/);
+  assert.match(index, /\?v=310/);
   assert.doesNotMatch(index, /\?v=262/);
   assert.match(sw, /2026-12-27-web-audit-v264/);
 });
@@ -574,8 +574,8 @@ test('Inicio: el progreso sigue el mes del sueldo asociado y Ritmo conserva min�
   assert.doesNotMatch(summary, /home-month-rhythm/); // Ritmo eliminado en v306
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   assert.match(app, /window\.showWhatsNewV274/);
-  assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV309/);
-  assert.match(app, /Diagnóstico v309/);
+  assert.match(app, /window\.showWhatsNewV276 = window\.showWhatsNewV310/);
+  assert.match(app, /Diagnóstico v310/);
   assert.match(app, /document\.body\.appendChild\(tabsMorePop\)/);
 });
 
@@ -848,9 +848,9 @@ test('v294: nube vacía no pisa nóminas/deudas/ahorro, accountData, base ni vis
 test('v295: novedades, Inicio mes/cuota, gráfico proyección, calendario histórico e IRPF año actual', () => {
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v309/);
-  assert.match(app, /aria-label="Novedades v309"/);
-  assert.match(app, /<h3>✨ Novedades v309<\/h3>/);
+  assert.match(index, /Novedades v310/);
+  assert.match(app, /aria-label="Novedades v310"/);
+  assert.match(app, /<h3>✨ Novedades v310<\/h3>/);
   assert.doesNotMatch(app, /Novedades v281|whats-new-v281/);
   const resumen = fs.readFileSync(path.join(root, 'js/resumen.js'), 'utf8');
   assert.match(resumen, /Te queda libre · \$\{esc\(data\.monthLabel\)\}/);
@@ -893,7 +893,7 @@ test('v296: supermercados precio por kilo/litro', () => {
   assert.match(superJs, /supermarketUnitPriceHtml\(supermarketDisplayName\(i\.name\), i\.unitPrice\)/);
   assert.match(superJs, /Precio por kg\/L/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v309/);
+  assert.match(index, /Novedades v310/);
 });
 
 
@@ -906,8 +906,8 @@ test('v297: Salir cierra la PWA instalada y rearma si Android no deja', () => {
   assert.match(ui, /backGuardExitConfirmed = false;\s+pushBackGuard\(\);/);
   assert.match(ui, /Android no permitió cerrar desde acá/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v309/);
-  assert.match(index, /\?v=309/);
+  assert.match(index, /Novedades v310/);
+  assert.match(index, /\?v=310/);
 });
 
 
@@ -948,8 +948,8 @@ test('v298: supermercados fusiona por ticket y el borrado no resucita', () => {
   assert.match(storage, /economia_supermercados_previo_v298/);
   assert.doesNotMatch(storage, /Supermercados del hogar no publicado/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v309/);
-  assert.match(index, /\?v=309/);
+  assert.match(index, /Novedades v310/);
+  assert.match(index, /\?v=310/);
 });
 
 
@@ -976,8 +976,8 @@ test('v299: Inicio en widgets cuadrados por defecto, sin sacar datos', () => {
   assert.doesNotMatch(resumen, /data-home-widget="fx"/);
   assert.match(resumen, /home-upcoming-next/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v309/);
-  assert.match(index, /\?v=309/);
+  assert.match(index, /Novedades v310/);
+  assert.match(index, /\?v=310/);
 });
 
 test('v300: Inicio se desplaza, los widgets no atrapan el gesto', () => {
@@ -995,8 +995,8 @@ test('v300: Inicio se desplaza, los widgets no atrapan el gesto', () => {
   // Novedades y caché en v300.
   assert.match(app, /Inicio se desplaza/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v309/);
-  assert.match(index, /\?v=309/);
+  assert.match(index, /Novedades v310/);
+  assert.match(index, /\?v=310/);
   assert.doesNotMatch(index, /\?v=300/);
 });
 
@@ -1018,16 +1018,15 @@ test('v301: widgets limpios con detalle expandible y ojo para ocultar', () => {
   assert.match(resumen, /Ver detalle/);
   assert.match(resumen, /homeWidgetExpanded/);
   assert.match(css, /\.home-widget-detail\[hidden\]\{display:none !important\}/);
-  // Ocultar fácil con ojo y volver desde Personalizar.
-  assert.match(resumen, /home-widget-hide/);
-  assert.match(resumen, /homeWidgetVisibility\[key\] = false/);
-  assert.match(resumen, /Volvé a mostrarlo desde Personalizar/);
+  // Ocultar solo desde Personalizar Inicio (v310, sin ojo).
+  assert.doesNotMatch(resumen, /home-widget-hide/);
+  assert.match(resumen, /Marcá qué se ve en Inicio/);
   // Scroll de página libre: sin caja interna que atrape el gesto.
   assert.match(css, /is-clean-widgets>\[data-home-widget\]\.home-widget-clean\{[\s\S]*?overflow:visible;[\s\S]*?touch-action:pan-y/);
   assert.match(app, /Widgets limpios/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v309/);
-  assert.match(index, /\?v=309/);
+  assert.match(index, /Novedades v310/);
+  assert.match(index, /\?v=310/);
   assert.doesNotMatch(index, /\?v=300/);
 });
 
@@ -1065,8 +1064,8 @@ test('v302: contraste widgets y selector de valor por widget sincronizado', () =
   assert.match(app, /Widgets legibles y a tu elección/);
   assert.match(app, /el detalle empuja al resto sin superponerse/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v309/);
-  assert.match(index, /\?v=309/);
+  assert.match(index, /Novedades v310/);
+  assert.match(index, /\?v=310/);
 });
 
 test('v303: Libre y Vencimientos cuadrados 1x1 y Acceso rápido editable sin desplegar', () => {
@@ -1100,8 +1099,8 @@ test('v303: Libre y Vencimientos cuadrados 1x1 y Acceso rápido editable sin des
   assert.match(resumen, /const disabled = readOnly \|\| !target\.editable;/);
   assert.match(app, /Libre y Vencimientos cuadrados/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v309/);
-  assert.match(index, /\?v=309/);
+  assert.match(index, /Novedades v310/);
+  assert.match(index, /\?v=310/);
   assert.doesNotMatch(index, /\?v=302/);
 });
 
@@ -1122,8 +1121,8 @@ test('v304: sin comparación con otros supermercados, tickets y resto intactos',
   assert.match(superJs, /guardado se conserva tal cual/);
   assert.match(app, /Supermercados más simple/);
   const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(index, /Novedades v309/);
-  assert.match(index, /\?v=309/);
+  assert.match(index, /Novedades v310/);
+  assert.match(index, /\?v=310/);
   assert.doesNotMatch(index, /\?v=304/);
 });
 
@@ -1142,13 +1141,13 @@ test('v305: sin pestaña Supermercados, datos y sync intactos', () => {
   assert.doesNotMatch(gestos, /tab: 'SUPERMERCADOS'/);
   assert.doesNotMatch(manifest, /tab=SUPERMERCADOS/);
   // Datos/sync/hogar intactos: script cargado, estado, fusión y niveles.
-  assert.match(index, /js\/supermercados\.js\?v=309/);
+  assert.match(index, /js\/supermercados\.js\?v=310/);
   assert.match(core, /key: 'supermarkets', label: 'Supermercados'/);
   assert.match(storage, /mergeSupermarketsStates/);
   assert.match(storage, /supermarketsState/);
   assert.match(app, /Sin pestaña Supermercados/);
-  assert.match(index, /Novedades v309/);
-  assert.match(index, /\?v=309/);
+  assert.match(index, /Novedades v310/);
+  assert.match(index, /\?v=310/);
   assert.doesNotMatch(index, /\?v=304/);
 });
 
@@ -1200,8 +1199,8 @@ test('v306: sin Ritmo ni gráficos en Inicio, conversor en barra superior', () =
   assert.match(resumen, /economia-currency-converter-v1/);
   assert.match(storage, /fx: 'Conversor'/);
   assert.match(app, /Inicio más simple/);
-  assert.match(index, /Novedades v309/);
-  assert.match(index, /\?v=309/);
+  assert.match(index, /Novedades v310/);
+  assert.match(index, /\?v=310/);
   assert.doesNotMatch(index, /\?v=305/);
 });
 
@@ -1227,8 +1226,8 @@ test('v307: conversor en panel sólido, fuera de Inicio', () => {
   assert.match(css, /\.fx-converter-panel\{background:var\(--bg-card\);color:var\(--text-main\)/);
   assert.match(css, /opacity:1/);
   assert.match(app, /Conversor arreglado/);
-  assert.match(index, /Novedades v309/);
-  assert.match(index, /\?v=309/);
+  assert.match(index, /Novedades v310/);
+  assert.match(index, /\?v=310/);
   assert.doesNotMatch(index, /\?v=306/);
 });
 
@@ -1247,8 +1246,8 @@ test('v308: Semana se oculta y Acceso rápido compacto', () => {
   assert.doesNotMatch(resumen, /fieldLabel\} · \$\{esc\(target\.title\)\}/);
   assert.match(css, /data-home-widget="quick-edit"\] \.quick-edit-picker-copy small\{display:none\}/);
   assert.match(app, /Semana y Acceso rápido/);
-  assert.match(index, /Novedades v309/);
-  assert.match(index, /\?v=309/);
+  assert.match(index, /Novedades v310/);
+  assert.match(index, /\?v=310/);
   assert.doesNotMatch(index, /\?v=308/);
 });
 
@@ -1271,12 +1270,13 @@ test('v309: vista limpia, barra solo activa y bloques ocultables', () => {
   assert.match(app, /CLEAN_SECTION_BLOCKS/);
   assert.match(app, /SUELDO: \[/);
   assert.match(app, /PRESUPUESTO: \[/);
-  assert.match(app, /clean-blocks-bar/);
+  assert.doesNotMatch(app, /clean-blocks-bar/);
   assert.match(app, /clean-section-hidden/);
   assert.match(app, /enhanceCleanSections\(activeEl\)/);
-  // Ojo en Más reutiliza hiddenTabs (reversible desde Personalizar).
-  assert.match(app, /data-nav-more-hide/);
-  assert.match(app, /rememberLocalHiddenTabs/);
+  // Más sin ojo: Personalizar abre Ajustes → Pestañas (hiddenTabs).
+  assert.doesNotMatch(app, /data-nav-more-hide/);
+  assert.doesNotMatch(app, /data-nav-more-customize/);
+  assert.match(fs.readFileSync(path.join(root, 'js/customization-backup.js'), 'utf8'), /rememberLocalHiddenTabs/);
   // Preferencia guardada y sincronizada, nube vieja no la pisa.
   assert.match(core, /cleanSectionsHidden: \{\}/);
   assert.match(sync, /cleanSectionsHidden: \(\(\) =>/);
@@ -1284,7 +1284,39 @@ test('v309: vista limpia, barra solo activa y bloques ocultables', () => {
   // Detalle al tocar sin sacar información.
   assert.match(app, /details\.className = 'clean-note'/);
   assert.match(app, /Vista más limpia/);
-  assert.match(index, /Novedades v309/);
-  assert.match(index, /\?v=309/);
+  assert.match(index, /Novedades v310/);
+  assert.match(index, /\?v=310/);
   assert.doesNotMatch(index, /\?v=308/);
+});
+
+test('v310: ocultar solo desde Personalizar, sin ojos visibles', () => {
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const resumen = fs.readFileSync(path.join(root, 'js/resumen.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
+  const custom = fs.readFileSync(path.join(root, 'js/customization-backup.js'), 'utf8');
+  const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  for (const src of [app, resumen, css]) {
+    assert.doesNotMatch(src, /🙈|👁|home-widget-hide|nav-more-hide|clean-section-hide/);
+  }
+  // Inicio: Personalizar existente elige visibilidad.
+  assert.match(resumen, /Personalizar Inicio/);
+  assert.match(resumen, /data-home-visible/);
+  // Sueldo/Presupuesto: sección Personalizar con casillas, reversible.
+  assert.match(app, /openCleanSectionsCustomizer/);
+  assert.match(app, /Elegí qué se ve en esta pestaña/);
+  assert.doesNotMatch(app, /clean-blocks-bar/);
+  assert.match(app, /data-clean-block/);
+  assert.match(app, /cleanSectionsHidden/);
+  // Más: acceso Personalizar → Ajustes/Pestañas, hiddenTabs guardado/sync.
+  assert.match(app, /openCurrentTabCustomizer/);
+  assert.match(app, /openCustomizationSheet\('TABS'\)/);
+  assert.match(index, /data-menu="customize-tab"/);
+  assert.match(index, /Personalizar esta pestaña/);
+  assert.doesNotMatch(resumen, /btn-home-customize/);
+  assert.match(custom, /function openCustomizationSheet\(initialTab\)/);
+  assert.match(custom, /data-toggle-tab/);
+  assert.match(app, /Ocultar desde Personalizar/);
+  assert.match(index, /Novedades v310/);
+  assert.match(index, /\?v=310/);
+  assert.doesNotMatch(index, /\?v=309/);
 });

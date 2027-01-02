@@ -679,7 +679,6 @@ function enhanceHomeCleanWidget(el) {
     <div class="home-widget-summary-head">
       <span class="home-widget-icon" aria-hidden="true">${meta.icon}</span>
       <span class="home-widget-short-title">${esc(meta.title)}</span>
-      <button type="button" class="home-widget-hide" aria-label="Ocultar ${esc(meta.title)} de Inicio" title="Ocultar de Inicio">🙈</button>
     </div>
     ${isQuickEdit ? '' : `<label class="home-widget-value-picker"><span>Mostrar</span><select class="home-widget-value-select" aria-label="Qué valor muestra ${esc(meta.title)}">${homeWidgetValueOptions(key).map(o => `<option value="${esc(o.id)}" ${o.id === homeWidgetChosenOption(key).id ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label>
     <div class="home-widget-big tabular">${esc(summaryData.value)}</div>
@@ -735,19 +734,6 @@ function enhanceHomeCleanWidget(el) {
   }
   const bigEl = summary.querySelector('.home-widget-big');
   if (bigEl) bigEl.onclick = toggle;
-  summary.querySelector('.home-widget-hide').onclick = event => {
-    event.stopPropagation();
-    if (!uiPrefs.homeWidgetVisibility || typeof uiPrefs.homeWidgetVisibility !== 'object') uiPrefs.homeWidgetVisibility = {};
-    uiPrefs.homeWidgetVisibility[key] = false;
-    saveUiPrefs(true);
-    widget.classList.add('home-custom-hidden');
-    const wrap = widget.closest('.home-wrap');
-    const anyVisible = wrap && [...wrap.querySelectorAll('[data-home-widget]')]
-      .some(node => !node.classList.contains('home-custom-hidden'));
-    const emptyBox = document.getElementById('home-widgets-empty');
-    if (emptyBox) emptyBox.classList.toggle('hidden', Boolean(anyVisible));
-    if (typeof showToast === 'function') showToast(`${meta.title} oculto. Volvé a mostrarlo desde Personalizar.`);
-  };
   return widget;
 }
 function enhanceHomeCleanWidgets(homeWrap) {
@@ -767,7 +753,7 @@ function openHomeCardsCustomizer() {
 
   root.innerHTML = `<div class="modal-backdrop" id="home-cards-backdrop"><div class="modal-card home-cards-modal" role="dialog" aria-modal="true" aria-label="Personalizar Inicio">
     <div class="modal-title">Personalizar Inicio</div>
-    <p class="modal-sub">Marcá qué se ve y ordenalo con las flechas. En Inicio cada widget se oculta también con el ojo 🙈 y se vuelve a mostrar desde acá.</p>
+    <p class="modal-sub">Marcá qué se ve en Inicio y ordenalo con las flechas. Acá elegís qué ocultar y qué volver a mostrar.</p>
     <div class="home-card-sort-row home-mosaic-toggle-row">
       <label><input type="checkbox" id="home-mosaic-toggle" ${mosaic ? 'checked' : ''} /> Inicio en widgets cuadrados <small>grilla tipo layout, dato importante a la vista</small></label>
     </div>
@@ -1121,7 +1107,6 @@ function renderResumenTab() {
           ${(typeof isCurrentSectionReadOnly === 'function' && isCurrentSectionReadOnly('finance')) ? '<span class="subtle-meta-text">Solo ver</span>' : ''}
         </div>
         <div class="home-head-actions">
-          <button type="button" class="btn btn-ghost" id="btn-home-customize">Personalizar</button>
           <button type="button" class="btn btn-tonal home-share-btn" id="btn-share-summary">
             <svg class="ico" style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
             <span>Compartir</span>
@@ -1296,7 +1281,7 @@ function renderResumenTab() {
         </section>
       <div class="home-empty home-widgets-empty hidden" id="home-widgets-empty">
         <p class="home-empty-title">Ocultaste todo el Inicio</p>
-        <button type="button" class="btn btn-tonal" id="btn-home-customize-empty">Personalizar Inicio</button>
+        <p class="home-empty-sub">Volvé a mostrarlo desde los tres puntitos ⋮ → Personalizar esta pestaña.</p>
       </div>
     </div>
   `;
@@ -1322,12 +1307,10 @@ function renderResumenTab() {
     if (emptyBox) {
       emptyBox.style.order = '99';
       emptyBox.classList.toggle('hidden', visibleCount > 0);
-      const emptyBtn = document.getElementById('btn-home-customize-empty');
       if (emptyBtn) emptyBtn.onclick = openHomeCardsCustomizer;
     }
   }
 
-  const homeCustomizeBtn=document.getElementById('btn-home-customize'); if(homeCustomizeBtn)homeCustomizeBtn.onclick=openHomeCardsCustomizer;
   bindInflationWidget();
   bindVatWidget();
   bindHomeQuickEditWidget();

@@ -1,7 +1,8 @@
 // =========================================================
 // CUSTOMIZATION SHEET (FULL PARITY)
 // =========================================================
-function openCustomizationSheet() {
+function openCustomizationSheet(initialTab) {
+  if (['APPEARANCE','TABS','AI_DATA'].includes(initialTab)) customSheetTab = initialTab;
   const root = document.getElementById('modal-root');
   let sheetOpen = true;
   window.__customSheetOpen = true;
@@ -474,7 +475,7 @@ function openCustomizationSheet() {
             <button type="button" class="sheet-tab-btn ${customSheetTab === 'AI_DATA' ? 'active' : ''}" data-sheet-tab="AI_DATA">IA y datos</button>
           </div>
 
-          <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border);text-align:center;color:var(--text-muted);font-size:0.74rem" aria-label="Versión de la aplicación">Versión de la app <strong style="color:var(--text-secondary)">v309</strong></div>
+          <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border);text-align:center;color:var(--text-muted);font-size:0.74rem" aria-label="Versión de la aplicación">Versión de la app <strong style="color:var(--text-secondary)">v310</strong></div>
 
           ${bodyHtml}
         </div>
